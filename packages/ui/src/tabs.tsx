@@ -1,6 +1,7 @@
 // Tabs: pick one view out of several (role="tablist"). From the design's category tabs: round
 // pills in a row that scrolls sideways and fades at its right edge; the chosen tab takes the
-// selected colour and the chunky shadow. Arrow keys move between tabs.
+// selected colour and the chunky shadow. Arrow keys move between tabs. A window with sections
+// (Settings) stacks its tabs down the left instead: `orientation="vertical"`.
 
 import type { ReactNode } from "react";
 import {
@@ -16,6 +17,8 @@ import "./tabs.css";
 export interface TabsProps {
   selected?: Key;
   onSelectedChange?: (key: Key) => void;
+  /** A row of tabs over the view (default), or a column of tabs left of it. */
+  orientation?: "horizontal" | "vertical";
   children: ReactNode;
 }
 
@@ -23,6 +26,7 @@ export function Tabs(props: TabsProps) {
   return (
     <AriaTabs
       className="glade-tabs"
+      orientation={props.orientation ?? "horizontal"}
       selectedKey={props.selected}
       onSelectionChange={props.onSelectedChange}
     >

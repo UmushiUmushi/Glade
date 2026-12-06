@@ -2,7 +2,7 @@
 // range input (keyboard and screen readers work as people expect), in the text colour, with
 // optional labels for its stops underneath.
 
-import { useId, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, type KeyboardEvent } from "react";
 import "./slider.css";
 
 export interface SliderProps {
@@ -23,13 +23,37 @@ export interface SliderProps {
   width?: number;
   /** Keys of its own (call preventDefault to stop the browser's step). */
   onKeyDown?: (e: KeyboardEvent<HTMLInputElement>) => void;
+  /**
+   * The value the user settled on: called when a drag is let go, and on each key step. For a value
+   * that should not be applied while the thumb is still moving (one that resizes the slider).
+   */
+  onCommit?: (value: number) => void;
+}
+
+/** Calls `onCommit` on the input's own "change" event, which browsers send when a drag ends. */
+function useCommit(onCommit: SliderProps["onCommit"]) {
+  const input = useRef<HTMLInputElement>(null);
+  const latest = useRef(onCommit);
+  useEffect(() => {
+    latest.current = onCommit;
+  });
+  useEffect(() => {
+    const el = input.current;
+    if (!el) return;
+    const commit = () => latest.current?.(Number(el.value));
+    el.addEventListener("change", commit);
+    return () => el.removeEventListener("change", commit);
+  }, []);
+  return input;
 }
 
 export function Slider(props: SliderProps) {
   const id = useId();
+  const input = useCommit(props.onCommit);
   return (
     <div className="glade-slider" style={{ width: `calc(${props.width ?? 184} * var(--u))` }}>
       <input
+        ref={input}
         id={id}
         type="range"
         min={props.min}

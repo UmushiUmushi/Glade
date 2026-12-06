@@ -12,6 +12,27 @@
   mask-image: linear-gradient(90deg, #000 calc(100% - calc(40 * var(--u))), transparent);
 }
 
+/* Tabs down the left (a window's sections): a column that keeps its width, the view beside it. */
+.glade-tabs[data-orientation="vertical"] {
+  display: flex;
+  align-items: flex-start;
+  gap: calc(20 * var(--u));
+}
+
+.glade-tab-list[data-orientation="vertical"] {
+  flex: none;
+  flex-direction: column;
+  overflow: visible;
+  padding: calc(2 * var(--u));
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+.glade-tabs[data-orientation="vertical"] > .glade-tab-panel {
+  flex: 1;
+  min-width: 0;
+}
+
 .glade-tab {
   height: calc(40 * var(--u));
   flex: none;
@@ -42,5 +63,10 @@
 }
 
 .glade-tab-panel {
+  outline: none;
+}
+
+/* The focus ring goes on the tab that has the keyboard, not round the whole set of tabs. */
+.glade-root .glade-tabs[data-focus-visible] {
   outline: none;
 }

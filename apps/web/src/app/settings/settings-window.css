@@ -1,0 +1,76 @@
+/* The Settings window (settings-window.tsx): the tabs in a column on the left, the chosen tab's
+   settings on the right, one to a row with its name on the left and its control on the right. */
+
+.glade-settings {
+  min-height: calc(340 * var(--u));
+  font-size: calc(16 * var(--u));
+  line-height: calc(22 * var(--u));
+}
+
+.glade-settings p {
+  margin: 0;
+}
+
+.glade-settings-heading {
+  margin: calc(8 * var(--u)) 0 calc(14 * var(--u));
+  font-family: var(--font-title);
+  font-size: calc(20 * var(--u));
+  line-height: calc(24 * var(--u));
+  font-weight: var(--weight-title);
+  color: var(--ink-title);
+}
+
+.glade-settings-rows {
+  display: flex;
+  flex-direction: column;
+  gap: calc(10 * var(--u));
+}
+
+.glade-settings-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(8 * var(--u)) calc(16 * var(--u));
+  min-height: calc(44 * var(--u));
+}
+
+.glade-settings-name {
+  display: flex;
+  flex-direction: column;
+}
+
+.glade-settings-note {
+  font-size: calc(14 * var(--u));
+  line-height: calc(19 * var(--u));
+  color: var(--ink-muted);
+}
+
+.glade-settings-facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: calc(4 * var(--u)) calc(16 * var(--u));
+}
+
+.glade-settings-facts > dt {
+  color: var(--ink-muted);
+}
+
+.glade-settings-facts > dd {
+  margin: 0;
+}
+
+.glade-settings-links {
+  display: flex;
+  gap: calc(16 * var(--u));
+}
+
+.glade-settings-links > a {
+  color: var(--ink-title);
+  font-weight: var(--weight-strong);
+}
+
+.glade-settings-links > a:focus-visible {
+  border-radius: calc(4 * var(--u));
+}
