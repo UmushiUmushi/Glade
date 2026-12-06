@@ -1,5 +1,6 @@
 // The app's root: picks the page from the URL and gives it its look. A game's planner wears the
-// game's theme and icons; every other page wears Glade's own theme. Light or dark, the interface
+// game's theme and icons; every other page wears Glade's own theme. A game with more than one map
+// opens the one the address names (?map=sheet), or its first. Light or dark, the interface
 // size and less motion come from the user's settings, which a reload keeps. A safety net goes
 // round each page, so a crash shows a calm message, not a blank screen.
 
@@ -9,7 +10,7 @@ import { gladeTheme, ThemeRoot, type GameIcons, type Theme } from "@glade/ui";
 import { useMemo, type ReactNode } from "react";
 import type { ApiClient } from "../platform/api-client";
 import "./app.css";
-import { games as registry, type GladeGame } from "./games";
+import { plannerOf, games as registry, type GladeGame } from "./games";
 import { HomePage } from "./home";
 import { HistoryProvider, useRoute } from "./navigation";
 import { NotFoundPage, NotReadyPage } from "./not-found";
@@ -64,12 +65,16 @@ function show(route: Route, shared: Shared): Shown {
     return { page: <HomePage api={api} games={games} />, theme: gladeTheme };
   }
   const game = route.page === "planner" ? games.find((g) => g.id === route.game) : undefined;
-  if (game?.planner) {
+  const map = route.page === "planner" ? route.map : undefined;
+  const planner = game && plannerOf(game, map);
+  if (game && planner) {
     return {
       page: (
         <PlannerPage
+          // Another map is another plan: nothing carries over from the last one.
+          key={`${game.id}?${map ?? ""}`}
           game={game}
-          planner={game.planner}
+          planner={planner}
           games={games}
           layout={shared.layout}
           settings={shared.settings}
@@ -81,7 +86,9 @@ function show(route: Route, shared: Shared): Shown {
       icons: game.icons,
     };
   }
-  if (game) return { page: <NotReadyPage title={game.title} />, theme: gladeTheme };
+  if (game && map === undefined) {
+    return { page: <NotReadyPage title={game.title} />, theme: gladeTheme };
+  }
   return { page: <NotFoundPage />, theme: gladeTheme };
 }
 

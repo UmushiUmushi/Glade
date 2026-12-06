@@ -1,6 +1,7 @@
 // The app with a fake API and a history in memory: the home page (the server answering, partly
 // down, or out of reach), a game's planner opened from the home page in the game's own look, the
-// game picker, and the pages for an unknown address and a game that isn't ready.
+// game picker (neither lists the test game), and the pages for an unknown address, an unknown map
+// and a game that isn't ready. The test game's own maps open in "Test game/Planner".
 
 import { err, gladeError, ok } from "@glade/errors";
 import type { Meta, StoryObj } from "@storybook/react-vite";
@@ -45,6 +46,8 @@ export const Home: Story = {
     );
     await expect(canvas.getByText("Palworld")).toBeVisible();
     await expect(canvas.queryByRole("link", { name: /Palworld/ })).toBeNull();
+    // The test game opens by its address only.
+    await expect(canvas.queryByText(/Test game/)).toBeNull();
   },
 };
 
@@ -101,6 +104,7 @@ export const PickerListsGames: Story = {
     await expect(menuRoot?.dataset.theme).toBe("petit-planet");
     const later = body.getByRole("menuitemradio", { name: /^Palworld/ });
     await expect(later).toHaveAttribute("aria-disabled", "true");
+    await expect(body.queryByRole("menuitemradio", { name: /Test game/ })).toBeNull();
     await userEvent.keyboard("{Escape}");
   },
 };
@@ -269,6 +273,16 @@ export const NotFound: Story = {
     await userEvent.click(canvas.getByRole("link", { name: "Go to the home page" }));
     await expect(await canvas.findByRole("heading", { name: "Glade" })).toBeVisible();
     await expect(args.history.path()).toBe("/");
+  },
+};
+
+/** A map the game doesn't have: /_fixture/planner?map=nope. */
+export const UnknownMap: Story = {
+  args: { history: memoryHistory("/_fixture/planner?map=nope") },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getByRole("heading", { name: "Page not found" }),
+    ).toBeVisible();
   },
 };
 

@@ -31,6 +31,10 @@ has its own folder of docs with the details ([docs/README.md](README.md) lists t
 | Builder | `/<game>/builder` | Make custom items. Can also open as a small window inside the planner. |
 | Home    | `/`               | Pick a game. For now a generic stub with no game's look.               |
 
+The test game is in the registry too, at `/_fixture/planner` (its board) and
+`/_fixture/planner?map=sheet` (its Plan-only sheet). Neither the home page nor the game picker lists
+it: it is for checking Glade.
+
 ### Games
 
 | Game                                | Profile                   | Planner               |

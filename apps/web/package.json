@@ -13,6 +13,8 @@
   "dependencies": {
     "@glade/core": "workspace:*",
     "@glade/errors": "workspace:*",
+    "@glade/fixture-profile": "workspace:*",
+    "@glade/fixture-ui": "workspace:*",
     "@glade/formats": "workspace:*",
     "@glade/logging": "workspace:*",
     "@glade/petit-planet-profile": "workspace:*",

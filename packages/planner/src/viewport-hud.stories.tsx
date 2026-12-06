@@ -1,7 +1,7 @@
 // The controls over the map with made-up modes, on a plain backdrop, driven by the planner's
-// reducer. Play steps pick a mode, check undo and redo wait for history, switch 2D and 3D, pick the
-// walk camera, fit, fold the menu to its tag and back, go into Preview and out; and the save pill
-// in its three states.
+// reducer. Play steps pick a mode, check undo and redo wait for history, pick Walk, Plan and Iso
+// from the View control, fit, fold the menu to its tag and back, go into Preview and out; a map
+// with one view has no View control; and the save pill in its three states.
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useReducer } from "react";
@@ -74,13 +74,25 @@ export const ViewMenu: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     const body = within(canvasElement.ownerDocument.body);
-    await userEvent.click(canvas.getByRole("button", { name: "View: Iso. Change view" }));
-    await userEvent.click(await body.findByRole("menuitemradio", { name: "Walk" }));
+    const view = (name: string) =>
+      canvas.getByRole("button", { name: `View: ${name}. Change view` });
+    const pick = async (from: string, to: string) => {
+      await userEvent.click(view(from));
+      const menu = await body.findByRole("menu", { name: /Change view$/ });
+      await expect(
+        within(menu)
+          .getAllByRole("menuitemradio")
+          .map((item) => item.textContent),
+      ).toEqual(["Plan", "Iso", "Walk"]);
+      await userEvent.click(within(menu).getByRole("menuitemradio", { name: to }));
+    };
+    await pick("Iso", "Walk");
     await expect(canvas.getByText("3d walk")).toBeVisible();
-    await userEvent.click(canvas.getByRole("button", { name: "Showing 3D. Switch to 2D" }));
+    await pick("Walk", "Plan");
     await expect(canvas.getByText("2d walk")).toBeVisible();
-    // The camera button is for 3D only.
-    await expect(canvas.queryByRole("button", { name: /^View:/ })).toBeNull();
+    await pick("Plan", "Iso");
+    await expect(canvas.getByText("3d iso")).toBeVisible();
+    await expect(view("Iso")).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: /^Fit/ }));
     await expect(args.onFit).toHaveBeenCalledOnce();
     await userEvent.click(canvas.getByRole("button", { name: "Collapse viewport menu" }));
@@ -100,10 +112,13 @@ export const Preview: Story = {
   },
 };
 
+/** A map seen only in the plan has no View control: nothing to choose. */
 export const OneView: Story = {
   args: { views: ["2d"] },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).queryByRole("button", { name: /^Showing/ })).toBeNull();
+    const menu = within(within(canvasElement).getByRole("toolbar", { name: "Viewport menu" }));
+    await expect(menu.queryByRole("button", { name: /^View:/ })).toBeNull();
+    await expect(menu.getByRole("button", { name: /^Fit/ })).toBeVisible();
   },
 };
 
