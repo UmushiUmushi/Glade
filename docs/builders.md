@@ -14,3 +14,7 @@ Things the last builder learned that the code does not say. One line each; add y
   control is let go: `Slider`'s `onCommit`. Applied mid-drag, the slider moves under the pointer.
 - **Pictures of the app:** run `pnpm dev`, then drive `http://localhost:5173/<game>/planner` with
   Playwright (it is installed for the story tests). Switch to 2D first there too.
+- **A game the app doesn't list, in the planner** (the test game): lint keeps `apps/web` from
+  importing any game outside `app/games.ts`, so such a page lives in `.storybook/stories`, builds
+  its `GladeGame` there and hands `<App games={[…]}>` its own list
+  (`test-game-planner.stories.tsx`). The app is imported as `@glade/web/src/app/...`.

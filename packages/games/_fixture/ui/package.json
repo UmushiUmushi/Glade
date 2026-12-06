@@ -1,0 +1,17 @@
+{
+  "name": "@glade/fixture-ui",
+  "version": "0.0.0",
+  "private": true,
+  "description": "What the made-up test game's planner shows: its name, layer rows, its one time of day and cell coordinates. Data and plain functions, no React.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@glade/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@glade/fixture-profile": "workspace:*"
+  }
+}
