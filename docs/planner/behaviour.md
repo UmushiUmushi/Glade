@@ -20,6 +20,9 @@
 | Hold `Shift`             | Swap Camera ↔ Pointer while held.                                               |
 | Right click              | Open the actions menu for the selection, the picked item, or the hovered item.  |
 
+A recording of these on the real-size island in 3D: [media/camera-3d.webm](media/camera-3d.webm)
+(captured frame by frame, so its FPS readout is not a real speed).
+
 - **With the Pointer** (or any other tool) a left drag leaves the camera alone: it is the tool's.
 - **North stays up** in the 2D plan and in the 3D Top camera. There the Camera tool's drag pans, and
   `Q` / `E` do nothing.
