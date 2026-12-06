@@ -55,17 +55,17 @@ while dragging, and undo.
 
 ## State
 
-| Store (Zustand slice) | Holds                                                                    | Written by                                       |
-| --------------------- | ------------------------------------------------------------------------ | ------------------------------------------------ |
-| `mapMirror`           | Read-only copy of the map                                                | Step 5 only, by applying patches from the worker |
-| `selection`           | Selection mask + derived things per mode                                 | Step 5                                           |
-| `tools`               | Active cursor tool, select tool, select mode, tool per mode, brush sizes | Step 5 (from UI and keys)                        |
-| `view`                | 2D/3D, camera view mode, preview, layers, always-on flags                | Step 5                                           |
-| `environment`         | Time (hour), snow                                                        | Step 5                                           |
-| `history`             | Labels and selections for undo/redo                                      | Step 5                                           |
-| `problems`            | Messages in the problems chip and tray                                   | Step 5                                           |
-| `catalog`             | Base items + loaded packs, search index                                  | Library actions                                  |
-| `library`             | My drafts and packs (from the server, cached in IndexedDB)               | Library actions                                  |
+| Store (Zustand slice) | Holds                                                                                                            | Written by                                       |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `mapMirror`           | Read-only copy of the map                                                                                        | Step 5 only, by applying patches from the worker |
+| `selection`           | Selection mask + derived things per mode                                                                         | Step 5                                           |
+| `tools`               | The tool in hand, the last select shape, how selections combine, brush sizes, path type and corner type per mode | Step 5 (from UI and keys)                        |
+| `view`                | The view (Plan, Iso, Walk), preview, layers, always-on flags                                                     | Step 5                                           |
+| `environment`         | Time (hour), snow                                                                                                | Step 5                                           |
+| `history`             | Labels and selections for undo/redo                                                                              | Step 5                                           |
+| `problems`            | Messages in the problems chip and tray                                                                           | Step 5                                           |
+| `catalog`             | Base items + loaded packs, search index                                                                          | Library actions                                  |
+| `library`             | My drafts and packs (from the server, cached in IndexedDB)                                                       | Library actions                                  |
 
 React components **read** stores. They never write them directly; they send events into the pipeline.
 
@@ -75,7 +75,7 @@ React components **read** stores. They never write them directly; they send even
 - Why minor: tiles start on even minor lines, and terrain blocks start on odd ones. So the minor grid lines up with **every** Petit Planet grid.
 - Set = replace bits. Add = OR. Subtract = AND NOT. All are fast.
 - Each mode turns the mask into "what is selected here":
-  - Items: items and plants whose footprint touches the mask.
+  - Items: the things that were selected one by one; for an area drawn by a select tool or brought from another mode, items and plants whose footprint touches the mask.
   - Paths: major cells covered by the mask.
   - Cliffs / Water: terrain cells covered by the mask, then filtered (cliff faces, water). Each cell also gets a **depth**: how many blocks from the top are selected ([selected blocks](behaviour.md#selected-blocks-cliffs-mode)).
 - The mask outline is drawn with marching squares and sent to the stage as an overlay.
@@ -87,7 +87,7 @@ React components **read** stores. They never write them directly; they send even
 ```mermaid
 flowchart LR
     subgraph VP["packages/viewport"]
-        Cam["Camera controller<br/>Camera tool, WASD, Q/E, gestures"]
+        Cam["Camera controller<br/>Hand tool, WASD, Q/E, gestures"]
         Ov["Overlays<br/>hover, selection, ghost,<br/>invalid, spotlight"]
         P2["2D host<br/>canvas, pan, zoom"]
     end
@@ -103,26 +103,27 @@ flowchart LR
     UI --> VP
 ```
 
-| Need                     | How                                                                                                                                                                                                          |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Show a map in 3D         | `new MapScene(canvas)`, `setMap(bound)`, `setDoc(doc)`, `setLook(look, { flat, curvature })`, `setLayers(...)`                                                                                               |
-| Time of day and snow     | `resolveLookAt(style, hour, season)` → `setLook`                                                                                                                                                             |
-| Draw each frame          | The viewport's loop calls `scene.render(dt)` and counts frames for the FPS readout.                                                                                                                          |
-| Cameras                  | `scene.stage`: `frame`, `switchPreset("top" \| "iso" \| "walk")`, `panBy`, `dragBy`, `orbitBy`, `zoomAt`, `zoomAtPoint`. The viewport turns off the stage's own orbit controls: it drives the camera itself. |
-| Screen point → map point | `scene.pick(x, y)` (on the ground) or `scene.pickPlane(x, y, height)`                                                                                                                                        |
-| Overlays in 3D           | The viewport adds three.js objects to `scene.overlays`, draped on the ground with `scene.groundAt`. They stay out of captures.                                                                               |
-| 2D                       | The viewport's canvas, moved to world units, then `map.views.plan.draw(ctx, doc, map, layers, visible, pxPerUnit)`, then the overlays on top                                                                 |
-| Grids and hover text     | `map.ui.grids()`, `map.ui.hover(doc, map, point)`                                                                                                                                                            |
-| Hover marks in 2D        | `map.views.plan.drawHover(ctx, doc, map, point, pxPerUnit)`, on a layer over the plan, redrawn only when the pointer moves (Petit Planet: an arrow out of a building's front)                                |
-| After each commit        | `scene.setDoc(newMap)`. `MapScene` rebuilds only the touched chunks (all island items are one chunk today; roadmap task T-2).                                                                                |
-| Screenshots              | `scene.capture({ rect, camera, size, time, season }, looks)` for library cards and bug reports (`looks` tells it how to draw another time of day)                                                            |
+| Need                     | How                                                                                                                                                                                                                                                                    |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Show a map in 3D         | `new MapScene(canvas)`, `setMap(bound)`, `setDoc(doc)`, `setLook(look, { flat, curvature })`, `setLayers(...)`                                                                                                                                                         |
+| Time of day and snow     | `resolveLookAt(style, hour, season)` → `setLook`                                                                                                                                                                                                                       |
+| Draw each frame          | The viewport's loop calls `scene.render(dt)` and counts frames for the FPS readout.                                                                                                                                                                                    |
+| Cameras                  | `scene.stage`: `frame`, `switchPreset("top" \| "iso" \| "walk")`, `panBy`, `dragBy`, `orbitBy`, `zoomAt`, `zoomAtPoint`. The viewport turns off the stage's own orbit controls: it drives the camera itself.                                                           |
+| Screen point → map point | `scene.pick(x, y)` (on the ground) or `scene.pickPlane(x, y, height)`                                                                                                                                                                                                  |
+| Picking a thing          | The Pointer takes what the pointer touches on screen (a thing's body before the ground), not the ground cell behind it. The paint tools look through items and plants to the land, water or path. Hidden layers are skipped ([the Pointer](behaviour.md#the-pointer)). |
+| Overlays in 3D           | The viewport adds three.js objects to `scene.overlays`, draped on the ground with `scene.groundAt`. They stay out of captures.                                                                                                                                         |
+| 2D                       | The viewport's canvas, moved to world units, then `map.views.plan.draw(ctx, doc, map, layers, visible, pxPerUnit)`, then the overlays on top                                                                                                                           |
+| Grids and hover text     | `map.ui.grids()`, `map.ui.hover(doc, map, point)`                                                                                                                                                                                                                      |
+| Hover marks in 2D        | `map.views.plan.drawHover(ctx, doc, map, point, pxPerUnit)`, on a layer over the plan, redrawn only when the pointer moves (Petit Planet: an arrow out of a building's front)                                                                                          |
+| After each commit        | `scene.setDoc(newMap)`. `MapScene` rebuilds only the touched chunks (all island items are one chunk today; roadmap task T-2).                                                                                                                                          |
+| Screenshots              | `scene.capture({ rect, camera, size, time, season }, looks)` for library cards and bug reports (`looks` tells it how to draw another time of day)                                                                                                                      |
 
 - **Camera input** has three parts in `packages/viewport`. `camera-input.ts` says what each event
   means, as pure functions: which button drags, whether a wheel event is a mouse wheel, a pinch or
   a two-finger move, which keys move the camera. `camera-drive.ts` does the move to the plan's
   camera or the 3D stage, whichever shows. `use-camera-input.ts` wires the map's pointer and wheel
-  events and the window's keys to them for `<MapViewport>`, which takes `cameraDrag` (the Camera
-  tool is in use: a left drag moves the camera and the cursor is a hand).
+  events and the window's keys to them for `<MapViewport>`, which takes `cameraDrag` (a left
+  drag moves the view: the Hand is in hand, `Space` is held, or a Pointer drag slides the map).
 - In 3D a drag and a zoom hold on to the ground under the pointer. The world may be drawn bent
   (curvature), so the stage finds that ground with `rayCurvedGround`, not a flat plane.
 - 3D code loads only when first needed (it is split into its own bundle).

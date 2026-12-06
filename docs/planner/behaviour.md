@@ -1,121 +1,364 @@
 # How the planner behaves
 
-> **In short:** Pick what to work on (the mode). The left button (or one finger) is the tool; the wheel, the middle and right buttons, `Space` and two fingers move the view. Choose Camera or Pointer. Select things with a select tool or by clicking. Drag to move. Bad moves glow red and snap back. Every action is one undo step.
+> **In short:** Pick what to work on (the mode) and a tool, both in the tool row. Each input has one job ([controls](#controls)). Select things by clicking or with a select tool. Drag what is selected to move it. Every tool shows what it will do before it does it, wherever a pointer can hover. Bad moves glow red and snap back. Every action is one undo step.
 
-## Camera and cursor controls
+## Controls
 
-### Desktop
+> **In short:** Each input has one job, in every mode and every view. The left button (one finger,
+> or `Enter` at the keyboard cursor) uses the tool in hand. The wheel, the middle and right buttons,
+> `Space` and two fingers move the view. `Shift` means more, `Alt` means less, `Esc` steps back.
+> Every tool shows what it will do before it does it, wherever a pointer can hover. Every action has
+> a way without dragging, a way without holding a key, and a way by keyboard.
 
-| Input                               | Does                                                                            |
-| ----------------------------------- | ------------------------------------------------------------------------------- |
-| Camera tool + left drag             | Pan, in 2D and 3D: the ground under the pointer follows the pointer.            |
-| Pointer + left drag on empty ground | Pan, the same way. A drag that starts on a thing moves the thing.               |
-| `W` `A` `S` `D`                     | Move the camera forward, left, back, right (slides, does not spin).             |
-| Arrow keys                          | Same as WASD, unless the keyboard cursor is on ([Full key map](#full-key-map)). |
-| `Q` / `E`                           | Turn the camera left / right (3D).                                              |
-| `+` / `-`                           | Zoom in / out, on the middle of the view.                                       |
-| Scroll wheel                        | Zoom towards the pointer. (Settings can switch the wheel to pan.)               |
-| Trackpad pinch                      | Zoom towards the pointer.                                                       |
-| Trackpad two-finger move            | Pan, with any tool.                                                             |
-| Middle mouse drag                   | Pan, with any tool.                                                             |
-| Right drag                          | 3D: turn and tilt the camera around the centre of the view, with any tool.      |
-| Hold `Space`                        | The Camera tool while held, from any tool. Let go to go back.                   |
-| Right click                         | Open the actions menu for the selection, the picked item, or the hovered item.  |
+### What each input does
 
-A recording of these on the real-size island in 3D: [media/camera-3d.webm](media/camera-3d.webm)
-(captured frame by frame, so its FPS readout is not a real speed).
+| Input                                                     | Job                                                                                                             | Example                                                      |
+| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Left button · one finger · `Enter` at the keyboard cursor | Uses the tool in hand                                                                                           | A click on a chair with the Pointer selects the chair.       |
+| Double-click · double tap, with the Pointer               | Selects everything connected                                                                                    | A double-click on a fence post selects the whole fence line. |
+| Right click · long press (500 ms) · `Shift + F10`         | Opens the actions menu. A right click does so with any tool in hand; a long press with the Pointer or the Hand. | A right click on a tree selects the tree and opens its menu. |
+| Right drag                                                | Turns and tilts the view (Iso and Walk)                                                                         | Drag right: the island turns.                                |
+| Wheel · pinch                                             | Zooms towards the pointer                                                                                       | The tile under the pointer stays under the pointer.          |
+| Middle drag · two fingers · `Space` + drag                | Slides the map, with any tool                                                                                   | While painting, hold `Space`, drag, let go, paint on.        |
+| `Shift`                                                   | More: adds to the selection. In a stroke: keeps it straight.                                                    | `Shift` + click a second chair: both are selected.           |
+| `Alt`                                                     | Less: takes from the selection. In a stroke: flips the tool.                                                    | `Alt` + drag with Raise lowers.                              |
+| `Ctrl` (`⌘` on a Mac)                                     | Commands: undo, copy, paste, select all                                                                         | `Ctrl + Z` undoes.                                           |
+| `Enter`                                                   | Confirms: puts down what is carried                                                                             | `Enter` drops what the keyboard cursor carries.              |
+| `Esc`                                                     | Steps back one thing                                                                                            | `Esc` during a drag puts the thing back.                     |
+| `Delete` · `Backspace`                                    | Removes the selection                                                                                           |                                                              |
 
-- **One rule:** the left button is the tool. The wheel, the middle button, the right button, `Space`
-  and two fingers move the view, with any tool. The same move gives the same result in 2D and 3D.
-- **A drag slides the ground.** With the Camera tool, the ground under the pointer follows the
-  pointer, in 2D and in 3D. Example: drag left in 3D and the island slides left; the camera keeps
-  its angle.
-- **The Pointer pans on empty ground.** A left drag that starts on a thing moves the thing. A left
-  drag that starts on empty ground pans, as with the Camera tool, and the cursor is `grabbing`
-  meanwhile. Empty ground is a place where the Pointer finds nothing to pick in the current mode,
-  outside the selection. Example, in Items mode: a drag on a chair moves the chair; a drag on
-  grass moves the map. (Cliffs and Water: [Q-34](../roadmap.md#open-questions).)
-- **Select and paint tools** keep the left drag for themselves: it never moves the camera.
-- **Right click or right drag?** A right press that moves less than 4 px is a click, and opens the
-  actions menu. One that moves more is a drag: it turns the camera (left and right) and tilts it
-  (up and down, within the view's limits), and no menu opens.
-- **North stays up** in the 2D plan and in the 3D Top camera. There a right drag and `Q` / `E` do
-  nothing.
-- **`Space` is held, not pressed.** While it is down, the Camera is the tool, whatever tool was
-  active; letting go gives the tool back. Example: while painting a path, hold `Space`, drag the
-  map, let go, paint on. `Space` is left to a button that has the keyboard's focus (it presses the
-  button), to a field you type in, and to the [keyboard cursor](#the-keyboard-cursor-for-keyboard-only-use)
-  when it is on.
-- **Keys move the camera while they are held**, and never while typing in a field or with `Ctrl`,
-  `⌘` or `Alt`. The arrow keys are left to a control that has the keyboard's focus (a slider, a
-  toolbar), which uses them itself; click the map to give them back to the camera.
-- **The map can't be lost:** the middle of the view always stays over the map. Fit (`F`) shows the
-  whole map again.
+- The same input gives the same result in the Plan and in 3D, with a mouse, a finger, a pen or the
+  keyboard cursor. A pen works like a mouse where it can hover, and like one finger where it can't.
+- **While something is under way** (a drag, a stroke, a half-made shape, or a thing carried by
+  Place, paste or Move), a right click cancels it and opens no menu. On touch, a second finger
+  cancels the drag or the stroke under the first finger and then moves the view; a carried thing or
+  a half-made shape that waits is not touched by two fingers, and **✕** cancels it.
+- **A carried thing comes first.** Until it is put down or cancelled, the left button puts it down,
+  whatever tool is in hand. Afterwards the tool from before is in hand again.
+- **Sizes of presses.** A drag starts after 4 px (8 px for a finger). A double-click uses the
+  system's own double-click time; a double tap is two taps within 300 ms and 22 px. These
+  distances, the 22 px reach of a finger and the 48 px edge band are screen pixels; sizes of
+  controls are interface pixels ([interface size](../ui/README.md#game-theme)).
+- **Where the keyboard is.** A click or a tap on a button, a card, a swatch or a slider leaves the
+  keyboard on the map, so single keys and `Space` go on working. The keyboard stays on a control
+  only when it was reached by keyboard (`Tab`, `F6`, arrows) or when it is a field to type in. A
+  control that has the keyboard gets `Enter`, `Space` and the arrow keys first. A menu or a dialog
+  takes the keyboard while it is open, and gives it back to where it was when it closes.
+
+### Moving the view
+
+The map has up to three views: **Plan** (2D, from above, north up), **Iso** (3D, from an angle) and
+**Walk** (3D, from eye height). A map type with one view shows no view control. A map opens in the
+view it was last seen in; a new map opens in Iso, or in the Plan on a device that can't run 3D.
+
+| Input                                             | Does                                                                                                                                                                            |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hand tool: left drag, or one finger               | Slides the map: the ground under the pointer follows the pointer.                                                                                                               |
+| Pointer: drag on what is not selected             | Slides the map too ([the Pointer](#the-pointer)).                                                                                                                               |
+| Middle drag · two-finger drag (trackpad or touch) | Slides the map, with any tool.                                                                                                                                                  |
+| Hold `Space`                                      | The Hand while held, from any tool. Let go to get the tool back.                                                                                                                |
+| `W` `A` `S` `D` · arrow keys                      | Slide the view forward, left, back, right, while held.                                                                                                                          |
+| Wheel · trackpad pinch · pinch                    | Zoom towards the pointer. (Settings can switch the wheel to slide the map.)                                                                                                     |
+| `+` (or `=`) / `-` · the zoom buttons             | Zoom one step (25 % closer or farther), on the middle of the view.                                                                                                              |
+| Right drag                                        | Iso and Walk: turns the view around its middle, and tilts it up and down.                                                                                                       |
+| Two-finger twist                                  | Iso and Walk: turns the view. It does not tilt.                                                                                                                                 |
+| `Q` / `E`                                         | Iso and Walk: turn the view left / right, while held.                                                                                                                           |
+| The compass's **◀** **▶**                         | Iso and Walk: turn the view one step (45°) per click.                                                                                                                           |
+| `N` · a click on the compass needle               | North up again.                                                                                                                                                                 |
+| `F` · Fit                                         | Shows the whole map, or the selection when there is one.                                                                                                                        |
+| `Z` · the View control                            | `Z`: Plan ↔ the last 3D view used (Iso the first time). The control offers Plan, Iso, Walk.                                                                                     |
+| `P` · Preview                                     | Hides every panel. The Hand is in hand: the view moves, nothing can be changed, and tool keys, mode keys and menus do nothing. Leaving Preview gives back the tool from before. |
+
+- **A drag slides the ground**, in every view. Example: drag left in Iso and the island slides left;
+  the view keeps its angle.
+- **Right click or right drag?** A right press that moves less than 4 px is a click and opens the
+  actions menu. One that moves more is a drag: it turns and tilts the view, and no menu opens.
+- **North stays up in the Plan.** There a right drag, a twist, `Q`, `E` and `N` do nothing, and the
+  compass's arrows are greyed.
+- **Limits.** Tilt: from straight down to 15° above the ground. Zoom: from the whole map with a
+  margin of 10 % of the view, to 4 tiles across the view.
+- **Speed.** A held key slides the view half its width per second. A turn key turns 90° per second.
+- **In Walk** the view stands on the ground: `W` `S` and the zoom walk forward and back, `A` `D`
+  step sideways, a turn looks around from where you stand, and Fit jumps to the selection, or to the
+  middle of the map.
+- **`Space` is held, not pressed.** `Space` is left to a control that has the keyboard (it presses
+  the button), to a field you type in, and to the
+  [keyboard cursor](#the-keyboard-cursor-for-keyboard-only-use) when it is on.
+- **Keys move the view while they are held**, and never while typing in a field or with `Ctrl`, `⌘`
+  or `Alt`. The arrow keys, `Page Up`, `Page Down`, `Home` and `End` are left to a control that has
+  the keyboard (a slider, a toolbar), which uses them itself; `F6` moves the keyboard from region to
+  region, the map among them.
+- **The map can't be lost:** the middle of the view always stays over the map.
 - **Wheel or trackpad?** Browsers send both as the same event, so Glade reads the signs: a mouse
   wheel moves in whole notches, straight up and down; a trackpad moves by any amount, often sideways
   too. A pinch arrives as a wheel event with `Ctrl` (Safari sends its own pinch events).
+- **While a thing is dragged or carried**, the wheel, `W` `A` `S` `D` and `Q` `E` still move the
+  view, and the map slides by itself when the pointer comes within 48 px of the view's edge: faster
+  the nearer the edge, at most as fast as a held key.
 
-**Why these controls**
+### The tool in hand
 
-| Decision                                 | Reason                                                                                                  |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| A drag slides the ground in 2D and in 3D | Maps and city builders work this way, and one move should not mean two things.                          |
-| A right drag turns and tilts             | The usual second gesture on 3D maps and in building games. It leaves the left button to the tool.       |
-| Hold `Space` for the Camera              | It is the "hand" key in drawing and design apps. It frees `Shift`.                                      |
-| `Shift` adds to a selection              | `Shift` + click adds in file managers, design apps and most games.                                      |
-| `R` rotates                              | The letter matches the word, and `[` `]` need three fingers on many keyboards (German, French, Nordic). |
-| The Pointer pans on empty ground         | A drag that does nothing looks broken, most of all on a phone.                                          |
+One tool is in hand at a time: the **Pointer** (`V`), the **Hand** (`H`), a select tool, one of the
+mode's paint tools, or **Place** (an item card that was clicked). All of them show in
+[the tool row](screen.md#the-tool-row), and the one in hand is highlighted there; Place shows as the
+card's small picture after the tools.
 
-**Left out:** double-click to zoom (a click already selects); keys for tilt, and tilt on touch
-(the Iso, Top and Walk views cover it).
+- A map opens with the Pointer in hand.
+- **A mode change never arms a tool.** The tool in hand stays if the new mode has a tool on the same
+  key (Brush and Raise share `B`, Eraser and Lower share `X`); otherwise the Pointer takes over.
+  Sizes, the path type, the corner type, and in Items mode the drawer's tab and search, are remembered for each
+  mode; the tool is not. Example: with the Pointer in Items mode, press `3`. The Pointer is still in
+  hand, so the next click selects and changes nothing.
+- A tool key does nothing in a mode that has no such tool.
+- Clicking the paint tool in hand again, or the card in hand again, puts it down: the Pointer is in
+  hand. Clicking the Pointer or the Hand in hand again does nothing. Clicking the select button
+  again opens its list of shapes.
+- **`Esc` steps back one thing at a time:** it cancels what is under way (a drag, a stroke, a
+  half-made shape, a carried thing); else it closes what is open (a menu, a flyout, the tray, a
+  dialog); else it leaves Preview; else it clears the selection; else it puts the tool down. Enough
+  presses always end at the Pointer with nothing selected.
+- A button acts when it is let go. Sliding off it before letting go does nothing.
+
+**Cursors** show what a press will do.
+
+| Tool in hand          | Where                                 | Cursor                                                                               |
+| --------------------- | ------------------------------------- | ------------------------------------------------------------------------------------ |
+| Pointer               | Over what a drag would move           | Four arrows (`move`)                                                                 |
+| Pointer               | Over what is selected but can't move  | `not-allowed`                                                                        |
+| Pointer               | Anywhere else                         | The arrow (`default`)                                                                |
+| Any                   | While a drag slides or turns the view | The closed hand (`grabbing`)                                                         |
+| Hand, or `Space` held | Over the map                          | The open hand (`grab`)                                                               |
+| Select tools          | Outside the selection                 | `crosshair`; Glade draws a small **+** or **−** beside it when adding or subtracting |
+| Select tools          | Inside the selection                  | Four arrows (`move`)                                                                 |
+| Paint tools           | Over the map                          | The tool's own drawn cursor, and the outline of what it would change                 |
+| Place, paste, Move    | Over the map                          | The see-through thing itself                                                         |
+
+The hand always means "the view moves". The four arrows always mean "this thing moves".
+
+### The Pointer
+
+**It picks what you see.** In 3D, a click picks the thing the pointer touches on screen: a roof
+picks the house, a tree top picks the tree. The ground counts only where nothing stands. The paint
+tools look through items and plants: a stroke starts on the land, water or path whose top or side
+the pointer touches, even where a thing stands.
+
+**What a click selects** depends on the mode. A double-click (or the Magic tool) selects everything
+connected:
+
+| Mode   | Click                                            | Double-click, or Magic                                                                             | Empty ground (one click selects nothing) |
+| ------ | ------------------------------------------------ | -------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| Items  | The item or plant                                | The connected items of the same kind (a fence line)                                                | Where no item or plant stands            |
+| Paths  | The connected tiles of the same path type        | All connected path tiles, of any type. On empty ground: the connected flat area where paths can go | Where no path lies                       |
+| Cliffs | One flat level: the connected land at one height | Everything that shares a cliff face (the mountain)                                                 | Land at the map's most common height     |
+| Water  | The connected water at one level (a pond)        | The whole connected water, with its waterfalls                                                     | Dry land                                 |
+
+- **Small things are easy to hit.** The nearest thing within 8 px of the pointer counts (22 px for a
+  finger).
+- **Things on top of each other:** a click picks the thing on top (the cup, not the table). To pick
+  the one under it, click a part of it that shows, or choose it in the actions menu, which lists
+  everything under the pointer.
+- `Shift` + click adds the clicked thing to the selection. `Alt` + click takes it out. Without a
+  held key: the **Add** and **Subtract** buttons among the Pointer's options.
+- A click on empty ground clears the selection.
+- **A hidden layer can't be selected**, by any tool, and the paint tools don't change it.
+  Example: hide Plants to click the bench behind the trees. The rules still count hidden things, and
+  hidden things that stand on land still come along when the land moves or is deleted; a note counts
+  them.
+- **Hover** outlines the thing a click would select, and the coordinates pill names it:
+  "Tile 34, 40 · Chair".
+
+**The actions menu** (right click, long press, **•••**) is for the selection when the press is on
+it. On a thing outside the selection, the press selects that thing first. On empty ground, the menu
+offers Paste and Select all. The menu also lists everything else under the pointer, in this mode and
+in others, like "Table" or "Tree: select in Items mode"; choosing one selects it (and changes mode
+when needed).
+
+**One rule for a drag.** A drag moves what is selected. Any other drag slides the map. One
+exception, for speed: with a mouse in Items mode, a drag that starts on an item selects the item and
+moves it at once.
+
+| The press lands on                      | A drag does             |
+| --------------------------------------- | ----------------------- |
+| A selected thing, or inside a selection | Moves the selection     |
+| An item, with a mouse, in Items mode    | Selects it and moves it |
+| Anything else                           | Slides the map          |
+
+- A thing that comes along with a selected thing counts as selected: a drag on a cup that stands on
+  a selected table moves the table.
+- With `Shift`, a drag on an item (mouse, Items mode) adds it to the selection and moves all of it.
+- Example, in Cliffs mode: a click on a cliff selects one level of it; a drag on that level moves
+  it; a drag on any other land slides the map, so a mountain never moves by accident.
+- Example, on a phone: tap a chair, then drag the chair; a drag anywhere else slides the map.
+
+### Paint tools
+
+Brush, Eraser, Raise, Lower, Fill and Corners ([Paths](screen.md#paths-mode),
+[Cliffs and Water](screen.md#cliffs-and-water-modes), [terrain](#shaping-terrain)) share these
+rules:
+
+1. **Preview:** before the press, the tool outlines the cells it would change there, at its size.
+   Fill outlines the whole area a click would fill. Raise and Lower also name the change by the
+   pointer: "Level 2 → 3". A finger can't hover, so on touch the change itself is the preview, and
+   Undo takes it back.
+2. **A drag paints; a click paints one spot.** The stroke is one undo step. With Fill and Corners a
+   drag counts as a click where it started.
+3. **Straight:** hold `Shift` and the stroke stays on one straight line from where it started.
+4. **Flip:** hold `Alt` and Brush erases, Eraser paints, Raise lowers, Lower raises, for that
+   stroke. `Alt` does nothing with Fill and Corners.
+5. **Size:** 1 to 5, for Brush, Eraser, Raise and Lower, in every mode. The slider is among the
+   tool's options; `[` makes it smaller and `]` bigger.
+6. `Esc`, a right click, or a second finger during a stroke cancels it.
+7. A paint tool's left drag never moves the view and never moves a thing.
+8. Paint tools ignore the selection, with one exception: Fill, clicked inside the selection, fills
+   the selection (in Water: its dry blocks at the clicked level). Clicked outside it, Fill fills the
+   connected area there.
+9. A paint tool does nothing on a hidden layer; a note says "Paths are hidden".
+
+### Placing, pasting and Move
+
+Three things put a see-through copy on the pointer: clicking an item card (**Place**), pasting (also
+Duplicate, which is copy and paste in one), and **Move** in the actions menu. They work the same
+way.
+
+1. The see-through thing follows the pointer, snapped to the mode's grid. It turns red where it
+   can't go.
+2. `R` and `Shift + R` turn it.
+3. A click (or `Enter`) puts it down. On a red spot nothing is put down: the cells in the way flash,
+   the problems chip says why, and the thing stays on the pointer.
+4. Place keeps the card in hand, so the next click places another. Paste and Move end with the
+   click.
+5. A drag with a carried thing slides the map, as with the Pointer.
+6. `Esc`, or a right click, stops. A moved thing goes back where it was.
+7. With a mouse, a card can also be dragged from the drawer straight onto the map. Letting go on a
+   red spot places nothing: the card stays in hand, as after a click on it.
+
+On touch nothing follows a finger, so the see-through thing appears in the middle of the view. Tap
+the spot where it should go, or drag it there. **✓** on its bar puts it down; **✕**
+cancels. While a thing is carried, its bar shows only ⟲ ⟳ ✓ ✕. After **✓**, Place keeps the card in hand: the next tap on the map shows the next copy.
 
 ### Touch (phones and tablets)
 
-| Gesture                                   | Does                                                            |
-| ----------------------------------------- | --------------------------------------------------------------- |
-| Camera tool + one finger drag             | Pan, in 2D and 3D.                                              |
-| Pointer + one finger drag on empty ground | Pan. A drag that starts on a thing moves the thing.             |
-| Two finger drag                           | Pan, with any tool.                                             |
-| Pinch / spread                            | Zoom, with any tool.                                            |
-| Two finger twist                          | Turn the camera (3D; not in Top).                               |
-| Pointer or select tool + one finger       | Use the tool (pick, drag a thing, draw a selection).            |
-| Long press (500 ms)                       | Open the actions menu. A small ring fills up to show the press. |
-| Tap an icon                               | Show its name and flyout (replaces hover).                      |
-| Two finger tap                            | Undo (optional, off by default).                                |
+| Gesture                                 | Does                                                                                                                                                                                 |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Tap a control                           | Uses it, or opens its flyout when it has one.                                                                                                                                        |
+| Long press on a control                 | Shows its name. Letting go then does not use the control.                                                                                                                            |
+| Tap the map, with the Pointer           | Selects the thing under the finger. A tap on empty ground clears the selection.                                                                                                      |
+| Double tap, with the Pointer            | Selects everything connected.                                                                                                                                                        |
+| One finger drag on what is selected     | Moves the selection.                                                                                                                                                                 |
+| One finger drag anywhere else (Pointer) | Slides the map.                                                                                                                                                                      |
+| One finger, Hand                        | Slides the map.                                                                                                                                                                      |
+| One finger, select or paint tool        | Uses the tool (draws a selection, paints).                                                                                                                                           |
+| Two finger drag                         | Slides the map, with any tool.                                                                                                                                                       |
+| Pinch / spread                          | Zooms, with any tool.                                                                                                                                                                |
+| Two finger twist                        | Turns the view (Iso and Walk).                                                                                                                                                       |
+| A second finger during a drag or stroke | Cancels it and moves the view.                                                                                                                                                       |
+| Long press on the map (500 ms)          | With the Pointer or the Hand: opens the actions menu. A small ring fills up to show the press. With a select or paint tool a press uses the tool at once; the menu is under **•••**. |
+| Two finger tap                          | Undo (optional, off by default).                                                                                                                                                     |
+
+A finger can't hover, so on touch: corner dots show all the time while Corners is in hand; cards are
+tapped, not dragged (a drag on the drawer scrolls it); and choosing any tool cancels a half-made
+shape.
+
+### Another way for everything
+
+Nothing in Glade needs a drag, a held key, two fingers, a double-click or a long press. Each has a
+twin.
+
+| This                                | Can also be done by                                                                                    |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Dragging a thing                    | **Move** in the actions menu: click, then click (or tap) where it goes                                 |
+| Dragging a rectangle or a circle    | Click one corner (or the centre), then click the other                                                 |
+| Drawing a lasso                     | Click point after point; a click on the first point closes the shape                                   |
+| Painting by dragging                | Click cell by cell, or select an area and use Fill or the level stepper                                |
+| Holding `Shift` for a straight line | Click cell by cell, or select a row with Rectangle and use Fill                                        |
+| Pinch · wheel                       | The zoom buttons · `+` `-`                                                                             |
+| Twist · right drag                  | The compass · `Q` `E` · the View control for the tilt                                                  |
+| Two-finger drag · holding `Space`   | The Hand tool                                                                                          |
+| Holding `Shift` or `Alt` to select  | The **Add** and **Subtract** buttons, with the Pointer or a select tool in hand                        |
+| Holding `Alt` to flip a paint tool  | The opposite tool                                                                                      |
+| Double-click                        | The Magic tool                                                                                         |
+| Long press · right click            | **•••** on the selection bar; **Paste** and **Select all** among the Pointer's options · `Shift + F10` |
+| Hover                               | Keyboard focus and the keyboard cursor show the same names and outlines                                |
+| Any pointer at all                  | The [keyboard cursor](#the-keyboard-cursor-for-keyboard-only-use)                                      |
+
+Where a system keeps a key or a gesture for itself (`Alt` + drag on some Linux desktops, the middle
+button, `Page Up` on a laptop without that key), the twin still works.
+
+### Why these controls
+
+| Decision                                         | Reason                                                                                                                                                                       |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A drag slides the ground in every view           | Maps and city builders work this way, and one move should not mean two things.                                                                                               |
+| A right drag turns and tilts                     | The usual second gesture on 3D maps and in building games. It leaves the left button to the tool.                                                                            |
+| Hold `Space` for the Hand                        | It is the "hand" key in drawing and design apps. It frees `Shift`.                                                                                                           |
+| The tool is called **Hand**, not Camera          | It slides the map and its icon is a hand; the view turns by other means. `H` is the hand key in drawing apps.                                                                |
+| `Shift` is more, `Alt` is less                   | `Shift` + click adds in file managers, design apps and most games. One meaning each, for selecting and for painting.                                                         |
+| `R` rotates, `[` `]` size the brush              | Rotating is done all the time, so it gets a letter every keyboard has. `[` `]` are harder to reach on some keyboards, so they keep the smaller job, which also has a slider. |
+| A drag moves only what is selected               | A click selects a connected piece in Paths, Cliffs and Water, so a stray drag would move a mountain. A finger can't hover. Mobile building games work this way.              |
+| The Pointer picks what you see                   | Picking the ground cell behind a tall thing selects something the person did not click.                                                                                      |
+| A click selects one flat level in Cliffs         | "Everything that shares a cliff face" is most of a terraced island. One level is also what Raise and Lower change.                                                           |
+| Double-click and Magic select the same           | One idea ("everything connected") with a quick way and a visible way.                                                                                                        |
+| One selection, not "picked" and "selected"       | Two kinds of selected thing made copy, the menu and the mode change hard to predict.                                                                                         |
+| A hidden layer can't be selected or painted      | Nobody should change a thing they can't see.                                                                                                                                 |
+| Every tool in one row under the map, modes first | The tools sat in three places. On a phone they hid in a bar that scrolls sideways, far from the thumb. Left to right the row reads: what, with which tool, how.              |
+| A mode change never arms a tool                  | A remembered Brush made the first click after a mode change paint, when the Pointer had been in hand a moment before.                                                        |
+| Raise and Lower in Cliffs                        | An "eraser" that digs a hole erases nothing.                                                                                                                                 |
+| A level stepper on the selection bar             | The main terrain action sat in a menu, as a slider that springs back: hard to aim, hard by keyboard.                                                                         |
+| Place, paste and Move work the same              | Three ways of carrying a thing had three sets of rules.                                                                                                                      |
+| A click leaves the keyboard on the map           | Otherwise `Space` and the single keys stop working after every click on a button.                                                                                            |
+| A tap uses a control                             | Tap-to-see-the-name made every action two taps. A long press shows names on phones and tablets.                                                                              |
+| Another way for everything                       | A pinch, a twist, a drag, a held key and a timed press each shut someone out (WCAG 2.1.1, 2.5.1, 2.5.7).                                                                     |
+| **Corners**, not Cut; "mode" means one thing     | Cut is also `Ctrl + X`. Three different things were called a mode.                                                                                                           |
+
+**Left out:** double-click to zoom (a double-click selects everything connected); keys for tilt, and
+tilt on touch (the Plan, Iso and Walk views cover it); a second top view in 3D (the Plan shows the
+same); marquee-select by dragging the Pointer on empty ground (that drag slides the map; `M` is one
+key away); a second click to reach the thing underneath (it would clash with the double-click).
 
 ## Selecting
 
 ### The basics
 
-1. A select tool makes or changes the **selection**.
-2. **Set** replaces it. **Add** joins it. **Subtract** cuts from it.
-3. Holding `Shift` adds for one stroke. Holding `Alt`/`⌥` subtracts for one stroke. With the
-   Pointer, `Shift` + click adds the clicked thing to the selection.
-4. The selection is shown with a blue outline. With the ruler on, its size shows on the edges ("6 × 4 tiles").
-5. Click inside the selection (without dragging) to clear it.
-6. Drag inside the selection to move it ([Moving things](#moving-things)).
+1. There is one **selection**. The Pointer and the select tools all make it; there is no separate
+   "picked thing". Copy, delete, rotate, the selection bar and the actions menu always act on it.
+2. **Set** replaces it. **Add** joins it. **Subtract** cuts from it. The three buttons show among
+   the options of the Pointer and of the select tools, for a finger or for someone who can't hold a
+   key. So do **Clear selection** and **Select all**.
+3. Holding `Shift` adds for one stroke or one click. Holding `Alt`/`⌥` subtracts for one.
+4. In Items mode each selected thing gets a blue outline. In Paths, Cliffs and Water the selected
+   area gets a dashed blue edge. With the ruler on, its size shows on the edges ("6 × 4 tiles").
+5. To clear it: `Esc`, the **Clear selection** button, or a click on
+   [empty ground](#the-pointer) with the Pointer.
+6. A drag that starts inside the selection moves it, with the Pointer or a select tool in hand
+   ([Moving things](#moving-things)). With a select tool, a drag that starts outside draws a new
+   shape, and a drag with `Shift` or `Alt` held, or with Add or Subtract switched on, always draws.
+7. Shapes need no drag: with Rectangle or Circle, click one corner (or the centre), then click the
+   other. With the Lasso, click point after point; a click on the first point closes it.
+8. `Ctrl + A`, or **Select all**, selects everything the mode can select that is not hidden.
+9. A hidden layer can't be selected ([the Pointer](#the-pointer)).
 
-### What each tool picks, per mode
+### What each tool selects, per mode
 
-| Mode       | Lasso / Rectangle / Circle                                                                                                                                                     | Magic (click)                                                                                           |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| **Items**  | Every house, furniture piece and plant whose footprint touches the shape.                                                                                                      | All connected items of the same kind (e.g. a whole fence line), or a group of touching items.           |
-| **Paths**  | Every tile in the shape where a path can go (on the map, not beach, not landmark). Empty tiles count, so you can fill them later.                                              | All connected path tiles of the same type. On empty ground: the connected flat area where paths can go. |
-| **Cliffs** | Flat ground: the **top block** of every cell inside. With cliffs: only the cliffs that have a **cliff face** inside the shape, not the ground below. Things on top come along. | Everything that shares a cliff face, plus whatever stands on it (other cliffs, items, water).           |
-| **Water**  | Every water block inside, including the edge block that makes a waterfall.                                                                                                     | The whole connected water body.                                                                         |
-
-**"Select ground too":** in Cliffs mode, after picking cliffs, this action adds the ground inside the shape: the top ground block of every cell, including the ground block under each picked cliff.
+| Mode       | Pointer click                                                                                              | Double-click, or Magic                                                                              | Lasso / Rectangle / Circle                                                                                                                                                     |
+| ---------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Items**  | The item or plant.                                                                                         | All connected items of the same kind (e.g. a whole fence line).                                     | Every house, furniture piece and plant whose footprint touches the shape.                                                                                                      |
+| **Paths**  | The connected path tiles of the same type.                                                                 | All connected path tiles, of any type. On empty ground: the connected flat area where paths can go. | Every tile in the shape where a path can go (on the map, not beach, not landmark). Empty tiles count, so you can fill them later.                                              |
+| **Cliffs** | One flat level: the connected land at the clicked block's height. Nothing at the map's most common height. | Everything that shares a cliff face, plus whatever stands on it (other cliffs, items, water).       | Flat ground: the **top block** of every cell inside. With cliffs: only the cliffs that have a **cliff face** inside the shape, not the ground below. Things on top come along. |
+| **Water**  | The connected water at the clicked block's level (a pond).                                                 | The whole connected water body, with its waterfalls.                                                | Every water block inside, including the edge block that makes a waterfall.                                                                                                     |
 
 ### Selected blocks (Cliffs mode)
 
 A terrain selection picks **blocks**, not whole columns. For each cell it holds how many blocks are
 selected, counted down from the top.
 
-| What is picked           | Blocks selected in that cell                                           |
+| What is selected         | Blocks selected in that cell                                           |
 | ------------------------ | ---------------------------------------------------------------------- |
 | A cliff                  | Every block of the cliff: from its top down to the ground it stands on |
 | Ground (flat, or "too")  | The top ground block: 1                                                |
 | A cliff, with ground too | The cliff's blocks, plus the ground block under it                     |
+
+For one level of a mountain, "the ground it stands on" is the highest lower land next to it.
+Example: a level at height 7 that stands on a level at height 5 is 2 blocks deep.
 
 **Example:** a 3 × 3 cube, 3 blocks tall, on flat ground at level 4. Its top is level 7.
 
@@ -126,13 +369,15 @@ selected, counted down from the top.
 | The same lasso, then **Select ground too**   | That column: 4 | 1 each          |
 
 Every terrain action works on these selected blocks: Delete removes them, lift and drop carries
-them, Raise / lower moves them.
+them, the level stepper moves them.
 
 **Things on terrain come along:** a terrain selection always includes the plants, furniture, houses and paths standing on it.
 
 ### Switching modes keeps the selection
 
-The selection is stored as an **area** (a set of half-tile cells), not as a list of things.
+The selection is stored as an **area** (a set of half-tile cells). In Items mode Glade also keeps
+which things were selected, so a cup can be selected without the table under it. Leaving Items mode
+keeps the area only; coming back selects every thing whose footprint touches the area.
 
 Example:
 
@@ -144,22 +389,32 @@ Example:
 
 ## Moving things
 
-### Step by step (mouse)
+### Step by step
 
-1. Press on a selected thing (or any thing, with the Pointer tool).
-2. Move more than 4 px (8 px on touch). This starts a drag. Less than that counts as a click.
+1. Press on what is selected. With a mouse in Items mode, a press on any item selects it first
+   ([one rule for a drag](#the-pointer)).
+2. Move more than 4 px (8 px on touch). This starts a drag. Less than that counts as a click. So
+   does a drag that ends on the cell where it started.
 3. **Start check:** Glade checks if the thing can leave its place at all.
    - If not (for example, it is locked by a landmark rule): the cells that cause the problem flash red, the problems chip explains why, and nothing moves.
-4. While dragging, a copy follows the cursor, snapped to the mode's grid.
+4. While dragging, a copy follows the pointer, snapped to the mode's grid. It stays under the
+   pointer at the spot where it was grabbed; it does not jump to its middle.
 5. Glade checks the new spot in the background, up to 10 times a second.
    - Valid: normal look.
    - Invalid: red outline and a ⚠ icon above it.
-6. Let go.
+6. Near the edge of the view the map slides by itself, so a thing can cross the whole island in one
+   drag. The wheel and the view keys work during a drag too.
+7. Let go.
    - Valid: the move commits. One undo step.
-   - Invalid: the thing **glows red** and stays there as a proposal. Click elsewhere (deselect) and it returns to its **last good position**. Or keep dragging to fix it.
-7. `Esc` at any time cancels and puts everything back.
+   - Invalid: the thing **glows red** and stays there as a proposal. Keep dragging to fix it. Moving the view leaves it there. Anything else puts it back at its **last good position**: a click elsewhere, `Esc`, another tool, another mode, undo.
+   - Outside the map: the drag is cancelled.
+8. `Esc`, a right click, or a second finger, at any time cancels and puts everything back.
 
-The cursor shows what will happen: open hand (can grab), closed hand (dragging), no-entry (can't move).
+**Without dragging:** **Move** in the actions menu picks the selection up and carries it
+([placing, pasting and Move](#placing-pasting-and-move)). By keyboard:
+[the keyboard cursor](#the-keyboard-cursor-for-keyboard-only-use).
+
+The cursor shows what will happen ([cursors](#the-tool-in-hand)).
 
 ### Which layer wins
 
@@ -175,30 +430,31 @@ A path can never end up **under** a terrain block.
 
 ## Shaping terrain
 
-> **In short:** Four ways to change terrain. The **brush** and **eraser** add or remove one layer,
-> stopping at every edge. The **Raise / lower** slider moves a selection of land or water up and
+> **In short:** Four ways to change terrain. The one-layer tools (**Raise** and **Lower** in Cliffs, **Brush** and **Eraser** in Water) add or remove one layer,
+> stopping at every edge. The **level stepper** moves a selection of land or water up and
 > down. **Lift and drop** moves a piece of land. **Sculpt** (after 1.0) lets land merge into other
 > land. Everything happens live: when a change needs terraces, Glade shows them while you work and
 > keeps them when you let go. There is no separate "settle" step.
 >
-> **The selection comes first.** Raise / lower never changes a block outside the selection: its
+> **The selection comes first.** The level stepper never changes a block outside the selection: its
 > terraces are made from the selection's own edge. Moving land (lift and drop, rotate, sculpt) may
 > change the ground around the piece, because the piece has to fit where it lands.
 
-| Way                   | Control                    | What changes                                 | Adds terraces?                           | When a block can't change            |
-| --------------------- | -------------------------- | -------------------------------------------- | ---------------------------------------- | ------------------------------------ |
-| Brush / eraser        | Toolbox, drag on the map   | One layer: only blocks at the stroke's level | No                                       | Red stripes on it + a problem        |
-| Raise / lower (land)  | Selection → slider         | The selected land, by whole levels           | Yes, live, **inside the selection only** | Skipped, striped, a note counts them |
-| Raise / lower (water) | Selection → slider         | The selected water, by whole levels          | Yes, live, **inside the selection only** | Skipped, striped, a note counts them |
-| Lift and drop         | Selection → drag           | A piece of land moves to a new place         | Yes, live, around the piece              | The piece glows red                  |
-| Sculpt (after 1.0)    | Selection → drag into land | Two pieces of land merge into a new shape    | Yes, live, around the piece              | The piece glows red                  |
+| Way                           | Control                                                   | What changes                                 | Adds terraces?                           | When a block can't change            |
+| ----------------------------- | --------------------------------------------------------- | -------------------------------------------- | ---------------------------------------- | ------------------------------------ |
+| Raise / Lower, Brush / Eraser | Tool row, drag on the map                                 | One layer: only blocks at the stroke's level | No                                       | Red stripes on it + a problem        |
+| Level stepper (land)          | Selection bar → level stepper, or `Page Up` / `Page Down` | The selected land, by whole levels           | Yes, live, **inside the selection only** | Skipped, striped, a note counts them |
+| Level stepper (water)         | Selection bar → level stepper, or `Page Up` / `Page Down` | The selected water, by whole levels          | Yes, live, **inside the selection only** | Skipped, striped, a note counts them |
+| Lift and drop                 | Selection → drag                                          | A piece of land moves to a new place         | Yes, live, around the piece              | The piece glows red                  |
+| Sculpt (after 1.0)            | Selection → drag into land                                | Two pieces of land merge into a new shape    | Yes, live, around the piece              | The piece glows red                  |
 
 All terrain is one height per block (0 to 8), with an optional water block on top
 ([Petit Planet's terrain](../profiles/petit-planet.md#per-map)).
 
-### Brush and eraser (one layer)
+### One-layer tools: Raise, Lower, Brush, Eraser
 
-The brush draws **one flat layer**. The stroke's **level** is the level of the block where you
+Cliffs mode has **Raise** and **Lower**. Water mode has **Brush** and **Eraser**. Each changes
+**one flat layer** per stroke. The stroke's **level** is the level of the block where you
 press. Only blocks at exactly that level change. Lower and higher blocks are left alone, so every
 edge acts as a border.
 
@@ -218,25 +474,34 @@ A (level 1) and E (level 3) are not the stroke's level, so they stay as they are
    part of an item standing on it, already at level 8.
 3. The brush never changes other blocks to make room. No terraces.
 4. Letting go commits every block that could change. The stroke is one undo step.
+5. The shared paint rules hold too: the outline before the press, `Shift` for a straight stroke,
+   `Alt` to flip, the size keys ([paint tools](#paint-tools)).
 
-| Tool   | Cliffs mode                                                                            | Water mode                                             |
-| ------ | -------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| Brush  | Raises land at the stroke's level by 1. Water blocks are borders too.                  | Adds water on dry blocks at the stroke's level.        |
-| Eraser | Lowers land at the stroke's level by 1. Press on level 3: only level 3 blocks go to 2. | Removes water from water blocks at the stroke's level. |
+| Tool   | Mode   | Does                                                                                                                                                                                                           |
+| ------ | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Raise  | Cliffs | Raises land at the stroke's level by 1. Water blocks are borders too.                                                                                                                                          |
+| Lower  | Cliffs | Lowers land at the stroke's level by 1. Press on level 3: only level 3 blocks go to 2.                                                                                                                         |
+| Brush  | Water  | Adds water on dry blocks at the stroke's level.                                                                                                                                                                |
+| Eraser | Water  | Removes water from water blocks at the stroke's level.                                                                                                                                                         |
+| Fill   | Water  | Click a dry block: water fills the connected dry blocks at that level, stopping at every edge. Clicked inside a selection, it fills the selection's dry blocks at that level. The area shows before you click. |
 
-### Raise and lower (land)
+### The level stepper (land)
 
 1. Select an area (Cliffs mode).
-2. In the actions menu, use the **Raise / lower** slider.
+2. On the [selection bar](screen.md#selection-bar-and-actions-menu), use the level stepper
+   (`▼ Level 4 ▲`), or press `Page Down` / `Page Up`. Each press is one level and one undo step.
 3. The selected shape goes up or down by whole levels.
 4. **Nothing outside the selection changes.** If a step at the selection's edge would break the step
    limit (T3), the selection's own edge blocks are held back to make **terraces inside it**, live.
-   They show purple while you slide and become real when you let go.
+   They appear with each step.
 5. Blocks that can't move are skipped and shown with stripes:
    - under items that are only partly inside the selection;
    - landmark and beach blocks;
    - blocks already at the top (8) or bottom (0);
    - blocks the step limit holds where they are.
+
+   When no selected block can move that way, the arrow is greyed and its tooltip says why.
+
 6. A note in the problems chip counts skipped blocks: "12 blocks skipped: under items".
 7. **Note:** if you lower a cliff and then raise it, it rises in the shape of the **selection**, not its old shape. Use Undo to get the old shape back.
 
@@ -249,13 +514,14 @@ A (level 1) and E (level 3) are not the stroke's level, so they stay as they are
 
 **Items on raised ground:** when an item's whole footprint is inside the selection, its blocks move together, so it stays flat.
 
-### Raise and lower (water)
+### The level stepper (water)
 
 Water is always one block deep, on top of land. But a pond can sit low: dig a hole 3 levels deep
-with the eraser, then fill its bottom with the water brush.
+with Lower, then fill its bottom with Fill in Water mode.
 
 1. Select water (Water mode). Magic selects a whole water body.
-2. In the actions menu, use the **Raise / lower** slider.
+2. On the [selection bar](screen.md#selection-bar-and-actions-menu), use the level stepper
+   (`▼ Level 4 ▲`), or press `Page Down` / `Page Up`. Each press is one level and one undo step.
 3. **Raise:** the water goes up, and the land under it rises with it, so the water stays one block
    deep. Water can rise until it is level with the land around it (the cliff surface), never
    above. Blocks that would pass it are skipped and striped.
@@ -265,12 +531,12 @@ with the eraser, then fill its bottom with the water brush.
 
 **Example:** a 4 × 4 pond in ground at level 5.
 
-| Step               | Pond middle (water level)                     | Pond edge                               | Bank |
-| ------------------ | --------------------------------------------- | --------------------------------------- | ---- |
-| Start              | 2                                             | 2                                       | 5    |
-| Raise by 3         | 5 (level with the ground: as high as it goes) | 5                                       | 5    |
-| Raise by 1 more    | Skipped: can't pass the land around it        | 5                                       | 5    |
-| Lower to 1 instead | 1                                             | **2** (held back: 5 − 2 = 3, the limit) | 5    |
+| Step               | Pond middle (water level)                                | Pond edge                               | Bank |
+| ------------------ | -------------------------------------------------------- | --------------------------------------- | ---- |
+| Start              | 2                                                        | 2                                       | 5    |
+| Raise by 3         | 5 (level with the ground: as high as it goes)            | 5                                       | 5    |
+| Raise by 1 more    | **▲** is greyed: the water can't pass the land around it | 5                                       | 5    |
+| Lower to 1 instead | 1                                                        | **2** (held back: 5 − 2 = 3, the limit) | 5    |
 
 ### Lift and drop
 
@@ -303,7 +569,7 @@ with the eraser, then fill its bottom with the water brush.
 - Each block is then clamped between its limits. Blocks already inside the limits don't change.
 - This is fast: one pass over a small area, well under 5 ms, so it runs on every drag update.
 
-Raise / lower uses the same ripples, but only inside the selection: the blocks around it are the
+The level stepper uses the same ripples, but only inside the selection: the blocks around it are the
 fixed edge, and the selection's own blocks are held back.
 
 ### Sculpt (after 1.0, research)
@@ -331,7 +597,7 @@ turn a selection 90° right or left. It works in every mode.
 
 | Mode          | What turns                                                                                                                                         |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Items         | Each picked item turns in place.                                                                                                                   |
+| Items         | Each selected item turns in place.                                                                                                                 |
 | Paths         | The selected path tiles turn around the selection's centre, with their corner shapes.                                                              |
 | Cliffs, Water | The selected piece of land turns around its centre, with **everything on it**: heights, water, waterfalls, corner shapes, items, plants and paths. |
 
@@ -366,123 +632,164 @@ terrain change.
 
 | Action    | Keys                                              | Does                                                                                                                                                                                                                                                                  |
 | --------- | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Copy      | `Ctrl/⌘ + C`                                      | Copies the selection or picked item, with everything in its scope.                                                                                                                                                                                                    |
-| Cut       | `Ctrl/⌘ + X`                                      | Copy, then delete.                                                                                                                                                                                                                                                    |
-| Paste     | `Ctrl/⌘ + V`                                      | The copy follows the cursor. Click to drop. `R` and `Shift + R` rotate it. `Esc` cancels. Terrain pastes like [lift and drop](#lift-and-drop): it replaces the land under it, with live terraces.                                                                     |
-| Duplicate | `Ctrl/⌘ + D`                                      | Copy and paste next to the original.                                                                                                                                                                                                                                  |
+| Copy      | `Ctrl/⌘ + C`                                      | Copies the selection, with everything in its scope.                                                                                                                                                                                                                   |
+| Cut       | `Ctrl/⌘ + X`                                      | Copy, then delete. Also in the actions menu.                                                                                                                                                                                                                          |
+| Paste     | `Ctrl/⌘ + V`                                      | The copy follows the pointer ([placing, pasting and Move](#placing-pasting-and-move)). Click to drop. `R` and `Shift + R` rotate it. `Esc` cancels. Terrain pastes like [lift and drop](#lift-and-drop): it replaces the land under it, with live terraces.           |
+| Duplicate | `Ctrl/⌘ + D`                                      | Copy and paste in one: the copy goes straight onto the pointer, to be put down like a paste.                                                                                                                                                                          |
 | Delete    | `Delete` / `Backspace`, or 🗑 on the selection bar | Items: removes them. Paths: clears them. Cliffs: removes the **selected blocks**: each cell drops by the number of blocks selected in it ([selected blocks](#selected-blocks-cliffs-mode)), with live terraces if the result breaks a rule. Water: removes the water. |
 
 Copies also go to the system clipboard as JSON, so you can paste between browser tabs and between maps.
 
 ## The Pointer tool as a state machine
 
-Every tool is a state machine. This one shows the Pointer tool. Every event is handled in every state, so nothing is missed.
+Every tool is a state machine. This one shows the Pointer tool. Every event has an answer in every state.
 
 ```mermaid
 stateDiagram-v2
     [*] --> Idle
     Idle --> Hovering: pointer over a thing
     Hovering --> Idle: pointer leaves
-    Hovering --> Pressed: press
-    Idle --> PressedGround: press on empty ground
-    PressedGround --> Clicked: release before 4 px
-    PressedGround --> Panning: moved 4 px
-    Panning --> Idle: release (the map moved)
+    Hovering --> Pressed: press on what is selected (or on an item, mouse, Items mode)
+    Idle --> Pressed: press inside the selection, or a finger on what is selected
+    Hovering --> PressedOther: press on any other thing
+    Idle --> PressedOther: press on empty ground, or a finger on a thing that is not selected
+    PressedOther --> Clicked: release before 4 px
+    PressedOther --> Sliding: moved 4 px
+    Sliding --> Idle: release (the map moved)
     Pressed --> Clicked: release before 4 px
     Pressed --> StartCheck: moved 4 px
     StartCheck --> Blocked: can't leave its place
     Blocked --> Idle: problem shown, cells flash
     StartCheck --> Dragging: ok
     Dragging --> Dragging: move (check up to 10 per second)
-    Dragging --> Cancelled: Esc
+    Dragging --> Cancelled: Esc, right click, second finger, or release outside the map
+    Dragging --> Clicked: release on the starting cell
     Dragging --> Dropping: release
     Dropping --> Committed: valid
     Dropping --> Proposal: invalid (glows red)
     Proposal --> Dragging: press on it again
-    Proposal --> SnapBack: deselect
-    Clicked --> Idle: select or deselect
+    Proposal --> SnapBack: anything else but moving the view
+    Clicked --> Idle: select the thing, or clear on empty ground
     Committed --> Idle
     Cancelled --> Idle: put back
     SnapBack --> Idle: back to last good position
 ```
 
+The diagram shows a plain press. On touch the distances are 8 px and there is no Hovering. A
+double-click, a click with `Shift` or `Alt`, a right click and a long press are in
+[Controls](#controls). A change of tool or mode during a drag cancels it.
+
 ## Full key map
 
-All keys can be changed in **Settings → Controls**. On Mac, `Ctrl` means `⌘` and `Alt` means `⌥`.
+Every key can be changed in **Settings → Keybindings**, except `Tab`. On a Mac, `Ctrl` means `⌘` and
+`Alt` means `⌥`. Single keys work while the map has the keyboard, never while typing in a field, and
+never while a dialog is open. A click on a control leaves the keyboard on the map
+([where the keyboard is](#what-each-input-does)). Glade stops the browser's own action for the keys
+it uses (`Ctrl + D`, `/`, `F6`). Every key goes by the letter printed on it. On a keyboard where
+`W` `A` `S` `D` are not together, the arrow keys do the same job.
 
 ### Tools and modes
 
-| Key                          | Action                           |
-| ---------------------------- | -------------------------------- |
-| `H`                          | Camera                           |
-| `V`                          | Pointer                          |
-| Hold `Space`                 | Camera while held, from any tool |
-| `L`                          | Lasso                            |
-| `M`                          | Rectangle                        |
-| `O`                          | Circle                           |
-| `Y`                          | Magic                            |
-| Hold `Shift` while selecting | Add                              |
-| Hold `Alt` while selecting   | Subtract                         |
-| `1` `2` `3` `4`              | Items, Paths, Cliffs, Water mode |
-| `B`                          | Brush                            |
-| `X`                          | Eraser                           |
-| `G`                          | Fill                             |
-| `T`                          | Cut corners                      |
-| `U`                          | Ruler on/off                     |
+| Key             | Action                                                               |
+| --------------- | -------------------------------------------------------------------- |
+| `1` `2` `3` `4` | The modes: Items, Paths, Cliffs, Water                               |
+| `V`             | Pointer                                                              |
+| `H`             | Hand                                                                 |
+| Hold `Space`    | Hand while held, from any tool (not while the keyboard cursor is on) |
+| `M`             | Rectangle                                                            |
+| `L`             | Lasso                                                                |
+| `O`             | Circle                                                               |
+| `Y`             | Magic                                                                |
+| `B`             | Brush (Paths, Water) · Raise (Cliffs)                                |
+| `X`             | Eraser (Paths, Water) · Lower (Cliffs)                               |
+| `G`             | Fill (Paths, Water)                                                  |
+| `C`             | Corners (Paths, Cliffs, Water)                                       |
+| `[` / `]`       | Brush size smaller / bigger                                          |
+| `U`             | Ruler on/off                                                         |
 
-### Camera and view
+### Held keys
 
-| Key             | Action                                             |
-| --------------- | -------------------------------------------------- |
-| `W` `A` `S` `D` | Move camera                                        |
-| Arrows          | Move camera (or the keyboard cursor when it is on) |
-| `Q` / `E`       | Turn camera left / right                           |
-| `+` / `-`       | Zoom in / out                                      |
-| `F`             | Fit (selection, or whole map)                      |
-| `Z`             | 2D / 3D                                            |
-| `P`             | Preview on/off                                     |
+| Key     | While selecting | With the Pointer        | While painting                                |
+| ------- | --------------- | ----------------------- | --------------------------------------------- |
+| `Shift` | Add             | `Shift` + click adds    | Keep the stroke straight                      |
+| `Alt`   | Subtract        | `Alt` + click takes out | Flip the tool (Brush ↔ Eraser, Raise ↔ Lower) |
+
+### View
+
+| Key                | Action                                       |
+| ------------------ | -------------------------------------------- |
+| `W` `A` `S` `D`    | Slide the view, while held                   |
+| Arrows             | Slide the view (or move the keyboard cursor) |
+| `Q` / `E`          | Turn the view left / right, while held       |
+| `N`                | North up                                     |
+| `+` (or `=`) / `-` | Zoom in / out                                |
+| `F`                | Fit (selection, or whole map)                |
+| `Z`                | Plan ↔ the last 3D view (Iso or Walk)        |
+| `P`                | Preview on/off                               |
 
 ### Editing
 
-| Key                              | Action                                                        |
-| -------------------------------- | ------------------------------------------------------------- |
-| `Ctrl + Z`                       | Undo                                                          |
-| `Ctrl + Y` or `Ctrl + Shift + Z` | Redo                                                          |
-| `Ctrl + C` / `X` / `V` / `D`     | Copy / cut / paste / duplicate                                |
-| `Delete` / `Backspace`           | Delete                                                        |
-| `R` / `Shift + R`                | Rotate the selection right / left                             |
-| `Esc`                            | Cancel drag or paste → else close menu → else clear selection |
-| `Shift + F10` or Menu key        | Actions menu                                                  |
-| `/`                              | Search items                                                  |
+| Key                              | Action                                                                                                                                 |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `Ctrl + Z`                       | Undo                                                                                                                                   |
+| `Ctrl + Y` or `Ctrl + Shift + Z` | Redo                                                                                                                                   |
+| `Ctrl + C` / `X` / `V` / `D`     | Copy / cut / paste / duplicate                                                                                                         |
+| `Ctrl + A`                       | Select everything the mode can select                                                                                                  |
+| `Delete` / `Backspace`           | Delete the selection                                                                                                                   |
+| `R` / `Shift + R`                | Rotate right / left: the selection, or the thing being carried                                                                         |
+| `Page Up` / `Page Down`          | Level stepper: raise / lower the selection one level (Cliffs, Water)                                                                   |
+| `Enter`                          | Confirm: put down what is carried; a click at the keyboard cursor                                                                      |
+| `Esc`                            | Step back: cancel what is under way → else close what is open → else leave Preview → else clear the selection → else put the tool down |
+| `Shift + F10` or Menu key        | Actions menu. On a keyboard without them: `Tab` to **•••**.                                                                            |
+| `/`                              | Search items (Items mode)                                                                                                              |
 
 ### Getting around the screen
 
-| Key                     | Action                                                           |
-| ----------------------- | ---------------------------------------------------------------- |
-| `F6`                    | Jump between regions: panel → viewport → toolbox → viewport menu |
-| `Tab` / `Shift + Tab`   | Next / previous control, everywhere (on the map too)             |
-| Arrows inside a toolbar | Move between buttons                                             |
-| `F8`                    | Open the problems tray at the newest message                     |
-| `?`                     | Show this key map                                                |
+| Key                     | Action                                                                                                                                       |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `F6`                    | Jump between regions: side panel (or the phone's top bar) → map → toolbox → the map's corner controls → the builder window, when one is open |
+| `Tab` / `Shift + Tab`   | Next / previous control, everywhere (on the map too). The selection bar comes right after the map.                                           |
+| Arrows inside a toolbar | Move between buttons                                                                                                                         |
+| `K`                     | Keyboard cursor on/off                                                                                                                       |
+| `F8`                    | Open the problems tray at the newest message                                                                                                 |
+| `?`                     | Show this key map (also **Keys** in the Guide)                                                                                               |
 
 **Note on `Tab`:** the planner never takes `Tab`, and `Tab` can't be given to an action in
 Settings. On the map too, `Tab` moves the keyboard to the next control, so a keyboard-only person
 can always leave the map. `F6` is the fast way between regions. Example: the keyboard is on the map;
-`Tab` moves it to the next control and the view stays as it is; `Z` switches 2D / 3D.
+`Tab` moves it to the next control and the view stays as it is.
 
-**Note on `Z`:** `Z` does nothing while typing in a field, and nothing when the map type has only
-one view.
+**The builder** uses the same keys for the same things ([builder keys](../builder/README.md#builder-keys)).
+When a builder window is open over the planner, keys go to the one that has the keyboard: the
+window after a click in it or `F6` to it, the planner otherwise. The one that has the keyboard shows
+a highlighted edge.
 
 ### The keyboard cursor (for keyboard-only use)
 
-1. It turns on when you move into the viewport with `F6`, or when you press `K`.
-2. A square cursor shows on the map, on the current mode's grid.
-3. Arrows move it one cell. The camera follows it at the edges.
-4. `Enter` picks or selects what is under it. `Shift + arrows` grows a rectangle selection.
-5. `Space` picks up the selection. Arrows move it. `Enter` drops it. `Esc` cancels. While the
-   keyboard cursor is on, `Space` is the cursor's and does not call the Camera.
-6. It turns off when you use the mouse, or press `K` again.
-7. Screen readers hear what is under it: "Tile 34, 40. Grass, level 1. Chair."
+1. It turns on when the map gets the keyboard by a key (`F6` or `Tab`), when a card is taken by
+   keyboard (`Enter` on it), or when you press `K`. It turns off when you use the mouse, or press
+   `K` again.
+2. A square cursor shows on the map, on the current mode's grid. It first appears on the selection
+   when one is in view, else in the middle of the view.
+3. Arrows move it one cell, the way they point on screen (in a turned view, the nearest grid
+   direction). The view follows, keeping the cursor at least 2 cells from the view's edge.
+4. Screen readers hear what is under it: "Tile 34, 40. Grass, level 1. Chair."
+
+| Key                             | With the keyboard cursor on                                                                                                                                                                                                      |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Arrows                          | Move the cursor one cell                                                                                                                                                                                                         |
+| `Enter`                         | A click at the cursor, with the tool in hand (below). Puts down what is carried.                                                                                                                                                 |
+| `Shift + Enter` / `Alt + Enter` | A click with `Shift` / `Alt`: add / take out                                                                                                                                                                                     |
+| `Shift + arrows`                | Pointer or select tool: draws a rectangle from the cursor, as a Rectangle drag would (it replaces the selection unless Add or Subtract is on). Paint tool: paints along as the cursor moves; letting `Shift` go ends the stroke. |
+| `Space`                         | Picks up the selection (or the thing under the cursor, when nothing is selected). Arrows move it. `Enter` drops it. `Esc` cancels. It does not call the Hand.                                                                    |
+| `Shift + F10`                   | The actions menu: for the selection when the cursor is in it, else for what is under the cursor                                                                                                                                  |
+
+What `Enter` does, by tool: the Pointer selects; Magic selects everything connected; Rectangle and
+Circle set one corner (or the centre), then the other; the Lasso adds a point, and `Enter` on the
+first point closes it; a paint tool changes the cells under the cursor; Fill fills; Place puts the
+item down; the Hand does nothing. With Corners in hand the cursor jumps from corner to corner that
+can be shaped, and `Enter` shapes it. While the cursor carries a thing that can stand on the table
+under it, it steps on the table's own small grid.
 
 ## User journeys
 
@@ -490,14 +797,16 @@ one view.
 
 1. Press `1` (Items mode).
 2. In the toolbox, click the **Basic Furniture** tab.
-3. Drag **Chair** onto the map. A see-through chair follows the cursor and snaps to half tiles.
+3. Drag **Chair** onto the map. A see-through chair follows the pointer and snaps to half tiles.
 4. Press `R` to turn it.
-5. Let go. The chair is placed. "Undo: place chair" is now possible.
+5. Let go. The chair is placed and selected, and the Pointer is in hand. "Undo: place chair" is now
+   possible.
 
 ### J2: Place a chair (keyboard only)
 
-1. `F6` until the toolbox is focused. `/` and type "chair". `Enter` on the chair card.
-2. The keyboard cursor appears on the map with a see-through chair.
+1. Press `1` (Items mode). Press `/` and type "chair". Press `↓` to reach the chair card, then
+   `Enter`.
+2. The keyboard goes to the map and the keyboard cursor turns on, carrying a see-through chair.
 3. Arrows to move it. `R` to turn it.
 4. `Enter` to place. `Esc` to stop placing.
 
@@ -506,31 +815,42 @@ one view.
 1. Press `3` (Cliffs mode). Choose **Lasso** (`L`).
 2. Draw around the tail of the mountain. Its cliff blocks and the trees on it are selected.
 3. Drag the selection 6 blocks to the east.
-4. The hole becomes base level. The tail lands as its own mountain.
-5. If a step is too steep, Glade shows purple temporary terraces. Let go to keep them.
+4. While you drag, if a step is too steep, Glade shows purple temporary terraces.
+5. Let go. The hole becomes base level, and the tail lands as its own mountain, with the terraces.
 
 ### J4: Paint a path and round its corners
 
-1. Press `2` (Paths mode). Choose **Brush** (`B`). Pick **Cobble** in the palette.
-2. The **Size** slider appears next to the tools. Set it to 2.
+1. Press `2` (Paths mode). Choose **Brush** (`B`). Pick a path type in the palette.
+2. The **Size** slider appears among the tool's options. Set it to 2.
 3. Paint a path across the grass.
-4. Choose **Cut** (`T`), then **Round**. Dots show on the corners that can be shaped.
-5. Click a corner dot. It turns round.
+4. Choose **Corners** (`C`), then **Round**. Move the pointer to a corner: a dot shows that it can
+   be shaped.
+5. Click the dot. The corner turns round.
 
 ### J5: Raise a garden by one level
 
 1. Press `3` (Cliffs mode). Rectangle (`M`). Drag over the garden.
-2. The actions menu opens. Drag the **Raise / lower** slider up one notch.
+2. The selection bar shows the level stepper. Press **▲** once (or `Page Up`).
 3. The garden rises. Items fully inside rise with it. If needed, the garden's own edge steps down to the ground around it; the ground outside never changes.
 4. A note says "4 blocks skipped: under items" if some items were only partly inside.
 
 ### J6: Dig a pond and raise its water
 
-1. Press `3` (Cliffs mode). Choose **Eraser**.
-2. Press on the grass (level 5) and paint a 4 × 4 area. It drops to 4. Paint again three times: 3, then 2.
-3. Press `4` (Water mode). Choose **Brush**. Press on the hole's bottom (level 2) and paint it. It fills with water.
-4. Magic-select the pond. Drag the **Raise / lower** slider up 2 notches. The pond rises to 4.
-5. Drag it up once more: the pond reaches 5, level with the grass. One more notch: a note says the water can't rise above the land around it.
+1. Press `3` (Cliffs mode). Choose **Lower** (`X`).
+2. Press on the grass (level 5) and paint a 4 × 4 area. It drops to 4. Paint it twice more: 3, then 2.
+3. Press `4` (Water mode). Choose **Fill** (`G`). Click the hole's bottom (level 2). It fills with water.
+4. Press `V` (Pointer). Click the pond. On the selection bar, press **▲** twice. The pond rises to 4.
+5. Press **▲** once more: the pond reaches 5, level with the grass. Now **▲** is greyed, and its tooltip says the water can't rise above the land around it.
+
+### J7: Place and move a chair (phone)
+
+1. Tap the mode button in the tool row and choose **Items**. Open the toolbox sheet.
+2. Tap the **Chair** card. A see-through chair appears in the middle of the view.
+3. Tap the spot where it should go: the chair jumps there. Tap **⟳** on its bar to turn it.
+4. Tap **✓**. The chair is placed. Tap the card again to put it down: the Pointer is in hand.
+5. Drag the map with one finger: the map slides. Pinch: it zooms.
+6. Tap the chair: it is selected. Drag it two tiles: it moves. Drag anywhere else: the map slides.
+7. Long press the chair: the actions menu opens.
 
 ## Things on tables (surfaces)
 
@@ -555,15 +875,15 @@ one view.
 
 **Rules:** S1 (only placeable things, only on surfaces), S2 (fits wholly on the top), S3 (no overlap on one top). Friendly text is in [Petit Planet's rule text](../profiles/petit-planet.md#friendly-rule-text).
 
-**Selecting:** a click picks the thing on top first. Click again (or press `Alt` + click) to pick the table under it.
+**Selecting:** a click selects the thing on top. To select the table, click a part of the table that shows, or choose it in the actions menu, which lists everything under the pointer.
 
 ## Homes (after 1.0)
 
 Homes reuse everything in this section. Only these parts are new:
 
-| Part                   | How it works                                                                                                                     |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Wall items             | Snap to half cells across and up the wall. They don't turn. They must stay clear of doors (rule H2).                             |
-| Ceiling items          | Placed from below, like floor items. They turn like floor items.                                                                 |
-| Wallpaper and flooring | Pick a room (click it in Decor mode), then click a swatch. One of each per room (rule H4).                                       |
-| Camera                 | Walls hide while the camera is behind them (the profile's 3D view does this), so a room looks like a doll's house from any side. |
+| Part                   | How it works                                                                                                                   |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Wall items             | Snap to half cells across and up the wall. They don't turn. They must stay clear of doors (rule H2).                           |
+| Ceiling items          | Placed from below, like floor items. They turn like floor items.                                                               |
+| Wallpaper and flooring | Pick a room (click it in Decor mode), then click a swatch. One of each per room (rule H4).                                     |
+| View                   | Walls hide while the view is behind them (the profile's 3D view does this), so a room looks like a doll's house from any side. |
