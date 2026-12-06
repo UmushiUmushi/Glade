@@ -1,10 +1,17 @@
-// The viewport's camera moves, with fakes: a drag pans the plan with the pointer, a zoom keeps
-// the point under the pointer, held keys move it a little each frame, the map can't be lost and
-// Fit brings it all back; in 3D the same moves go to the stage as orbits, drags and zooms.
+// The viewport's camera moves, with fakes: a drag slides the plan with the pointer, a zoom keeps
+// the point under the pointer within its limits, held keys move it a little each frame, nothing
+// turns the plan from north up, the map can't be lost and Fit brings it all back; in 3D the same
+// moves go to the stage as drags, turns and zooms, and N turns it north up.
 
 import { beforeEach, describe, expect, it } from "vitest";
-import { KEY_PAN_PX_PER_S, KEY_ZOOM_PER_S, ORBIT_DEG_PER_PX, STILL } from "../src/camera-input";
-import { fitPlan, screenToPlan, ZOOM_IN_LIMIT } from "../src/plan-camera";
+import { KEY_PAN_PX_PER_S, KEY_ZOOM_PER_S, STILL, TURN_DEG_PER_PX } from "../src/camera-input";
+import {
+  fitPlan,
+  planVisible,
+  screenToPlan,
+  ZOOM_IN_TILES,
+  ZOOM_OUT_MARGIN,
+} from "../src/plan-camera";
 import { createViewport } from "../src/viewport";
 import { doc, FakeScene, fakeCanvases, fakeFrames, fakeMap, load3d, planCalls } from "./fakes";
 
@@ -51,13 +58,14 @@ describe("dragging the plan", () => {
     expect(planCalls).toHaveLength(2);
   });
 
-  it("pans with the Camera tool's drag too: the plan does not turn", () => {
-    const { vp, cam } = setup();
+  it("does nothing with a right drag: the plan stays north up", () => {
+    const { vp, frames, cam } = setup();
+    frames.step(0);
     const before = cam();
-    vp.drag("orbit", 30, 0, { x: 130, y: 60 });
-    expect(cam().cx).toBeCloseTo(before.cx - 30 / before.pxPerUnit);
-    expect(cam().cy).toBe(before.cy);
-    expect(cam().pxPerUnit).toBe(before.pxPerUnit);
+    vp.drag("turn", 30, 20, { x: 130, y: 60 });
+    expect(cam()).toBe(before);
+    frames.step(16);
+    expect(planCalls).toHaveLength(1);
   });
 
   it("keeps the middle of the screen over the map, however far the drag", () => {
@@ -82,11 +90,28 @@ describe("zooming the plan", () => {
     expect(still.y).toBeCloseTo(under.y);
   });
 
-  it("stops at the limits, relative to the whole map fitted", () => {
+  it("stops zooming in at 4 tiles across the view", () => {
     const { vp, cam } = setup();
-    const fit = fitPlan(bounds, size);
     for (let i = 0; i < 100; i++) vp.zoom(2, { x: 200, y: 150 });
-    expect(cam().pxPerUnit).toBeCloseTo(fit.pxPerUnit * ZOOM_IN_LIMIT);
+    // The fake map names no grid: a tile is one world unit.
+    expect(planVisible(cam(), size).w).toBeCloseTo(ZOOM_IN_TILES);
+  });
+
+  it("stops zooming out at the whole map with 10 % of the view round it", () => {
+    const { vp, cam } = setup();
+    for (let i = 0; i < 100; i++) vp.zoom(0.5, { x: 200, y: 150 });
+    const seen = planVisible(cam(), size);
+    // 40 × 30 in a 400 × 300 view: both sides are as tight, each with 10 % round it.
+    expect(seen.w).toBeCloseTo(bounds.w / (1 - 2 * ZOOM_OUT_MARGIN));
+    expect(seen.h).toBeCloseTo(bounds.h / (1 - 2 * ZOOM_OUT_MARGIN));
+  });
+
+  it("stops at the same limits with held keys", () => {
+    const { vp, frames, cam } = setup();
+    frames.step(0);
+    vp.setMotion({ ...STILL, zoom: 1 });
+    for (let t = 1; t < 200; t++) frames.step(t * 100);
+    expect(planVisible(cam(), size).w).toBeCloseTo(ZOOM_IN_TILES);
   });
 
   it("Fit shows the whole map again after any panning and zooming", () => {
@@ -126,7 +151,7 @@ describe("held keys on the plan", () => {
     expect(cam()).toEqual(moved);
   });
 
-  it("zoom on the middle of the screen, and leave the plan's north up when turning", () => {
+  it("zoom on the middle of the screen, and leave the plan's north up when turning (Q, E)", () => {
     const { vp, frames, cam } = setup();
     frames.step(0);
     const before = cam();
@@ -153,24 +178,50 @@ describe("the 3D camera", () => {
     expect(scene.stage.controls.enabled).toBe(false);
   });
 
-  it("orbits with the Camera tool's drag: the map turns with the pointer", async () => {
-    const { vp, scene } = await setup3d();
-    vp.drag("orbit", 10, 5, { x: 110, y: 85 });
-    expect(scene.calls).toEqual([`orbit ${-10 * ORBIT_DEG_PER_PX},${5 * ORBIT_DEG_PER_PX}`]);
-  });
-
-  it("pans with a middle drag: the ground under the pointer comes along", async () => {
+  it("slides the ground with the Hand's drag (and a middle drag): it does not orbit", async () => {
     const { vp, scene } = await setup3d();
     vp.drag("pan", 10, 5, { x: 110, y: 85 });
     expect(scene.calls).toEqual(["drag 100,80,110,85"]);
   });
 
-  it("pans with the Camera tool's drag from the top, where north stays up", async () => {
+  it("turns and tilts with a right drag: the map turns with the pointer", async () => {
     const { vp, scene } = await setup3d();
+    vp.drag("turn", 10, 5, { x: 110, y: 85 });
+    expect(scene.calls).toEqual([`orbit ${-10 * TURN_DEG_PER_PX},${5 * TURN_DEG_PER_PX}`]);
+  });
+
+  it("turns in Walk too, but not from the top, where north stays up", async () => {
+    const { vp, scene } = await setup3d();
+    vp.setCamera("walk");
+    scene.calls = [];
+    vp.drag("turn", 10, 0, { x: 110, y: 85 });
+    expect(scene.calls).toEqual([`orbit ${-10 * TURN_DEG_PER_PX},0`]);
     vp.setCamera("top");
     scene.calls = [];
-    vp.drag("orbit", 10, 5, { x: 110, y: 85 });
-    expect(scene.calls).toEqual(["drag 100,80,110,85"]);
+    vp.drag("turn", 10, 5, { x: 110, y: 85 });
+    expect(scene.calls).toEqual([]);
+  });
+
+  it("turns north up with N, and leaves the plan, always north up, as it is", async () => {
+    const { vp, scene, cam } = await setup3d();
+    vp.northUp();
+    expect(scene.calls).toEqual(["north"]);
+    await vp.setView("2d");
+    const before = cam();
+    scene.calls = [];
+    vp.northUp();
+    expect(scene.calls).toEqual([]);
+    expect(cam()).toBe(before);
+  });
+
+  it("zooms between the plan's limits, in 3D units: the whole map, and 4 tiles", async () => {
+    const { scene } = await setup3d();
+    expect(scene.stage.zoomLimits).toEqual({
+      margin: ZOOM_OUT_MARGIN,
+      tiles: ZOOM_IN_TILES,
+      // A tile is one world unit, and the scene draws a world unit 2 units wide.
+      tile: 2,
+    });
   });
 
   it("zooms towards the pointer", async () => {

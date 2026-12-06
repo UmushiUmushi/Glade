@@ -2,10 +2,11 @@
 // keys, passed to the viewport as camera moves. What each event means is camera-input's; this is
 // only the wiring to the page.
 
-import { useEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
 import {
   cameraKey,
   dragFor,
+  isDrag,
   motionOf,
   WHEEL_GESTURE_MS,
   wheelIntent,
@@ -34,6 +35,39 @@ function onControl(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && target !== target.ownerDocument.body;
 }
 
+/** Whether an element shows its focus ring: it was focused by keyboard. */
+function focusVisible(el: Element): boolean {
+  try {
+    return el.matches(":focus-visible");
+  } catch {
+    // A browser that can't tell: the control keeps the keyboard.
+    return true;
+  }
+}
+
+/**
+ * Watches how each control got the focus, to tell whether a key goes to a control that has the
+ * keyboard: one reached by keyboard (Tab, F6, the arrows). A button clicked with the mouse keeps
+ * the focus but leaves the keyboard on the map (docs/planner/behaviour.md, Where the keyboard is).
+ * The browser says so only as the focus arrives: once a key goes down, every focused control looks
+ * reached by keyboard.
+ */
+export function watchKeyboardFocus(win: Window) {
+  const byKeyboard = new WeakMap<Element, boolean>();
+  const onFocus = (e: FocusEvent) => {
+    if (e.target instanceof Element) byKeyboard.set(e.target, focusVisible(e.target));
+  };
+  win.addEventListener("focusin", onFocus, { capture: true });
+  return {
+    /** Whether a key went to a control that has the keyboard (a field, or one reached by keys). */
+    keyboardOn(target: EventTarget | null): boolean {
+      if (!onControl(target)) return false;
+      return byKeyboard.get(target as HTMLElement) ?? true;
+    },
+    stop: () => win.removeEventListener("focusin", onFocus, { capture: true }),
+  };
+}
+
 /** An event's point in CSS px from the element's top left. */
 function pointIn(el: Element, e: { clientX: number; clientY: number }) {
   const r = el.getBoundingClientRect();
@@ -43,26 +77,70 @@ function pointIn(el: Element, e: { clientX: number; clientY: number }) {
 interface Drag {
   pointer: number;
   kind: DragKind;
+  /** The map's box, which holds the pointer while the drag lasts. */
+  box: HTMLElement;
+  /** Where the press went down, and where the pointer was last (client px). */
+  from: { x: number; y: number };
   x: number;
   y: number;
+  /** Whether the press has moved far enough to be a drag (a pan drag is one at once). */
+  moving: boolean;
 }
 
 /**
- * Camera drags on the map: a middle drag pans with any tool, and a left drag moves the camera when
- * `cameraDrag` is on (the Camera tool). Gives the handlers for the map's box, and whether a drag is
- * under way (for the cursor).
+ * While `on`, Esc calls `end`: Esc steps back one thing, here a drag under way. Heard before
+ * anything else, and marked as taken, so the planner's own Esc does nothing more.
  */
-export function useCameraDrag(viewport: RefObject<Viewport | null>, cameraDrag: boolean) {
+function useEscEnds(on: boolean, end: () => void) {
+  useEffect(() => {
+    if (!on) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      end();
+    };
+    window.addEventListener("keydown", onKey, { capture: true });
+    return () => window.removeEventListener("keydown", onKey, { capture: true });
+  }, [on, end]);
+}
+
+/**
+ * View drags on the map: the Hand's left drag (`hand`) and a middle drag slide the ground; a right
+ * drag turns and tilts the view once it has moved DRAG_START_PX, and a right press that moves less
+ * is a click (`onRightClick`, for the actions menu). Esc ends a drag where it is, and takes that
+ * Esc for itself. Gives the handlers for the map's box, and whether the view is being dragged (for
+ * the cursor).
+ */
+export function useCameraDrag(
+  viewport: RefObject<Viewport | null>,
+  hand: boolean,
+  onRightClick?: (at: { x: number; y: number }) => void,
+) {
   const drag = useRef<Drag | null>(null);
   const [dragging, setDragging] = useState(false);
+  const stop = useCallback(() => {
+    const d = drag.current;
+    if (!d) return;
+    drag.current = null;
+    setDragging(false);
+    try {
+      d.box.releasePointerCapture(d.pointer);
+    } catch {
+      // The pointer is gone already.
+    }
+  }, []);
+  useEscEnds(dragging, stop);
   const start = (e: PointerEvent<HTMLElement>) => {
-    const kind = dragFor(e.button, cameraDrag);
+    const kind = dragFor(e.button, hand);
     if (!kind || drag.current) return;
-    drag.current = { pointer: e.pointerId, kind, x: e.clientX, y: e.clientY };
-    setDragging(true);
+    const box = e.currentTarget;
+    const moving = kind === "pan";
+    const at = { x: e.clientX, y: e.clientY };
+    drag.current = { pointer: e.pointerId, kind, box, from: at, ...at, moving };
+    if (moving) setDragging(true);
     try {
       // Hold the pointer, so the drag goes on when it leaves the map.
-      e.currentTarget.setPointerCapture(e.pointerId);
+      box.setPointerCapture(e.pointerId);
     } catch {
       // A pointer that is already gone can't be held: the drag still works over the map.
     }
@@ -70,15 +148,22 @@ export function useCameraDrag(viewport: RefObject<Viewport | null>, cameraDrag: 
   const move = (e: PointerEvent<HTMLElement>) => {
     const d = drag.current;
     if (!d || d.pointer !== e.pointerId) return;
+    if (!d.moving) {
+      if (!isDrag(e.clientX - d.from.x, e.clientY - d.from.y)) return;
+      d.moving = true;
+      setDragging(true);
+    }
     const at = pointIn(e.currentTarget, e);
     viewport.current?.drag(d.kind, e.clientX - d.x, e.clientY - d.y, at);
     d.x = e.clientX;
     d.y = e.clientY;
   };
   const end = (e: PointerEvent<HTMLElement>) => {
-    if (drag.current?.pointer !== e.pointerId) return;
-    drag.current = null;
-    setDragging(false);
+    const d = drag.current;
+    if (d?.pointer !== e.pointerId) return;
+    const click = d.kind === "turn" && !d.moving && e.type === "pointerup";
+    stop();
+    if (click) onRightClick?.(pointIn(e.currentTarget, e));
   };
   return { dragging, start, move, end };
 }
@@ -187,16 +272,25 @@ export function useCameraKeys(viewport: RefObject<Viewport | null>, on: boolean)
 
 /**
  * All of the camera's input for the map's box: the wheel, the trackpad and the keys, the drag
- * handlers to put on the box, and its cursor (a hand with the Camera tool, closed while dragging).
+ * handlers to put on the box, and its cursor (an open hand with the Hand in hand, a closed one
+ * while the view is dragged).
  */
 export function useCameraInput(
   box: RefObject<HTMLElement | null>,
   viewport: RefObject<Viewport | null>,
-  options: { cameraDrag?: boolean; cameraKeys?: boolean },
+  options: {
+    handDrag?: boolean;
+    cameraKeys?: boolean;
+    onRightClick?: (at: { x: number; y: number }) => void;
+  },
 ) {
-  const { dragging, start, move, end } = useCameraDrag(viewport, !!options.cameraDrag);
+  const { dragging, start, move, end } = useCameraDrag(
+    viewport,
+    !!options.handDrag,
+    options.onRightClick,
+  );
   useCameraWheel(box, viewport);
   useCameraKeys(viewport, options.cameraKeys !== false);
-  const cursor = dragging ? "grabbing" : options.cameraDrag ? "grab" : undefined;
+  const cursor = dragging ? "grabbing" : options.handDrag ? "grab" : undefined;
   return { cursor, start, move, end };
 }

@@ -27,7 +27,8 @@ function Planner() {
         state,
         MODES.map((m) => m.id),
       );
-      if (action && action.type !== "fit" && action.type !== "clear-selection") dispatch(action);
+      if (!action || action.type === "fit" || action.type === "north") return;
+      if (action.type !== "clear-selection") dispatch(action);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

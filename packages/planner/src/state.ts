@@ -1,5 +1,5 @@
-// The planner's own state (not the map's): the active tool (and Shift swapping Camera and Pointer
-// while held), how a new selection combines with the old, the ruler, which layer rows are hidden,
+// The planner's own state (not the map's): the active tool (and the Hand while Space is held, or in
+// Preview), how a new selection combines with the old, the ruler, which layer rows are hidden,
 // the "Always on" ticks, the time of day and snow, the viewport's mode, view and camera, Preview,
 // whether the side panel and the viewport menu are open, and the toolbox's height. A pure reducer,
 // so the rules in docs/planner/screen.md are tested without a screen.
@@ -7,7 +7,7 @@
 import { TOOLBOX_MIN_HEIGHT, TOOLBOX_START_HEIGHT } from "./toolbox-size";
 
 /** Tools that share the one "active tool" (paint tools join them with the toolbox). */
-export type ToolId = "camera" | "pointer" | "lasso" | "select-rect" | "select-circle" | "magic";
+export type ToolId = "hand" | "pointer" | "lasso" | "select-rect" | "select-circle" | "magic";
 
 export const SELECT_TOOLS: readonly ToolId[] = ["lasso", "select-rect", "select-circle", "magic"];
 
@@ -27,8 +27,8 @@ export interface PlannerState {
   tool: ToolId;
   /** The select tool used last: the rail's Select button shows it and picks it again. */
   lastSelectTool: ToolId;
-  /** Shift is held: Camera and Pointer swap places until it is let go (see `activeTool`). */
-  swap: boolean;
+  /** Space is held: the Hand is in hand until it is let go, then `tool` again (see `activeTool`). */
+  handHeld: boolean;
   selectMode: SelectMode;
   ruler: boolean;
   /** Layer rows the user has hidden, by row id. */
@@ -57,7 +57,7 @@ export interface PlannerState {
 
 export type PlannerAction =
   | { type: "tool"; tool: ToolId }
-  | { type: "swap"; on: boolean }
+  | { type: "hold-hand"; on: boolean }
   | { type: "select-mode"; mode: SelectMode }
   | { type: "ruler"; on: boolean }
   | { type: "toggle-layer"; id: string }
@@ -82,7 +82,7 @@ export function initialPlanner(
   return {
     tool: "pointer",
     lastSelectTool: "select-rect",
-    swap: false,
+    handHeld: false,
     selectMode: "set",
     ruler: false,
     hidden: [],
@@ -102,15 +102,15 @@ export function initialPlanner(
 export function plannerReducer(state: PlannerState, action: PlannerAction): PlannerState {
   switch (action.type) {
     case "tool":
-      // Picking the active tool again does nothing (for Camera, Pointer and the select tools).
+      // Picking the active tool again does nothing (for the Hand, the Pointer and the select tools).
       if (state.tool === action.tool) return state;
       return {
         ...state,
         tool: action.tool,
         lastSelectTool: SELECT_TOOLS.includes(action.tool) ? action.tool : state.lastSelectTool,
       };
-    case "swap":
-      return state.swap === action.on ? state : { ...state, swap: action.on };
+    case "hold-hand":
+      return state.handHeld === action.on ? state : { ...state, handHeld: action.on };
     case "select-mode":
       return state.selectMode === action.mode ? state : { ...state, selectMode: action.mode };
     case "ruler":
@@ -153,18 +153,17 @@ export function plannerReducer(state: PlannerState, action: PlannerAction): Plan
 }
 
 /**
- * The tool in use right now: the picked tool, or, while Shift is held, the Pointer for the Camera
- * and the Camera for the Pointer. The other tools stay as they are.
+ * The tool in use right now: the Hand while Space is held, from any tool, and in Preview, where
+ * only the view moves; otherwise the picked tool. Letting go of Space, or leaving Preview, gives
+ * the picked tool back.
  */
 export function activeTool(state: PlannerState): ToolId {
-  if (!state.swap) return state.tool;
-  if (state.tool === "camera") return "pointer";
-  return state.tool === "pointer" ? "camera" : state.tool;
+  return state.handHeld || state.preview ? "hand" : state.tool;
 }
 
-/** Whether Shift is swapping the tool in use (it shows with a small "held" dot). */
-export function isSwapped(state: PlannerState): boolean {
-  return activeTool(state) !== state.tool;
+/** Whether the Hand is only held (Space), not picked: it shows with a small "held" dot. */
+export function isHandHeld(state: PlannerState): boolean {
+  return state.handHeld && state.tool !== "hand";
 }
 
 /** A host row is locked (greyed, its eye off) while its "Always on" is unticked. */

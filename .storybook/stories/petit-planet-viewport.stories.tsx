@@ -1,6 +1,7 @@
 // Petit Planet in the viewport: the real-size island (and the small demo island) in 2D and 3D.
 // The controls pick the view, camera, time of day, season and tool. The map moves with the mouse,
-// the trackpad and the keys; play steps drag, wheel and press keys and check the view moved.
+// the trackpad and the keys; play steps drag (the Hand's left drag slides the ground, a right drag
+// turns and tilts), wheel and press keys and check the view moved, and stopped at its limits.
 
 import { bound, games } from "@glade/testkit/src/games";
 import {
@@ -15,8 +16,11 @@ import {
 import {
   fitPlan,
   planToScreen,
+  planVisible,
+  planZoomRange,
   screenToPlan,
   WHEEL_ZOOM_PER_NOTCH,
+  ZOOM_IN_TILES,
   type CameraKind,
   type PlanCamera,
   type ViewKind,
@@ -24,7 +28,7 @@ import {
 } from "@glade/viewport";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useMemo } from "react";
-import { expect, fireEvent, userEvent, waitFor, within } from "storybook/test";
+import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
 import { framesReported, planDrawn, ViewportDemo } from "./viewport-demo";
 
 interface Props {
@@ -33,8 +37,9 @@ interface Props {
   camera: CameraKind;
   hour: number;
   season: "spring" | "winter";
-  tool: "camera" | "pointer";
+  tool: "hand" | "pointer";
   onViewport?: (vp: Viewport) => void;
+  onRightClick?: (at: { x: number; y: number }) => void;
 }
 
 function load(sample: Props["sample"]) {
@@ -63,7 +68,8 @@ const meta = {
     camera: "iso",
     hour: 12,
     season: "spring",
-    tool: "camera",
+    tool: "hand",
+    onRightClick: fn(),
   },
   argTypes: {
     sample: { control: "inline-radio", options: ["island", "demo"] },
@@ -71,7 +77,7 @@ const meta = {
     camera: { control: "inline-radio", options: ["iso", "top", "walk"] },
     hour: { control: { type: "range", min: 0, max: 24, step: 0.5 } },
     season: { control: "inline-radio", options: ["spring", "winter"] },
-    tool: { control: "inline-radio", options: ["camera", "pointer"] },
+    tool: { control: "inline-radio", options: ["hand", "pointer"] },
   },
 } satisfies Meta<typeof PetitPlanetViewport>;
 
@@ -221,20 +227,21 @@ function planCamera(): PlanCamera {
 const NOTCH_UP: WheelEventInit = { deltaY: -3, deltaMode: 1 };
 
 /**
- * The Camera tool on the 2D island: a left drag pans, with the hand cursor closing while it
- * drags; the wheel and a pinch zoom towards the pointer; a two-finger move and a middle drag pan;
- * Fit shows the whole map again.
+ * The Hand on the 2D island: a left drag slides the map, with the hand cursor closing while it
+ * drags; the wheel and a pinch zoom towards the pointer; a two-finger move and a middle drag slide
+ * it; a right drag does nothing (north stays up) and a right press under 4 px is a click; the zoom
+ * stops at 4 tiles across and at the whole map with 10 % round it; Fit shows the whole map again.
  */
 export const Island2DDragAndWheel: Story = {
   name: "Island 2D drag and wheel",
-  args: { view: "2d", tool: "camera", onViewport: (vp) => (shown.viewport = vp) },
-  play: async ({ canvasElement }) => {
+  args: { view: "2d", tool: "hand", onViewport: (vp) => (shown.viewport = vp) },
+  play: async ({ canvasElement, args }) => {
     await framesReported(canvasElement);
     const mouse = mouseOn(canvasElement);
     const { size } = mouse;
     const fitted = planCamera();
 
-    // A left drag pans: the map follows the pointer.
+    // The Hand's left drag slides the map: the ground under the pointer follows the pointer.
     await expect(getComputedStyle(mouse.box).cursor).toBe("grab");
     const cursor = await mouse.drag({ x: 300, y: 200 }, { x: 420, y: 260 });
     await expect(cursor).toBe("grabbing");
@@ -273,7 +280,27 @@ export const Island2DDragAndWheel: Story = {
     await expect(scrolled.cx).toBeCloseTo(pinched.cx + 12 / pinched.pxPerUnit, 6);
     await expect(scrolled.cy).toBeCloseTo(pinched.cy - 8 / pinched.pxPerUnit, 6);
     await mouse.drag({ x: 400, y: 300 }, { x: 350, y: 300 }, 1);
-    await expect(planCamera().cx).toBeCloseTo(scrolled.cx + 50 / scrolled.pxPerUnit, 6);
+    const middle = planCamera();
+    await expect(middle.cx).toBeCloseTo(scrolled.cx + 50 / scrolled.pxPerUnit, 6);
+
+    // A right drag does nothing in the Plan, which stays north up; it is no click either.
+    await mouse.drag({ x: 400, y: 300 }, { x: 520, y: 200 }, 2);
+    await expect(planCamera()).toEqual(middle);
+    await expect(args.onRightClick).not.toHaveBeenCalled();
+    // A right press that moves under 4 px is a click (the actions menu's, later).
+    await mouse.drag({ x: 400, y: 300 }, { x: 402, y: 302 }, 2);
+    await expect(planCamera()).toEqual(middle);
+    await expect(args.onRightClick).toHaveBeenCalledOnce();
+    await expect(args.onRightClick).toHaveBeenCalledWith({ x: 402, y: 302 });
+
+    // The zoom stops at 4 tiles across the view (a tile is one world unit here)...
+    const fourNotches: WheelEventInit = { deltaY: -12, deltaMode: 1 };
+    for (let i = 0; i < 12; i++) await mouse.wheel(at, fourNotches);
+    await expect(planVisible(planCamera(), size).w).toBeCloseTo(ZOOM_IN_TILES, 6);
+    // ...and at the whole map with 10 % of the view round it.
+    for (let i = 0; i < 12; i++) await mouse.wheel(at, { deltaY: 12, deltaMode: 1 });
+    const bounds = load("island").map.space.bounds;
+    await expect(planCamera().pxPerUnit).toBeCloseTo(planZoomRange(bounds, size, 1).min, 6);
 
     // The plan was drawn where the camera went, and Fit shows the whole map again.
     await planDrawn(canvasElement);
@@ -340,22 +367,33 @@ export const Island2DKeys: Story = {
   },
 };
 
-/** How far the 3D camera is from what it looks at, and both, for a story's play steps. */
+/**
+ * Where the 3D camera is and what it looks at, for a story's play steps: its distance, which way
+ * it faces (degrees: 0 is north, 90 west) and how far above the ground it looks down (degrees).
+ */
 function sceneCamera() {
   const cam = shown.viewport?.sceneCamera();
   if (!cam) throw new Error("the 3D view is ready");
   const [dx, dy, dz] = cam.position.map((v, i) => v - cam.target[i]);
-  return { ...cam, distance: Math.hypot(dx, dy, dz) };
+  const distance = Math.hypot(dx, dy, dz);
+  const deg = 180 / Math.PI;
+  return {
+    ...cam,
+    distance,
+    heading: Math.atan2(dx, dz) * deg,
+    tilt: Math.asin(dy / distance) * deg,
+  };
 }
 
 /**
  * The small demo island in 3D: the scene starts and draws (the test browser draws slowly). Then
- * the Camera tool's drag orbits round the middle of the view, the wheel zooms in, a middle drag
- * pans, and Q turns the camera.
+ * the Hand's left drag slides the ground and does not orbit; a right drag turns and tilts round the
+ * middle of the view, and a right press under 4 px is a click; the tilt stops 15° above the ground;
+ * N turns north up; the wheel zooms in; a middle drag slides; and Q turns the camera.
  */
 export const DemoIsland: Story = {
-  args: { sample: "demo", tool: "camera", onViewport: (vp) => (shown.viewport = vp) },
-  play: async ({ canvasElement }) => {
+  args: { sample: "demo", tool: "hand", onViewport: (vp) => (shown.viewport = vp) },
+  play: async ({ canvasElement, args }) => {
     await expect(
       within(canvasElement).getByRole("img", { name: "Demo island, 3D view" }),
     ).toBeVisible();
@@ -369,20 +407,51 @@ export const DemoIsland: Story = {
     const mouse = mouseOn(canvasElement);
     const start = sceneCamera();
 
-    // A left drag orbits: the camera goes round what it looks at, at the same distance.
-    await mouse.drag({ x: 450, y: 280 }, { x: 550, y: 250 });
-    const orbited = sceneCamera();
-    for (const i of [0, 1, 2]) await expect(orbited.target[i]).toBeCloseTo(start.target[i], 6);
-    await expect(orbited.distance).toBeCloseTo(start.distance, 3);
-    await expect(Math.abs(orbited.position[0] - start.position[0])).toBeGreaterThan(1);
-    await expect(orbited.position[1]).toBeLessThan(start.position[1]);
+    // The Hand's left drag slides the ground: what the camera looks at moves; the distance, the
+    // heading and the tilt stay. It does not orbit.
+    await expect(getComputedStyle(mouse.box).cursor).toBe("grab");
+    const cursor = await mouse.drag({ x: 450, y: 280 }, { x: 500, y: 260 });
+    await expect(cursor).toBe("grabbing");
+    const slid = sceneCamera();
+    const moved = Math.hypot(slid.target[0] - start.target[0], slid.target[2] - start.target[2]);
+    await expect(moved).toBeGreaterThan(0.01);
+    await expect(slid.distance).toBeCloseTo(start.distance, 3);
+    await expect(slid.heading).toBeCloseTo(start.heading, 3);
+    await expect(slid.tilt).toBeCloseTo(start.tilt, 3);
+
+    // A right drag turns and tilts round the middle of the view: what the camera looks at and how
+    // far it is stay. Dragged right the map turns; dragged up it tilts towards the horizon.
+    await mouse.drag({ x: 450, y: 280 }, { x: 550, y: 250 }, 2);
+    const turned = sceneCamera();
+    for (const i of [0, 1, 2]) await expect(turned.target[i]).toBeCloseTo(slid.target[i], 6);
+    await expect(turned.distance).toBeCloseTo(slid.distance, 3);
+    await expect(Math.abs(turned.heading - slid.heading)).toBeGreaterThan(10);
+    await expect(turned.tilt).toBeLessThan(slid.tilt);
+    await expect(args.onRightClick).not.toHaveBeenCalled();
+
+    // A right press that moves under 4 px is a click: the view stays where it is.
+    await mouse.drag({ x: 450, y: 280 }, { x: 452, y: 282 }, 2);
+    await expect(sceneCamera().heading).toBeCloseTo(turned.heading, 6);
+    await expect(sceneCamera().tilt).toBeCloseTo(turned.tilt, 6);
+    await expect(args.onRightClick).toHaveBeenCalledOnce();
+
+    // However far it is dragged up, the tilt stops 15° above the ground.
+    await mouse.drag({ x: 450, y: 500 }, { x: 450, y: 20 }, 2);
+    await expect(sceneCamera().tilt).toBeCloseTo(15, 3);
+
+    // N turns north up: the camera south of what it looks at, the tilt and distance kept.
+    shown.viewport?.northUp();
+    const north = sceneCamera();
+    await expect(north.heading).toBeCloseTo(0, 3);
+    await expect(north.tilt).toBeCloseTo(15, 3);
+    await expect(north.distance).toBeCloseTo(turned.distance, 3);
 
     // The wheel zooms in, towards the pointer.
     await mouse.wheel({ x: 450, y: 280 }, NOTCH_UP);
     const zoomed = sceneCamera();
-    await expect(zoomed.distance).toBeCloseTo(orbited.distance / WHEEL_ZOOM_PER_NOTCH, 3);
+    await expect(zoomed.distance).toBeCloseTo(north.distance / WHEEL_ZOOM_PER_NOTCH, 3);
 
-    // A middle drag pans: what the camera looks at moves, the angle and distance stay.
+    // A middle drag slides too: what the camera looks at moves, the angle and distance stay.
     await mouse.drag({ x: 450, y: 280 }, { x: 430, y: 290 }, 1);
     const panned = sceneCamera();
     await expect(panned.target).not.toEqual(zoomed.target);
@@ -397,8 +466,8 @@ export const DemoIsland: Story = {
       { timeout: 30000 },
     );
     await user.keyboard("{/q}");
-    const turned = sceneCamera();
-    await expect(turned.distance).toBeCloseTo(panned.distance, 3);
-    for (const i of [0, 1, 2]) await expect(turned.target[i]).toBeCloseTo(panned.target[i], 6);
+    const turnedByKey = sceneCamera();
+    await expect(turnedByKey.distance).toBeCloseTo(panned.distance, 3);
+    for (const i of [0, 1, 2]) await expect(turnedByKey.target[i]).toBeCloseTo(panned.target[i], 6);
   },
 };

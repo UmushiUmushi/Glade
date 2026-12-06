@@ -30,6 +30,7 @@ import type { FigureStyle, Look, WalkCameraStyle } from "@glade/render";
 import {
   boundsCenter,
   CAMERA_PRESETS,
+  distanceRange,
   fitDistance,
   ORBIT_PITCH,
   orbitPosition,
@@ -40,10 +41,12 @@ import {
   walkRange,
   shadowFit,
   shadowMapSize,
+  topHalfRange,
   yawPitch,
   zoomStep,
   type Bounds,
   type V3,
+  type ZoomLimits,
 } from "./pick";
 import { applySky, curved, shared, skyMaterial } from "./materials";
 import { needsPost, Post, ungraded, type PostLook } from "./post";
@@ -52,7 +55,10 @@ export type CameraKind = "top" | "iso" | "walk";
 
 const FOV = 40;
 
-/** How close and how far the camera zooms: its distance in 3D units, and the top view's zoom. */
+/**
+ * How close and how far the camera zooms when no zoomLimits are set: its distance in 3D units,
+ * and the top view's zoom.
+ */
 const DISTANCE_LIMITS = { min: 3, max: 3000 };
 const TOP_ZOOM_LIMITS = { min: 0.3, max: 80 };
 /**
@@ -83,6 +89,11 @@ export class Stage {
   readonly figure = new Group();
   /** Map bounds, for shadow fitting and fit-map. */
   world: Bounds = { x0: 0, x1: 320, y0: 0, y1: 8, z0: 0, z1: 288 };
+  /**
+   * How far a zoom goes, from the whole map to a few tiles across (the viewport sets them, the
+   * same as the plan's), or null for the wide fixed limits.
+   */
+  zoomLimits: ZoomLimits | null = null;
   /** The style's curvature radius (0 when off) and the viewer's toggle; walk always bends. */
   private lookCurve = 0;
   curveOn = false;
@@ -556,6 +567,34 @@ export class Stage {
     this.controls.update();
   }
 
+  /**
+   * Turn north up again: the camera swings round what it looks at to its south, keeping its tilt
+   * and distance. The top view is always north up.
+   */
+  northUp(): void {
+    if (this.mode === "top") return;
+    const t = this.controls.target;
+    const { pitch, distance } = yawPitch(this.persp.position.toArray() as V3, [t.x, t.y, t.z]);
+    this.persp.position.set(...orbitPosition([t.x, t.y, t.z], distance, 0, pitch));
+    this.persp.lookAt(t);
+    this.controls.update();
+  }
+
+  /**
+   * The range a zoom keeps to: the top view's 1 / zoom, or the camera's distance from what it
+   * looks at.
+   */
+  private zoomRange(): { min: number; max: number } {
+    const limits = this.zoomLimits;
+    const aspect = this.persp.aspect;
+    if (this.mode === "top") {
+      if (!limits) return { min: 1 / TOP_ZOOM_LIMITS.max, max: 1 / TOP_ZOOM_LIMITS.min };
+      const half = topHalfRange(this.world, limits, aspect);
+      return { min: half.min / this.orthoHalf, max: half.max / this.orthoHalf };
+    }
+    return limits ? distanceRange(this.world, limits, FOV, aspect) : DISTANCE_LIMITS;
+  }
+
   /** Keep what the camera looks at over the map, moving the camera along with it. */
   private keepOverMap(): void {
     const t = this.controls.target;
@@ -585,10 +624,13 @@ export class Stage {
     }
     const offset = cam.position.clone().sub(target);
     // The step the limits leave: at a limit the view stays put, it does not slide to the point.
-    const f =
-      this.mode === "top"
-        ? zoomStep(1 / this.ortho.zoom, wanted, 1 / TOP_ZOOM_LIMITS.max, 1 / TOP_ZOOM_LIMITS.min)
-        : zoomStep(offset.length(), wanted, DISTANCE_LIMITS.min, DISTANCE_LIMITS.max);
+    const range = this.zoomRange();
+    const f = zoomStep(
+      this.mode === "top" ? 1 / this.ortho.zoom : offset.length(),
+      wanted,
+      range.min,
+      range.max,
+    );
     if (toward) {
       const shift = toward
         .clone()

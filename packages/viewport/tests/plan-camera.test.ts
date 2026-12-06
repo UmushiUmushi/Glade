@@ -1,5 +1,6 @@
 // The plan's camera maths: fitting a map, the box on screen, screen and world points both ways,
-// panning with the pointer, and zooming toward a point within limits.
+// panning with the pointer, and zooming toward a point within limits: out to the whole map with a
+// 10 % margin, in to 4 tiles across the view.
 
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
@@ -9,10 +10,11 @@ import {
   panPlan,
   planToScreen,
   planVisible,
+  planZoomRange,
   screenToPlan,
   zoomPlan,
-  ZOOM_IN_LIMIT,
-  ZOOM_OUT_LIMIT,
+  ZOOM_IN_TILES,
+  ZOOM_OUT_MARGIN,
 } from "../src/plan-camera";
 
 const map = { x: 0, y: 0, w: 320, h: 288 };
@@ -66,25 +68,54 @@ describe("panPlan", () => {
   });
 });
 
+describe("planZoomRange", () => {
+  it("zooms out to the whole map with 10 % of the view round it on each side", () => {
+    expect(ZOOM_OUT_MARGIN).toBe(0.1);
+    const out = planZoomRange(map, size, 1).min;
+    // The map's height is the tighter side: it fills the middle 80 % of the view's height.
+    expect(288 * out).toBeCloseTo(600 * 0.8);
+    const seen = planVisible({ cx: 160, cy: 144, pxPerUnit: out }, size);
+    expect(seen.y).toBeCloseTo(-0.1 * seen.h);
+    expect(seen.x).toBeLessThan(-0.1 * seen.w);
+  });
+
+  it("zooms in to 4 tiles across the view's width", () => {
+    expect(ZOOM_IN_TILES).toBe(4);
+    expect(size.w / planZoomRange(map, size, 1).max).toBeCloseTo(4);
+    // Tiles two world units wide: 4 of them are 8 units.
+    expect(size.w / planZoomRange(map, size, 2).max).toBeCloseTo(8);
+  });
+
+  it("on a map too small for 4 tiles across, the whole map is as close as it gets", () => {
+    const tiny = { x: 0, y: 0, w: 1, h: 1 };
+    const range = planZoomRange(tiny, size, 1);
+    expect(range.max).toBe(range.min);
+  });
+});
+
 describe("zoomPlan", () => {
   const fit = fitPlan(map, size);
+  const range = planZoomRange(map, size, 1);
 
   it("keeps the point under the pointer where it is", () => {
     const at = { x: 700, y: 150 };
     const under = screenToPlan(fit, size, at);
-    const zoomed = zoomPlan(fit, 2, at, size, fit);
+    const zoomed = zoomPlan(fit, 2, at, size, range);
     expect(zoomed.pxPerUnit).toBeCloseTo(fit.pxPerUnit * 2);
     const still = screenToPlan(zoomed, size, at);
     expect(still.x).toBeCloseTo(under.x);
     expect(still.y).toBeCloseTo(under.y);
   });
 
-  it("stops at the zoom limits", () => {
+  it("stops at the zoom limits, and stays put there", () => {
     const at = { x: 500, y: 300 };
-    expect(zoomPlan(fit, 1000, at, size, fit).pxPerUnit).toBeCloseTo(fit.pxPerUnit * ZOOM_IN_LIMIT);
-    expect(zoomPlan(fit, 0.001, at, size, fit).pxPerUnit).toBeCloseTo(
-      fit.pxPerUnit * ZOOM_OUT_LIMIT,
-    );
+    const close = zoomPlan(fit, 1000, at, size, range);
+    expect(close.pxPerUnit).toBeCloseTo(range.max);
+    expect(planVisible(close, size).w).toBeCloseTo(4);
+    expect(zoomPlan(close, 2, { x: 10, y: 10 }, size, range)).toBe(close);
+    const far = zoomPlan(fit, 0.001, at, size, range);
+    expect(far.pxPerUnit).toBeCloseTo(range.min);
+    expect(zoomPlan(far, 0.5, { x: 10, y: 10 }, size, range)).toBe(far);
   });
 });
 

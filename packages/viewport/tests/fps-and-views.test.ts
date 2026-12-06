@@ -1,9 +1,10 @@
-// The FPS meter (a reading once a second), which views a map has, and the look for a moment.
+// The FPS meter (a reading once a second), which views a map has, how wide its tiles are, and the
+// look for a moment.
 
 import { describe, expect, it } from "vitest";
 import { createFpsMeter } from "../src/fps";
 import { lookAt, seasons, startEnvironment, timeStops } from "../src/environment";
-import { startView, viewsOf } from "../src/views";
+import { startView, tileOf, viewsOf } from "../src/views";
 import { fakeMap } from "./fakes";
 
 describe("FPS meter", () => {
@@ -30,6 +31,27 @@ describe("views", () => {
     expect(viewsOf(fakeMap({ plan: true, scene: false }))).toEqual(["2d"]);
     expect(startView(fakeMap({ plan: true, scene: true }))).toBe("3d");
     expect(startView(fakeMap({ plan: true, scene: false }))).toBe("2d");
+  });
+});
+
+describe("tileOf", () => {
+  it("is a cell of the map's main grid: the first it snaps to", () => {
+    const map = fakeMap({ plan: true, scene: false });
+    const tiled = {
+      space: {
+        ...map.space,
+        grids: {
+          tile: { cell: [2, 2], origin: [0, 0], size: [20, 15] },
+          half: { cell: [1, 1], origin: [0, 0], size: [40, 30] },
+        },
+      },
+      ui: { ...map.ui, grids: () => ({ snap: [{ grid: "tile", label: "Tile" }], fine: "half" }) },
+    } as unknown as Parameters<typeof tileOf>[0];
+    expect(tileOf(tiled)).toBe(2);
+  });
+
+  it("is one world unit for a map that names no grid", () => {
+    expect(tileOf(fakeMap({ plan: true, scene: false }))).toBe(1);
   });
 });
 

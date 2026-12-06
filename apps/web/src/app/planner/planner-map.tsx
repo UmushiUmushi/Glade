@@ -1,6 +1,6 @@
 // The planner's map: the viewport and the controls over it (modes, undo and redo, the viewport
 // menu, FPS and coordinates). The view, camera, look and layers come from the planner's state, and
-// so does what a left drag does (with the Camera tool it moves the camera); the coordinates are
+// so does what a left drag does (with the Hand in hand it slides the map); the coordinates are
 // the game's words for the point under the pointer. Settings can hide the FPS counter and the
 // coordinates.
 
@@ -37,7 +37,7 @@ export function PlannerMap(props: {
         camera={plan.state.camera}
         environment={plan.environment}
         layers={plan.layers}
-        cameraDrag={activeTool(plan.state) === "camera"}
+        handDrag={activeTool(plan.state) === "hand"}
         label={`${props.title} map, new and empty`}
         onFps={setFps}
         onPointer={setPointer}

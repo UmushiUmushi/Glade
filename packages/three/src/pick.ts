@@ -71,12 +71,16 @@ export function orbitPosition(target: V3, distance: number, yaw: number, pitch: 
   ];
 }
 
-/** Distance at which a perspective camera sees all of `b` (by its bounding sphere). */
-export function fitDistance(b: Bounds, fovDeg: number, aspect: number): number {
+/**
+ * Distance at which a perspective camera sees all of `b` (by its bounding sphere), with `margin`
+ * of the view left round it on each side (0.1: the sphere fills the middle 80 %).
+ */
+export function fitDistance(b: Bounds, fovDeg: number, aspect: number, margin = 0): number {
   const r = 0.5 * Math.hypot(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0);
   const vfov = (fovDeg * Math.PI) / 180;
   const hfov = 2 * Math.atan(Math.tan(vfov / 2) * aspect);
-  return r / Math.sin(Math.min(vfov, hfov) / 2);
+  const half = Math.atan((1 - 2 * margin) * Math.tan(Math.min(vfov, hfov) / 2));
+  return r / Math.sin(half);
 }
 
 export function boundsCenter(b: Bounds): V3 {
@@ -98,10 +102,11 @@ export function yawPitch(pos: V3, target: V3): { yaw: number; pitch: number; dis
 }
 
 /**
- * How steeply the orbiting camera looks down, in degrees above the horizon: never under the
- * ground, and never quite straight down, where which way is north is lost.
+ * How steeply the orbiting camera looks down, in degrees above the horizon: never lower than 15°
+ * above the ground (docs/planner/behaviour.md, Limits), and never quite straight down, where which
+ * way is north is lost.
  */
-export const ORBIT_PITCH = { min: 2, max: 89 } as const;
+export const ORBIT_PITCH = { min: 15, max: 89 } as const;
 
 /**
  * The camera's position after orbiting `target` by a step of yaw and pitch in degrees, keeping its
@@ -127,6 +132,47 @@ export function orbitStep(
 export function zoomStep(value: number, factor: number, lo: number, hi: number): number {
   const next = Math.min(hi, Math.max(lo, value * factor));
   return value > 0 ? next / value : 1;
+}
+
+/**
+ * How far the view zooms: out to the whole map with `margin` of the view round it on each side,
+ * in to `tiles` tiles of `tile` 3D units across the view.
+ */
+export interface ZoomLimits {
+  margin: number;
+  tiles: number;
+  tile: number;
+}
+
+/**
+ * How near and how far a perspective camera may be from what it looks at, for `limits`: near, the
+ * view is `tiles` tiles wide there; far, the whole of `world` fits with the margin. On a map
+ * smaller than that the two meet.
+ */
+export function distanceRange(
+  world: Bounds,
+  limits: ZoomLimits,
+  fovDeg: number,
+  aspect: number,
+): { min: number; max: number } {
+  const tanHalfWidth = Math.tan((fovDeg * Math.PI) / 360) * Math.max(aspect, 1e-6);
+  const min = (limits.tiles * limits.tile) / (2 * tanHalfWidth);
+  const max = fitDistance(world, fovDeg, aspect, limits.margin);
+  return { min: Math.min(min, max), max };
+}
+
+/**
+ * How small and how big the top view's half-height may be (3D units), for `limits`: small, the
+ * view is `tiles` tiles wide; big, the whole of `world` fits with the margin.
+ */
+export function topHalfRange(
+  world: Bounds,
+  limits: ZoomLimits,
+  aspect: number,
+): { min: number; max: number } {
+  const min = (limits.tiles * limits.tile) / (2 * Math.max(aspect, 1e-6));
+  const max = orthoHalfHeight(world, aspect, 1 / (1 - 2 * limits.margin));
+  return { min: Math.min(min, max), max };
 }
 
 /** How far the walk camera zooms: near.distance (else 0.4 x) to far.distance (else 1.6 x). */

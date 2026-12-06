@@ -1,14 +1,14 @@
 // The planner's own state for one map, and the keys that change it: open on a desktop, the rail on
 // a tablet (the phone layout, a top bar, arrives in step 1.9), the first of the game's modes, the
 // map's first view, the look's starting time; the map layer toggles the layer rows give the
-// viewport, the time stops, and the look the time and snow ask for.
+// viewport, the time stops, and the look the time and snow ask for. Space, held, gives the Hand.
 
 import {
   initialPlanner,
   keyAction,
   mapLayers,
   plannerReducer,
-  swapKey,
+  spaceKey,
   timeStopsFor,
   useScreenLayout,
   type LayoutSetting,
@@ -23,12 +23,19 @@ import {
   inPopup,
   timeStops,
   typingIn,
+  watchKeyboardFocus,
   type Environment,
 } from "@glade/viewport";
 import { useEffect, useMemo, useReducer, useRef } from "react";
 import type { GamePlanner } from "../games";
 
-type Commands = { fit: () => void; clearSelection: () => void };
+type Commands = {
+  fit: () => void;
+  northUp: () => void;
+  clearSelection: () => void;
+  /** Whether anything is selected: Esc clears the selection before it puts the tool down. */
+  hasSelection: () => boolean;
+};
 
 /** What a key event says, for the key tables. */
 function pressOf(e: KeyboardEvent) {
@@ -37,25 +44,40 @@ function pressOf(e: KeyboardEvent) {
 }
 
 /**
- * Shift, held: Camera and Pointer swap until it is let go. The swap also ends when the window
- * loses the keyboard, since the key-up would then never arrive. A Shift pressed in a window or a
- * menu is theirs; letting go always ends the swap.
+ * Space, held: the Hand until it is let go, from any tool. Letting go also comes when the window
+ * loses the keyboard, since the key-up would then never arrive. A Space pressed in a window or a
+ * menu, in a field, or on a control reached by keyboard is theirs (it presses the button); letting
+ * go always gives the tool back. Heard before anything else on the page, so a button that was only
+ * clicked (it keeps the focus) is not pressed by the Space that gives the Hand.
  */
-function useSwapKey(dispatch: (action: PlannerAction) => void) {
+function useSpaceKey(dispatch: (action: PlannerAction) => void) {
   useEffect(() => {
+    let taken = false;
+    const focus = watchKeyboardFocus(window);
     const onKey = (e: KeyboardEvent) => {
       const down = e.type === "keydown";
       if (down && inPopup(e.target)) return;
-      const action = swapKey(pressOf(e), down);
-      if (action) dispatch(action);
+      const action = spaceKey({ ...pressOf(e), onControl: focus.keyboardOn(e.target) }, down);
+      if (!action) return;
+      if (down || taken) {
+        // Held, Space would scroll the page, or press the button that was clicked last.
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      taken = down;
+      dispatch(action);
     };
-    const onBlur = () => dispatch({ type: "swap", on: false });
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("keyup", onKey);
+    const onBlur = () => {
+      taken = false;
+      dispatch({ type: "hold-hand", on: false });
+    };
+    window.addEventListener("keydown", onKey, { capture: true });
+    window.addEventListener("keyup", onKey, { capture: true });
     window.addEventListener("blur", onBlur);
     return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("keyup", onKey);
+      focus.stop();
+      window.removeEventListener("keydown", onKey, { capture: true });
+      window.removeEventListener("keyup", onKey, { capture: true });
       window.removeEventListener("blur", onBlur);
     };
   }, [dispatch]);
@@ -74,16 +96,19 @@ function usePlannerKeys(
   });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (inPopup(e.target)) return;
+      // A key something took already (a drag's Esc, a flyout's) is not the planner's too.
+      if (e.defaultPrevented || inPopup(e.target)) return;
       const { state: now, planner: p, commands: run } = latest.current;
       const action: PlannerKey | null = keyAction(
         pressOf(e),
         now,
         p.modes.map((m) => m.id),
+        run.hasSelection(),
       );
       if (!action) return;
       e.preventDefault();
       if (action.type === "fit") run.fit();
+      else if (action.type === "north") run.northUp();
       else if (action.type === "clear-selection") run.clearSelection();
       else dispatch(action);
     };
@@ -115,7 +140,7 @@ export function usePlanner(
   );
 
   usePlannerKeys(state, dispatch, planner, commands);
-  useSwapKey(dispatch);
+  useSpaceKey(dispatch);
   const defaults = useMemo(
     () => Object.fromEntries(planner.map.ui.layerNames().map((l) => [l.id, l.default])),
     [planner],

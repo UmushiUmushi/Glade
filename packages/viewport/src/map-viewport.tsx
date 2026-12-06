@@ -5,7 +5,7 @@
 
 import type { Doc } from "@glade/core";
 import type { GladeError } from "@glade/errors";
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useRef, type MouseEvent, type RefObject } from "react";
 import type { Environment } from "./environment";
 import { screenToPlan } from "./plan-camera";
 import { useCameraInput } from "./use-camera-input";
@@ -20,10 +20,11 @@ export interface MapViewportProps {
   environment: Environment;
   layers?: Record<string, boolean>;
   /**
-   * Whether a left drag moves the camera (the Camera tool): it pans the plan and orbits 3D, and
-   * the cursor is a hand. Off, a left drag is the tool's. A middle drag pans either way.
+   * Whether the Hand is in hand: a left drag slides the ground, in the plan and in 3D, and the
+   * cursor is an open hand. Off, a left drag is the tool's. A middle drag slides and a right drag
+   * turns either way.
    */
-  cameraDrag?: boolean;
+  handDrag?: boolean;
   /** Whether the camera's keys work (W A S D, the arrows, Q, E, + and -). On unless false. */
   cameraKeys?: boolean;
   /** What the map shows, for screen readers: "Island, 3D view". */
@@ -35,6 +36,11 @@ export interface MapViewportProps {
   onReady?: (viewport: Viewport) => void;
   /** The map point under the pointer in the plan (2D), or null when it leaves or in 3D. */
   onPointer?: (p: { x: number; y: number } | null) => void;
+  /**
+   * A right click on the map, at a point in CSS px from its top left: a right press that moved
+   * less than a drag (the actions menu opens there). A right drag turns the view instead.
+   */
+  onRightClick?: (at: { x: number; y: number }) => void;
   /** Loads the 3D code; tests pass their own. */
   load3d?: ViewportDeps["load3d"];
 }
@@ -49,6 +55,17 @@ const boxStyle = {
 } as const;
 const canvasStyle = { position: "absolute", inset: 0, width: "100%", height: "100%" } as const;
 const hoverStyle = { ...canvasStyle, pointerEvents: "none" } as const;
+
+/**
+ * A middle press and a right press are the map's, not the browser's: no scrolling starts and no
+ * menu opens (a middle drag slides, a right drag turns, a right click is the actions menu's).
+ */
+const ownPresses = {
+  onMouseDown: (e: MouseEvent) => {
+    if (e.button === 1) e.preventDefault();
+  },
+  onContextMenu: (e: MouseEvent) => e.preventDefault(),
+};
 
 /** The callbacks, kept fresh without remaking the viewport each render. */
 function useLatest<T>(value: T) {
@@ -148,8 +165,7 @@ export function MapViewport(props: MapViewportProps) {
       onPointerCancel={camera.end}
       onLostPointerCapture={camera.end}
       onPointerLeave={() => pointerAt(null)}
-      // A middle press would start the browser's own scrolling; here it pans the map.
-      onMouseDown={(e) => e.button === 1 && e.preventDefault()}
+      {...ownPresses}
     >
       <canvas ref={plan} data-layer="plan" style={canvasStyle} aria-hidden="true" />
       <canvas ref={hover} data-layer="hover" style={hoverStyle} aria-hidden="true" />

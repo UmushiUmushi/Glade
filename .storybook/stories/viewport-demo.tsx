@@ -22,9 +22,11 @@ export interface ViewportDemoProps {
   camera: CameraKind;
   hour: number;
   season?: string;
-  /** The planner's tool: the Camera's left drag moves the camera, the Pointer's leaves it. */
-  tool?: "camera" | "pointer";
+  /** The planner's tool: the Hand's left drag slides the map, the Pointer's leaves it. */
+  tool?: "hand" | "pointer";
   onViewport?: (vp: Viewport) => void;
+  /** A right click on the map (a right press that moved less than a drag). */
+  onRightClick?: (at: { x: number; y: number }) => void;
 }
 
 export function ViewportDemo(props: ViewportDemoProps) {
@@ -52,7 +54,8 @@ export function ViewportDemo(props: ViewportDemoProps) {
         view={props.view}
         camera={props.camera}
         environment={environment}
-        cameraDrag={props.tool !== "pointer"}
+        handDrag={props.tool !== "pointer"}
+        onRightClick={props.onRightClick}
         label={`${props.title}, ${props.view === "3d" ? "3D" : "2D"} view`}
         onFps={setFps}
         onReady={(ready) => {

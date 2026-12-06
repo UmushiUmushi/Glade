@@ -88,6 +88,10 @@
   gap: calc(3 * var(--u));
 }
 
+.glade-tool-group[data-orientation="vertical"] {
+  flex-direction: column;
+}
+
 .glade-tool {
   width: calc(44 * var(--u));
   height: calc(44 * var(--u));
@@ -113,7 +117,7 @@
   color: var(--on-selected);
 }
 
-/* The tool in use only while Shift is held: a small dot at its top right. */
+/* The Hand while Space is held: a small dot at its top right. */
 .glade-tool[data-held] {
   position: relative;
 }

@@ -103,27 +103,38 @@ flowchart LR
     UI --> VP
 ```
 
-| Need                     | How                                                                                                                                                                                                                                                                    |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Show a map in 3D         | `new MapScene(canvas)`, `setMap(bound)`, `setDoc(doc)`, `setLook(look, { flat, curvature })`, `setLayers(...)`                                                                                                                                                         |
-| Time of day and snow     | `resolveLookAt(style, hour, season)` → `setLook`                                                                                                                                                                                                                       |
-| Draw each frame          | The viewport's loop calls `scene.render(dt)` and counts frames for the FPS readout.                                                                                                                                                                                    |
-| Cameras                  | `scene.stage`: `frame`, `switchPreset("top" \| "iso" \| "walk")`, `panBy`, `dragBy`, `orbitBy`, `zoomAt`, `zoomAtPoint`. The viewport turns off the stage's own orbit controls: it drives the camera itself.                                                           |
-| Screen point → map point | `scene.pick(x, y)` (on the ground) or `scene.pickPlane(x, y, height)`                                                                                                                                                                                                  |
-| Picking a thing          | The Pointer takes what the pointer touches on screen (a thing's body before the ground), not the ground cell behind it. The paint tools look through items and plants to the land, water or path. Hidden layers are skipped ([the Pointer](behaviour.md#the-pointer)). |
-| Overlays in 3D           | The viewport adds three.js objects to `scene.overlays`, draped on the ground with `scene.groundAt`. They stay out of captures.                                                                                                                                         |
-| 2D                       | The viewport's canvas, moved to world units, then `map.views.plan.draw(ctx, doc, map, layers, visible, pxPerUnit)`, then the overlays on top                                                                                                                           |
-| Grids and hover text     | `map.ui.grids()`, `map.ui.hover(doc, map, point)`                                                                                                                                                                                                                      |
-| Hover marks in 2D        | `map.views.plan.drawHover(ctx, doc, map, point, pxPerUnit)`, on a layer over the plan, redrawn only when the pointer moves (Petit Planet: an arrow out of a building's front)                                                                                          |
-| After each commit        | `scene.setDoc(newMap)`. `MapScene` rebuilds only the touched chunks (all island items are one chunk today; roadmap task T-2).                                                                                                                                          |
-| Screenshots              | `scene.capture({ rect, camera, size, time, season }, looks)` for library cards and bug reports (`looks` tells it how to draw another time of day)                                                                                                                      |
+| Need                     | How                                                                                                                                                                                                                                                                                        |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Show a map in 3D         | `new MapScene(canvas)`, `setMap(bound)`, `setDoc(doc)`, `setLook(look, { flat, curvature })`, `setLayers(...)`                                                                                                                                                                             |
+| Time of day and snow     | `resolveLookAt(style, hour, season)` → `setLook`                                                                                                                                                                                                                                           |
+| Draw each frame          | The viewport's loop calls `scene.render(dt)` and counts frames for the FPS readout.                                                                                                                                                                                                        |
+| Cameras                  | `scene.stage`: `frame`, `switchPreset("top" \| "iso" \| "walk")`, `panBy`, `dragBy`, `orbitBy`, `northUp`, `zoomAt`, `zoomAtPoint`, and `zoomLimits` (the viewport sets them, the same as the plan's). The viewport turns off the stage's own orbit controls: it drives the camera itself. |
+| Screen point → map point | `scene.pick(x, y)` (on the ground) or `scene.pickPlane(x, y, height)`                                                                                                                                                                                                                      |
+| Picking a thing          | The Pointer takes what the pointer touches on screen (a thing's body before the ground), not the ground cell behind it. The paint tools look through items and plants to the land, water or path. Hidden layers are skipped ([the Pointer](behaviour.md#the-pointer)).                     |
+| Overlays in 3D           | The viewport adds three.js objects to `scene.overlays`, draped on the ground with `scene.groundAt`. They stay out of captures.                                                                                                                                                             |
+| 2D                       | The viewport's canvas, moved to world units, then `map.views.plan.draw(ctx, doc, map, layers, visible, pxPerUnit)`, then the overlays on top                                                                                                                                               |
+| Grids and hover text     | `map.ui.grids()`, `map.ui.hover(doc, map, point)`                                                                                                                                                                                                                                          |
+| Hover marks in 2D        | `map.views.plan.drawHover(ctx, doc, map, point, pxPerUnit)`, on a layer over the plan, redrawn only when the pointer moves (Petit Planet: an arrow out of a building's front)                                                                                                              |
+| After each commit        | `scene.setDoc(newMap)`. `MapScene` rebuilds only the touched chunks (all island items are one chunk today; roadmap task T-2).                                                                                                                                                              |
+| Screenshots              | `scene.capture({ rect, camera, size, time, season }, looks)` for library cards and bug reports (`looks` tells it how to draw another time of day)                                                                                                                                          |
 
 - **Camera input** has three parts in `packages/viewport`. `camera-input.ts` says what each event
-  means, as pure functions: which button drags, whether a wheel event is a mouse wheel, a pinch or
-  a two-finger move, which keys move the camera. `camera-drive.ts` does the move to the plan's
-  camera or the 3D stage, whichever shows. `use-camera-input.ts` wires the map's pointer and wheel
-  events and the window's keys to them for `<MapViewport>`, which takes `cameraDrag` (a left
-  drag moves the view: the Hand is in hand, `Space` is held, or a Pointer drag slides the map).
+  means, as pure functions: which button drags what (a left drag with the Hand and a middle drag
+  slide the ground, a right drag turns), when a press is a drag (4 px) and when a click, whether a
+  wheel event is a mouse wheel, a pinch or a two-finger move, which keys move the camera.
+  `camera-drive.ts` does the move to the plan's camera or the 3D stage, whichever shows; the plan
+  never turns. `use-camera-input.ts` wires the map's pointer and wheel events and the window's
+  keys to them for `<MapViewport>`, which takes `handDrag` (a left drag slides the map: the Hand
+  is in hand, `Space` is held, or Preview is on) and `onRightClick` (a right press under 4 px).
+- **The planner's keys** are `packages/planner/src/keys.ts`, also pure: tool and mode keys, `N`,
+  `F`, `Esc` stepping back, and `Space` held for the Hand. `apps/web` listens for them on the window.
+  `Space` is heard first (capture), so a button that was only clicked doesn't take it, while one
+  reached by keyboard does (`watchKeyboardFocus` notes how each control got the focus); a drag
+  under way takes `Esc` first, and the planner skips a key something already took
+  (`defaultPrevented`).
+- **Zoom and tilt limits:** out to the whole map with 10 % of the view round it, in to 4 tiles
+  across (a tile is a cell of the map's first snap grid), the same in 2D and 3D; the 3D view tilts
+  from straight down to 15° above the ground.
 - In 3D a drag and a zoom hold on to the ground under the pointer. The world may be drawn bent
   (curvature), so the stage finds that ground with `rayCurvedGround`, not a flat plane.
 - 3D code loads only when first needed (it is split into its own bundle).
