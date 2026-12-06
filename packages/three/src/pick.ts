@@ -17,6 +17,33 @@ export function rayPlaneY(origin: V3, dir: V3, y: number): V3 | null {
   return [origin[0] + dir[0] * t, y, origin[2] + dir[2] * t];
 }
 
+/**
+ * Where a ray meets level ground at height y on a world that bends: ground `d` away from
+ * `center` (x, z) is drawn lower by d² × `curve`, as the curvature shader does. The point comes
+ * back unbent, where the ground really is. Null if the ray passes over the horizon. With no
+ * curve this is rayPlaneY.
+ */
+export function rayCurvedGround(
+  origin: V3,
+  dir: V3,
+  y: number,
+  center: [x: number, z: number],
+  curve: number,
+): V3 | null {
+  const [ox, oz] = [origin[0] - center[0], origin[2] - center[1]];
+  // Along the ray, the height above the bent ground is a s² + b s + c.
+  const a = curve * (dir[0] * dir[0] + dir[2] * dir[2]);
+  const b = dir[1] + 2 * curve * (ox * dir[0] + oz * dir[2]);
+  const c = origin[1] - y + curve * (ox * ox + oz * oz);
+  const flat = a < 1e-12;
+  if (flat && Math.abs(b) < 1e-9) return null;
+  const disc = b * b - 4 * a * c;
+  if (disc < 0) return null;
+  const s = flat ? -c / b : (-b - Math.sqrt(disc)) / (2 * a);
+  if (s < 0) return null;
+  return [origin[0] + dir[0] * s, y, origin[2] + dir[2] * s];
+}
+
 /** The 3D box of a world box between two heights. */
 export function boxBounds(b: Box, scale: number, y0: number, y1: number): Bounds {
   return {
@@ -68,6 +95,38 @@ export function yawPitch(pos: V3, target: V3): { yaw: number; pitch: number; dis
   const pitch = (Math.asin(d[1] / (distance || 1)) * 180) / Math.PI;
   const yaw = (Math.atan2(d[0], d[2]) * 180) / Math.PI;
   return { yaw, pitch, distance };
+}
+
+/**
+ * How steeply the orbiting camera looks down, in degrees above the horizon: never under the
+ * ground, and never quite straight down, where which way is north is lost.
+ */
+export const ORBIT_PITCH = { min: 2, max: 89 } as const;
+
+/**
+ * The camera's position after orbiting `target` by a step of yaw and pitch in degrees, keeping its
+ * distance. More yaw turns the camera's heading left (the camera swings round to its right). The
+ * pitch stays within `limits`.
+ */
+export function orbitStep(
+  pos: V3,
+  target: V3,
+  yawStep: number,
+  pitchStep: number,
+  limits: { min: number; max: number } = ORBIT_PITCH,
+): V3 {
+  const { yaw, pitch, distance } = yawPitch(pos, target);
+  const p = Math.min(limits.max, Math.max(limits.min, pitch + pitchStep));
+  return orbitPosition(target, distance, yaw + yawStep, p);
+}
+
+/**
+ * The step a zoom really takes: `factor` scales `value` (a distance, or 1 / an orthographic zoom),
+ * which stays between `lo` and `hi`. At a limit the step is 1, so nothing slides sideways.
+ */
+export function zoomStep(value: number, factor: number, lo: number, hi: number): number {
+  const next = Math.min(hi, Math.max(lo, value * factor));
+  return value > 0 ? next / value : 1;
 }
 
 /** How far the walk camera zooms: near.distance (else 0.4 x) to far.distance (else 1.6 x). */

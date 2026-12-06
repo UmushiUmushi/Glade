@@ -5,6 +5,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   fitPlan,
+  keepOverMap,
   panPlan,
   planToScreen,
   planVisible,
@@ -84,5 +85,21 @@ describe("zoomPlan", () => {
     expect(zoomPlan(fit, 0.001, at, size, fit).pxPerUnit).toBeCloseTo(
       fit.pxPerUnit * ZOOM_OUT_LIMIT,
     );
+  });
+});
+
+describe("keepOverMap", () => {
+  it("leaves a camera whose middle is over the map as it is", () => {
+    const cam = { cx: 10, cy: 280, pxPerUnit: 3 };
+    expect(keepOverMap(cam, map)).toBe(cam);
+  });
+
+  it("brings the middle of the screen back to the map's nearest edge", () => {
+    expect(keepOverMap({ cx: -40, cy: 500, pxPerUnit: 3 }, map)).toEqual({
+      cx: 0,
+      cy: 288,
+      pxPerUnit: 3,
+    });
+    expect(keepOverMap({ cx: 999, cy: -1, pxPerUnit: 3 }, map)).toMatchObject({ cx: 320, cy: 0 });
   });
 });

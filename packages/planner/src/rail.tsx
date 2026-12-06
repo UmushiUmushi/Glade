@@ -10,7 +10,9 @@ import { TimeSlider } from "./environment";
 import { Flyout } from "./flyout";
 import { MODE_DEFS, SELECT_TOOL_DEFS, ToolGroup } from "./side-panel";
 import {
+  activeTool,
   isLocked,
+  isSwapped,
   isVisible,
   type HostLayer,
   type LayerRow,
@@ -190,7 +192,8 @@ function RailLayers({ state, dispatch, layers }: RailProps) {
 
 export function Rail(props: RailProps) {
   const { state, dispatch } = props;
-  const camera = state.tool === "camera";
+  const tool = activeTool(state);
+  const camera = tool === "camera";
   return (
     <>
       <div className="glade-rail-header">
@@ -213,7 +216,8 @@ export function Rail(props: RailProps) {
             <ToggleButton
               className="glade-tool"
               aria-label={camera ? "Camera" : "Pointer"}
-              isSelected={state.tool === "camera" || state.tool === "pointer"}
+              isSelected={tool === "camera" || tool === "pointer"}
+              data-held={isSwapped(state) ? "" : undefined}
               onChange={() => dispatch({ type: "tool", tool: camera ? "pointer" : "camera" })}
             >
               <Icon id={camera ? "grab" : "pointer"} size={24} />

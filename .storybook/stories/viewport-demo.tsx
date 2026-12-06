@@ -22,6 +22,8 @@ export interface ViewportDemoProps {
   camera: CameraKind;
   hour: number;
   season?: string;
+  /** The planner's tool: the Camera's left drag moves the camera, the Pointer's leaves it. */
+  tool?: "camera" | "pointer";
   onViewport?: (vp: Viewport) => void;
 }
 
@@ -50,6 +52,7 @@ export function ViewportDemo(props: ViewportDemoProps) {
         view={props.view}
         camera={props.camera}
         environment={environment}
+        cameraDrag={props.tool !== "pointer"}
         label={`${props.title}, ${props.view === "3d" ? "3D" : "2D"} view`}
         onFps={setFps}
         onReady={(ready) => {

@@ -15,6 +15,7 @@ working on.
 | [logging/](logging/README.md)          | Logs and bug reports, [error handling](logging/errors.md) and [the error codes](error-codes.md), [debugging](logging/debugging.md).                                                                    |
 | [engineering/](engineering/testing.md) | [Testing](engineering/testing.md), [CI and deploy](engineering/ci-and-deploy.md), [code style](engineering/code-style.md).                                                                             |
 | [roadmap.md](roadmap.md)               | What gets built in what order, risks, and open questions.                                                                                                                                              |
+| [builders.md](builders.md)             | Notes from one builder to the next: what the code could not have told you.                                                                                                                             |
 
 ## How to read these docs
 

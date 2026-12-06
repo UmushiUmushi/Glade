@@ -8,14 +8,18 @@ import { spaceOf } from "../../games/petit-planet/profile/src/maps/planet/space"
 import {
   boxBounds,
   fitDistance,
+  ORBIT_PITCH,
   orbitPosition,
+  orbitStep,
   orthoHalfHeight,
+  rayCurvedGround,
   rayPlaneY,
   yawPitch,
   shadowFit,
   shadowMapSize,
   walkPitch,
   walkRange,
+  zoomStep,
 } from "../../three/src/pick";
 import { poseCamera } from "../../three/src/capture";
 import { Vector3 } from "three";
@@ -135,5 +139,96 @@ describe("walk camera zoom and reference poses", () => {
     const p = poseCamera({ at: [0, 0], yaw: 90, distance: 30, fov: 20 }, walk, feet, 2);
     expect(p.camera.fov).toBe(20);
     expect(p.camera.position.x).toBeGreaterThan(feet[0] + 25);
+  });
+});
+
+describe("orbiting", () => {
+  const target: [number, number, number] = [10, 0, 20];
+  const start = orbitPosition(target, 100, 45, 35);
+
+  it("turns round the target by the yaw step, keeping the distance and the pitch", () => {
+    const turned = yawPitch(orbitStep(start, target, 30, 0), target);
+    expect(turned.yaw).toBeCloseTo(75);
+    expect(turned.pitch).toBeCloseTo(35);
+    expect(turned.distance).toBeCloseTo(100);
+  });
+
+  it("more yaw turns the heading left: from looking north to looking west", () => {
+    // Yaw 0 is the camera south of the target, looking north (-z); +x is east.
+    const south = orbitPosition(target, 100, 0, 35);
+    const east = orbitStep(south, target, 90, 0);
+    expect(east[0]).toBeGreaterThan(target[0]);
+    expect(east[2]).toBeCloseTo(target[2]);
+  });
+
+  it("tips up and down by the pitch step, between the ground and straight down", () => {
+    expect(yawPitch(orbitStep(start, target, 0, 20), target).pitch).toBeCloseTo(55);
+    expect(yawPitch(orbitStep(start, target, 0, 500), target).pitch).toBeCloseTo(ORBIT_PITCH.max);
+    const low = yawPitch(orbitStep(start, target, 0, -500), target);
+    expect(low.pitch).toBeCloseTo(ORBIT_PITCH.min);
+    // At the limits the camera still knows which way it faces.
+    expect(low.yaw).toBeCloseTo(45);
+    expect(yawPitch(orbitStep(start, target, 0, 500), target).yaw).toBeCloseTo(45);
+  });
+
+  it("can be held to one pitch (the walk view's)", () => {
+    const fixed = yawPitch(orbitStep(start, target, 10, 0, { min: -90, max: 90 }), target);
+    expect(fixed.pitch).toBeCloseTo(35);
+    expect(fixed.yaw).toBeCloseTo(55);
+  });
+});
+
+describe("zoomStep", () => {
+  it("is the factor asked for, away from the limits", () => {
+    expect(zoomStep(100, 0.5, 3, 3000)).toBeCloseTo(0.5);
+    expect(zoomStep(100, 2, 3, 3000)).toBeCloseTo(2);
+  });
+
+  it("is what the limits leave, and 1 at a limit: nothing moves", () => {
+    expect(zoomStep(100, 0.01, 50, 3000)).toBeCloseTo(0.5);
+    expect(zoomStep(2000, 4, 3, 3000)).toBeCloseTo(1.5);
+    expect(zoomStep(3, 0.5, 3, 3000)).toBe(1);
+    expect(zoomStep(3000, 2, 3, 3000)).toBe(1);
+  });
+});
+
+describe("picking the ground on a bent world", () => {
+  const origin: [number, number, number] = [0, 50, 100];
+  const dir: [number, number, number] = [0.1, -0.6, -0.8];
+  const center: [number, number] = [0, 0];
+
+  it("is the level plane when the world does not bend", () => {
+    const flat = rayCurvedGround(origin, dir, 2, center, 0);
+    const plane = rayPlaneY(origin, dir, 2);
+    expect(flat?.[0]).toBeCloseTo(plane?.[0] ?? NaN);
+    expect(flat?.[2]).toBeCloseTo(plane?.[2] ?? NaN);
+    expect(flat?.[1]).toBe(2);
+  });
+
+  it("finds the ground where it is drawn: lower, the farther from the center", () => {
+    const curve = 1 / 600;
+    const hit = rayCurvedGround(origin, dir, 2, center, curve);
+    if (!hit) throw new Error("the ray meets the ground");
+    // The same point, bent as the shader bends it, lies on the ray.
+    const drawnY = 2 - (hit[0] ** 2 + hit[2] ** 2) * curve;
+    const s = (hit[0] - origin[0]) / dir[0];
+    expect(origin[1] + dir[1] * s).toBeCloseTo(drawnY);
+    expect(origin[2] + dir[2] * s).toBeCloseTo(hit[2]);
+    // Bent ground drops away, so the ray travels farther than to the level plane.
+    const plane = rayPlaneY(origin, dir, 2);
+    expect(Math.hypot(hit[0], hit[2] - 100)).toBeGreaterThan(
+      Math.hypot(plane?.[0] ?? 0, (plane?.[2] ?? 0) - 100),
+    );
+  });
+
+  it("is nothing over the horizon, and nothing behind the camera", () => {
+    expect(rayCurvedGround(origin, [0, -0.05, -1], 2, center, 1 / 100)).toBeNull();
+    expect(rayCurvedGround(origin, [0, 1, 0], 2, center, 1 / 600)).toBeNull();
+    expect(rayCurvedGround(origin, [0, 0, -1], 2, center, 0)).toBeNull();
+  });
+
+  it("straight down is straight down, bent or not", () => {
+    const hit = rayCurvedGround([30, 400, 40], [0, -1, 0], 0, center, 1 / 600);
+    expect(hit).toEqual([30, 0, 40]);
   });
 });
