@@ -29,6 +29,11 @@ function typingIn(target: EventTarget | null): boolean {
   );
 }
 
+/** Whether a key went to a window or a menu open over the planner: then the key is theirs. */
+function inPopup(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest('[role="dialog"], [role="menu"]') !== null;
+}
+
 type Commands = { fit: () => void; clearSelection: () => void };
 
 /** The planner's keys, on the whole window, with the newest state each time. */
@@ -44,6 +49,7 @@ function usePlannerKeys(
   });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (inPopup(e.target)) return;
       const { state: now, planner: p, commands: run } = latest.current;
       const press = {
         key: e.key,

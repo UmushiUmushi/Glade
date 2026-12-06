@@ -1,9 +1,10 @@
-// The planner's side panel, or the rail when it is minimized, with the Menu (Home for now; the rest
-// arrives in step 1.11) and the game picker to suit: the pill in the panel, the game's logo on the
-// rail.
+// The planner's side panel, or the rail when it is minimized, with the Menu (Home goes to the home
+// page, Settings opens the Settings window) and the game picker to suit: the pill in the panel,
+// the game's logo on the rail.
 
-import { EnvironmentSection, Rail, SidePanel } from "@glade/planner";
-import { GamePicker, IconButton, Menu, MenuItem, type GameChoice } from "@glade/ui";
+import { EnvironmentSection, MainMenu, Rail, SidePanel } from "@glade/planner";
+import { GamePicker, type GameChoice } from "@glade/ui";
+import type { RefObject } from "react";
 import type { GamePlanner, GladeGame } from "../games";
 import { useHistory } from "../navigation";
 import { routePath } from "../routes";
@@ -20,30 +21,39 @@ export function gameChoices(games: readonly GladeGame[]): GameChoice[] {
   }));
 }
 
-function MainMenu() {
-  const history = useHistory();
-  return (
-    <Menu
-      label="Menu"
-      trigger={<IconButton label="Menu, not logged in" icon="more" variant="strong" />}
-      onAction={(id) => {
-        if (id === "home") history.push(routePath({ page: "home" }));
-      }}
-    >
-      <MenuItem id="home" icon="home">
-        Home
-      </MenuItem>
-    </Menu>
-  );
-}
-
-export function PlannerPanel(props: {
+export interface PlannerPanelProps {
   game: GladeGame;
   games: readonly GladeGame[];
   planner: GamePlanner;
   plan: Plan;
+  /** The open map's name, for the Menu. */
+  mapName: string;
+  /** Set to the element round the Menu button, to give focus back after Settings. */
+  menuAnchor: RefObject<HTMLSpanElement | null>;
+  onSettings: () => void;
   onClearSelection: () => void;
-}) {
+}
+
+/** The Menu: under its button in the panel, beside it on the rail. */
+function PanelMenu({
+  mapName,
+  menuAnchor,
+  onSettings,
+  rail,
+}: PlannerPanelProps & { rail: boolean }) {
+  const history = useHistory();
+  return (
+    <MainMenu
+      mapName={mapName}
+      placement={rail ? "end top" : "bottom start"}
+      anchor={menuAnchor}
+      onHome={() => history.push(routePath({ page: "home" }))}
+      onSettings={onSettings}
+    />
+  );
+}
+
+export function PlannerPanel(props: PlannerPanelProps) {
   const history = useHistory();
   const { state, dispatch, time } = props.plan;
   const picker = (compact: boolean) => (
@@ -59,7 +69,7 @@ export function PlannerPanel(props: {
       <Rail
         state={state}
         dispatch={dispatch}
-        menu={<MainMenu />}
+        menu={<PanelMenu {...props} rail />}
         picker={picker(true)}
         layers={props.planner.layers}
         time={time}
@@ -71,7 +81,7 @@ export function PlannerPanel(props: {
     <SidePanel
       state={state}
       dispatch={dispatch}
-      menu={<MainMenu />}
+      menu={<PanelMenu {...props} rail={false} />}
       picker={picker(false)}
       layers={props.planner.layers}
       environment={

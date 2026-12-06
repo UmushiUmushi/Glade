@@ -1,5 +1,5 @@
 // Tabs, Pill, Chip and Toast stories. Play steps pick tabs by mouse and arrow keys, toggle a chip,
-// and press a toast's action.
+// and press a toast's action. Tabs down the left (a window's sections) move with up and down.
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
@@ -76,5 +76,50 @@ export const All: Story = {
     await expect(canvas.getByRole("status")).toHaveTextContent("2 maps deleted");
     await userEvent.click(canvas.getByRole("button", { name: "Undo" }));
     await expect(args.onUndo).toHaveBeenCalled();
+  },
+};
+
+const SECTIONS = ["Sound", "Controls", "Language"];
+
+function SideTabs() {
+  return (
+    <div style={{ maxWidth: 520 }}>
+      <Tabs orientation="vertical">
+        <TabList aria-label="Sections">
+          {SECTIONS.map((s) => (
+            <Tab key={s} id={s}>
+              {s}
+            </Tab>
+          ))}
+        </TabList>
+        {SECTIONS.map((s) => (
+          <TabPanel key={s} id={s}>
+            {s} options
+          </TabPanel>
+        ))}
+      </Tabs>
+    </div>
+  );
+}
+
+/** Tabs in a column on the left, the chosen view on their right. */
+export const DownTheLeft: Story = {
+  render: () => <SideTabs />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("tablist")).toHaveAttribute("aria-orientation", "vertical");
+    const sound = canvas.getByRole("tab", { name: "Sound" });
+    const controls = canvas.getByRole("tab", { name: "Controls" });
+    // A column: each tab under the one before, the view to the right of them.
+    await expect(controls.getBoundingClientRect().top).toBeGreaterThan(
+      sound.getBoundingClientRect().bottom - 1,
+    );
+    await expect(canvas.getByRole("tabpanel").getBoundingClientRect().left).toBeGreaterThan(
+      sound.getBoundingClientRect().right,
+    );
+    sound.focus();
+    await userEvent.keyboard("{ArrowDown}");
+    await expect(controls).toHaveAttribute("aria-selected", "true");
+    await expect(canvas.getByRole("tabpanel")).toHaveTextContent("Controls options");
   },
 };
