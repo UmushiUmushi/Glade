@@ -1,31 +1,51 @@
 # How the planner behaves
 
-> **In short:** Pick what to work on (the mode). Choose Camera or Pointer. Select things with a select tool or by clicking. Drag to move. Bad moves glow red and snap back. Every action is one undo step.
+> **In short:** Pick what to work on (the mode). The left button (or one finger) is the tool; the wheel, the middle and right buttons, `Space` and two fingers move the view. Choose Camera or Pointer. Select things with a select tool or by clicking. Drag to move. Bad moves glow red and snap back. Every action is one undo step.
 
 ## Camera and cursor controls
 
 ### Desktop
 
-| Input                    | Does                                                                            |
-| ------------------------ | ------------------------------------------------------------------------------- |
-| Camera tool + left drag  | 3D: orbit around the centre of the view. 2D: pan.                               |
-| `W` `A` `S` `D`          | Move the camera forward, left, back, right (slides, does not spin).             |
-| Arrow keys               | Same as WASD, unless the keyboard cursor is on ([Full key map](#full-key-map)). |
-| `Q` / `E`                | Turn the camera left / right (3D).                                              |
-| `+` / `-`                | Zoom in / out, on the middle of the view.                                       |
-| Scroll wheel             | Zoom towards the pointer. (Settings can switch the wheel to pan.)               |
-| Trackpad pinch           | Zoom towards the pointer.                                                       |
-| Trackpad two-finger move | Pan, with any tool.                                                             |
-| Middle mouse drag        | Pan, with any tool.                                                             |
-| Hold `Shift`             | Swap Camera ↔ Pointer while held.                                               |
-| Right click              | Open the actions menu for the selection, the picked item, or the hovered item.  |
+| Input                               | Does                                                                            |
+| ----------------------------------- | ------------------------------------------------------------------------------- |
+| Camera tool + left drag             | Pan, in 2D and 3D: the ground under the pointer follows the pointer.            |
+| Pointer + left drag on empty ground | Pan, the same way. A drag that starts on a thing moves the thing.               |
+| `W` `A` `S` `D`                     | Move the camera forward, left, back, right (slides, does not spin).             |
+| Arrow keys                          | Same as WASD, unless the keyboard cursor is on ([Full key map](#full-key-map)). |
+| `Q` / `E`                           | Turn the camera left / right (3D).                                              |
+| `+` / `-`                           | Zoom in / out, on the middle of the view.                                       |
+| Scroll wheel                        | Zoom towards the pointer. (Settings can switch the wheel to pan.)               |
+| Trackpad pinch                      | Zoom towards the pointer.                                                       |
+| Trackpad two-finger move            | Pan, with any tool.                                                             |
+| Middle mouse drag                   | Pan, with any tool.                                                             |
+| Right drag                          | 3D: turn and tilt the camera around the centre of the view, with any tool.      |
+| Hold `Space`                        | The Camera tool while held, from any tool. Let go to go back.                   |
+| Right click                         | Open the actions menu for the selection, the picked item, or the hovered item.  |
 
 A recording of these on the real-size island in 3D: [media/camera-3d.webm](media/camera-3d.webm)
 (captured frame by frame, so its FPS readout is not a real speed).
 
-- **With the Pointer** (or any other tool) a left drag leaves the camera alone: it is the tool's.
-- **North stays up** in the 2D plan and in the 3D Top camera. There the Camera tool's drag pans, and
-  `Q` / `E` do nothing.
+- **One rule:** the left button is the tool. The wheel, the middle button, the right button, `Space`
+  and two fingers move the view, with any tool. The same move gives the same result in 2D and 3D.
+- **A drag slides the ground.** With the Camera tool, the ground under the pointer follows the
+  pointer, in 2D and in 3D. Example: drag left in 3D and the island slides left; the camera keeps
+  its angle.
+- **The Pointer pans on empty ground.** A left drag that starts on a thing moves the thing. A left
+  drag that starts on empty ground pans, as with the Camera tool, and the cursor is `grabbing`
+  meanwhile. Empty ground is a place where the Pointer finds nothing to pick in the current mode,
+  outside the selection. Example, in Items mode: a drag on a chair moves the chair; a drag on
+  grass moves the map. (Cliffs and Water: [Q-34](../roadmap.md#open-questions).)
+- **Select and paint tools** keep the left drag for themselves: it never moves the camera.
+- **Right click or right drag?** A right press that moves less than 4 px is a click, and opens the
+  actions menu. One that moves more is a drag: it turns the camera (left and right) and tilts it
+  (up and down, within the view's limits), and no menu opens.
+- **North stays up** in the 2D plan and in the 3D Top camera. There a right drag and `Q` / `E` do
+  nothing.
+- **`Space` is held, not pressed.** While it is down, the Camera is the tool, whatever tool was
+  active; letting go gives the tool back. Example: while painting a path, hold `Space`, drag the
+  map, let go, paint on. `Space` is left to a button that has the keyboard's focus (it presses the
+  button), to a field you type in, and to the [keyboard cursor](#the-keyboard-cursor-for-keyboard-only-use)
+  when it is on.
 - **Keys move the camera while they are held**, and never while typing in a field or with `Ctrl`,
   `⌘` or `Alt`. The arrow keys are left to a control that has the keyboard's focus (a slider, a
   toolbar), which uses them itself; click the map to give them back to the camera.
@@ -35,18 +55,33 @@ A recording of these on the real-size island in 3D: [media/camera-3d.webm](media
   wheel moves in whole notches, straight up and down; a trackpad moves by any amount, often sideways
   too. A pinch arrives as a wheel event with `Ctrl` (Safari sends its own pinch events).
 
+**Why these controls**
+
+| Decision                                 | Reason                                                                                                  |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| A drag slides the ground in 2D and in 3D | Maps and city builders work this way, and one move should not mean two things.                          |
+| A right drag turns and tilts             | The usual second gesture on 3D maps and in building games. It leaves the left button to the tool.       |
+| Hold `Space` for the Camera              | It is the "hand" key in drawing and design apps. It frees `Shift`.                                      |
+| `Shift` adds to a selection              | `Shift` + click adds in file managers, design apps and most games.                                      |
+| `R` rotates                              | The letter matches the word, and `[` `]` need three fingers on many keyboards (German, French, Nordic). |
+| The Pointer pans on empty ground         | A drag that does nothing looks broken, most of all on a phone.                                          |
+
+**Left out:** double-click to zoom (a click already selects); keys for tilt, and tilt on touch
+(the Iso, Top and Walk views cover it).
+
 ### Touch (phones and tablets)
 
-| Gesture                             | Does                                                            |
-| ----------------------------------- | --------------------------------------------------------------- |
-| Camera tool + one finger drag       | Orbit around the centre (3D) or pan (2D).                       |
-| Two finger drag                     | Pan, with any tool.                                             |
-| Pinch / spread                      | Zoom, with any tool.                                            |
-| Two finger twist                    | Turn the camera.                                                |
-| Pointer or select tool + one finger | Use the tool (pick, drag, draw a selection).                    |
-| Long press (500 ms)                 | Open the actions menu. A small ring fills up to show the press. |
-| Tap an icon                         | Show its name and flyout (replaces hover).                      |
-| Two finger tap                      | Undo (optional, off by default).                                |
+| Gesture                                   | Does                                                            |
+| ----------------------------------------- | --------------------------------------------------------------- |
+| Camera tool + one finger drag             | Pan, in 2D and 3D.                                              |
+| Pointer + one finger drag on empty ground | Pan. A drag that starts on a thing moves the thing.             |
+| Two finger drag                           | Pan, with any tool.                                             |
+| Pinch / spread                            | Zoom, with any tool.                                            |
+| Two finger twist                          | Turn the camera (3D; not in Top).                               |
+| Pointer or select tool + one finger       | Use the tool (pick, drag a thing, draw a selection).            |
+| Long press (500 ms)                       | Open the actions menu. A small ring fills up to show the press. |
+| Tap an icon                               | Show its name and flyout (replaces hover).                      |
+| Two finger tap                            | Undo (optional, off by default).                                |
 
 ## Selecting
 
@@ -54,7 +89,8 @@ A recording of these on the real-size island in 3D: [media/camera-3d.webm](media
 
 1. A select tool makes or changes the **selection**.
 2. **Set** replaces it. **Add** joins it. **Subtract** cuts from it.
-3. Holding `Ctrl`/`⌘` adds for one stroke. Holding `Alt`/`⌥` subtracts for one stroke.
+3. Holding `Shift` adds for one stroke. Holding `Alt`/`⌥` subtracts for one stroke. With the
+   Pointer, `Shift` + click adds the clicked thing to the selection.
 4. The selection is shown with a blue outline. With the ruler on, its size shows on the edges ("6 × 4 tiles").
 5. Click inside the selection (without dragging) to clear it.
 6. Drag inside the selection to move it ([Moving things](#moving-things)).
@@ -290,8 +326,8 @@ Default: Blend for land, Carve for water. A small toggle in the actions menu cha
 
 ## Rotate
 
-`[` and `]`, or the rotate buttons on the [selection bar](screen.md#selection-bar-and-actions-menu),
-turn a selection 90° left or right. It works in every mode.
+`R` and `Shift + R`, or the rotate buttons on the [selection bar](screen.md#selection-bar-and-actions-menu),
+turn a selection 90° right or left. It works in every mode.
 
 | Mode          | What turns                                                                                                                                         |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -307,7 +343,7 @@ turns it, and puts it back in the same place.
 2. If even terraces can't make it fit (a landmark or the beach is in the way), it glows red.
    Deselect to return it to how it was.
 
-**Example:** an L-shaped cliff with a waterfall facing east. Press `]`. The cliff turns into the
+**Example:** an L-shaped cliff with a waterfall facing east. Press `R`. The cliff turns into the
 other L, the waterfall now faces south, and a tree on the cliff stays on the same block of the
 cliff.
 
@@ -332,7 +368,7 @@ terrain change.
 | --------- | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Copy      | `Ctrl/⌘ + C`                                      | Copies the selection or picked item, with everything in its scope.                                                                                                                                                                                                    |
 | Cut       | `Ctrl/⌘ + X`                                      | Copy, then delete.                                                                                                                                                                                                                                                    |
-| Paste     | `Ctrl/⌘ + V`                                      | The copy follows the cursor. Click to drop. `[` `]` rotate it. `Esc` cancels. Terrain pastes like [lift and drop](#lift-and-drop): it replaces the land under it, with live terraces.                                                                                 |
+| Paste     | `Ctrl/⌘ + V`                                      | The copy follows the cursor. Click to drop. `R` and `Shift + R` rotate it. `Esc` cancels. Terrain pastes like [lift and drop](#lift-and-drop): it replaces the land under it, with live terraces.                                                                     |
 | Duplicate | `Ctrl/⌘ + D`                                      | Copy and paste next to the original.                                                                                                                                                                                                                                  |
 | Delete    | `Delete` / `Backspace`, or 🗑 on the selection bar | Items: removes them. Paths: clears them. Cliffs: removes the **selected blocks**: each cell drops by the number of blocks selected in it ([selected blocks](#selected-blocks-cliffs-mode)), with live terraces if the result breaks a rule. Water: removes the water. |
 
@@ -348,7 +384,10 @@ stateDiagram-v2
     Idle --> Hovering: pointer over a thing
     Hovering --> Idle: pointer leaves
     Hovering --> Pressed: press
-    Idle --> Pressed: press on empty ground
+    Idle --> PressedGround: press on empty ground
+    PressedGround --> Clicked: release before 4 px
+    PressedGround --> Panning: moved 4 px
+    Panning --> Idle: release (the map moved)
     Pressed --> Clicked: release before 4 px
     Pressed --> StartCheck: moved 4 px
     StartCheck --> Blocked: can't leave its place
@@ -373,23 +412,23 @@ All keys can be changed in **Settings → Controls**. On Mac, `Ctrl` means `⌘`
 
 ### Tools and modes
 
-| Key                         | Action                           |
-| --------------------------- | -------------------------------- |
-| `H`                         | Camera                           |
-| `V`                         | Pointer                          |
-| Hold `Shift`                | Swap Camera ↔ Pointer while held |
-| `L`                         | Lasso                            |
-| `M`                         | Rectangle                        |
-| `O`                         | Circle                           |
-| `Y`                         | Magic                            |
-| Hold `Ctrl` while selecting | Add                              |
-| Hold `Alt` while selecting  | Subtract                         |
-| `1` `2` `3` `4`             | Items, Paths, Cliffs, Water mode |
-| `B`                         | Brush                            |
-| `X`                         | Eraser                           |
-| `G`                         | Fill                             |
-| `T`                         | Cut corners                      |
-| `R`                         | Ruler on/off                     |
+| Key                          | Action                           |
+| ---------------------------- | -------------------------------- |
+| `H`                          | Camera                           |
+| `V`                          | Pointer                          |
+| Hold `Space`                 | Camera while held, from any tool |
+| `L`                          | Lasso                            |
+| `M`                          | Rectangle                        |
+| `O`                          | Circle                           |
+| `Y`                          | Magic                            |
+| Hold `Shift` while selecting | Add                              |
+| Hold `Alt` while selecting   | Subtract                         |
+| `1` `2` `3` `4`              | Items, Paths, Cliffs, Water mode |
+| `B`                          | Brush                            |
+| `X`                          | Eraser                           |
+| `G`                          | Fill                             |
+| `T`                          | Cut corners                      |
+| `U`                          | Ruler on/off                     |
 
 ### Camera and view
 
@@ -400,7 +439,7 @@ All keys can be changed in **Settings → Controls**. On Mac, `Ctrl` means `⌘`
 | `Q` / `E`       | Turn camera left / right                           |
 | `+` / `-`       | Zoom in / out                                      |
 | `F`             | Fit (selection, or whole map)                      |
-| `Tab`           | 2D / 3D                                            |
+| `Z`             | 2D / 3D                                            |
 | `P`             | Preview on/off                                     |
 
 ### Editing
@@ -411,7 +450,7 @@ All keys can be changed in **Settings → Controls**. On Mac, `Ctrl` means `⌘`
 | `Ctrl + Y` or `Ctrl + Shift + Z` | Redo                                                          |
 | `Ctrl + C` / `X` / `V` / `D`     | Copy / cut / paste / duplicate                                |
 | `Delete` / `Backspace`           | Delete                                                        |
-| `[` / `]`                        | Rotate the selection left / right                             |
+| `R` / `Shift + R`                | Rotate the selection right / left                             |
 | `Esc`                            | Cancel drag or paste → else close menu → else clear selection |
 | `Shift + F10` or Menu key        | Actions menu                                                  |
 | `/`                              | Search items                                                  |
@@ -421,12 +460,18 @@ All keys can be changed in **Settings → Controls**. On Mac, `Ctrl` means `⌘`
 | Key                     | Action                                                           |
 | ----------------------- | ---------------------------------------------------------------- |
 | `F6`                    | Jump between regions: panel → viewport → toolbox → viewport menu |
-| `Tab` / `Shift + Tab`   | Next / previous control (inside the side panel and toolbox)      |
+| `Tab` / `Shift + Tab`   | Next / previous control, everywhere (on the map too)             |
 | Arrows inside a toolbar | Move between buttons                                             |
 | `F8`                    | Open the problems tray at the newest message                     |
 | `?`                     | Show this key map                                                |
 
-**Note on `Tab`:** inside the viewport, `Tab` switches 2D/3D . Use `F6` to leave the viewport. This is shown in the key map and in the guide.
+**Note on `Tab`:** the planner never takes `Tab`, and `Tab` can't be given to an action in
+Settings. On the map too, `Tab` moves the keyboard to the next control, so a keyboard-only person
+can always leave the map. `F6` is the fast way between regions. Example: the keyboard is on the map;
+`Tab` moves it to the next control and the view stays as it is; `Z` switches 2D / 3D.
+
+**Note on `Z`:** `Z` does nothing while typing in a field, and nothing when the map type has only
+one view.
 
 ### The keyboard cursor (for keyboard-only use)
 
@@ -434,7 +479,8 @@ All keys can be changed in **Settings → Controls**. On Mac, `Ctrl` means `⌘`
 2. A square cursor shows on the map, on the current mode's grid.
 3. Arrows move it one cell. The camera follows it at the edges.
 4. `Enter` picks or selects what is under it. `Shift + arrows` grows a rectangle selection.
-5. `Space` picks up the selection. Arrows move it. `Enter` drops it. `Esc` cancels.
+5. `Space` picks up the selection. Arrows move it. `Enter` drops it. `Esc` cancels. While the
+   keyboard cursor is on, `Space` is the cursor's and does not call the Camera.
 6. It turns off when you use the mouse, or press `K` again.
 7. Screen readers hear what is under it: "Tile 34, 40. Grass, level 1. Chair."
 
@@ -445,14 +491,14 @@ All keys can be changed in **Settings → Controls**. On Mac, `Ctrl` means `⌘`
 1. Press `1` (Items mode).
 2. In the toolbox, click the **Basic Furniture** tab.
 3. Drag **Chair** onto the map. A see-through chair follows the cursor and snaps to half tiles.
-4. Press `]` to turn it.
+4. Press `R` to turn it.
 5. Let go. The chair is placed. "Undo: place chair" is now possible.
 
 ### J2: Place a chair (keyboard only)
 
 1. `F6` until the toolbox is focused. `/` and type "chair". `Enter` on the chair card.
 2. The keyboard cursor appears on the map with a see-through chair.
-3. Arrows to move it. `]` to turn it.
+3. Arrows to move it. `R` to turn it.
 4. `Enter` to place. `Esc` to stop placing.
 
 ### J3: Split a mountain in two

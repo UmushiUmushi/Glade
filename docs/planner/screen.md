@@ -78,14 +78,16 @@ The user can force a layout in Settings: **Auto**, **Desktop**, **Phone portrait
 
 ### Tools
 
-| Control        | Does                                                                                                                                                                      | Key     |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| **Camera**     | Left-drag orbits the camera around the centre of the view (3D) or pans (2D).                                                                                              | `H`     |
-| **Pointer**    | Click picks the thing in the cell (based on the viewport mode). In Paths, Cliffs and Water, a click picks the **whole connected piece**. Drag a thing to move it at once. | `V`     |
-| Right-click    | With the Pointer: if something is selected, opens its actions menu. If not, selects what is under the cursor, then opens its menu.                                        | —       |
-| Hold **Shift** | Swaps Camera ↔ Pointer while held. Let go to go back.                                                                                                                     | `Shift` |
+| Control        | Does                                                                                                                                                                                                | Key     |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| **Camera**     | Left-drag slides the ground under the pointer, in 2D and 3D.                                                                                                                                        | `H`     |
+| **Pointer**    | Click picks the thing in the cell (based on the viewport mode). In Paths, Cliffs and Water, a click picks the **whole connected piece**. Drag a thing to move it at once. Drag empty ground to pan. | `V`     |
+| Right-click    | With the Pointer: if something is selected, opens its actions menu. If not, selects what is under the cursor, then opens its menu.                                                                  | —       |
+| Right-drag     | In 3D, turns and tilts the camera, with any tool. A right press that moves less than 4 px is a right-click.                                                                                         | —       |
+| Hold **Space** | The Camera while held, from any tool. Let go to go back.                                                                                                                                            | `Space` |
 
-While Shift is held, the swapped tool shows highlighted with a small "held" dot.
+While Space is held, the Camera shows highlighted with a small "held" dot.
+([Camera and cursor controls](behaviour.md#camera-and-cursor-controls))
 
 **One tool at a time.** Camera, Pointer, the 4 select tools and the paint tools (Brush, Eraser, Fill,
 Cut) share one "active tool". Picking one puts the last one down.
@@ -95,12 +97,12 @@ Cut) share one "active tool". Picking one puts the last one down.
 
 **Cursors**
 
-| Tool                        | Cursor                                                              |
-| --------------------------- | ------------------------------------------------------------------- |
-| Camera                      | The browser's `grab`, and `grabbing` while dragging                 |
-| Pointer                     | The browser's `default`; `not-allowed` over a thing that can't move |
-| Select tools                | The browser's `crosshair`                                           |
-| Brush · Eraser · Fill · Cut | Drawn cursors: a paintbrush, an eraser, a fill bucket, scissors     |
+| Tool                        | Cursor                                                                                                            |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Camera                      | The browser's `grab`, and `grabbing` while dragging                                                               |
+| Pointer                     | The browser's `default`; `not-allowed` over a thing that can't move; `grabbing` while a drag on empty ground pans |
+| Select tools                | The browser's `crosshair`                                                                                         |
+| Brush · Eraser · Fill · Cut | Drawn cursors: a paintbrush, an eraser, a fill bucket, scissors                                                   |
 
 Camera, Pointer and select tools use the browser's own cursors. Browsers and operating systems
 have no brush, eraser, bucket or scissors cursors, so those four are drawn, in the game's `ui`
@@ -111,17 +113,17 @@ ground, and `crosshair` as the fallback (`cursor: url(brush.svg) 3 29, crosshair
 
 One row: 4 tools on the left, 3 modes on the right.
 
-| Control                    | Does                                                                                                                           | Key               |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------- |
-| **Lasso**                  | Draw any shape. Selects what is inside.                                                                                        | `L`               |
-| **Rectangle**              | Drag a box.                                                                                                                    | `M`               |
-| **Circle**                 | Drag a circle from its centre.                                                                                                 | `O`               |
-| **Magic**                  | Click to select everything connected (flood).                                                                                  | `Y`               |
-| **Set**                    | New selection replaces the old one.                                                                                            | —                 |
-| **Add**                    | New selection joins the old one.                                                                                               | hold `Ctrl` / `⌘` |
-| **Subtract**               | New selection is removed from the old one.                                                                                     | hold `Alt` / `⌥`  |
-| **Clear selection** (pill) | Clears the selection.                                                                                                          | `Esc`             |
-| **Ruler** (tick box)       | Shows measure bars on the selection: width above it, height on its left. Tiles in Items and Paths, blocks in Cliffs and Water. | `R`               |
+| Control                    | Does                                                                                                                           | Key              |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ---------------- |
+| **Lasso**                  | Draw any shape. Selects what is inside.                                                                                        | `L`              |
+| **Rectangle**              | Drag a box.                                                                                                                    | `M`              |
+| **Circle**                 | Drag a circle from its centre.                                                                                                 | `O`              |
+| **Magic**                  | Click to select everything connected (flood).                                                                                  | `Y`              |
+| **Set**                    | New selection replaces the old one.                                                                                            | —                |
+| **Add**                    | New selection joins the old one.                                                                                               | hold `Shift`     |
+| **Subtract**               | New selection is removed from the old one.                                                                                     | hold `Alt` / `⌥` |
+| **Clear selection** (pill) | Clears the selection.                                                                                                          | `Esc`            |
+| **Ruler** (tick box)       | Shows measure bars on the selection: width above it, height on its left. Tiles in Items and Paths, blocks in Cliffs and Water. | `U`              |
 
 What each tool selects depends on the viewport mode ([Selecting](behaviour.md#selecting)).
 
@@ -181,7 +183,7 @@ The rail is 76 px wide. **Everything in the panel still works from the rail.**
 | ----------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
 | Menu        | Round dark button                                                          | Opens the Menu.                                                                |
 | Game        | Game's small logo                                                          | Opens the game picker.                                                         |
-| Tools       | The active tool (Camera or Pointer). Changes while Shift is held.          | Click swaps tools. Flyout shows both.                                          |
+| Tools       | The active tool (Camera or Pointer). Changes while Space is held.          | Click swaps tools. Flyout shows both.                                          |
 | Select tool | The last select tool used, with a small badge for the mode (`=`, `+`, `−`) | Click activates the select tool it shows. Hover shows the 4 tools and 3 modes. |
 | Clear       | Deselect icon                                                              | Clears the selection.                                                          |
 | Ruler       | Ruler icon, filled when on                                                 | Toggles the ruler.                                                             |
@@ -245,12 +247,13 @@ The top-right corner holds, left to right: the share chip, the problems chip, th
 | Row                 | Does                                                                                                                                  | Key |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | --- |
 | 👁 Preview           | Hides all panels and controls. The map fills the screen. Only a closed-eye button stays, top right. Click it (or `Esc`) to come back. | `P` |
-| 2D / 3D             | Switches view. Hidden when the map type has only one view.                                                                            | —   |
+| 2D / 3D             | Switches view. Hidden when the map type has only one view.                                                                            | `Z` |
 | View mode (3D only) | Iso, Top or Walk. Click to see the 3 options.                                                                                         | —   |
 | Fit                 | Moves the camera to the default view for 2D or 3D. With a selection, fits the selection.                                              | `F` |
 | Collapse            | The menu folds into a slim tag of the same height, with a left-pointing chevron.                                                      | —   |
 
-2D / 3D has no key: `Tab` moves the keyboard between controls, and the planner never takes it.
+`Tab` is never a planner key: `Tab` moves the keyboard between controls, on the map too
+([Full key map](behaviour.md#full-key-map)).
 
 ### FPS and coordinates (bottom left)
 
@@ -319,8 +322,8 @@ Every selection, in every mode, gets the same small bar floating above it:
 
 | Button         | Does                                                                               | Key           |
 | -------------- | ---------------------------------------------------------------------------------- | ------------- |
-| ⟲ Rotate left  | Turns the selection 90° ([rotating](behaviour.md#rotate))                          | `[`           |
-| ⟳ Rotate right | Turns it the other way                                                             | `]`           |
+| ⟲ Rotate left  | Turns the selection 90° ([rotating](behaviour.md#rotate))                          | `Shift + R`   |
+| ⟳ Rotate right | Turns it the other way                                                             | `R`           |
 | 🗑 Delete       | Deletes it ([what delete does per mode](behaviour.md#copy-paste-duplicate-delete)) | `Delete`      |
 | ••• More       | Opens the actions menu                                                             | `Shift + F10` |
 
@@ -371,7 +374,7 @@ The top row, left to right: search, category tabs, Sort, Filter, the item count.
 | Item count     | "19 items", or "3 items match" when filtered.                                                                                                                                                                                                                                                                                                      |
 | **New Item**   | The first tile. Opens a blank builder.                                                                                                                                                                                                                                                                                                             |
 | Cards          | Thumbnail and name. Items that can go on water have a small sky-blue badge with three wavy lines in the top-left corner. Footprint shown on hover ("1 × 2 tiles").                                                                                                                                                                                 |
-| Drag a card    | Drag it into the viewport. A see-through copy follows the cursor and snaps to the grid. It turns red if it can't go there. `[` and `]` rotate while dragging.                                                                                                                                                                                      |
+| Drag a card    | Drag it into the viewport. A see-through copy follows the cursor and snaps to the grid. It turns red if it can't go there. `R` and `Shift + R` rotate while dragging.                                                                                                                                                                              |
 | Click a card   | Highlights it and shows `•••` at its top right. Then click on the map to place it (repeat to place more). `Esc` stops placing.                                                                                                                                                                                                                     |
 | Card `•••`     | **Create new** (open in builder as a copy) · **Search similar**.                                                                                                                                                                                                                                                                                   |
 | Search similar | Puts the item's kind or category into the bar as a chip, like `kind: fence`, and searches. A kind chip also finds sub-kinds: `kind: plant` finds trees, shrubs and flowers.                                                                                                                                                                        |
