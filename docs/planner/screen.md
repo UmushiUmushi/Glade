@@ -418,13 +418,22 @@ The round Menu button opens a panel in three parts.
 | Account | Logged in: who you are, **Library** (Maps · Packs) and **Log out**. Logged out: **Log in** with "Log in to save, share and keep your Library", and **Library**.                                                              |
 | Map     | The map's name, then three tiles: **New** (a fresh map; the current one is already saved), **Save As** (a named copy; changes save by themselves), **Share** ([sharing](../server/sharing.md#share-a-map-step-by-step)).     |
 
+| Light                                                  | Dark                                   |
+| ------------------------------------------------------ | -------------------------------------- |
+| ![The Menu, open under its button](img/menu-light.png) | ![The Menu in dark](img/menu-dark.png) |
+
+The panel opens under the button, or beside it on the rail. `Enter` on the button opens it with the
+keyboard on **Home**; the arrow keys move along the app row; `Esc` closes it. What can't be used yet
+(until accounts, saving and the guide exist) shows greyed.
+
 There is no Save button: maps save as you work. When a game has more than one map type, **New** asks
 which ("Island" or a home layout). In 1.0 only the island is offered. All items are for the current
 game only.
 
 ### Settings window (tabs)
 
-Tabs down the left. Changes apply at once.
+Tabs down the left. Changes apply at once. `Esc` closes the window and puts the keyboard back on
+the Menu button. The choices are kept in this browser, so a reload keeps them.
 
 | Tab         | Options                                                                                                                                                    |
 | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -433,6 +442,14 @@ Tabs down the left. Changes apply at once.
 | Keybindings | Every shortcut, by group. Click one, then press the new key; `Esc` cancels. **Reset to defaults**.                                                         |
 | Debugging   | The log viewer · **Attach logs when I report an issue** · Download log                                                                                     |
 | About       | Version and build · links: GitHub, licence, privacy policy, report an issue, Ko-fi                                                                         |
+
+| Light                                                              | Dark                                                            |
+| ------------------------------------------------------------------ | --------------------------------------------------------------- |
+| ![Settings, the Appearance tab](img/settings-appearance-light.png) | ![The Appearance tab in dark](img/settings-appearance-dark.png) |
+
+**Interface size** is a slider in steps of 10 %. The window is drawn in that size too, so the new
+size applies when the slider is let go (or on each arrow key), not while it is dragged. **Reduce
+motion** adds to the system's own setting; it never turns the system's off.
 
 Options the docs need that the design doesn't show yet are an open question in the
 [roadmap](../roadmap.md#open-questions) (Q-30): dyslexia-friendly font, high contrast, colour-blind highlight colours, tooltip delay,

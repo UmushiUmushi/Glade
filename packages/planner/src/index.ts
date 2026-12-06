@@ -4,6 +4,7 @@
 export * from "./environment";
 export * from "./flyout";
 export * from "./keys";
+export * from "./main-menu";
 export * from "./planner-layout";
 export * from "./rail";
 export * from "./screen-size";

@@ -10,6 +10,7 @@ export * from "./icon-button";
 export * from "./icons";
 export * from "./menu";
 export * from "./pill";
+export * from "./segmented";
 export * from "./slider";
 export * from "./stepper";
 export * from "./switch";
