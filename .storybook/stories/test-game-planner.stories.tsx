@@ -1,54 +1,35 @@
-// The made-up test game (packages/games/_fixture) in the whole planner, as the app shows any game:
-// the panel, the rail, the map and the viewport controls. The board has 2D and 3D; the sheet has
-// only a plan, so its viewport menu has no 2D / 3D button and no 3D view picker. Its look is fixed
-// and its maps have no modes, so neither the panel nor the rail shows an Environment section or
-// mode buttons. The app's own game list never holds the test game: the story hands the app a list
-// of its own, built here the way app/games.ts builds a real game's entry.
+// The made-up test game (packages/games/_fixture) in the whole planner, as the app opens it: the
+// app's own registry and routes, at /_fixture/planner (the board) and /_fixture/planner?map=sheet.
+// It shows the panel, the rail, the map and the viewport controls. The board has the Plan and 3D,
+// so its viewport menu has the View control (Plan, Iso, Walk); the sheet has only a plan, so it has
+// no View control. Its look is fixed and its maps have no modes, so neither the panel nor the rail
+// shows an Environment section or mode buttons.
 
-import { bind } from "@glade/core";
-import { fixture } from "@glade/fixture-profile";
-import { cellCoords, cellLayers, cellModes, cellTimeStops, title } from "@glade/fixture-ui";
 import { App } from "@glade/web/src/app/app";
-import type { GladeGame } from "@glade/web/src/app/games";
 import { memoryHistory } from "@glade/web/src/app/routes";
 import type { ApiClient } from "@glade/web/src/platform/api-client";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useMemo } from "react";
 import { expect, fireEvent, fn, userEvent, within } from "storybook/test";
 
-type MapId = keyof typeof fixture.maps;
+/** Each of the test game's maps, and the address that opens it. */
+const PATHS = {
+  board: "/_fixture/planner",
+  sheet: "/_fixture/planner?map=sheet",
+} as const;
 
-/** The test game as the app's registry would list it, opening on one of its maps. */
-function testGame(mapId: MapId): GladeGame {
-  const map = bind(fixture.maps[mapId], { entries: [] });
-  return {
-    id: fixture.id,
-    title,
-    // Glade's own look and icons: the test game has none of its own.
-    theme: null,
-    planner: {
-      map,
-      newDoc: () => map.newDoc(mapId === "board" ? "Board" : "Sheet"),
-      layers: cellLayers,
-      timeStops: cellTimeStops,
-      modes: cellModes,
-      coords: cellCoords,
-    },
-  };
-}
+type MapId = keyof typeof PATHS;
 
 /** The planner never asks the server anything yet (only the home page does). */
 const api: ApiClient = { getJson: () => new Promise(() => {}) };
 
 function TestGamePlanner(props: { map: MapId; onError: () => void }) {
-  const games = useMemo(() => [testGame(props.map)], [props.map]);
-  const history = useMemo(() => memoryHistory(`/${fixture.id}/planner`), []);
+  const history = useMemo(() => memoryHistory(PATHS[props.map]), [props.map]);
   return (
     <App
       api={api}
       history={history}
       onError={props.onError}
-      games={games}
       // The test browser is narrower than a desktop: force the desktop layout, as Settings can.
       layout="desktop"
     />
@@ -117,21 +98,29 @@ async function viewportControls(canvasElement: HTMLElement) {
 }
 
 /**
- * The board: the panel, the map and the viewport controls, with a 2D / 3D switch. It opens in 3D
- * with the 3D view picker; the switch shows the plan (2D), which has no view picker. Then the rail.
+ * The board, at /_fixture/planner: the panel, the map and the viewport controls, with the View
+ * control. It opens in Iso; the View control offers Plan, Iso and Walk, and Plan shows the plan
+ * (2D). Then the rail.
  */
 export const Board: Story = {
   args: { map: "board" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
     await expect(canvas.getByRole("img", { name: "Test game map, new and empty" })).toBeVisible();
-    const to2d = await canvas.findByRole("button", { name: "Showing 3D. Switch to 2D" }, SLOW);
-    await expect(canvas.getByRole("button", { name: "View: Iso. Change view" })).toBeVisible();
-    await userEvent.click(to2d);
+    const menu = within(canvas.getByRole("toolbar", { name: "Viewport menu" }));
+    await userEvent.click(menu.getByRole("button", { name: "View: Iso. Change view" }));
+    const views = await body.findByRole("menu", { name: /Change view$/ }, SLOW);
     await expect(
-      await canvas.findByRole("button", { name: "Showing 2D. Switch to 3D" }),
+      within(views)
+        .getAllByRole("menuitemradio")
+        .map((item) => item.textContent),
+    ).toEqual(["Plan", "Iso", "Walk"]);
+    await userEvent.click(within(views).getByRole("menuitemradio", { name: "Plan" }));
+    await expect(
+      await menu.findByRole("button", { name: "View: Plan. Change view" }, SLOW),
     ).toBeVisible();
-    await expect(canvas.queryByRole("button", { name: /Change view$/ })).toBeNull();
+    await expect(menu.queryByRole("button", { name: /^Showing (2D|3D)/ })).toBeNull();
     await viewportControls(canvasElement);
     await panelShowsOnlyTheGame(canvasElement);
     await railShowsOnlyTheGame(canvasElement);
@@ -139,8 +128,8 @@ export const Board: Story = {
 };
 
 /**
- * The sheet opens in 2D. Its viewport menu has no 2D / 3D button and no 3D view picker, because the
- * sheet has only a plan. The coordinates name the cell under the pointer.
+ * The sheet, at /_fixture/planner?map=sheet, opens in the plan. Its viewport menu has no View
+ * control, because the sheet has only a plan. The coordinates name the cell under the pointer.
  */
 export const Sheet: Story = {
   args: { map: "sheet" },
@@ -153,8 +142,8 @@ export const Sheet: Story = {
     const menu = await viewportControls(canvasElement);
     await expect(layer("plan")?.style.visibility).toBe("visible");
     await expect(layer("scene")?.style.visibility).toBe("hidden");
-    await expect(menu.queryByRole("button", { name: /^Showing (2D|3D)/ })).toBeNull();
-    await expect(menu.queryByRole("button", { name: /Change view$/ })).toBeNull();
+    await expect(menu.queryByRole("button", { name: /^View:/ })).toBeNull();
+    await expect(canvas.queryByRole("button", { name: /Change view$/ })).toBeNull();
     await expect(menu.getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
       "Preview: hide the panels",
       "Fit: back to the default view",

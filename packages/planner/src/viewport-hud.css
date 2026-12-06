@@ -123,8 +123,7 @@
   gap: calc(6 * var(--u));
 }
 
-.glade-view-dim,
-.glade-view-camera,
+.glade-view-pick,
 .glade-view-collapse,
 .glade-view-tag {
   border: none;
@@ -135,29 +134,18 @@
   outline: none;
 }
 
-.glade-view-dim {
-  width: calc(44 * var(--u));
+.glade-view-pick {
+  min-width: calc(44 * var(--u));
   height: calc(44 * var(--u));
+  padding: 0 calc(8 * var(--u));
   border-radius: 999px;
   background: var(--float);
   color: var(--on-float);
   box-shadow: var(--shadow-chunk);
   font-family: var(--font-title);
-  font-size: calc(17 * var(--u));
-  line-height: calc(20 * var(--u));
+  font-size: calc(14 * var(--u));
+  line-height: calc(18 * var(--u));
   font-weight: var(--weight-title);
-}
-
-.glade-view-camera {
-  width: calc(40 * var(--u));
-  height: calc(36 * var(--u));
-  border-radius: 999px;
-  background: var(--inset);
-  color: var(--ink);
-  font-family: var(--font-ui);
-  font-size: calc(13 * var(--u));
-  line-height: calc(16 * var(--u));
-  font-weight: var(--weight-strong);
 }
 
 .glade-view-collapse {
@@ -177,8 +165,7 @@
   box-shadow: var(--shadow-float);
 }
 
-.glade-view-dim[data-focus-visible],
-.glade-view-camera[data-focus-visible],
+.glade-view-pick[data-focus-visible],
 .glade-view-collapse[data-focus-visible],
 .glade-view-tag[data-focus-visible],
 .glade-save[data-focus-visible] {

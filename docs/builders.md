@@ -4,7 +4,7 @@ Things the last builder learned that the code does not say. One line each; add y
 
 - **Story tests on the planner: show the plan (2D) first.** The test browser draws 3D in software,
   which holds the page up for seconds at a time: a keyboard story on the 3D island took 68 s, and
-  5 s after one click on "Switch to 2D" (`showPlan` in
+  5 s after picking Plan from the View control (`showPlan` in
   `apps/web/src/app/menu-and-settings.stories.tsx`).
 - **Story tests turn CSS transitions and animations off**, so a play step can't check that one
   runs or how long it takes. Check the attribute that switches it (`data-reduce-motion`).
@@ -13,11 +13,11 @@ Things the last builder learned that the code does not say. One line each; add y
 - **A setting that resizes the control that changes it** (the interface size) is applied when the
   control is let go: `Slider`'s `onCommit`. Applied mid-drag, the slider moves under the pointer.
 - **Pictures of the app:** run `pnpm dev`, then drive `http://localhost:5173/<game>/planner` with
-  Playwright (it is installed for the story tests). Switch to 2D first there too.
-- **A game the app doesn't list, in the planner** (the test game): lint keeps `apps/web` from
-  importing any game outside `app/games.ts`, so such a page lives in `.storybook/stories`, builds
-  its `GladeGame` there and hands `<App games={[…]}>` its own list
-  (`test-game-planner.stories.tsx`). The app is imported as `@glade/web/src/app/...`.
+  Playwright (it is installed for the story tests). Pick Plan from the View control first there too.
+- **The test game in the app:** it is in the registry (`app/games.ts`, `test: true`), so it opens
+  at `/_fixture/planner` and its sheet at `/_fixture/planner?map=sheet`, but the home page and the
+  game picker skip it. A story outside `apps/web` imports the app as `@glade/web/src/app/...`
+  (`.storybook/stories/test-game-planner.stories.tsx`).
 - **3D is loaded late.** `packages/viewport` loads `@glade/three` only when 3D is first shown, so it
   imports its types only (`import type`). Camera maths that needs three.js lives in the stage
   (`packages/three`).
@@ -41,3 +41,5 @@ Things the last builder learned that the code does not say. One line each; add y
   `userEvent.click` from `storybook/test` leaves it with one, as if reached by keyboard. And once a
   key goes down, Chrome gives any focused control `:focus-visible`, so read it as the focus arrives
   (`focusin`), not in the key's handler (`watchKeyboardFocus` in `packages/viewport`).
+- **A Menu is named after the button that opens it**, not its `label`: find the View control's
+  menu with `findByRole("menu", { name: /Change view$/ })`.

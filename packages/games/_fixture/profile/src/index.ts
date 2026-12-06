@@ -1,8 +1,9 @@
 // A toy game for the contract tests: two small maps of cells, each with one grid layer (a ground
 // value 0..9 per cell) and one entity layer (things on cells), one rule, and the smallest
 // renderers that exercise every part of the contract. The board (3 x 3) has a plan view and a 3D
-// view with floors; the sheet (4 x 2) can only be seen in plan. It is not a real game and is never
-// listed with them. Also the worked example in docs/adding-a-game.md.
+// view with floors; the sheet (4 x 2) can only be seen in plan. It is not a real game: the app
+// opens it by its address but never lists it with them. Also the worked example in
+// docs/adding-a-game.md.
 
 import {
   blankDoc,

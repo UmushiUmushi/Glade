@@ -1,5 +1,5 @@
 // Which views a map can be seen in: the 2D plan, 3D, or both. A viewer offers only what the map
-// has, so a map with no 3D (the fixture game's sheet) shows no 2D/3D switch.
+// has, so a map with no 3D (the fixture game's sheet) shows no View control.
 
 import type { RenderableMap } from "@glade/render";
 

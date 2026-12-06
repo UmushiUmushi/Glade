@@ -1,10 +1,11 @@
 // The app with a fake API and a history in memory: the home page (the server answering, partly
 // down, or out of reach), a game's planner opened from the home page in the game's own look, the
-// game picker, and the pages for an unknown address and a game that isn't ready.
+// game picker (neither lists the test game), and the pages for an unknown address, an unknown map
+// and a game that isn't ready. The test game's own maps open in "Test game/Planner".
 
 import { err, gladeError, ok } from "@glade/errors";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, userEvent, within } from "storybook/test";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import type { ApiClient } from "../platform/api-client";
 import { App } from "./app";
 import { memoryHistory } from "./routes";
@@ -45,6 +46,8 @@ export const Home: Story = {
     );
     await expect(canvas.getByText("Palworld")).toBeVisible();
     await expect(canvas.queryByRole("link", { name: /Palworld/ })).toBeNull();
+    // The test game opens by its address only.
+    await expect(canvas.queryByText(/Test game/)).toBeNull();
   },
 };
 
@@ -101,6 +104,7 @@ export const PickerListsGames: Story = {
     await expect(menuRoot?.dataset.theme).toBe("petit-planet");
     const later = body.getByRole("menuitemradio", { name: /^Palworld/ });
     await expect(later).toHaveAttribute("aria-disabled", "true");
+    await expect(body.queryByRole("menuitemradio", { name: /Test game/ })).toBeNull();
     await userEvent.keyboard("{Escape}");
   },
 };
@@ -152,11 +156,20 @@ export const HandAndSpace: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     // The plan: the test browser draws 3D in software, which holds the page up.
-    const view = await canvas.findByRole("button", { name: /^Showing 3D/ }, { timeout: 30_000 });
+    const body = within(canvasElement.ownerDocument.body);
+    const view = await canvas.findByRole(
+      "button",
+      { name: /^View: .*\. Change view$/ },
+      { timeout: 30_000 },
+    );
     await userEvent.click(view);
-    const shown = await canvas.findByRole("button", { name: /Switch to 3D/ });
-    // A real click leaves the keyboard on the map, but this made-up one leaves the button showing
-    // its focus ring, as if reached by keyboard, and such a button keeps Space. Put it back.
+    const views = await body.findByRole("menu", { name: /Change view$/ });
+    await userEvent.click(within(views).getByRole("menuitemradio", { name: "Plan" }));
+    const shown = await canvas.findByRole("button", { name: "View: Plan. Change view" });
+    // The menu gives the focus back to the View control. A real click leaves the keyboard on the
+    // map, but these made-up ones leave the control showing its focus ring, as if reached by
+    // keyboard, and such a control keeps Space. Put it back.
+    await waitFor(() => expect(shown).toHaveFocus());
     shown.blur();
 
     const map = canvas.getByRole("img", { name: "Petit Planet map, new and empty" });
@@ -182,8 +195,9 @@ export const HandAndSpace: Story = {
     await expect(pointer).toBeChecked();
     await expect(hand).not.toHaveAttribute("data-held");
     await expect(getComputedStyle(map).cursor).not.toBe("grab");
-    // The button was not pressed by that Space: still the Plan.
-    await expect(shown).toHaveAccessibleName(/^Showing 2D/);
+    // The View control did not take that Space: its menu stays shut, and it is still the Plan.
+    await expect(body.queryByRole("menu", { name: /Change view$/ })).toBeNull();
+    await expect(shown).toHaveAccessibleName("View: Plan. Change view");
 
     // From a select tool the same: letting go gives the Lasso back.
     await user.keyboard("l[Space>]");
@@ -309,6 +323,16 @@ export const NotFound: Story = {
     await userEvent.click(canvas.getByRole("link", { name: "Go to the home page" }));
     await expect(await canvas.findByRole("heading", { name: "Glade" })).toBeVisible();
     await expect(args.history.path()).toBe("/");
+  },
+};
+
+/** A map the game doesn't have: /_fixture/planner?map=nope. */
+export const UnknownMap: Story = {
+  args: { history: memoryHistory("/_fixture/planner?map=nope") },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getByRole("heading", { name: "Page not found" }),
+    ).toBeVisible();
   },
 };
 
