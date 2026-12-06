@@ -147,6 +147,12 @@ importers:
       '@glade/errors':
         specifier: workspace:*
         version: link:../../packages/errors
+      '@glade/fixture-profile':
+        specifier: workspace:*
+        version: link:../../packages/games/_fixture/profile
+      '@glade/fixture-ui':
+        specifier: workspace:*
+        version: link:../../packages/games/_fixture/ui
       '@glade/formats':
         specifier: workspace:*
         version: link:../../packages/formats

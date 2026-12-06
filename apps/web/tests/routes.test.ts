@@ -15,10 +15,26 @@ describe("parseRoute", () => {
     expect(parseRoute("/some-game/planner")).toEqual({ page: "planner", game: "some-game" });
     expect(parseRoute("/some-game/planner/")).toEqual({ page: "planner", game: "some-game" });
     expect(parseRoute("/_some_game/planner")).toEqual({ page: "planner", game: "_some_game" });
-    expect(parseRoute("/some-game/planner?map=1#x")).toEqual({
+    expect(parseRoute("/some-game/planner?other=1#x")).toEqual({
       page: "planner",
       game: "some-game",
     });
+  });
+
+  it("opens one of a game's maps with ?map=<id>", () => {
+    expect(parseRoute("/_fixture/planner?map=sheet")).toEqual({
+      page: "planner",
+      game: "_fixture",
+      map: "sheet",
+    });
+    expect(parseRoute("/_fixture/planner/?map=sheet#x")).toEqual({
+      page: "planner",
+      game: "_fixture",
+      map: "sheet",
+    });
+    for (const path of ["/_fixture/planner?map=", "/_fixture/planner?map=Sheet", "/x?map=a"]) {
+      expect(parseRoute(path).page, path).toBe("not-found");
+    }
   });
 
   it("opens the not-found page for anything else", () => {
@@ -35,6 +51,7 @@ describe("routePath", () => {
     const route: fc.Arbitrary<Route> = fc.oneof(
       fc.constant<Route>({ page: "home" }),
       game.map((g): Route => ({ page: "planner", game: g })),
+      fc.tuple(game, game).map(([g, map]): Route => ({ page: "planner", game: g, map })),
     );
     fc.assert(
       fc.property(route, (r) => {

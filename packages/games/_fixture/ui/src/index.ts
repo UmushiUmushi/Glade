@@ -2,7 +2,8 @@
 // the sheet share it). It wears Glade's own look, so it has no theme, fonts or drawn icons: its
 // layer rows use Glade's icons. Its look is fixed (one time of day, no seasons) and its maps have
 // no modes, so the planner shows no Environment section and no mode buttons. Data and plain
-// functions, never React. Used only by Storybook: the app's game list never holds the test game.
+// functions, never React. The app's registry opens the test game at /_fixture/planner, but the
+// home page and the game picker never offer it.
 
 import { gridLayer, type Doc } from "@glade/core";
 

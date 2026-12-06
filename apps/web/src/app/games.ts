@@ -1,9 +1,19 @@
 // The game registry: the only file in the app that lists games (docs/architecture.md, What each
 // game gives Glade). Each entry joins a game's packages up for the shared screens: its name, its
 // look, and what its planner opens. Games not ready yet are listed by name only, so the home page
-// and the game picker can show them as "Soon".
+// and the game picker can show them as "Soon". The made-up test game is here too, so its planner
+// opens at /_fixture/planner (its sheet at ?map=sheet), but the home page and the game picker
+// don't offer it: it is for checking Glade, not for planning.
 
 import { bind, type Bound, type Doc } from "@glade/core";
+import { fixture } from "@glade/fixture-profile";
+import {
+  cellCoords,
+  cellLayers,
+  cellModes,
+  cellTimeStops,
+  title as fixtureTitle,
+} from "@glade/fixture-ui";
 import { petitPlanet } from "@glade/petit-planet-profile";
 import {
   islandCoords,
@@ -33,6 +43,13 @@ export interface GladeGame {
   logo?: string;
   /** What its planner opens; null for a game that isn't ready yet ("Soon"). */
   planner: GamePlanner | null;
+  /**
+   * Its maps, by the map's id, each opened with `?map=<id>`: /_fixture/planner?map=sheet. None
+   * for a game whose planner opens only one map.
+   */
+  maps?: Readonly<Record<string, GamePlanner>>;
+  /** A game for checking Glade (the test game): it opens by its address, but no list offers it. */
+  test?: boolean;
 }
 
 export interface GamePlanner {
@@ -52,10 +69,42 @@ export interface GamePlanner {
   coords?: (mode: string, doc: Doc, p: { x: number; y: number }) => string | null;
 }
 
+/** What a game's planner opens: its first map, or the map `?map=` names; null if there is none. */
+export function plannerOf(game: GladeGame, map?: string): GamePlanner | null {
+  if (map === undefined) return game.planner;
+  return game.maps && Object.hasOwn(game.maps, map) ? game.maps[map] : null;
+}
+
+/** The games a list offers to people: every game but the test game. */
+export function listed(games: readonly GladeGame[]): GladeGame[] {
+  return games.filter((g) => !g.test);
+}
+
 const island = bind(petitPlanet.maps[petitPlanet.defaultMap], {
   // The game's catalog package arrives in Phase 2; until then the planner opens with no items.
   entries: [],
 });
+
+/** One of the test game's maps in the planner: both share its layer rows, look and coordinates. */
+function fixturePlanner(renderable: RenderableMap, name: string): GamePlanner {
+  const map = bind(renderable, { entries: [] });
+  return {
+    map,
+    newDoc: () => map.newDoc(name),
+    layers: cellLayers,
+    timeStops: cellTimeStops,
+    modes: cellModes,
+    coords: cellCoords,
+  };
+}
+
+/** The test game's maps, by id; a new one is named after its map: "Board", "Sheet". */
+const fixtureMaps: Record<string, GamePlanner> = Object.fromEntries(
+  Object.entries(fixture.maps).map(([id, map]) => [
+    id,
+    fixturePlanner(map, id[0].toUpperCase() + id.slice(1)),
+  ]),
+);
 
 export const games: readonly GladeGame[] = [
   {
@@ -76,4 +125,13 @@ export const games: readonly GladeGame[] = [
   },
   { id: "palworld", title: "Palworld", theme: null, planner: null },
   { id: "stardew-valley", title: "Stardew Valley", theme: null, planner: null },
+  {
+    id: fixture.id,
+    title: fixtureTitle,
+    // Glade's own look and icons: the test game has none of its own.
+    theme: null,
+    planner: fixtureMaps[fixture.defaultMap],
+    maps: fixtureMaps,
+    test: true,
+  },
 ];

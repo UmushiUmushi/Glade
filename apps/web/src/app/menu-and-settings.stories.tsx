@@ -27,10 +27,14 @@ const SLOW = { timeout: 30_000 };
  */
 async function showPlan(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
-  const view = await canvas.findByRole("button", { name: /^Showing (2D|3D)/ }, SLOW);
-  if (/Switch to 3D/.test(view.getAttribute("aria-label") ?? "")) return;
+  const view = await canvas.findByRole("button", { name: /^View: .*\. Change view$/ }, SLOW);
+  if (view.getAttribute("aria-label") === "View: Plan. Change view") return;
   await userEvent.click(view);
-  await canvas.findByRole("button", { name: /Switch to 3D/ });
+  const menu = await within(canvasElement.ownerDocument.body).findByRole("menu", {
+    name: /Change view$/,
+  });
+  await userEvent.click(within(menu).getByRole("menuitemradio", { name: "Plan" }));
+  await canvas.findByRole("button", { name: "View: Plan. Change view" });
 }
 
 const meta = {

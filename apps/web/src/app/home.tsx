@@ -1,12 +1,12 @@
 // The home page at /: a plain stub in Glade's own look (no game's colours or fonts) until the real
 // home page is designed. It says what Glade is, lists the games (a ready one links to its planner,
-// the rest say "Soon"), and says whether the server answers.
+// the rest say "Soon"; the test game isn't listed), and says whether the server answers.
 
 import { messageOf } from "@glade/errors";
 import type { Health } from "@glade/formats";
 import { useEffect, useState } from "react";
 import { checkServer, type ApiClient } from "../platform/api-client";
-import type { GladeGame } from "./games";
+import { listed, type GladeGame } from "./games";
 import { Link } from "./navigation";
 import { routePath } from "./routes";
 
@@ -57,7 +57,7 @@ export function HomePage({ api, games }: HomePageProps) {
       <p>Plan maps and build items for cosy building games.</p>
       <h2 className="glade-page-heading">Games</h2>
       <ul className="glade-game-list">
-        {games.map((g) => (
+        {listed(games).map((g) => (
           <li key={g.id}>
             {g.planner ? (
               <Link to={routePath({ page: "planner", game: g.id })}>{g.title}</Link>

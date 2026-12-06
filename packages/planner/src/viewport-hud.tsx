@@ -1,7 +1,8 @@
 // The controls over the map (docs/planner/screen.md, Viewport): the mode buttons, undo and redo
-// and the save status at the top left; the viewport menu at the top right (Preview, 2D or 3D, the
-// 3D camera, Fit, and Collapse to a slim tag); FPS and coordinates at the bottom left. In Preview
-// only a closed-eye button stays, to come back. The modes come from the game.
+// and the save status at the top left; the viewport menu at the top right (Preview, the View
+// control with Plan, Iso and Walk, Fit, and Collapse to a slim tag); FPS and coordinates at the
+// bottom left. In Preview only a closed-eye button stays, to come back. The modes come from the
+// game; the views from the map, and a map with only one shows no View control.
 
 import { Icon, IconButton, Menu, MenuItem, Pill, Tooltip, type IconId } from "@glade/ui";
 import type { ReactNode } from "react";
@@ -22,7 +23,7 @@ export interface ViewportHudProps {
   state: PlannerState;
   dispatch: (action: PlannerAction) => void;
   modes: readonly ModeDef[];
-  /** The views the map has: both, or only one (then no 2D/3D button). */
+  /** The views the map has: both, or only one (then no View control when that one is the plan). */
   views: readonly ViewKind[];
   onFit: () => void;
   /** Frames a second, once known. */
@@ -33,11 +34,23 @@ export interface ViewportHudProps {
   saveStatus?: ReactNode;
 }
 
-const CAMERAS: { id: CameraKind; label: string }[] = [
-  { id: "iso", label: "Iso" },
-  { id: "top", label: "Top" },
-  { id: "walk", label: "Walk" },
-];
+/** A view as the View control names it: the plan, or one of the 3D cameras. */
+type ViewChoice = "plan" | CameraKind;
+
+const VIEW_NAMES: Record<ViewChoice, string> = {
+  plan: "Plan",
+  iso: "Iso",
+  top: "Top",
+  walk: "Walk",
+};
+
+/** What the View control offers for a map's views: Plan, Iso, Walk (docs/planner/behaviour.md). */
+function viewChoices(views: readonly ViewKind[]): ViewChoice[] {
+  return [
+    ...(views.includes("2d") ? (["plan"] as const) : []),
+    ...(views.includes("3d") ? (["iso", "walk"] as const) : []),
+  ];
+}
 
 function ModeButtons({ modes, state, dispatch }: ViewportHudProps) {
   return (
@@ -82,25 +95,37 @@ function ViewMenuTag({ dispatch }: Pick<ViewportHudProps, "dispatch">) {
   );
 }
 
-/** The 3D camera's button: its name, and a menu of the three. */
-function CameraPicker({ state, dispatch }: Pick<ViewportHudProps, "state" | "dispatch">) {
-  const camera = CAMERAS.find((c) => c.id === state.camera) ?? CAMERAS[0];
+/** The View control: the view's name, and a menu of the map's views. */
+function ViewPicker(props: Pick<ViewportHudProps, "state" | "dispatch" | "views">) {
+  const { state, dispatch } = props;
+  const current: ViewChoice = state.view === "2d" ? "plan" : state.camera;
+  const pick = (choice: ViewChoice) => {
+    if (choice === "plan") {
+      dispatch({ type: "view", view: "2d" });
+    } else {
+      dispatch({ type: "camera", camera: choice });
+      dispatch({ type: "view", view: "3d" });
+    }
+  };
   return (
     <Menu
-      label="3D view"
+      label="View"
       placement="end top"
       width={120}
-      selected={state.camera}
-      onSelectedChange={(id) => dispatch({ type: "camera", camera: id as CameraKind })}
+      selected={current}
+      onSelectedChange={(id) => pick(id as ViewChoice)}
       trigger={
-        <AriaButton className="glade-view-camera" aria-label={`View: ${camera.label}. Change view`}>
-          {camera.label}
+        <AriaButton
+          className="glade-view-pick"
+          aria-label={`View: ${VIEW_NAMES[current]}. Change view`}
+        >
+          {VIEW_NAMES[current]}
         </AriaButton>
       }
     >
-      {CAMERAS.map((c) => (
-        <MenuItem key={c.id} id={c.id}>
-          {c.label}
+      {viewChoices(props.views).map((c) => (
+        <MenuItem key={c} id={c}>
+          {VIEW_NAMES[c]}
         </MenuItem>
       ))}
     </Menu>
@@ -109,7 +134,6 @@ function CameraPicker({ state, dispatch }: Pick<ViewportHudProps, "state" | "dis
 
 function ViewportMenu({ state, dispatch, views, onFit }: ViewportHudProps) {
   if (state.viewMenu === "closed") return <ViewMenuTag dispatch={dispatch} />;
-  const other: ViewKind = state.view === "2d" ? "3d" : "2d";
   return (
     <div
       role="toolbar"
@@ -125,21 +149,9 @@ function ViewportMenu({ state, dispatch, views, onFit }: ViewportHudProps) {
         tooltipPlacement="start"
         onPress={() => dispatch({ type: "preview", on: true })}
       />
-      {views.length > 1 && (
-        <Tooltip
-          text={`Showing ${state.view.toUpperCase()}. Switch to ${other.toUpperCase()}`}
-          placement="start"
-        >
-          <AriaButton
-            className="glade-view-dim"
-            aria-label={`Showing ${state.view.toUpperCase()}. Switch to ${other.toUpperCase()}`}
-            onPress={() => dispatch({ type: "view", view: other })}
-          >
-            {state.view.toUpperCase()}
-          </AriaButton>
-        </Tooltip>
+      {viewChoices(views).length > 1 && (
+        <ViewPicker state={state} dispatch={dispatch} views={views} />
       )}
-      {state.view === "3d" && <CameraPicker state={state} dispatch={dispatch} />}
       <IconButton
         label="Fit: back to the default view"
         icon="fit"

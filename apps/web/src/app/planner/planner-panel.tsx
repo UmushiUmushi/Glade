@@ -10,15 +10,20 @@ import { useHistory } from "../navigation";
 import { routePath } from "../routes";
 import type { Plan } from "./use-planner";
 
-/** The games as the picker lists them: each in its own title font, the unready ones "Soon". */
-export function gameChoices(games: readonly GladeGame[]): GameChoice[] {
-  return games.map((g) => ({
-    id: g.id,
-    title: g.title,
-    titleFont: g.theme?.shape.fontTitle,
-    ready: g.planner !== null,
-    logo: g.logo,
-  }));
+/**
+ * The games as the picker lists them: each in its own title font, the unready ones "Soon". The
+ * test game is listed only while it is the one open.
+ */
+export function gameChoices(games: readonly GladeGame[], current: string): GameChoice[] {
+  return games
+    .filter((g) => !g.test || g.id === current)
+    .map((g) => ({
+      id: g.id,
+      title: g.title,
+      titleFont: g.theme?.shape.fontTitle,
+      ready: g.planner !== null,
+      logo: g.logo,
+    }));
 }
 
 export interface PlannerPanelProps {
@@ -58,7 +63,7 @@ export function PlannerPanel(props: PlannerPanelProps) {
   const { state, dispatch, time } = props.plan;
   const picker = (compact: boolean) => (
     <GamePicker
-      games={gameChoices(props.games)}
+      games={gameChoices(props.games, props.game.id)}
       current={props.game.id}
       compact={compact}
       onPick={(id) => history.push(routePath({ page: "planner", game: id }))}
