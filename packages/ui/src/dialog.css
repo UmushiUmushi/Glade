@@ -8,6 +8,9 @@
   z-index: 80;
   background: var(--scrim);
   display: grid;
+  /* One cell the size of the screen, so the card's "at most the screen" limits have a size to
+     measure against (a cell sized by its content grows with a wide or tall card instead). */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
 }
 

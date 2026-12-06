@@ -1,7 +1,8 @@
 // The planner's map: the viewport and the controls over it (modes, undo and redo, the viewport
 // menu, FPS and coordinates). The view, camera, look and layers come from the planner's state, and
 // so does what a left drag does (with the Camera tool it moves the camera); the coordinates are
-// the game's words for the point under the pointer.
+// the game's words for the point under the pointer. Settings can hide the FPS counter and the
+// coordinates.
 
 import { activeTool, ViewportHud } from "@glade/planner";
 import type { Doc } from "@glade/core";
@@ -15,6 +16,9 @@ export function PlannerMap(props: {
   planner: GamePlanner;
   doc: Doc;
   plan: Plan;
+  /** Settings → Appearance: Show FPS counter, Show coordinates. */
+  showFps: boolean;
+  showCoords: boolean;
   /** The viewport, once made, for Fit. */
   onViewport: (viewport: Viewport) => void;
   onFit: () => void;
@@ -46,8 +50,8 @@ export function PlannerMap(props: {
         modes={planner.modes}
         views={views}
         onFit={props.onFit}
-        fps={fps}
-        coords={coords}
+        fps={props.showFps ? fps : null}
+        coords={props.showCoords ? coords : null}
       />
     </div>
   );

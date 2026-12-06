@@ -118,6 +118,23 @@ describe("layer rows", () => {
   });
 });
 
+describe("the toolbox's height", () => {
+  it("starts at 200 and keeps what is dragged, never under 140", () => {
+    expect(initialPlanner().toolboxHeight).toBe(200);
+    expect(run({ type: "toolbox-height", height: 320 }).toolboxHeight).toBe(320);
+    expect(run({ type: "toolbox-height", height: 90 }).toolboxHeight).toBe(140);
+  });
+
+  it("stays the same through Preview", () => {
+    const s = run(
+      { type: "toolbox-height", height: 320 },
+      { type: "preview", on: true },
+      { type: "preview", on: false },
+    );
+    expect(s.toolboxHeight).toBe(320);
+  });
+});
+
 describe("time and snow", () => {
   it("change, and stay the same object when nothing changes", () => {
     const s = run({ type: "hour", hour: 16.5 }, { type: "snow", on: true });

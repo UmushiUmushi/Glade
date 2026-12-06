@@ -1,0 +1,53 @@
+/* Segmented (segmented.tsx): one pill in the inset colour, 44 px tall, its parts 36 px with round
+   ends; the chosen part in the selected colour with the chunky shadow and a tick. */
+
+.glade-segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: calc(4 * var(--u));
+  padding: calc(4 * var(--u));
+  border-radius: calc(22 * var(--u));
+  background: var(--inset);
+}
+
+.glade-segmented-option {
+  height: calc(36 * var(--u));
+  border-radius: calc(999 * var(--u));
+  padding: 0 calc(14 * var(--u));
+  display: inline-flex;
+  align-items: center;
+  gap: calc(6 * var(--u));
+  cursor: pointer;
+  font-family: var(--font-ui);
+  font-size: calc(15 * var(--u));
+  line-height: calc(20 * var(--u));
+  font-weight: var(--weight-ui);
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.glade-segmented-option[data-hovered] {
+  background: var(--paper);
+}
+
+.glade-segmented-option[data-selected] {
+  color: var(--on-selected);
+  background: var(--selected);
+  box-shadow: var(--shadow-chunk);
+}
+
+.glade-segmented-option[data-focus-visible] {
+  outline: calc(3 * var(--u)) solid var(--focus);
+  outline-offset: calc(2 * var(--u));
+}
+
+.glade-segmented-tick {
+  width: calc(16 * var(--u));
+  height: calc(16 * var(--u));
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

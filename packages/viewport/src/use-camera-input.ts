@@ -24,6 +24,11 @@ export function typingIn(target: EventTarget | null): boolean {
   );
 }
 
+/** Whether a key went to a window or a menu open over the map: then the key is theirs. */
+export function inPopup(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest('[role="dialog"], [role="menu"]') !== null;
+}
+
 /** Whether a key went to a control that has the keyboard's focus, not to the page as a whole. */
 function onControl(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && target !== target.ownerDocument.body;
@@ -149,6 +154,7 @@ export function useCameraKeys(viewport: RefObject<Viewport | null>, on: boolean)
     const onDown = (e: KeyboardEvent) => {
       // While Cmd is held a Mac sends no key-ups, so a held key would stick: let them all go.
       if (e.metaKey) stop();
+      if (inPopup(e.target)) return;
       const { key, ctrlKey, metaKey, altKey, target } = e;
       const typing = typingIn(target);
       const move = cameraKey({

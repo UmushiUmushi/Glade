@@ -20,6 +20,7 @@ import {
   seasons,
   startEnvironment,
   startView,
+  inPopup,
   timeStops,
   typingIn,
   type Environment,
@@ -37,12 +38,15 @@ function pressOf(e: KeyboardEvent) {
 
 /**
  * Shift, held: Camera and Pointer swap until it is let go. The swap also ends when the window
- * loses the keyboard, since the key-up would then never arrive.
+ * loses the keyboard, since the key-up would then never arrive. A Shift pressed in a window or a
+ * menu is theirs; letting go always ends the swap.
  */
 function useSwapKey(dispatch: (action: PlannerAction) => void) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const action = swapKey(pressOf(e), e.type === "keydown");
+      const down = e.type === "keydown";
+      if (down && inPopup(e.target)) return;
+      const action = swapKey(pressOf(e), down);
       if (action) dispatch(action);
     };
     const onBlur = () => dispatch({ type: "swap", on: false });
@@ -70,6 +74,7 @@ function usePlannerKeys(
   });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (inPopup(e.target)) return;
       const { state: now, planner: p, commands: run } = latest.current;
       const action: PlannerKey | null = keyAction(
         pressOf(e),

@@ -1,15 +1,18 @@
 // A game's planner at /<game>/planner, in the game's own look: the planner's three cards on the
 // tray. The side panel (or its rail) and the controls over the map drive the planner's own state;
 // the layer rows hide map layers and the time and snow set the look in the viewport. In Preview
-// only the map shows. The toolbox's contents arrive in step 1.8.
+// only the map shows. The Menu's Settings opens the Settings window here, over the planner. The
+// toolbox under the map names the current mode and its top edge drags it taller or shorter; what
+// each mode puts in it arrives in Phase 2.
 
-import { PlannerLayout, type LayoutSetting } from "@glade/planner";
+import { PlannerLayout, Toolbox, type LayoutSetting } from "@glade/planner";
 import type { Viewport } from "@glade/viewport";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { GamePlanner, GladeGame } from "./games";
 import { PlannerMap } from "./planner/planner-map";
 import { PlannerPanel } from "./planner/planner-panel";
 import { usePlanner } from "./planner/use-planner";
+import { SettingsWindow, type Build, type ChangeSettings, type Settings } from "./settings";
 
 export { gameChoices } from "./planner/planner-panel";
 
@@ -19,16 +22,25 @@ export interface PlannerPageProps {
   games: readonly GladeGame[];
   /** Auto (the window's size decides) or a layout Settings forces. */
   layout?: LayoutSetting;
+  settings: Settings;
+  onSettings: ChangeSettings;
+  /** Which Glade this is, for Settings → About. */
+  build: Build;
 }
 
 /** Selections arrive in Phase 3; until then there is nothing to clear. */
 const clearSelection = () => {};
 
-export function PlannerPage({ game, planner, games, layout }: PlannerPageProps) {
+export function PlannerPage(props: PlannerPageProps) {
+  const { game, planner, games, layout, settings } = props;
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  // The element round the Menu button (the panel's or the rail's, whichever shows).
+  const menuAnchor = useRef<HTMLSpanElement>(null);
   const viewport = useRef<Viewport | null>(null);
   const fit = () => viewport.current?.fit();
   const plan = usePlanner(planner, layout, { fit, clearSelection });
   const doc = useMemo(() => planner.newDoc(), [planner]);
+  const mode = planner.modes.find((m) => m.id === plan.state.mode);
   useEffect(() => {
     document.title = `${game.title} planner · Glade`;
   }, [game.title]);
@@ -44,6 +56,9 @@ export function PlannerPage({ game, planner, games, layout }: PlannerPageProps) 
             games={games}
             planner={planner}
             plan={plan}
+            mapName={doc.name}
+            menuAnchor={menuAnchor}
+            onSettings={() => setSettingsOpen(true)}
             onClearSelection={clearSelection}
           />
         }
@@ -53,11 +68,23 @@ export function PlannerPage({ game, planner, games, layout }: PlannerPageProps) 
             planner={planner}
             doc={doc}
             plan={plan}
+            showFps={settings.showFps}
+            showCoords={settings.showCoords}
             onViewport={(vp) => (viewport.current = vp)}
             onFit={fit}
           />
         }
-        toolbox={null}
+        toolbox={<Toolbox mode={mode} />}
+        toolboxHeight={plan.state.toolboxHeight}
+        onToolboxHeight={(height) => plan.dispatch({ type: "toolbox-height", height })}
+      />
+      <SettingsWindow
+        isOpen={settingsOpen}
+        onOpenChange={setSettingsOpen}
+        settings={settings}
+        onChange={props.onSettings}
+        build={props.build}
+        returnFocus={() => menuAnchor.current?.querySelector("button") ?? null}
       />
     </main>
   );

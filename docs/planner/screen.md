@@ -342,7 +342,18 @@ with any terraces it needs. Letting go commits it as one undo step.
 ## Toolbox
 
 Desktop: under the viewport. Its height can be dragged (min 140 px, max half the window).
+The drag handle is the card's top edge. By keyboard: focus the handle (`Tab`), then the arrows
+change the height by 10 px, `Page Up` and `Page Down` by 50 px, `Home` and `End` go to the lowest
+and the highest. A screen reader hears "Toolbox height" and the height in pixels. Heights are
+interface pixels, like every size here (140 px is 112 screen pixels at the default 80 % interface
+size). Preview hides the card; it comes back at the same height. Its top line names the current
+mode ("Items").
+
 Phone: a bottom sheet over the viewport. Drag its handle to open or close it.
+
+| Starting height (200)                                      | Dragged taller (450)                               |
+| ---------------------------------------------------------- | -------------------------------------------------- |
+| ![The toolbox at its starting height](img/toolbox-200.png) | ![The toolbox dragged taller](img/toolbox-450.png) |
 
 The toolbox **changes with the viewport mode**. It remembers the last tool, path type and item for each mode.
 
@@ -407,13 +418,22 @@ The round Menu button opens a panel in three parts.
 | Account | Logged in: who you are, **Library** (Maps · Packs) and **Log out**. Logged out: **Log in** with "Log in to save, share and keep your Library", and **Library**.                                                              |
 | Map     | The map's name, then three tiles: **New** (a fresh map; the current one is already saved), **Save As** (a named copy; changes save by themselves), **Share** ([sharing](../server/sharing.md#share-a-map-step-by-step)).     |
 
+| Light                                                  | Dark                                   |
+| ------------------------------------------------------ | -------------------------------------- |
+| ![The Menu, open under its button](img/menu-light.png) | ![The Menu in dark](img/menu-dark.png) |
+
+The panel opens under the button, or beside it on the rail. `Enter` on the button opens it with the
+keyboard on **Home**; the arrow keys move along the app row; `Esc` closes it. What can't be used yet
+(until accounts, saving and the guide exist) shows greyed.
+
 There is no Save button: maps save as you work. When a game has more than one map type, **New** asks
 which ("Island" or a home layout). In 1.0 only the island is offered. All items are for the current
 game only.
 
 ### Settings window (tabs)
 
-Tabs down the left. Changes apply at once.
+Tabs down the left. Changes apply at once. `Esc` closes the window and puts the keyboard back on
+the Menu button. The choices are kept in this browser, so a reload keeps them.
 
 | Tab         | Options                                                                                                                                                    |
 | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -422,6 +442,14 @@ Tabs down the left. Changes apply at once.
 | Keybindings | Every shortcut, by group. Click one, then press the new key; `Esc` cancels. **Reset to defaults**.                                                         |
 | Debugging   | The log viewer · **Attach logs when I report an issue** · Download log                                                                                     |
 | About       | Version and build · links: GitHub, licence, privacy policy, report an issue, Ko-fi                                                                         |
+
+| Light                                                              | Dark                                                            |
+| ------------------------------------------------------------------ | --------------------------------------------------------------- |
+| ![Settings, the Appearance tab](img/settings-appearance-light.png) | ![The Appearance tab in dark](img/settings-appearance-dark.png) |
+
+**Interface size** is a slider in steps of 10 %. The window is drawn in that size too, so the new
+size applies when the slider is let go (or on each arrow key), not while it is dragged. **Reduce
+motion** adds to the system's own setting; it never turns the system's off.
 
 Options the docs need that the design doesn't show yet are an open question in the
 [roadmap](../roadmap.md#open-questions) (Q-30): dyslexia-friendly font, high contrast, colour-blind highlight colours, tooltip delay,

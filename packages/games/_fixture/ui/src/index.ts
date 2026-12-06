@@ -1,0 +1,33 @@
+// @glade/fixture-ui: what the made-up test game's planner shows, for both its maps (the board and
+// the sheet share it). It wears Glade's own look, so it has no theme, fonts or drawn icons: its
+// layer rows use Glade's icons. Its look is fixed (one time of day, no seasons) and its maps have
+// no modes, so the planner shows no Environment section and no mode buttons. Data and plain
+// functions, never React. Used only by Storybook: the app's game list never holds the test game.
+
+import { gridLayer, type Doc } from "@glade/core";
+
+/** The game's name, as Glade shows it. */
+export const title = "Test game";
+
+/** The side panel's layer rows: the map's two layers, then the host's grid lines. */
+export const cellLayers = [
+  { id: "ground", label: "Ground", icon: "layers", layers: ["ground"] },
+  { id: "things", label: "Things", icon: "pack", layers: ["things"] },
+  { id: "grid", label: "Grid", icon: "grid", layers: [], host: "grid" },
+] as const;
+
+/** The look's one preset, named: a single stop, so there is no time of day to slide. */
+export const cellTimeStops = [
+  { preset: "day", label: "Day", sky: "#b8d4ee", icon: "sun" },
+] as const;
+
+/** The maps have no viewport modes. */
+export const cellModes = [] as const;
+
+/** Which cell a map point is on, "Cell 2, 1"; off the map, null. Every mode reads the same. */
+export function cellCoords(_mode: string, doc: Doc, p: { x: number; y: number }): string | null {
+  const cells = gridLayer<number>(doc, "ground").cells;
+  const [x, y] = [Math.floor(p.x), Math.floor(p.y)];
+  if (x < 0 || y < 0 || y >= cells.length || x >= (cells[0]?.length ?? 0)) return null;
+  return `Cell ${x}, ${y}`;
+}
