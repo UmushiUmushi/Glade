@@ -5,7 +5,7 @@
 
 import { err, gladeError, ok } from "@glade/errors";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, userEvent, within } from "storybook/test";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import type { ApiClient } from "../platform/api-client";
 import { App } from "./app";
 import { memoryHistory } from "./routes";
@@ -147,37 +147,87 @@ export const ModesAndPreview: Story = {
 };
 
 /**
- * The Camera tool and Shift: H picks the Camera and the map's cursor is a hand; holding Shift
- * swaps to the Pointer (shown with the "held" dot) and letting go swaps back.
+ * The Hand and Space, in the Plan: H picks the Hand and the map's cursor is an open hand; Esc puts
+ * it down. Holding Space gives the Hand from any tool (shown with the "held" dot) and letting go
+ * gives the tool back. Shift swaps nothing. In a field, Space and the keys type.
  */
-export const CameraToolAndShift: Story = {
+export const HandAndSpace: Story = {
   args: { history: memoryHistory("/petit-planet/planner") },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    // The plan: the test browser draws 3D in software, which holds the page up.
+    const body = within(canvasElement.ownerDocument.body);
+    const view = await canvas.findByRole(
+      "button",
+      { name: /^View: .*\. Change view$/ },
+      { timeout: 30_000 },
+    );
+    await userEvent.click(view);
+    const views = await body.findByRole("menu", { name: /Change view$/ });
+    await userEvent.click(within(views).getByRole("menuitemradio", { name: "Plan" }));
+    const shown = await canvas.findByRole("button", { name: "View: Plan. Change view" });
+    // The menu gives the focus back to the View control. A real click leaves the keyboard on the
+    // map, but these made-up ones leave the control showing its focus ring, as if reached by
+    // keyboard, and such a control keeps Space. Put it back.
+    await waitFor(() => expect(shown).toHaveFocus());
+    shown.blur();
+
     const map = canvas.getByRole("img", { name: "Petit Planet map, new and empty" });
-    const camera = canvas.getByRole("radio", { name: /^Camera/ });
+    const hand = canvas.getByRole("radio", { name: "Hand: drag to slide the map" });
     const pointer = canvas.getByRole("radio", { name: /^Pointer/ });
     await expect(pointer).toBeChecked();
     await expect(getComputedStyle(map).cursor).not.toBe("grab");
-    // One keyboard for the whole story, so Shift held in one step is let go in a later one.
+    // One keyboard for the whole story, so a key held in one step is let go in a later one.
     const user = userEvent.setup();
     await user.keyboard("h");
-    await expect(camera).toBeChecked();
+    await expect(hand).toBeChecked();
+    await expect(hand).not.toHaveAttribute("data-held");
     await expect(getComputedStyle(map).cursor).toBe("grab");
+    await user.keyboard("{Escape}");
+    await expect(pointer).toBeChecked();
+
+    // Space held: the Hand, with the held dot; let go: the Pointer again.
+    await user.keyboard("[Space>]");
+    await expect(hand).toBeChecked();
+    await expect(hand).toHaveAttribute("data-held");
+    await expect(getComputedStyle(map).cursor).toBe("grab");
+    await user.keyboard("[/Space]");
+    await expect(pointer).toBeChecked();
+    await expect(hand).not.toHaveAttribute("data-held");
+    await expect(getComputedStyle(map).cursor).not.toBe("grab");
+    // The View control did not take that Space: its menu stays shut, and it is still the Plan.
+    await expect(body.queryByRole("menu", { name: /Change view$/ })).toBeNull();
+    await expect(shown).toHaveAccessibleName("View: Plan. Change view");
+
+    // From a select tool the same: letting go gives the Lasso back.
+    await user.keyboard("l[Space>]");
+    await expect(hand).toBeChecked();
+    await user.keyboard("[/Space]");
+    await expect(canvas.getByRole("radio", { name: "Lasso" })).toBeChecked();
+    // Esc puts it down: the Pointer is in hand, and the next Esc changes nothing.
+    await user.keyboard("{Escape}");
+    await expect(pointer).toBeChecked();
+    await user.keyboard("{Escape}");
+    await expect(pointer).toBeChecked();
+
+    // Shift no longer swaps tools.
     await user.keyboard("{Shift>}");
     await expect(pointer).toBeChecked();
-    await expect(pointer).toHaveAttribute("data-held");
+    await expect(hand).not.toBeChecked();
     await expect(getComputedStyle(map).cursor).not.toBe("grab");
     await user.keyboard("{/Shift}");
-    await expect(camera).toBeChecked();
-    await expect(pointer).not.toHaveAttribute("data-held");
-    await expect(getComputedStyle(map).cursor).toBe("grab");
-    // From the Pointer, Shift borrows the Camera the same way.
-    await user.keyboard("v{Shift>}");
-    await expect(camera).toBeChecked();
-    await expect(getComputedStyle(map).cursor).toBe("grab");
-    await user.keyboard("{/Shift}");
+
+    // In a field, Space, H and N type.
+    const field = canvasElement.ownerDocument.createElement("input");
+    field.setAttribute("aria-label", "A field to type in");
+    canvasElement.append(field);
+    field.focus();
+    await user.keyboard("[Space>]");
     await expect(pointer).toBeChecked();
+    await user.keyboard("[/Space]hn");
+    await expect(field.value).toBe(" hn");
+    await expect(pointer).toBeChecked();
+    field.remove();
   },
 };
 

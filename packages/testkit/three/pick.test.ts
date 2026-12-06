@@ -7,6 +7,7 @@ import { hitToMinor } from "../../games/petit-planet/profile/src/maps/planet/ren
 import { spaceOf } from "../../games/petit-planet/profile/src/maps/planet/space";
 import {
   boxBounds,
+  distanceRange,
   fitDistance,
   ORBIT_PITCH,
   orbitPosition,
@@ -17,6 +18,7 @@ import {
   yawPitch,
   shadowFit,
   shadowMapSize,
+  topHalfRange,
   walkPitch,
   walkRange,
   zoomStep,
@@ -161,6 +163,12 @@ describe("orbiting", () => {
     expect(east[2]).toBeCloseTo(target[2]);
   });
 
+  it("tilts no lower than 15° above the ground, and no further than straight down", () => {
+    expect(ORBIT_PITCH.min).toBe(15);
+    expect(ORBIT_PITCH.max).toBeLessThanOrEqual(90);
+    expect(ORBIT_PITCH.max).toBeGreaterThan(88);
+  });
+
   it("tips up and down by the pitch step, between the ground and straight down", () => {
     expect(yawPitch(orbitStep(start, target, 0, 20), target).pitch).toBeCloseTo(55);
     expect(yawPitch(orbitStep(start, target, 0, 500), target).pitch).toBeCloseTo(ORBIT_PITCH.max);
@@ -175,6 +183,44 @@ describe("orbiting", () => {
     const fixed = yawPitch(orbitStep(start, target, 10, 0, { min: -90, max: 90 }), target);
     expect(fixed.pitch).toBeCloseTo(35);
     expect(fixed.yaw).toBeCloseTo(55);
+  });
+});
+
+describe("zoom limits", () => {
+  // A map 100 × 60 wide and 10 high, tiles 2 units wide, in a 40° view twice as wide as tall.
+  const world = { x0: 0, x1: 100, y0: 0, y1: 10, z0: 0, z1: 60 };
+  const limits = { margin: 0.1, tiles: 4, tile: 2 };
+  const tan20 = Math.tan((20 * Math.PI) / 180);
+
+  it("fits a map with a margin: farther than without one", () => {
+    const r = 0.5 * Math.hypot(100, 10, 60);
+    // The sphere fills the middle 80 % of the view's tighter side (its height here).
+    const half = Math.atan(0.8 * tan20);
+    expect(fitDistance(world, 40, 2, 0.1)).toBeCloseTo(r / Math.sin(half));
+    expect(fitDistance(world, 40, 2, 0.1)).toBeGreaterThan(fitDistance(world, 40, 2));
+  });
+
+  it("perspective: in to 4 tiles across the view, out to the whole map with 10 % round it", () => {
+    const range = distanceRange(world, limits, 40, 2);
+    // At the nearest, the view is 8 units (4 tiles) wide where the camera looks.
+    expect(2 * range.min * tan20 * 2).toBeCloseTo(8);
+    expect(range.max).toBeCloseTo(fitDistance(world, 40, 2, 0.1));
+  });
+
+  it("from the top: in to 4 tiles across, out to the whole map with 10 % round it", () => {
+    const range = topHalfRange(world, limits, 2);
+    // Twice as wide as tall: 8 units across is a half-height of 2.
+    expect(2 * range.min * 2).toBeCloseTo(8);
+    // The map's height (60) is the tighter side: it fills the middle 80 % of the view's height.
+    expect(range.max).toBeCloseTo(30 / 0.8);
+  });
+
+  it("on a map smaller than 4 tiles, the whole map is as close as it gets", () => {
+    const tiny = { x0: 0, x1: 4, y0: 0, y1: 0, z0: 0, z1: 4 };
+    const near = distanceRange(tiny, limits, 40, 1);
+    expect(near.min).toBe(near.max);
+    const top = topHalfRange(tiny, limits, 1);
+    expect(top.min).toBe(top.max);
   });
 });
 

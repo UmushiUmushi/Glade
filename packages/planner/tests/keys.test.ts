@@ -1,18 +1,27 @@
-// The planner's keys: tools, modes by number, the ruler, Preview, Fit and Esc; nothing while typing
-// or with Ctrl, Cmd or Alt; in Preview only the ways back; never Tab; and Shift, held, swapping
-// Camera and Pointer.
+// The planner's keys: tools (H for the Hand), modes by number, the ruler, Preview, Fit, N for north
+// up, and Esc stepping back one thing at a time to the Pointer with nothing selected; Space, held,
+// giving the Hand; nothing while typing or with Ctrl, Cmd or Alt; in Preview only the ways back and
+// the view; never Tab; and Shift swapping nothing.
 
 import { describe, expect, it } from "vitest";
-import { keyAction, swapKey } from "../src/keys";
-import { activeTool, initialPlanner, plannerReducer } from "../src/state";
+import { keyAction, spaceKey, type PlannerKey } from "../src/keys";
+import { activeTool, initialPlanner, plannerReducer, type PlannerState } from "../src/state";
 
 const MODES = ["first", "second", "third"];
 const s = initialPlanner({ mode: "first" });
 const press = (key: string, extra = {}) => keyAction({ key, ...extra }, s, MODES);
 
+/** The state after a key's action, if it changes the state. */
+function after(state: PlannerState, key: PlannerKey | null): PlannerState {
+  if (!key || key.type === "fit" || key.type === "north" || key.type === "clear-selection")
+    return state;
+  return plannerReducer(state, key);
+}
+
 describe("keys", () => {
-  it("pick tools: H, V, L, M, O and Y, in either case", () => {
-    expect(press("h")).toEqual({ type: "tool", tool: "camera" });
+  it("pick tools: H (the Hand), V, L, M, O and Y, in either case", () => {
+    expect(press("h")).toEqual({ type: "tool", tool: "hand" });
+    expect(press("H")).toEqual({ type: "tool", tool: "hand" });
     expect(press("V")).toEqual({ type: "tool", tool: "pointer" });
     expect(press("l")).toEqual({ type: "tool", tool: "lasso" });
     expect(press("m")).toEqual({ type: "tool", tool: "select-rect" });
@@ -25,27 +34,39 @@ describe("keys", () => {
     expect(press("4")).toBeNull();
   });
 
-  it("toggle the ruler, open Preview, fit, and clear the selection with Esc", () => {
+  it("toggle the ruler, open Preview, fit, and turn north up with N", () => {
     expect(press("r")).toEqual({ type: "ruler", on: true });
     expect(press("p")).toEqual({ type: "preview", on: true });
     expect(press("f")).toEqual({ type: "fit" });
-    expect(press("Escape")).toEqual({ type: "clear-selection" });
+    expect(press("n")).toEqual({ type: "north" });
+    expect(press("N")).toEqual({ type: "north" });
   });
 
-  it("in Preview, only come back (Esc or P)", () => {
+  it("in Preview, only come back (Esc or P) and move the view (F, N)", () => {
     const preview = plannerReducer(s, { type: "preview", on: true });
     expect(keyAction({ key: "Escape" }, preview, MODES)).toEqual({ type: "preview", on: false });
     expect(keyAction({ key: "p" }, preview, MODES)).toEqual({ type: "preview", on: false });
+    expect(keyAction({ key: "n" }, preview, MODES)).toEqual({ type: "north" });
+    expect(keyAction({ key: "f" }, preview, MODES)).toEqual({ type: "fit" });
     expect(keyAction({ key: "h" }, preview, MODES)).toBeNull();
+    expect(keyAction({ key: "2" }, preview, MODES)).toBeNull();
   });
 
-  it("leave typing, Ctrl, Cmd, Alt and Tab alone", () => {
-    expect(press("h", { typing: true })).toBeNull();
+  it("none fire while typing in a field", () => {
+    for (const key of ["h", "v", "n", "f", "p", "r", "1", "Escape", " "])
+      expect(press(key, { typing: true })).toBeNull();
+    expect(spaceKey({ key: " ", typing: true }, true)).toBeNull();
+  });
+
+  it("leave Ctrl, Cmd, Alt and Tab alone", () => {
     expect(press("z", { ctrlKey: true })).toBeNull();
     expect(press("h", { metaKey: true })).toBeNull();
-    expect(press("h", { altKey: true })).toBeNull();
+    expect(press("n", { altKey: true })).toBeNull();
     expect(press("Tab")).toBeNull();
-    expect(press("q")).toBeNull();
+    expect(
+      keyAction({ key: "Tab" }, plannerReducer(s, { type: "tool", tool: "hand" }), MODES),
+    ).toBeNull();
+    expect(spaceKey({ key: "Tab" }, true)).toBeNull();
   });
 
   it("leave the camera's keys to the viewport", () => {
@@ -54,33 +75,84 @@ describe("keys", () => {
   });
 });
 
-describe("Shift", () => {
-  it("swaps Camera and Pointer while held, and back when let go", () => {
-    const down = swapKey({ key: "Shift" }, true);
-    const up = swapKey({ key: "Shift" }, false);
-    expect(down).toEqual({ type: "swap", on: true });
-    expect(up).toEqual({ type: "swap", on: false });
+describe("Esc", () => {
+  it("puts the tool down: the Pointer is in hand", () => {
+    for (const tool of ["hand", "lasso", "magic"] as const) {
+      const held = plannerReducer(s, { type: "tool", tool });
+      expect(keyAction({ key: "Escape" }, held, MODES)).toEqual({ type: "tool", tool: "pointer" });
+    }
+  });
+
+  it("clears the selection first, when there is one", () => {
+    const hand = plannerReducer(s, { type: "tool", tool: "hand" });
+    expect(keyAction({ key: "Escape" }, hand, MODES, true)).toEqual({ type: "clear-selection" });
+  });
+
+  it("leaves Preview before anything else", () => {
+    const preview = plannerReducer(plannerReducer(s, { type: "tool", tool: "hand" }), {
+      type: "preview",
+      on: true,
+    });
+    expect(keyAction({ key: "Escape" }, preview, MODES, true)).toEqual({
+      type: "preview",
+      on: false,
+    });
+  });
+
+  it("steps back one thing at a time and ends at the Pointer with nothing selected", () => {
+    let state = plannerReducer(plannerReducer(s, { type: "tool", tool: "lasso" }), {
+      type: "preview",
+      on: true,
+    });
+    let selected = true;
+    const steps: (string | undefined)[] = [];
+    for (let i = 0; i < 5; i++) {
+      const key = keyAction({ key: "Escape" }, state, MODES, selected);
+      steps.push(key?.type);
+      if (key?.type === "clear-selection") selected = false;
+      state = after(state, key);
+    }
+    expect(steps).toEqual(["preview", "clear-selection", "tool", undefined, undefined]);
+    expect(state.preview).toBe(false);
+    expect(selected).toBe(false);
+    expect(activeTool(state)).toBe("pointer");
+  });
+});
+
+describe("Space", () => {
+  it("gives the Hand while held, from any tool, and the tool back when let go", () => {
+    const down = spaceKey({ key: " " }, true);
+    const up = spaceKey({ key: " " }, false);
+    expect(down).toEqual({ type: "hold-hand", on: true });
+    expect(up).toEqual({ type: "hold-hand", on: false });
     if (!down || !up) return;
-    const held = plannerReducer(s, down);
-    expect(activeTool(s)).toBe("pointer");
-    expect(activeTool(held)).toBe("camera");
-    expect(activeTool(plannerReducer(held, up))).toBe("pointer");
+    for (const tool of ["pointer", "lasso", "hand"] as const) {
+      const picked = plannerReducer(s, { type: "tool", tool });
+      const held = plannerReducer(picked, down);
+      expect(activeTool(held)).toBe("hand");
+      expect(activeTool(plannerReducer(held, up))).toBe(tool);
+    }
   });
 
-  it("does not swap while typing (capitals) or in a chord with Ctrl, Cmd or Alt", () => {
-    expect(swapKey({ key: "Shift", typing: true }, true)).toBeNull();
-    expect(swapKey({ key: "Shift", ctrlKey: true }, true)).toBeNull();
-    expect(swapKey({ key: "Shift", metaKey: true }, true)).toBeNull();
-    expect(swapKey({ key: "Shift", altKey: true }, true)).toBeNull();
+  it("is left to a field, a control that has the keyboard, and chords", () => {
+    expect(spaceKey({ key: " ", typing: true }, true)).toBeNull();
+    expect(spaceKey({ key: " ", onControl: true }, true)).toBeNull();
+    expect(spaceKey({ key: " ", ctrlKey: true }, true)).toBeNull();
+    expect(spaceKey({ key: " ", metaKey: true }, true)).toBeNull();
+    expect(spaceKey({ key: " ", altKey: true }, true)).toBeNull();
   });
 
-  it("always swaps back when let go, wherever the key-up lands", () => {
-    expect(swapKey({ key: "Shift", typing: true }, false)).toEqual({ type: "swap", on: false });
-    expect(swapKey({ key: "Shift", ctrlKey: true }, false)).toEqual({ type: "swap", on: false });
+  it("always gives the tool back when let go, wherever the key-up lands", () => {
+    const up = { type: "hold-hand", on: false };
+    expect(spaceKey({ key: " ", typing: true }, false)).toEqual(up);
+    expect(spaceKey({ key: " ", onControl: true }, false)).toEqual(up);
+    expect(spaceKey({ key: " ", ctrlKey: true }, false)).toEqual(up);
   });
 
-  it("is the only key that swaps", () => {
-    expect(swapKey({ key: "h" }, true)).toBeNull();
-    expect(swapKey({ key: "Control" }, false)).toBeNull();
+  it("is the only key that gives the Hand while held: Shift swaps nothing", () => {
+    expect(spaceKey({ key: "Shift" }, true)).toBeNull();
+    expect(spaceKey({ key: "Shift" }, false)).toBeNull();
+    expect(spaceKey({ key: "h" }, true)).toBeNull();
+    expect(press("Shift")).toBeNull();
   });
 });

@@ -109,6 +109,8 @@ export class FakeScene {
   frames = 0;
   looks: unknown[] = [];
   lastBuild = { ms: 12, chunks: 3 };
+  /** 3D units per world unit. */
+  scale = 2;
   stage = {
     world: { x0: 0, x1: 1, y0: 0, y1: 1, z0: 0, z1: 1 },
     mode: "persp" as "persp" | "top",
@@ -125,6 +127,8 @@ export class FakeScene {
     orbitBy: (yaw: number, pitch: number) => this.calls.push(`orbit ${yaw},${pitch}`),
     zoomAt: (f: number, toward: unknown) => this.calls.push(`zoom ${f} toward ${String(toward)}`),
     zoomAtPoint: (f: number, x: number, y: number) => this.calls.push(`zoom ${f} at ${x},${y}`),
+    northUp: () => this.calls.push("north"),
+    zoomLimits: null as { margin: number; tiles: number; tile: number } | null,
     renderer: { dispose: () => this.calls.push("dispose") },
   };
   constructor(readonly canvas: unknown) {

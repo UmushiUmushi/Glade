@@ -1,7 +1,8 @@
 // What the mouse, the trackpad and the keys ask of the camera, as plain functions from an event's
-// numbers to a move, so the table in docs/planner/behaviour.md (Camera and cursor controls) is
-// tested without a screen. Which button drags what, what a wheel event means (a mouse wheel and a
-// pinch zoom, a two-finger move pans), and which keys slide, turn and zoom.
+// numbers to a move, so the rules in docs/planner/behaviour.md (Moving the view) are tested without
+// a screen. Which button drags what, when a press is a drag and when a click, what a wheel event
+// means (a mouse wheel and a pinch zoom, a two-finger move slides), and which keys slide, turn and
+// zoom.
 
 /** How far one notch of a mouse wheel zooms. */
 export const WHEEL_ZOOM_PER_NOTCH = 1.2;
@@ -14,28 +15,44 @@ export const PINCH_ZOOM_PER_PX = 0.01;
 export const PINCH_MAX_PX = 50;
 /** Wheel events this close together (ms) are one gesture, from one device. */
 export const WHEEL_GESTURE_MS = 150;
-/** A drag with the Camera tool orbits by this many degrees for each pixel. */
-export const ORBIT_DEG_PER_PX = 0.4;
+/** A right drag turns and tilts the view by this many degrees for each pixel. */
+export const TURN_DEG_PER_PX = 0.4;
+/** A press that moves this far (CSS px) is a drag; one that moves less is a click. */
+export const DRAG_START_PX = 4;
 /** Held keys: slide by this many pixels, turn by this many degrees, zoom by this factor, a second. */
 export const KEY_PAN_PX_PER_S = 700;
 export const KEY_TURN_DEG_PER_S = 90;
 export const KEY_ZOOM_PER_S = 2.5;
 
-/** A camera drag: orbiting (the Camera tool's left drag) or panning (a middle drag). */
-export type DragKind = "orbit" | "pan";
+/**
+ * A view drag: "pan" slides the ground with the pointer (the Hand's left drag, a middle drag);
+ * "turn" turns and tilts the view round its middle (a right drag, in Iso and Walk).
+ */
+export type DragKind = "pan" | "turn";
 
 const LEFT_BUTTON = 0;
 const MIDDLE_BUTTON = 1;
+const RIGHT_BUTTON = 2;
 
 /**
- * The camera drag a pressed mouse button starts, if any. The middle button pans with any tool.
- * The left button moves the camera only with the Camera tool (`cameraDrag`); otherwise it is the
- * tool's, and the camera stays where it is.
+ * The view drag a pressed mouse button starts, if any. The middle button slides the map and the
+ * right button turns it, with any tool. The left button slides the map only with the Hand in hand
+ * (`hand`); otherwise it is the tool's, and the view stays where it is.
  */
-export function dragFor(button: number, cameraDrag: boolean): DragKind | null {
+export function dragFor(button: number, hand: boolean): DragKind | null {
   if (button === MIDDLE_BUTTON) return "pan";
-  if (button === LEFT_BUTTON && cameraDrag) return "orbit";
+  if (button === RIGHT_BUTTON) return "turn";
+  if (button === LEFT_BUTTON && hand) return "pan";
   return null;
+}
+
+/**
+ * Whether a press has moved far enough from where it went down to be a drag. Less than
+ * DRAG_START_PX is still a click: a right press that moves 3 px opens the actions menu, it does not
+ * turn the view.
+ */
+export function isDrag(dx: number, dy: number): boolean {
+  return Math.hypot(dx, dy) >= DRAG_START_PX;
 }
 
 /** The numbers of a wheel event that say what it is. */

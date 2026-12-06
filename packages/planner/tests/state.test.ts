@@ -5,8 +5,8 @@ import { describe, expect, it } from "vitest";
 import {
   activeTool,
   initialPlanner,
+  isHandHeld,
   isLocked,
-  isSwapped,
   isVisible,
   mapLayers,
   plannerReducer,
@@ -33,49 +33,56 @@ describe("a new planner", () => {
   });
 });
 
-describe("holding Shift", () => {
-  const hold: PlannerAction = { type: "swap", on: true };
+describe("holding Space", () => {
+  const hold: PlannerAction = { type: "hold-hand", on: true };
+  const letGo: PlannerAction = { type: "hold-hand", on: false };
 
-  it("uses the Camera for the Pointer and the Pointer for the Camera, keeping the picked tool", () => {
-    const pointer = run(hold);
-    expect(pointer.tool).toBe("pointer");
-    expect(activeTool(pointer)).toBe("camera");
-    expect(isSwapped(pointer)).toBe(true);
-    const camera = run({ type: "tool", tool: "camera" }, hold);
-    expect(camera.tool).toBe("camera");
-    expect(activeTool(camera)).toBe("pointer");
+  it("gives the Hand from any tool, keeping the picked tool, shown with the held dot", () => {
+    for (const tool of ["pointer", "lasso", "magic"] as const) {
+      const s = run({ type: "tool", tool }, hold);
+      expect(s.tool).toBe(tool);
+      expect(activeTool(s)).toBe("hand");
+      expect(isHandHeld(s)).toBe(true);
+    }
   });
 
-  it("goes back to the picked tool when Shift is let go", () => {
-    const s = run({ type: "tool", tool: "camera" }, hold, { type: "swap", on: false });
-    expect(activeTool(s)).toBe("camera");
-    expect(isSwapped(s)).toBe(false);
-  });
-
-  it("leaves the select tools as they are", () => {
-    const s = run({ type: "tool", tool: "lasso" }, hold);
+  it("gives the picked tool back when Space is let go", () => {
+    const s = run({ type: "tool", tool: "lasso" }, hold, letGo);
     expect(activeTool(s)).toBe("lasso");
-    expect(isSwapped(s)).toBe(false);
+    expect(isHandHeld(s)).toBe(false);
+  });
+
+  it("with the Hand picked already, shows no held dot and keeps the Hand", () => {
+    const s = run({ type: "tool", tool: "hand" }, hold);
+    expect(activeTool(s)).toBe("hand");
+    expect(isHandHeld(s)).toBe(false);
+    expect(activeTool(plannerReducer(s, letGo))).toBe("hand");
   });
 
   it("is the same state when nothing changes", () => {
     const s = initialPlanner();
-    expect(plannerReducer(s, { type: "swap", on: false })).toBe(s);
+    expect(plannerReducer(s, letGo)).toBe(s);
+  });
+});
+
+describe("Preview", () => {
+  it("puts the Hand in hand, and gives the tool from before back when it ends", () => {
+    const s = run({ type: "tool", tool: "lasso" }, { type: "preview", on: true });
+    expect(activeTool(s)).toBe("hand");
+    expect(activeTool(plannerReducer(s, { type: "preview", on: false }))).toBe("lasso");
   });
 });
 
 describe("tools", () => {
   it("hold one active tool: picking one puts the last one down", () => {
-    expect(run({ type: "tool", tool: "camera" }).tool).toBe("camera");
-    expect(run({ type: "tool", tool: "camera" }, { type: "tool", tool: "lasso" }).tool).toBe(
-      "lasso",
-    );
+    expect(run({ type: "tool", tool: "hand" }).tool).toBe("hand");
+    expect(run({ type: "tool", tool: "hand" }, { type: "tool", tool: "lasso" }).tool).toBe("lasso");
   });
 
   it("remember the select tool used last, through other tools", () => {
     expect(initialPlanner().lastSelectTool).toBe("select-rect");
-    const s = run({ type: "tool", tool: "lasso" }, { type: "tool", tool: "camera" });
-    expect(s.tool).toBe("camera");
+    const s = run({ type: "tool", tool: "lasso" }, { type: "tool", tool: "hand" });
+    expect(s.tool).toBe("hand");
     expect(s.lastSelectTool).toBe("lasso");
   });
 

@@ -1,11 +1,13 @@
-// What the mouse, the trackpad and the keys ask of the camera: which button drags, a mouse wheel
-// and a pinch zoom while a two-finger move pans, and the keys that slide, turn and zoom, never
-// while typing.
+// What the mouse, the trackpad and the keys ask of the camera: which button drags what, when a
+// press is a drag and when a click, a mouse wheel and a pinch zoom while a two-finger move pans,
+// and the keys that slide, turn and zoom, never while typing.
 
 import { describe, expect, it } from "vitest";
 import {
   cameraKey,
+  DRAG_START_PX,
   dragFor,
+  isDrag,
   isStill,
   motionOf,
   PINCH_MAX_PX,
@@ -18,18 +20,41 @@ import {
 } from "../src/camera-input";
 
 describe("dragFor", () => {
-  it("a left drag moves the camera with the Camera tool, and not with another", () => {
-    expect(dragFor(0, true)).toBe("orbit");
+  it("a left drag slides the ground with the Hand, never orbits, and is another tool's", () => {
+    expect(dragFor(0, true)).toBe("pan");
     expect(dragFor(0, false)).toBeNull();
   });
 
-  it("a middle drag pans with any tool", () => {
+  it("a middle drag slides the ground with any tool", () => {
     expect(dragFor(1, true)).toBe("pan");
     expect(dragFor(1, false)).toBe("pan");
   });
 
-  it("the right button is not the camera's", () => {
-    expect(dragFor(2, true)).toBeNull();
+  it("a right drag turns and tilts, with any tool", () => {
+    expect(dragFor(2, true)).toBe("turn");
+    expect(dragFor(2, false)).toBe("turn");
+  });
+
+  it("the other buttons (back, forward, a pen's eraser) are not the view's", () => {
+    expect(dragFor(3, true)).toBeNull();
+    expect(dragFor(4, true)).toBeNull();
+    expect(dragFor(5, true)).toBeNull();
+  });
+});
+
+describe("isDrag", () => {
+  it("a press that moves under 4 px is a click", () => {
+    expect(DRAG_START_PX).toBe(4);
+    expect(isDrag(0, 0)).toBe(false);
+    expect(isDrag(3, 0)).toBe(false);
+    expect(isDrag(2, -2)).toBe(false);
+    expect(isDrag(3.9, 0)).toBe(false);
+  });
+
+  it("one that moves 4 px or more, any way, is a drag", () => {
+    expect(isDrag(4, 0)).toBe(true);
+    expect(isDrag(0, -4)).toBe(true);
+    expect(isDrag(3, 3)).toBe(true);
   });
 });
 

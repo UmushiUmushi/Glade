@@ -28,8 +28,9 @@ export interface PlannerPageProps {
   build: Build;
 }
 
-/** Selections arrive in Phase 3; until then there is nothing to clear. */
+/** Selections arrive in Phase 3; until then nothing is selected and there is nothing to clear. */
 const clearSelection = () => {};
+const hasSelection = () => false;
 
 export function PlannerPage(props: PlannerPageProps) {
   const { game, planner, games, layout, settings } = props;
@@ -38,7 +39,8 @@ export function PlannerPage(props: PlannerPageProps) {
   const menuAnchor = useRef<HTMLSpanElement>(null);
   const viewport = useRef<Viewport | null>(null);
   const fit = () => viewport.current?.fit();
-  const plan = usePlanner(planner, layout, { fit, clearSelection });
+  const northUp = () => viewport.current?.northUp();
+  const plan = usePlanner(planner, layout, { fit, northUp, clearSelection, hasSelection });
   const doc = useMemo(() => planner.newDoc(), [planner]);
   const mode = planner.modes.find((m) => m.id === plan.state.mode);
   useEffect(() => {

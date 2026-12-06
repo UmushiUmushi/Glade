@@ -20,9 +20,19 @@ export interface Size {
 
 /** Space left round the map when it is fitted, as a share of the canvas. */
 export const FIT_MARGIN = 0.04;
-/** How far the plan zooms out and in, relative to fitting the whole map. */
-export const ZOOM_OUT_LIMIT = 0.5;
-export const ZOOM_IN_LIMIT = 40;
+/**
+ * How far the view zooms out: to the whole map with this much of the view left round it, on each
+ * side (docs/planner/behaviour.md, Limits). The 3D view stops at the same.
+ */
+export const ZOOM_OUT_MARGIN = 0.1;
+/** How far the view zooms in: to this many tiles across the view. The 3D view stops at the same. */
+export const ZOOM_IN_TILES = 4;
+
+/** How far a zoom may go, in CSS pixels per world unit. */
+export interface ZoomRange {
+  min: number;
+  max: number;
+}
 
 /** The whole map, centred, with a small margin. */
 export function fitPlan(bounds: Box, size: Size, margin = FIT_MARGIN): PlanCamera {
@@ -64,19 +74,29 @@ export function panPlan(cam: PlanCamera, dx: number, dy: number): PlanCamera {
 }
 
 /**
+ * How far the plan zooms: out to the whole map with ZOOM_OUT_MARGIN of the view round it, in to
+ * ZOOM_IN_TILES tiles of `tile` world units across the view's width. On a map too small for that
+ * the two meet: the whole map is as close as it gets.
+ */
+export function planZoomRange(bounds: Box, size: Size, tile: number): ZoomRange {
+  const min = fitPlan(bounds, size, ZOOM_OUT_MARGIN).pxPerUnit;
+  const max = size.w / (ZOOM_IN_TILES * Math.max(tile, Number.EPSILON));
+  return { min, max: Math.max(min, max) };
+}
+
+/**
  * Zoom by `factor` (above 1 zooms in) keeping the world point under `at` (CSS pixels) where it
- * is, within limits relative to `fit`'s zoom.
+ * is, within `range`. At a limit the view stays put: it does not slide towards the point.
  */
 export function zoomPlan(
   cam: PlanCamera,
   factor: number,
   at: { x: number; y: number },
   size: Size,
-  fit: PlanCamera,
+  range: ZoomRange,
 ): PlanCamera {
-  const lo = fit.pxPerUnit * ZOOM_OUT_LIMIT;
-  const hi = fit.pxPerUnit * ZOOM_IN_LIMIT;
-  const pxPerUnit = Math.min(hi, Math.max(lo, cam.pxPerUnit * factor));
+  const pxPerUnit = Math.min(range.max, Math.max(range.min, cam.pxPerUnit * factor));
+  if (pxPerUnit === cam.pxPerUnit) return cam;
   const before = screenToPlan(cam, size, at);
   const zoomed = { ...cam, pxPerUnit };
   const after = screenToPlan(zoomed, size, at);

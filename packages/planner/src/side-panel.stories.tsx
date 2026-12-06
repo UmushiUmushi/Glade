@@ -60,13 +60,15 @@ export const Tools: Story = {
     await expect(canvas.getByRole("heading", { level: 2, name: "Tools" })).toBeVisible();
     const pointer = canvas.getByRole("radio", { name: /^Pointer/ });
     await expect(pointer).toBeChecked();
-    await userEvent.click(canvas.getByRole("radio", { name: /^Camera/ }));
-    await expect(canvas.getByRole("radio", { name: /^Camera/ })).toBeChecked();
+    await expect(canvas.getByText("Hold Space for the Hand")).toBeVisible();
+    const hand = canvas.getByRole("radio", { name: "Hand: drag to slide the map" });
+    await userEvent.click(hand);
+    await expect(hand).toBeChecked();
     await expect(pointer).not.toBeChecked();
-    // A select tool puts the camera down: one tool at a time.
+    // A select tool puts the Hand down: one tool at a time.
     await userEvent.click(canvas.getByRole("radio", { name: "Lasso" }));
     await expect(canvas.getByRole("radio", { name: "Lasso" })).toBeChecked();
-    await expect(canvas.getByRole("radio", { name: /^Camera/ })).not.toBeChecked();
+    await expect(hand).not.toBeChecked();
     // Arrow keys move inside a toolbar; Space picks.
     await userEvent.keyboard("{ArrowRight} ");
     await expect(canvas.getByRole("radio", { name: "Rectangle select" })).toBeChecked();

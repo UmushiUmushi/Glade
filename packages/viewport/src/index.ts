@@ -7,6 +7,6 @@ export * from "./environment";
 export * from "./fps";
 export * from "./map-viewport";
 export * from "./plan-camera";
-export { inPopup, typingIn } from "./use-camera-input";
+export { inPopup, typingIn, watchKeyboardFocus } from "./use-camera-input";
 export * from "./viewport";
 export * from "./views";

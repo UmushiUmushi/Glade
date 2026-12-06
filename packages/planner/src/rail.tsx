@@ -1,18 +1,18 @@
 // The rail (docs/planner/screen.md, The rail): the side panel minimized to a 76 px column of round
-// buttons. Everything in the panel still works from it: the active tool, the last select tool
-// (its flyout holds all four and the modes), Clear and the ruler, the time (its flyout holds the
-// slider) and snow, one button per layer row, the "Always on" ticks, and Expand.
+// buttons. Everything in the panel still works from it: the Hand and the Pointer, the last select
+// tool (its flyout holds all four and the modes), Clear and the ruler, the time (its flyout holds
+// the slider) and snow, one button per layer row, the "Always on" ticks, and Expand.
 
 import { Icon, IconButton, Tooltip, type IconId } from "@glade/ui";
 import type { ReactNode } from "react";
 import { ToggleButton } from "react-aria-components";
 import { TimeSlider } from "./environment";
 import { Flyout } from "./flyout";
-import { MODE_DEFS, SELECT_TOOL_DEFS, ToolGroup } from "./side-panel";
+import { MODE_DEFS, SELECT_TOOL_DEFS, TOOL_DEFS, ToolGroup } from "./side-panel";
 import {
   activeTool,
+  isHandHeld,
   isLocked,
-  isSwapped,
   isVisible,
   type HostLayer,
   type LayerRow,
@@ -192,8 +192,6 @@ function RailLayers({ state, dispatch, layers }: RailProps) {
 
 export function Rail(props: RailProps) {
   const { state, dispatch } = props;
-  const tool = activeTool(state);
-  const camera = tool === "camera";
   return (
     <>
       <div className="glade-rail-header">
@@ -209,20 +207,14 @@ export function Rail(props: RailProps) {
       </div>
       <div className="glade-rail-body">
         <div className="glade-rail-section">
-          <Tooltip
-            text={`${camera ? "Camera" : "Pointer"}: click to swap, or hold Shift`}
-            placement="end"
-          >
-            <ToggleButton
-              className="glade-tool"
-              aria-label={camera ? "Camera" : "Pointer"}
-              isSelected={tool === "camera" || tool === "pointer"}
-              data-held={isSwapped(state) ? "" : undefined}
-              onChange={() => dispatch({ type: "tool", tool: camera ? "pointer" : "camera" })}
-            >
-              <Icon id={camera ? "grab" : "pointer"} size={24} />
-            </ToggleButton>
-          </Tooltip>
+          <ToolGroup
+            label="Tools"
+            orientation="vertical"
+            tools={TOOL_DEFS}
+            chosen={activeTool(state)}
+            held={isHandHeld(state)}
+            onChoose={(id) => dispatch({ type: "tool", tool: id as ToolId })}
+          />
         </div>
         <RailSelect {...props} />
         <RailTime {...props} />

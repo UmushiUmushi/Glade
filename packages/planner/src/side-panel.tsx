@@ -8,8 +8,8 @@ import type { ReactNode } from "react";
 import { ToggleButton, ToggleButtonGroup, Toolbar, type Key } from "react-aria-components";
 import {
   activeTool,
+  isHandHeld,
   isLocked,
-  isSwapped,
   isVisible,
   type HostLayer,
   type LayerRow,
@@ -41,7 +41,7 @@ export interface ToolDef {
 }
 
 export const TOOL_DEFS: ToolDef[] = [
-  { id: "camera", label: "Camera: drag to orbit around the centre", icon: "grab", shortcut: "H" },
+  { id: "hand", label: "Hand: drag to slide the map", icon: "grab", shortcut: "H" },
   {
     id: "pointer",
     label: "Pointer: click to select, drag to move",
@@ -95,13 +95,17 @@ export function ToolGroup(props: {
   chosen: string;
   onChoose: (id: string) => void;
   variant?: "tool" | "segment";
-  /** The chosen tool is only held (Shift): it shows a small dot. */
+  /** The chosen tool is only held (the Hand while Space is held): it shows a small dot. */
   held?: boolean;
+  /** A column (the rail), its names shown beside it; a row otherwise. */
+  orientation?: "horizontal" | "vertical";
 }) {
   const segment = props.variant === "segment";
+  const vertical = props.orientation === "vertical";
   return (
     <ToggleButtonGroup
       aria-label={props.label}
+      orientation={props.orientation}
       className={segment ? "glade-segments" : "glade-tool-group"}
       selectionMode="single"
       selectedKeys={props.tools.some((t) => t.id === props.chosen) ? [props.chosen] : []}
@@ -111,7 +115,12 @@ export function ToolGroup(props: {
       }}
     >
       {props.tools.map((t) => (
-        <Tooltip key={t.id} text={t.label} shortcut={t.shortcut}>
+        <Tooltip
+          key={t.id}
+          text={t.label}
+          shortcut={t.shortcut}
+          placement={vertical ? "end" : undefined}
+        >
           <ToggleButton
             id={t.id}
             aria-label={t.label}
@@ -233,12 +242,12 @@ export function SidePanel(props: SidePanelProps) {
         />
       </div>
       <div className="glade-panel-body">
-        <PanelSection id="glade-panel-tools" title="Tools" aside="Hold Shift to swap">
+        <PanelSection id="glade-panel-tools" title="Tools" aside="Hold Space for the Hand">
           <ToolGroup
             label="Tools"
             tools={TOOL_DEFS}
             chosen={activeTool(state)}
-            held={isSwapped(state)}
+            held={isHandHeld(state)}
             onChoose={(id) => dispatch({ type: "tool", tool: id as ToolId })}
           />
         </PanelSection>

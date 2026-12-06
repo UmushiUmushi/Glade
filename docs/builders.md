@@ -37,5 +37,9 @@ Things the last builder learned that the code does not say. One line each; add y
   `docs/planner/media/camera-3d.webm` was made this way.
 - **Storybook's dev server reloads** its pages when anything in the worktree is written, also
   `coverage/` and `apps/web/dist/`. Don't run `pnpm build` or the tests while a script drives it.
+- **Focus that came by a click:** a real mouse click leaves a button without `:focus-visible`, but
+  `userEvent.click` from `storybook/test` leaves it with one, as if reached by keyboard. And once a
+  key goes down, Chrome gives any focused control `:focus-visible`, so read it as the focus arrives
+  (`focusin`), not in the key's handler (`watchKeyboardFocus` in `packages/viewport`).
 - **A Menu is named after the button that opens it**, not its `label`: find the View control's
   menu with `findByRole("menu", { name: /Change view$/ })`.

@@ -1,6 +1,7 @@
-// Moves the viewport's cameras: a drag, a zoom towards a point, and the steady motion of held
-// keys, each done to the 2D plan's camera or the 3D stage's, whichever view shows. The plan's
-// moves are plan-camera's pure functions; the 3D ones are the stage's (packages/three).
+// Moves the viewport's cameras: a drag, a zoom towards a point, north up, and the steady motion of
+// held keys, each done to the 2D plan's camera or the 3D stage's, whichever view shows. The plan's
+// moves are plan-camera's pure functions; the 3D ones are the stage's (packages/three). The plan
+// stays north up: nothing here turns it.
 
 import type { Box } from "@glade/core";
 import type { MapScene } from "@glade/three";
@@ -8,20 +9,32 @@ import {
   KEY_PAN_PX_PER_S,
   KEY_TURN_DEG_PER_S,
   KEY_ZOOM_PER_S,
-  ORBIT_DEG_PER_PX,
+  TURN_DEG_PER_PX,
   type DragKind,
   type Motion,
 } from "./camera-input";
-import { fitPlan, keepOverMap, panPlan, zoomPlan, type PlanCamera, type Size } from "./plan-camera";
+import {
+  keepOverMap,
+  panPlan,
+  planZoomRange,
+  zoomPlan,
+  type PlanCamera,
+  type Size,
+  type ZoomRange,
+} from "./plan-camera";
 import type { ViewKind } from "./views";
 
-/** What a camera move needs of the viewport: the view on show, its cameras, its size, the map. */
+/**
+ * What a camera move needs of the viewport: the view on show, its cameras, its size, the map and
+ * how wide its tiles are (world units).
+ */
 export interface CameraHost {
   view: ViewKind;
   plan: PlanCamera | null;
   planDirty: boolean;
   size: Size;
   map: { space: { bounds: Box } } | null;
+  tile: number;
   scene: MapScene | null;
 }
 
@@ -31,17 +44,18 @@ function stageOf(host: CameraHost): MapScene["stage"] | null {
 }
 
 /** Give the plan a new camera, kept over the map, and ask for a redraw. */
-function movePlan(host: CameraHost, move: (cam: PlanCamera, fit: PlanCamera) => PlanCamera): void {
+function movePlan(host: CameraHost, move: (cam: PlanCamera, range: ZoomRange) => PlanCamera): void {
   if (host.view !== "2d" || !host.plan || !host.map) return;
   const bounds = host.map.space.bounds;
-  host.plan = keepOverMap(move(host.plan, fitPlan(bounds, host.size)), bounds);
+  host.plan = keepOverMap(move(host.plan, planZoomRange(bounds, host.size, host.tile)), bounds);
   host.planDirty = true;
 }
 
 /**
- * One step of a drag by (dx, dy) CSS px that ends at `at`. An orbit drag turns the 3D camera round
- * what it looks at; where nothing turns (the plan, and 3D from the top, both north up) it pans,
- * like a pan drag: the map follows the pointer.
+ * One step of a drag by (dx, dy) CSS px that ends at `at`. A pan drag slides the ground with the
+ * pointer, in every view: the ground that was under the pointer stays under it. A turn drag turns
+ * and tilts the 3D view round its middle; the plan, and 3D from the top, stay north up and don't
+ * move.
  */
 export function dragCamera(
   host: CameraHost,
@@ -51,9 +65,10 @@ export function dragCamera(
   at: { x: number; y: number },
 ): void {
   const stage = stageOf(host);
-  if (stage && kind === "orbit" && stage.mode !== "top") {
-    // The map turns with the pointer: a drag to the right swings the camera round to the left.
-    stage.orbitBy(-dx * ORBIT_DEG_PER_PX, dy * ORBIT_DEG_PER_PX);
+  if (kind === "turn") {
+    // The map turns with the pointer: a drag to the right swings the camera round to the left. A
+    // drag down tilts the view towards straight down.
+    if (stage && stage.mode !== "top") stage.orbitBy(-dx * TURN_DEG_PER_PX, dy * TURN_DEG_PER_PX);
     return;
   }
   if (stage) stage.dragBy(at.x - dx, at.y - dy, at.x, at.y);
@@ -64,13 +79,21 @@ export function dragCamera(
 export function zoomCamera(host: CameraHost, factor: number, at: { x: number; y: number }): void {
   const stage = stageOf(host);
   if (stage) stage.zoomAtPoint(1 / factor, at.x, at.y);
-  else movePlan(host, (cam, fit) => zoomPlan(cam, factor, at, host.size, fit));
+  else movePlan(host, (cam, range) => zoomPlan(cam, factor, at, host.size, range));
+}
+
+/** Turn north up again: the 3D view turns, keeping its tilt; the plan is always north up. */
+export function northUp(host: CameraHost): void {
+  stageOf(host)?.northUp();
 }
 
 /** Frames this far apart or more (s) move the camera as if this far apart: a stall is no leap. */
 const MAX_STEP_S = 0.1;
 
-/** `dt` seconds of the held keys' motion: sliding, turning (3D only) and zooming on the middle. */
+/**
+ * `dt` seconds of the held keys' motion: sliding, turning and zooming on the middle. Only 3D turns
+ * (Iso and Walk: the stage keeps its top view north up); the plan stays north up.
+ */
 export function moveCamera(host: CameraHost, motion: Motion, dt: number): void {
   const t = Math.min(MAX_STEP_S, Math.max(0, dt));
   if (t === 0) return;
@@ -88,5 +111,5 @@ export function moveCamera(host: CameraHost, motion: Motion, dt: number): void {
   // Sliding the camera right moves the map left on screen.
   if (motion.right || motion.forward)
     movePlan(host, (cam) => panPlan(cam, -motion.right * px, motion.forward * px));
-  if (motion.zoom) movePlan(host, (cam, fit) => zoomPlan(cam, zoom, middle, host.size, fit));
+  if (motion.zoom) movePlan(host, (cam, range) => zoomPlan(cam, zoom, middle, host.size, range));
 }

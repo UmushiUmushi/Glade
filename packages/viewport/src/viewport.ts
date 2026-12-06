@@ -10,12 +10,19 @@ import type { Bound, Doc } from "@glade/core";
 import { gladeError, type GladeError } from "@glade/errors";
 import type { RenderableMap } from "@glade/render";
 import type { MapScene } from "@glade/three";
-import { dragCamera, moveCamera, zoomCamera } from "./camera-drive";
+import { dragCamera, moveCamera, northUp, zoomCamera } from "./camera-drive";
 import { isStill, STILL, type DragKind, type Motion } from "./camera-input";
 import { lookAt, type Environment } from "./environment";
 import { createFpsMeter } from "./fps";
-import { fitPlan, planVisible, type PlanCamera, type Size } from "./plan-camera";
-import { viewsOf, type CameraKind, type ViewKind } from "./views";
+import {
+  fitPlan,
+  planVisible,
+  ZOOM_IN_TILES,
+  ZOOM_OUT_MARGIN,
+  type PlanCamera,
+  type Size,
+} from "./plan-camera";
+import { tileOf, viewsOf, type CameraKind, type ViewKind } from "./views";
 
 export interface ViewportCanvases {
   plan: HTMLCanvasElement;
@@ -56,11 +63,13 @@ export interface Viewport {
   planCamera(): PlanCamera | null;
   setPlanCamera(cam: PlanCamera): void;
   /**
-   * One step of a camera drag by (dx, dy) CSS px, ending at `at` (from the canvas's top left).
-   * "orbit" turns the 3D camera round what it looks at; "pan", and "orbit" where nothing turns
-   * (the plan, and 3D from the top), moves the map with the pointer.
+   * One step of a view drag by (dx, dy) CSS px, ending at `at` (from the canvas's top left).
+   * "pan" slides the ground with the pointer, in every view. "turn" turns and tilts the 3D view
+   * round its middle; the plan, and 3D from the top, stay north up and don't move.
    */
   drag(kind: DragKind, dx: number, dy: number, at: { x: number; y: number }): void;
+  /** Turn north up again (3D; the plan is always north up), keeping the tilt and the zoom. */
+  northUp(): void;
   /** Zoom by `factor` (above 1 zooms in) towards `at`, in CSS px from the canvas's top left. */
   zoom(factor: number, at: { x: number; y: number }): void;
   /** How the camera moves by itself each frame (held keys), until told otherwise. */
@@ -86,6 +95,8 @@ interface State {
   dpr: number;
   plan: PlanCamera | null;
   planDirty: boolean;
+  /** How wide the map's tiles are, in world units: the zoom stops at a few across the view. */
+  tile: number;
   hover: { x: number; y: number } | null;
   hoverDirty: boolean;
   motion: Motion;
@@ -161,6 +172,7 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
     dpr: 1,
     plan: null,
     planDirty: true,
+    tile: 1,
     hover: null,
     hoverDirty: false,
     motion: STILL,
@@ -222,6 +234,12 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
     scene.setDoc(s.doc);
     scene.setLayers(s.layers);
     applyLook(scene, s);
+    // The 3D view zooms between the same limits as the plan, in its own units.
+    scene.stage.zoomLimits = {
+      margin: ZOOM_OUT_MARGIN,
+      tiles: ZOOM_IN_TILES,
+      tile: s.tile * scene.scale,
+    };
     if (reframe) frameScene(scene, s.camera);
   }
 
@@ -251,6 +269,7 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
       s.map = map;
       s.doc = doc;
       s.layers = Object.fromEntries(map.ui.layerNames().map((l) => [l.id, l.default]));
+      s.tile = tileOf(map);
       s.plan = fitPlan(map.space.bounds, s.size);
       s.planDirty = true;
       if (!viewsOf(map).includes(s.view)) s.view = viewsOf(map)[0] ?? "2d";
@@ -308,6 +327,7 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
       s.planDirty = true;
     },
     drag: (kind, dx, dy, at) => dragCamera(s, kind, dx, dy, at),
+    northUp: () => northUp(s),
     zoom: (factor, at) => zoomCamera(s, factor, at),
     setMotion(motion) {
       s.motion = motion;

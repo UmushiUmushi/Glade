@@ -21,3 +21,13 @@ export function viewsOf(map: RenderableMap): ViewKind[] {
 export function startView(map: RenderableMap): ViewKind {
   return map.views.scene ? "3d" : "2d";
 }
+
+/**
+ * How wide one tile is, in world units: a cell of the map's main grid (the first it snaps to), or
+ * one world unit for a map that names none. The zoom stops at a few tiles across the view.
+ */
+export function tileOf(map: Pick<RenderableMap, "space" | "ui">): number {
+  const main = map.ui.grids?.().snap[0]?.grid;
+  const cell = main ? map.space.grids[main]?.cell[0] : undefined;
+  return cell && cell > 0 ? cell : 1;
+}
