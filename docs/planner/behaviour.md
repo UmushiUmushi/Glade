@@ -48,7 +48,7 @@
 ### Moving the view
 
 The map has up to three views: **Plan** (2D, from above, north up), **Iso** (3D, from an angle) and
-**Walk** (3D, from eye height). A map type with one view shows no view control. A map opens in the
+**Walk** (3D, the game's own camera: close behind a small figure that stands on the map). A map type with one view shows no view control. A map opens in the
 view it was last seen in; a new map opens in Iso, or in the Plan on a device that can't run 3D.
 
 | Input                                             | Does                                                                                                                                                                            |
@@ -78,9 +78,11 @@ view it was last seen in; a new map opens in Iso, or in the Plan on a device tha
 - **Limits.** Tilt: from straight down to 15° above the ground. Zoom: from the whole map with a
   margin of 10 % of the view, to 4 tiles across the view.
 - **Speed.** A held key slides the view half its width per second. A turn key turns 90° per second.
-- **In Walk** the view stands on the ground: `W` `S` and the zoom walk forward and back, `A` `D`
-  step sideways, a turn looks around from where you stand, and Fit jumps to the selection, or to the
-  middle of the map.
+- **In Walk** a small figure stands on the ground and the view follows close behind it, as the
+  game's camera does ([the 3D look](../look/README.md#walk-is-the-games-camera)): `W` `S` walk the
+  figure forward and back, `A` `D` step sideways, the zoom moves the view nearer to the figure or
+  farther from it, a turn looks around the figure, and Fit jumps to the selection, or to the middle
+  of the map.
 - **`Space` is held, not pressed.** `Space` is left to a control that has the keyboard (it presses
   the button), to a field you type in, and to the
   [keyboard cursor](#the-keyboard-cursor-for-keyboard-only-use) when it is on.
