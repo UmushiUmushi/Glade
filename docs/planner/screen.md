@@ -342,7 +342,18 @@ with any terraces it needs. Letting go commits it as one undo step.
 ## Toolbox
 
 Desktop: under the viewport. Its height can be dragged (min 140 px, max half the window).
+The drag handle is the card's top edge. By keyboard: focus the handle (`Tab`), then the arrows
+change the height by 10 px, `Page Up` and `Page Down` by 50 px, `Home` and `End` go to the lowest
+and the highest. A screen reader hears "Toolbox height" and the height in pixels. Heights are
+interface pixels, like every size here (140 px is 112 screen pixels at the default 80 % interface
+size). Preview hides the card; it comes back at the same height. Its top line names the current
+mode ("Items").
+
 Phone: a bottom sheet over the viewport. Drag its handle to open or close it.
+
+| Starting height (200)                                      | Dragged taller (450)                               |
+| ---------------------------------------------------------- | -------------------------------------------------- |
+| ![The toolbox at its starting height](img/toolbox-200.png) | ![The toolbox dragged taller](img/toolbox-450.png) |
 
 The toolbox **changes with the viewport mode**. It remembers the last tool, path type and item for each mode.
 

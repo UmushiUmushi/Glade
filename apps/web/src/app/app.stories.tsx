@@ -142,6 +142,62 @@ export const ModesAndPreview: Story = {
   },
 };
 
+/** The island's toolbox under the map names the mode and follows the mode keys. */
+export const ToolboxFollowsModes: Story = {
+  args: { history: memoryHistory("/petit-planet/planner") },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const card = canvas.getByRole("region", { name: "Toolbox" });
+    const map = canvas.getByRole("region", { name: "Map viewport" });
+    // Under the map, as wide as it.
+    await expect(card.getBoundingClientRect().top).toBeGreaterThan(
+      map.getBoundingClientRect().bottom,
+    );
+    await expect(card.getBoundingClientRect().width).toBeCloseTo(
+      map.getBoundingClientRect().width,
+      0,
+    );
+    const toolbox = within(card);
+    await expect(toolbox.getByRole("heading", { level: 2, name: "Items" })).toBeVisible();
+    await userEvent.keyboard("4");
+    await expect(toolbox.getByRole("heading", { level: 2, name: "Water" })).toBeVisible();
+  },
+};
+
+/** Its top edge resizes it by keys, the map giving up the room; Preview keeps its height. */
+export const ToolboxResizeAndPreview: Story = {
+  args: { history: memoryHistory("/petit-planet/planner") },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const card = canvas.getByRole("region", { name: "Toolbox" });
+    const map = canvas.getByRole("region", { name: "Map viewport" });
+    const handle = within(card).getByRole("separator", { name: "Toolbox height" });
+    await expect(handle).toHaveAttribute("aria-valuetext", "200 pixels");
+    const mapBefore = map.getBoundingClientRect().height;
+    handle.focus();
+    await userEvent.keyboard("{PageUp}{PageUp}");
+    await expect(handle).toHaveAttribute("aria-valuetext", "300 pixels");
+    await expect(card.getBoundingClientRect().height).toBeCloseTo(300 * unit(card), 0);
+    await expect(mapBefore - map.getBoundingClientRect().height).toBeCloseTo(100 * unit(card), 0);
+
+    await userEvent.keyboard("p");
+    await expect(canvas.queryByRole("region", { name: "Toolbox" })).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    await expect(canvas.getByRole("region", { name: "Toolbox" })).toBeVisible();
+    await expect(card.getBoundingClientRect().height).toBeCloseTo(300 * unit(card), 0);
+  },
+};
+
+/** On a tablet the toolbox sits under the map too. */
+export const TabletToolbox: Story = {
+  args: { history: memoryHistory("/petit-planet/planner"), layout: "tablet" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("region", { name: "Toolbox" })).toBeVisible();
+    await expect(canvas.getByRole("separator", { name: "Toolbox height" })).toBeVisible();
+  },
+};
+
 /** The side panel's Minimize shrinks it to the rail; the rail's Expand opens it again. */
 export const MinimizeAndExpand: Story = {
   args: { history: memoryHistory("/petit-planet/planner") },

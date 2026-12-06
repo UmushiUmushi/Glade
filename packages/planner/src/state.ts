@@ -1,8 +1,10 @@
 // The planner's own state (not the map's): the active tool, how a new selection combines with the
 // old, the ruler, which layer rows are hidden, the "Always on" ticks, the time of day and snow, the
-// viewport's mode, view and camera, Preview, and whether the side panel and the viewport menu are
-// open. A pure reducer, so the rules in docs/planner/screen.md are tested without a
-// screen.
+// viewport's mode, view and camera, Preview, whether the side panel and the viewport menu are
+// open, and the toolbox's height. A pure reducer, so the rules in docs/planner/screen.md are
+// tested without a screen.
+
+import { TOOLBOX_MIN_HEIGHT, TOOLBOX_START_HEIGHT } from "./toolbox-size";
 
 /** Tools that share the one "active tool" (paint tools join them with the toolbox). */
 export type ToolId = "camera" | "pointer" | "lasso" | "select-rect" | "select-circle" | "magic";
@@ -44,6 +46,11 @@ export interface PlannerState {
   /** The viewport menu, or its slim tag. */
   viewMenu: "open" | "closed";
   panel: "open" | "rail";
+  /**
+   * The toolbox's height in interface pixels, as last dragged. Preview hides the toolbox but keeps
+   * this, so it comes back the same; the layout keeps it under half the window.
+   */
+  toolboxHeight: number;
 }
 
 export type PlannerAction =
@@ -59,7 +66,8 @@ export type PlannerAction =
   | { type: "preview"; on: boolean }
   | { type: "view-menu"; open: boolean }
   | { type: "snow"; on: boolean }
-  | { type: "panel"; panel: "open" | "rail" };
+  | { type: "panel"; panel: "open" | "rail" }
+  | { type: "toolbox-height"; height: number };
 
 /**
  * A new planner: the Pointer, Set, no ruler, every layer shown, the grid always on, no snow, at
@@ -83,6 +91,7 @@ export function initialPlanner(
     preview: false,
     viewMenu: "open",
     panel: start.panel ?? "open",
+    toolboxHeight: TOOLBOX_START_HEIGHT,
   };
 }
 
@@ -130,6 +139,10 @@ export function plannerReducer(state: PlannerState, action: PlannerAction): Plan
     }
     case "panel":
       return state.panel === action.panel ? state : { ...state, panel: action.panel };
+    case "toolbox-height": {
+      const toolboxHeight = Math.max(TOOLBOX_MIN_HEIGHT, Math.round(action.height));
+      return state.toolboxHeight === toolboxHeight ? state : { ...state, toolboxHeight };
+    }
   }
 }
 
