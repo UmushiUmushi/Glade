@@ -14,6 +14,7 @@ describe("parseRoute", () => {
   it("opens a game's planner at /<game>/planner, with or without a trailing slash", () => {
     expect(parseRoute("/some-game/planner")).toEqual({ page: "planner", game: "some-game" });
     expect(parseRoute("/some-game/planner/")).toEqual({ page: "planner", game: "some-game" });
+    expect(parseRoute("/_some_game/planner")).toEqual({ page: "planner", game: "_some_game" });
     expect(parseRoute("/some-game/planner?map=1#x")).toEqual({
       page: "planner",
       game: "some-game",
@@ -30,7 +31,7 @@ describe("parseRoute", () => {
 
 describe("routePath", () => {
   it("is the path that opens the same page", () => {
-    const game = fc.stringMatching(/^[a-z0-9-]{1,20}$/);
+    const game = fc.stringMatching(/^[a-z0-9_-]{1,20}$/);
     const route: fc.Arbitrary<Route> = fc.oneof(
       fc.constant<Route>({ page: "home" }),
       game.map((g): Route => ({ page: "planner", game: g })),

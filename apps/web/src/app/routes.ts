@@ -1,6 +1,7 @@
 // The app's pages and their URLs (docs/architecture.md, The two apps): the home page at /, each
 // game's planner at /<game>/planner, and a page for anything else. The browser's history is
-// passed in, so tests and stories run the app at any URL without a browser.
+// passed in, so tests and stories run the app at any URL without a browser. A game's id is
+// lower case letters, digits, hyphens and underscores: "petit-planet", or the test game's "_fixture".
 
 export type Route =
   { page: "home" } | { page: "planner"; game: string } | { page: "not-found"; path: string };
@@ -10,7 +11,7 @@ export function parseRoute(path: string): Route {
   const clean = path.split(/[?#]/)[0].replace(/\/+$/, "") || "/";
   if (clean === "/") return { page: "home" };
   const parts = clean.split("/").slice(1);
-  if (parts.length === 2 && parts[1] === "planner" && /^[a-z0-9-]+$/.test(parts[0])) {
+  if (parts.length === 2 && parts[1] === "planner" && /^[a-z0-9_-]+$/.test(parts[0])) {
     return { page: "planner", game: parts[0] };
   }
   return { page: "not-found", path: clean };
