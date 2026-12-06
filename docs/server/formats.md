@@ -10,7 +10,7 @@
   "format": 1,
   "game": "petit-planet",
   "packs": [{ "id": "Kp3vX8…", "version": 2, "name": "Garden Set", "hash": "sha256-…" }],
-  "view": { "mode": "furniture", "time": 12, "season": "spring", "view": "3d", "camera": "iso" },
+  "view": { "mode": "items", "time": 12, "season": "spring", "view": "iso" },
   "map": {
     "version": 3,
     "game": "petit-planet",
@@ -27,10 +27,10 @@
 | `glade`, `format` | File type and Glade format version                                                                                                                        |
 | `game`            | The game's id                                                                                                                                             |
 | `packs`           | Pack versions the map needs                                                                                                                               |
-| `view`            | Optional: how it was last viewed                                                                                                                          |
+| `view`            | Optional: how it was last viewed. `mode` is the mode's id (the island: `items`, `paths`, `cliffs`, `water`). `view` is `plan`, `iso` or `walk`.           |
 | `map`             | The profile's own map file, unchanged (`serializeMap` output). Version 3: its `map` field says which map type it is (`planet`, `interior_home_1_8`, ...). |
 
-Glade stores maps and packs in these formats on the server; people never handle the files. Version 2 files (from before map types) load as the island. Old game ids keep working too (`petite-planet`).
+Glade stores maps and packs in these formats on the server; people never handle the files. Version 2 files (from before map types) load as the island. Old game ids keep working too (`petite-planet`). So do old view values: the mode `furniture` opens as `items`; `"view": "2d"` opens as the Plan; `"view": "3d"` opens as the view its `camera` names, and a `top` camera opens as the Plan.
 
 ## Pack file (`.glade-pack.json`)
 
@@ -80,7 +80,7 @@ Glade stores maps and packs in these formats on the server; people never handle 
   "format": 1,
   "game": "petit-planet",
   "map": "planet",
-  "mode": "furniture",
+  "mode": "items",
   "origin": { "grid": "minor", "x": 0, "y": 0 },
   "size": { "w": 6, "h": 4 },
   "content": { "items": [], "plants": [], "onSurfaces": [], "paths": [], "terrain": null }

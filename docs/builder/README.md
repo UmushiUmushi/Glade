@@ -115,24 +115,51 @@ or **Cancel**.
 
 ### The screen
 
-| Part               | Detail                                                                                                                        |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
-| Step bar           | Define → Build → Save, along the top                                                                                          |
-| 3D view            | Turn with drag, zoom with wheel or pinch. The footprint grid sits under the item. Click a part to select it.                  |
-| Shelf              | Right side. The parts, by group (below). Search with `/`. Drag a part onto the item, or click to add it to the selected part. |
-| Handles            | On the selected part, in the 3D view. Pull them to shape it.                                                                  |
-| Part panel         | Bottom left, when a part is selected: its settings, Repeat, Paint, Mark, Duplicate, Delete.                                   |
-| Problems           | Live check result and part count ("14 of 256 parts"). Click a problem to select its part.                                     |
-| Connection preview | Fences only: three small 3D previews, linked straight, in an L, and diagonally (posed so it reads as diagonal)                |
+| Part               | Detail                                                                                                                                        |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Step bar           | Define → Build → Save, along the top                                                                                                          |
+| 3D view            | The item, with the footprint grid under it. Click a part to select it. [View controls](#view-controls) as in the planner.                     |
+| Shelf              | Right side. The parts, by group (below). Search with `/`. Drag a part onto the item, or click to add it to the selected part.                 |
+| Handles            | On the selected part, in the 3D view. Pull them to shape it.                                                                                  |
+| Part panel         | Bottom left, when a part is selected: its position and settings as fields with steppers, **⟲** **⟳**, Repeat, Paint, Mark, Duplicate, Delete. |
+| Problems           | Live check result and part count ("14 of 256 parts"). Click a problem to select its part.                                                     |
+| Connection preview | Fences only: three small 3D previews, linked straight, in an L, and diagonally (posed so it reads as diagonal)                                |
+
+### View controls
+
+The builder's inputs do the same jobs as the planner's ([controls](../planner/behaviour.md#controls)).
+Two differences. A right click, a long press and a double-click have no job here: a part's actions
+are in the part panel. And the builder shows one item, so a drag on empty space **turns** the view, where the
+planner slides the map.
+
+| Input                                                                                                     | Does                                                                                                           |
+| --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Click · tap a part                                                                                        | Selects it. A click on empty space clears the selection.                                                       |
+| Drag on the selected part (with a mouse: on any part)                                                     | Slides it on its face.                                                                                         |
+| Drag on empty space · right drag                                                                          | Turns and tilts the view.                                                                                      |
+| Two-finger twist                                                                                          | Turns the view.                                                                                                |
+| Middle drag · two-finger drag · hold `Space` + drag · `W` `A` `S` `D` · arrows                            | Slides the view.                                                                                               |
+| Wheel · pinch · `+` `-`                                                                                   | Zoom.                                                                                                          |
+| The buttons in the view's corner: zoom **+** **−**, turn **◀** **▶**, tilt **▲** **▼**, **Fit**, **Hand** | The same, without a wheel, a pinch, a twist or a key. While **Hand** is on, a one-finger drag slides the view. |
+| `Q` / `E`                                                                                                 | Turn the view left / right.                                                                                    |
+| `F`                                                                                                       | Fit the item.                                                                                                  |
+| `Shift + R` / `R` · **⟲** **⟳** in the part panel                                                         | Turn the selected part one step left / right. A step is 15° here (90° in the planner).                         |
+| `Esc`                                                                                                     | Steps back: cancels a drag, else clears the selection.                                                         |
+
+On touch a drag moves a part only when the part is selected, as in the planner; any other
+one-finger drag turns the view.
+
+Nothing needs a drag: the part panel shows the selected part's position and every handle's value
+as fields with steppers, which also work by keyboard.
 
 ### Four moves
 
-| Move       | You do                                        | Example                                                    |
-| ---------- | --------------------------------------------- | ---------------------------------------------------------- |
-| **Drop**   | Drag a part from the shelf onto the item      | Drop **Legs** under a tabletop: they snap to its underside |
-| **Pull**   | Drag a handle on the selected part            | Pull the legs' height handle down to make a low table      |
-| **Repeat** | Mirror it, or copy it in a row or a circle    | Repeat a sail 4 times in a circle                          |
-| **Paint**  | Pick a material, a colour and maybe a pattern | Fabric, blue and white stripes                             |
+| Move       | You do                                                                    | Example                                                    |
+| ---------- | ------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| **Drop**   | Drag a part from the shelf onto the item                                  | Drop **Legs** under a tabletop: they snap to its underside |
+| **Pull**   | Drag a handle on the selected part, or change its field in the part panel | Pull the legs' height handle down to make a low table      |
+| **Repeat** | Mirror it, or copy it in a row or a circle                                | Repeat a sail 4 times in a circle                          |
+| **Paint**  | Pick a material, a colour and maybe a pattern                             | Fabric, blue and white stripes                             |
 
 **Dropping:** while a part is dragged in, a see-through ghost shows where it will land and the face
 it lands on lights up. It lands on the face under the cursor, sized to fit it, facing out. Where the
@@ -141,6 +168,15 @@ floor. On a curved
 face (a tower, a dome) it stays flat and is sunk into the face so its edges touch it
 ([curved faces](#curved-faces)). A dropped part becomes a child of the part it lands on: move the
 parent and the child comes along.
+
+**Mirror is on by default** across the footprint's centre lines. Drop one leg near a corner and the
+other three appear. The Repeat button turns mirroring off for that part.
+
+**Handles** replace move, turn and scale tools. A part shows only the handles it has: a box shows
+width, depth, height and corner rounding; legs show height, thickness and inset; a spin shape shows
+its outline's points. Drag a part's middle to slide it on its face. Every selected part also has a
+round **turn handle** just outside one corner: drag it around the part to turn the part. Turning
+snaps every 15°. `R` and `Shift + R`, and **⟲** **⟳** in the part panel, turn it one step.
 
 ### Curved faces
 
@@ -160,13 +196,6 @@ a big curve it is tiny.
 The door and window look like they sit on the curve. A part as wide as the sign looks flat, so
 Glade shows a hint when the gap passes 0.1 tiles: "This part is wide for this curve." Bending a
 part to follow the curve is [later](#later).
-
-**Mirror is on by default** across the footprint's centre lines. Drop one leg near a corner and the
-other three appear. The Repeat button turns mirroring off for that part.
-
-**Handles** replace move, rotate and scale tools. A part shows only the handles it has: a box shows
-width, depth, height and corner rounding; legs show height, thickness and inset; a spin shape shows
-its outline's points. Drag a part's middle to slide it on its face. Rotate snaps every 15°.
 
 ### The shelf: parts
 
@@ -404,17 +433,23 @@ enough that its edges touch the curve, so nothing floats ([curved faces](#curved
 | Minimise       | Becomes a small chip in the bottom-right corner (24 px in): the item icon, name, unsaved dot, restore and close. |
 | Maximise       | Fills the planner. Click again to restore.                                                                       |
 | Close          | If not saved: "Save changes to Lounge chair?" Save / Don't save / Cancel.                                        |
-| Keyboard       | `F6` moves focus between the planner and the builder.                                                            |
+| Keyboard       | `F6` steps through the regions of the screen; the builder window is one of them.                                 |
 
 ## Builder keys
 
-| Key                     | Action                                                     |
-| ----------------------- | ---------------------------------------------------------- |
-| `Ctrl + Z` / `Ctrl + Y` | Undo / redo (builder's own history)                        |
-| `Ctrl + S`              | Save                                                       |
-| `Delete`                | Delete part                                                |
-| `Ctrl + D`              | Duplicate part                                             |
-| `.` / `,`               | Select next / previous part (`Tab` stays for moving focus) |
-| `Q` / `E`               | Turn the view                                              |
-| `F`                     | Fit the item                                               |
-| `/`                     | Search the shelf                                           |
+Where the planner has the same action, the key is the same ([full key map](../planner/behaviour.md#full-key-map)).
+
+| Key                                           | Action                                                     |
+| --------------------------------------------- | ---------------------------------------------------------- |
+| `Ctrl + Z` / `Ctrl + Y` or `Ctrl + Shift + Z` | Undo / redo (builder's own history)                        |
+| `Ctrl + S`                                    | Save                                                       |
+| `Delete` / `Backspace`                        | Delete part                                                |
+| `Ctrl + D`                                    | Duplicate part                                             |
+| `.` / `,`                                     | Select next / previous part (`Tab` stays for moving focus) |
+| `Q` / `E`                                     | Turn the view                                              |
+| `W` `A` `S` `D` · arrows                      | Slide the view                                             |
+| `+` / `-`                                     | Zoom                                                       |
+| `R` / `Shift + R`                             | Turn the selected part right / left                        |
+| `Esc`                                         | Step back                                                  |
+| `F`                                           | Fit the item                                               |
+| `/`                                           | Search the shelf                                           |

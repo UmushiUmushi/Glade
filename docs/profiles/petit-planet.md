@@ -8,24 +8,24 @@ kinds and params). This page shows how the game's five packages fit together in 
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@glade/petit-planet-profile` | The island and the homes: grids, layers, rules, kinds, params, look. Exists today.                                                          |
 | `@glade/petit-planet-catalog` | Base items with original models, categories.                                                                                                |
-| `@glade/petit-planet-edit`    | Terrain editing (brush, raise / lower, lift and drop, terraces, later sculpt) and bridges that span a gap.                                  |
+| `@glade/petit-planet-edit`    | Terrain editing (Raise and Lower, the level stepper, lift and drop, terraces, later sculpt) and bridges that span a gap.                    |
 | `@glade/petit-planet-ui`      | Theme, fonts, hand-drawn icons (the Grab glove, plants, items…), modes, layers, rule text, guide pages. Theme, fonts and icons exist today. |
 | `@glade/petit-planet-builder` | The builder's side of the game: 12 templates, smart parts, materials, the builder's look.                                                   |
 
 ## Per map
 
-| Part              | The island (`planet`)                                                                                                                 | Homes (after 1.0)                                                                                |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Modes             | Items (grid `minor`, lines of `major`), Paths (`major`), Cliffs (`terrain`), Water (`terrain`)                                        | Floor, Walls, Ceiling, Decor ([home modes](../planner/screen.md#viewport-mode-buttons-top-left)) |
-| Layers            | Buildings, Furniture, Plants, Paths, Grid, Area                                                                                       | Floor, Walls, Items, Wall items, Ceiling items, Grid                                             |
-| Time points       | From the look's presets: 7:00, 12:00, 16:30, 21:00                                                                                    | None: a home's look is fixed (one preset, no seasons)                                            |
-| Season            | Snow toggle = season `winter` (off = `spring`)                                                                                        | None                                                                                             |
-| Terrain           | A heightmap: one height (0–8) per block, with an optional water block on top. No overhangs. Edited by Petit Planet's own terrain ops. | No terrain                                                                                       |
-| Views             | 2D and 3D, curved planet                                                                                                              | 2D and 3D, flat; walls hide when the camera is behind them                                       |
-| Catalog           | Base catalog + packs. Hides what the island doesn't take (wall and ceiling items, wallpaper, flooring).                               | Same catalog. Hides plants, paths, bridges, inclines and buildings.                              |
-| Categories        | All, Basic Furniture, Functional, Interior Fixtures, Decorations, Greenery, Outdoor, Facilities, Plants, Other (Q-5)                  | All, then the categories a home uses (Phase 10)                                                  |
-| Builder templates | Item, Fence / hedge, Building, Tree, Shrub / flower, Crop, Bridge, Incline, Path, Placeable                                           | Adds Wall item, Ceiling item, Wallpaper, Flooring                                                |
-| Title font        | An open font close to the game's title style (Q-9)                                                                                    | Same                                                                                             |
+| Part              | The island (`planet`)                                                                                                                 | Homes (after 1.0)                                                              |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Modes             | Items (grid `minor`, lines of `major`), Paths (`major`), Cliffs (`terrain`), Water (`terrain`)                                        | Floor, Walls, Ceiling, Decor ([home modes](../planner/screen.md#mode-buttons)) |
+| Layers            | Buildings, Furniture, Plants, Paths, Grid, Area                                                                                       | Floor, Walls, Items, Wall items, Ceiling items, Grid                           |
+| Time points       | From the look's presets: 7:00, 12:00, 16:30, 21:00                                                                                    | None: a home's look is fixed (one preset, no seasons)                          |
+| Season            | Snow toggle = season `winter` (off = `spring`)                                                                                        | None                                                                           |
+| Terrain           | A heightmap: one height (0–8) per block, with an optional water block on top. No overhangs. Edited by Petit Planet's own terrain ops. | No terrain                                                                     |
+| Views             | 2D and 3D, curved planet                                                                                                              | 2D and 3D, flat; walls hide when the camera is behind them                     |
+| Catalog           | Base catalog + packs. Hides what the island doesn't take (wall and ceiling items, wallpaper, flooring).                               | Same catalog. Hides plants, paths, bridges, inclines and buildings.            |
+| Categories        | All, Basic Furniture, Functional, Interior Fixtures, Decorations, Greenery, Outdoor, Facilities, Plants, Other (Q-5)                  | All, then the categories a home uses (Phase 10)                                |
+| Builder templates | Item, Fence / hedge, Building, Tree, Shrub / flower, Crop, Bridge, Incline, Path, Placeable                                           | Adds Wall item, Ceiling item, Wallpaper, Flooring                              |
+| Title font        | An open font close to the game's title style (Q-9)                                                                                    | Same                                                                           |
 
 ## Friendly rule text
 
@@ -42,13 +42,13 @@ table. A contract test checks that every rule in each map type's rulebook has an
 | T2   | Island edge is fixed           | The beach and the ring of land next to it keep their height.                                   | Work further inside the island.                         |
 | T3   | Too steep                      | Land next to each other can differ by at most 3 levels.                                        | Add a step between them, or lower the high side.        |
 | T4   | Landmark ground is locked      | Ground under the town centre can't change or hold water.                                       | Move your edit away from the landmark.                  |
-| T5   | Corner can't be shaped here    | A cliff or water corner can only be cut or rounded where the other three blocks are level.     | Square the corner, or level the blocks around it.       |
+| T5   | Corner can't be shaped here    | A cliff or water corner can only be clipped or rounded where the other three blocks are level. | Square the corner, or level the blocks around it.       |
 | W1   | No water on the beach          | Water can't go on the beach or the locked ring of land.                                        | Move the water further inland.                          |
 | W2   | Waterfall needs a wider cliff  | A waterfall must sit inside a straight cliff face at least 3 blocks wide.                      | Widen the cliff face, or move the water.                |
 | W4   | Water leaks at a corner        | Water can't touch lower ground only at a corner.                                               | Add land at that corner, or extend the water.           |
 | P1   | Path can't go here             | Paths need a known path type, and can't go on the beach or landmarks.                          | Pick a path from the palette and move off the beach.    |
 | P2   | Path needs flat ground         | Paths lie on flat, dry ground.                                                                 | Level the ground first, or remove the water.            |
-| P3   | Path corner can't be shaped    | Only outer corners can be cut or rounded, and never on a single tile.                          | Choose an outer corner of a path at least 2 tiles long. |
+| P3   | Path corner can't be shaped    | Only outer corners can be clipped or rounded, and never on a single tile.                      | Choose an outer corner of a path at least 2 tiles long. |
 | O1   | Unknown item                   | This item is not in the loaded catalog, or its rotation is wrong.                              | Load the pack it comes from.                            |
 | O2   | Two things share an id         | This is a bug, not your mistake.                                                               | Please send a report.                                   |
 | L1   | Plants go on whole tiles       | Plants snap to whole tiles, not half tiles.                                                    | Move it onto a whole tile.                              |

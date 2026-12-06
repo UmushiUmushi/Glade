@@ -12,12 +12,12 @@ Glade's controls are the same in every game ([the idea](../architecture.md#the-i
 so the edits behind them are shared too. An op family is written once, game-free, and reads the
 facts it needs from the game's profile.
 
-| Op family           | Package                                 | Ops                                                                                                                      | Reads from the profile                                                                          |
-| ------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| Objects             | `@glade/edit` (`objects/`)              | place, move, rotate, copy, delete, things on surfaces                                                                    | Grids, footprints, rotation steps, what a map takes                                             |
-| Paths and coverings | `@glade/edit` (`paths/`)                | paint, erase, fill, shape corners                                                                                        | Path grid, which cells take a path, corner shapes                                               |
-| Terrain             | `@glade/petit-planet-edit` (`terrain/`) | one-layer brush and eraser, raise / lower land, raise / lower water, lift and drop, live terraces, corners; later sculpt | Height range, step limit (`maxStepBetweenNeighbors`), which cells can change, waterfall helpers |
-| Other game-only     | `@glade/<id>-edit`                      | Petit Planet: bridges that span a gap                                                                                    | Whatever that game's rules need                                                                 |
+| Op family           | Package                                 | Ops                                                                                                                                        | Reads from the profile                                                                          |
+| ------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| Objects             | `@glade/edit` (`objects/`)              | place, move, rotate, copy, delete, things on surfaces                                                                                      | Grids, footprints, rotation steps, what a map takes                                             |
+| Paths and coverings | `@glade/edit` (`paths/`)                | paint, erase, fill, shape corners                                                                                                          | Path grid, which cells take a path, corner shapes                                               |
+| Terrain             | `@glade/petit-planet-edit` (`terrain/`) | one-layer raise and lower, water brush and eraser, level steps for land and for water, lift and drop, live terraces, corners; later sculpt | Height range, step limit (`maxStepBetweenNeighbors`), which cells can change, waterfall helpers |
+| Other game-only     | `@glade/<id>-edit`                      | Petit Planet: bridges that span a gap                                                                                                      | Whatever that game's rules need                                                                 |
 
 ### Terrain belongs to its game
 
@@ -25,11 +25,11 @@ Petit Planet's terrain is a **heightmap**: one height (0–8) per block, with an
 on top. Overhangs can't exist. Another game will likely store terrain another way (Minecraft has
 3D blocks with overhangs), so its terrain ops would be different code, not different settings.
 
-| Shared by every game                                                       | Per game                                       |
-| -------------------------------------------------------------------------- | ---------------------------------------------- |
-| The tools: brush, eraser, Raise / lower slider, select and drag            | The terrain ops behind them                    |
-| The intents the tools send (`PaintTerrain`, `RaiseLower`, `MoveSelection`) | How each intent becomes ops (the mode planner) |
-| Draft, patch, transaction, undo                                            | The terrain model and its rules (profile)      |
+| Shared by every game                                                             | Per game                                       |
+| -------------------------------------------------------------------------------- | ---------------------------------------------- |
+| The tools: Raise and Lower, Brush and Eraser, the level stepper, select and drag | The terrain ops behind them                    |
+| The intents the tools send (`PaintTerrain`, `RaiseLower`, `MoveSelection`)       | How each intent becomes ops (the mode planner) |
+| Draft, patch, transaction, undo                                                  | The terrain model and its rules (profile)      |
 
 So the controls stay the same in every game, and each game's terrain is free to be its own model.
 If a second game ever uses the same heightmap, the shared parts move to `@glade/edit`.
@@ -38,14 +38,14 @@ If a second game ever uses the same heightmap, the shared parts move to `@glade/
 
 Terrain changes happen live. There is no "settle" step after a change.
 
-1. While you drag or slide, the mode planner runs the ops **and** the terraces they need, as a
+1. While you drag or step, the mode planner runs the ops **and** the terraces they need, as a
    `preview` (at most every 100 ms).
 2. The terraces show as purple temporary terrain.
 3. Letting go runs the same ops and terraces as one transaction: one undo step.
 
-How terraces are found: [lift and drop](../planner/behaviour.md#lift-and-drop). The brush and
-eraser never terrace: blocks they can't change get red stripes instead
-([brush and eraser](../planner/behaviour.md#brush-and-eraser-one-layer)).
+How terraces are found: [lift and drop](../planner/behaviour.md#lift-and-drop). The one-layer
+tools never terrace: blocks they can't change get red stripes instead
+([one-layer tools](../planner/behaviour.md#one-layer-tools-raise-lower-brush-eraser)).
 
 ## The editor
 
@@ -83,23 +83,27 @@ transaction under 10 ms.
 The planner turns input into an **intent**; the game's mode planner turns the intent into ops
 ([planner internals](../planner/internals.md)).
 
-| Intent                                      | Made by                                   | Ops (the island)                                                                                                | Profile accessors the ops use                                       |
-| ------------------------------------------- | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `Place { type, cell, rot }`                 | Drawer drag, click-to-place               | `placeItem` or `placePlant`                                                                                     | `putItem`, `putPlant`                                               |
-| `PlaceOnSurface { type, table, x, y, rot }` | Drop on a table                           | `placeOnSurface`                                                                                                | `onSurfaces` (read); a writer is still to come (roadmap T-3)        |
-| `MoveSelection { dx, dy }`                  | Pointer drag, keyboard move               | `move` per item (things on tables come along); `transplant` for terrain                                         | `putItem`, `setTerrain`, `setPathAt`, `setCornerAt`                 |
-| `Rotate { ids, dir }`                       | `R`, selection bar (Items)                | `rotate`                                                                                                        | `putItem`                                                           |
-| `RotateSelection { dir }`                   | `R`, selection bar (Paths, Cliffs, Water) | Paths: `setPath` and `setCorner` on the turned cells. Terrain: `transplant` with a 90° turn, plus live terraces | `setPathAt`, `setCornerAt`, `setTerrain`, `maxStepBetweenNeighbors` |
-| `Delete { scope }`                          | `Delete` key, 🗑 on the selection bar      | `remove`, `clearPath`, `lower` each cell by its selected depth (with terraces), `setWater off`                  | `removeObjects`, `setPathAt`, `setTerrain`                          |
-| `PaintPath { cells, type }`                 | Brush stroke                              | `setPath`                                                                                                       | `setPathAt`                                                         |
-| `ErasePath { cells }`                       | Eraser stroke                             | `clearPath`                                                                                                     | `setPathAt`                                                         |
-| `Fill { cells, type }`                      | Fill tool                                 | `setPath`                                                                                                       | `setPathAt`                                                         |
-| `ShapeCorner { cell, corner, shape }`       | Cut tool                                  | `setCorner`                                                                                                     | `setCornerAt`, `resolvePathCorner`, `resolveTerrainCorner`          |
-| `RaiseLower { cells, delta }`               | Actions menu slider                       | `raise` / `lower` (Cliffs) or `raiseWater` / `lowerWater` (Water), with terraces                                | `setTerrain`, `isEditableTerrain`, `maxStepBetweenNeighbors`        |
-| `PaintTerrain { cells, level, dir }`        | Cliffs brush and eraser                   | `brushLayer`: only cells at `level` change, by `dir` (+1 or −1); no terraces                                    | `setTerrain`, `isEditableTerrain`                                   |
-| `PaintWater { cells, level, on }`           | Water brush and eraser                    | `setWater` on cells at `level`                                                                                  | `setTerrain`                                                        |
-| `Paste { fragment, at }`                    | Paste                                     | the ops that recreate the fragment; terrain uses `transplant` with live terraces                                | —                                                                   |
-| `Select { shape, mode }`                    | Select tools                              | none (selection is not a map edit; the planner updates its selection store)                                     | `floodRegion`, `cellsInRect`                                        |
+| Intent                                      | Made by                                                                    | Ops (the island)                                                                                                         | Profile accessors the ops use                                       |
+| ------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| `Place { type, cell, rot }`                 | Drawer drag, Place (click, **✓**, `Enter`)                                 | `placeItem` or `placePlant`                                                                                              | `putItem`, `putPlant`                                               |
+| `PlaceOnSurface { type, table, x, y, rot }` | Drop on a table                                                            | `placeOnSurface`                                                                                                         | `onSurfaces` (read); a writer is still to come (roadmap T-3)        |
+| `MoveSelection { dx, dy, turn }`            | Drag on the selection, **Move**, keyboard move                             | `move` per item (things on tables come along), then `rotate` when it was turned; `transplant` for terrain, with the turn | `putItem`, `setTerrain`, `setPathAt`, `setCornerAt`                 |
+| `Rotate { ids, dir }`                       | `R`, selection bar (Items)                                                 | `rotate`                                                                                                                 | `putItem`                                                           |
+| `RotateSelection { dir }`                   | `R`, selection bar (Paths, Cliffs, Water)                                  | Paths: `setPath` and `setCorner` on the turned cells. Terrain: `transplant` with a 90° turn, plus live terraces          | `setPathAt`, `setCornerAt`, `setTerrain`, `maxStepBetweenNeighbors` |
+| `Delete { scope }`                          | `Delete` / `Backspace`, 🗑 on the selection bar, Cut                        | `remove`, `clearPath`, `lower` each cell by its selected depth (with terraces), `setWater off`                           | `removeObjects`, `setPathAt`, `setTerrain`                          |
+| `PaintPath { cells, type }`                 | Brush stroke                                                               | `setPath`                                                                                                                | `setPathAt`                                                         |
+| `ErasePath { cells }`                       | Eraser stroke                                                              | `clearPath`                                                                                                              | `setPathAt`                                                         |
+| `Fill { cells, type }`                      | Fill tool (Paths)                                                          | `setPath`                                                                                                                | `setPathAt`                                                         |
+| `ShapeCorner { cell, corner, shape }`       | Corners tool                                                               | `setCorner`                                                                                                              | `setCornerAt`, `resolvePathCorner`, `resolveTerrainCorner`          |
+| `RaiseLower { cells, delta }`               | Level stepper, `Page Up` / `Page Down`                                     | `raise` / `lower` (Cliffs) or `raiseWater` / `lowerWater` (Water), with terraces                                         | `setTerrain`, `isEditableTerrain`, `maxStepBetweenNeighbors`        |
+| `PaintTerrain { cells, level, dir }`        | Raise and Lower (Cliffs)                                                   | `brushLayer`: only cells at `level` change, by `dir` (+1 or −1); no terraces                                             | `setTerrain`, `isEditableTerrain`                                   |
+| `PaintWater { cells, level, on }`           | Water Brush, Eraser and Fill                                               | `setWater` on cells at `level`                                                                                           | `setTerrain`                                                        |
+| `Paste { fragment, at, turn }`              | Paste, Duplicate                                                           | the ops that recreate the fragment, turned; terrain uses `transplant` with live terraces                                 | —                                                                   |
+| `Select { shape, combine }`                 | Pointer click and double-click, select tools, Select all, the actions menu | none (selection is not a map edit; the planner updates its selection store)                                              | `floodRegion`, `cellsInRect`                                        |
+
+`turn` is how many quarter turns the thing got while it was carried (`R` and `Shift + R`): 0 to 3.
+The move, or the paste, and its turn are one transaction, so one undo step. `combine` is Set, Add
+or Subtract.
 
 The terrain helpers the terrain ops need (`edgeRun` and `fallSides` for waterfalls,
 `isEditableTerrain`) are read-only facts in the profile. How the terrain moves is described in
