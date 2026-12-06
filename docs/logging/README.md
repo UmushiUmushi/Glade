@@ -72,7 +72,7 @@ the cause's stack trace with URL queries (draft and share ids) and home folders 
   "session": "s_8Kq2",
   "trace": "a_00f3",
   "span": "check",
-  "attrs": { "intent": "MoveSelection", "rules": ["I3"], "mode": "furniture" }
+  "attrs": { "intent": "MoveSelection", "rules": ["I3"], "mode": "items" }
 }
 ```
 
