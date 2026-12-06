@@ -16,6 +16,7 @@ import {
   OrthographicCamera,
   PCFShadowMap,
   PerspectiveCamera,
+  Raycaster,
   Scene,
   ShaderMaterial,
   SphereGeometry,
@@ -30,13 +31,17 @@ import {
   boundsCenter,
   CAMERA_PRESETS,
   fitDistance,
+  ORBIT_PITCH,
   orbitPosition,
+  orbitStep,
   orthoHalfHeight,
+  rayCurvedGround,
   walkPitch,
   walkRange,
   shadowFit,
   shadowMapSize,
   yawPitch,
+  zoomStep,
   type Bounds,
   type V3,
 } from "./pick";
@@ -46,6 +51,15 @@ import { needsPost, Post, ungraded, type PostLook } from "./post";
 export type CameraKind = "top" | "iso" | "walk";
 
 const FOV = 40;
+
+/** How close and how far the camera zooms: its distance in 3D units, and the top view's zoom. */
+const DISTANCE_LIMITS = { min: 3, max: 3000 };
+const TOP_ZOOM_LIMITS = { min: 0.3, max: 80 };
+/**
+ * How far off a point on the ground can be grabbed, in camera distances. Near the horizon a small
+ * move of the pointer covers a huge stretch of ground: past this, a drag goes by screen distance.
+ */
+const GRAB_REACH = 6;
 
 /** Used when the style has no world.camera.walk / world.figure. */
 export const DEFAULT_WALK: WalkCameraStyle = { fov: 45, pitch: 14, distance: 5, eye: 1 };
@@ -467,22 +481,114 @@ export class Stage {
     const move = right.multiplyScalar(dx * worldPerPx).add(up.multiplyScalar(-dy * worldPerPx));
     cam.position.add(move);
     target.add(move);
+    this.keepOverMap();
     this.controls.update();
   }
 
-  /** Zoom by `factor` (< 1 zooms in) toward a world point. */
+  private readonly ray = new Raycaster();
+
+  /** How much the world bends now (the shader's uCurve): the style's curve, when it is on. */
+  private bend(): number {
+    return this.lookCurve && (this.curveOn || this.walking) ? 1 / (2 * this.lookCurve) : 0;
+  }
+
+  /**
+   * The point under a canvas point (CSS px from its top left) on the focus ground: level ground
+   * at the height of what the camera looks at, bent as the world is drawn. Null where the view
+   * shows sky, or ground too far off to grab.
+   */
+  focusPoint(x: number, y: number): Vector3 | null {
+    const size = this.renderer.getSize(new Vector2());
+    const cam = this.camera;
+    cam.updateMatrixWorld();
+    this.ray.setFromCamera(new Vector2((x / size.x) * 2 - 1, 1 - (y / size.y) * 2), cam);
+    const { origin, direction } = this.ray.ray;
+    const t = this.controls.target;
+    const hit = rayCurvedGround(
+      origin.toArray() as V3,
+      direction.toArray() as V3,
+      t.y,
+      [t.x, t.z],
+      this.bend(),
+    );
+    if (!hit) return null;
+    const p = new Vector3(...hit);
+    const reach = GRAB_REACH * Math.max(1, cam.position.distanceTo(t));
+    return p.distanceTo(t) > reach ? null : p;
+  }
+
+  /**
+   * Drag the view: the ground that was under (x0, y0) comes under (x1, y1), in CSS px on the
+   * canvas, so the map follows the pointer. Where there is no ground to hold (sky), the view moves
+   * by the screen distance instead.
+   */
+  dragBy(x0: number, y0: number, x1: number, y1: number): void {
+    const from = this.focusPoint(x0, y0);
+    const to = this.focusPoint(x1, y1);
+    if (!from || !to) {
+      this.panBy(x0 - x1, y0 - y1, this.renderer.getSize(new Vector2()).y);
+      return;
+    }
+    const move = from.sub(to);
+    this.camera.position.add(move);
+    this.controls.target.add(move);
+    this.keepOverMap();
+    this.controls.update();
+  }
+
+  /**
+   * Orbit the camera round what it looks at: `yaw` degrees round the vertical (above 0 turns its
+   * heading left) and `pitch` degrees up. The top view stays north up, and the walk view keeps the
+   * pitch its zoom gives it.
+   */
+  orbitBy(yaw: number, pitch: number): void {
+    if (this.mode === "top") return;
+    const t = this.controls.target;
+    const pos = orbitStep(
+      this.persp.position.toArray() as V3,
+      [t.x, t.y, t.z],
+      yaw,
+      this.walking ? 0 : pitch,
+      this.walking ? { min: -90, max: 90 } : ORBIT_PITCH,
+    );
+    this.persp.position.set(...pos);
+    this.persp.lookAt(t);
+    this.controls.update();
+  }
+
+  /** Keep what the camera looks at over the map, moving the camera along with it. */
+  private keepOverMap(): void {
+    const t = this.controls.target;
+    const w = this.world;
+    const move = new Vector3(
+      Math.min(w.x1, Math.max(w.x0, t.x)) - t.x,
+      0,
+      Math.min(w.z1, Math.max(w.z0, t.z)) - t.z,
+    );
+    if (move.lengthSq() === 0) return;
+    t.add(move);
+    this.camera.position.add(move);
+  }
+
+  /** Zoom by `factor` (< 1 zooms in) toward a world point, which stays where it is on screen. */
   zoomAt(factor: number, toward: Vector3 | null): void {
     const target = this.controls.target;
     const cam = this.camera;
-    const f = Math.min(4, Math.max(0.25, factor));
+    const wanted = Math.min(4, Math.max(0.25, factor));
     if (this.walking) {
       if (this.persp.fov !== this.walkCam.fov) {
         this.persp.fov = this.walkCam.fov;
         this.persp.updateProjectionMatrix();
       }
-      this.placeWalkCamera(this.walkDistance * f);
+      this.placeWalkCamera(this.walkDistance * wanted);
       return;
     }
+    const offset = cam.position.clone().sub(target);
+    // The step the limits leave: at a limit the view stays put, it does not slide to the point.
+    const f =
+      this.mode === "top"
+        ? zoomStep(1 / this.ortho.zoom, wanted, 1 / TOP_ZOOM_LIMITS.max, 1 / TOP_ZOOM_LIMITS.min)
+        : zoomStep(offset.length(), wanted, DISTANCE_LIMITS.min, DISTANCE_LIMITS.max);
     if (toward) {
       const shift = toward
         .clone()
@@ -493,13 +599,29 @@ export class Stage {
       cam.position.add(shift);
     }
     if (this.mode === "top") {
-      this.ortho.zoom = Math.min(80, Math.max(0.3, this.ortho.zoom / f));
+      this.ortho.zoom /= f;
       this.ortho.updateProjectionMatrix();
     } else {
-      const offset = cam.position.clone().sub(target);
-      const len = Math.min(3000, Math.max(3, offset.length() * f));
-      cam.position.copy(target).add(offset.setLength(len));
+      cam.position.copy(target).add(offset.multiplyScalar(f));
     }
+    this.keepOverMap();
+    this.controls.update();
+  }
+
+  /**
+   * Zoom by `factor` (< 1 zooms in) toward the ground under a canvas point, in CSS px, which
+   * stays under it.
+   */
+  zoomAtPoint(factor: number, x: number, y: number): void {
+    const held = this.focusPoint(x, y);
+    this.zoomAt(factor, held);
+    // On a bent world the zoom lands a little off: slide the view so the point is back.
+    const now = held && !this.walking ? this.focusPoint(x, y) : null;
+    if (!held || !now) return;
+    const move = held.sub(now);
+    this.camera.position.add(move);
+    this.controls.target.add(move);
+    this.keepOverMap();
     this.controls.update();
   }
 
@@ -525,8 +647,7 @@ export class Stage {
     const t = this.controls.target;
     shared.uCurveCenter.value.set(t.x, t.z);
     shared.uCurveGround.value = this.walking ? t.y - this.walkCam.eye : t.y;
-    const bend = this.lookCurve && (this.curveOn || this.walking);
-    shared.uCurve.value = bend ? 1 / (2 * this.lookCurve) : 0;
+    shared.uCurve.value = this.bend();
     this.sky.position.copy(camera.position);
     this.fitFog(this.mode === "top" ? Infinity : this.persp.position.distanceTo(t));
     if (this.sun.castShadow) this.fitShadowsToView();

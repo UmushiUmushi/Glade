@@ -142,6 +142,41 @@ export const ModesAndPreview: Story = {
   },
 };
 
+/**
+ * The Camera tool and Shift: H picks the Camera and the map's cursor is a hand; holding Shift
+ * swaps to the Pointer (shown with the "held" dot) and letting go swaps back.
+ */
+export const CameraToolAndShift: Story = {
+  args: { history: memoryHistory("/petit-planet/planner") },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const map = canvas.getByRole("img", { name: "Petit Planet map, new and empty" });
+    const camera = canvas.getByRole("radio", { name: /^Camera/ });
+    const pointer = canvas.getByRole("radio", { name: /^Pointer/ });
+    await expect(pointer).toBeChecked();
+    await expect(getComputedStyle(map).cursor).not.toBe("grab");
+    // One keyboard for the whole story, so Shift held in one step is let go in a later one.
+    const user = userEvent.setup();
+    await user.keyboard("h");
+    await expect(camera).toBeChecked();
+    await expect(getComputedStyle(map).cursor).toBe("grab");
+    await user.keyboard("{Shift>}");
+    await expect(pointer).toBeChecked();
+    await expect(pointer).toHaveAttribute("data-held");
+    await expect(getComputedStyle(map).cursor).not.toBe("grab");
+    await user.keyboard("{/Shift}");
+    await expect(camera).toBeChecked();
+    await expect(pointer).not.toHaveAttribute("data-held");
+    await expect(getComputedStyle(map).cursor).toBe("grab");
+    // From the Pointer, Shift borrows the Camera the same way.
+    await user.keyboard("v{Shift>}");
+    await expect(camera).toBeChecked();
+    await expect(getComputedStyle(map).cursor).toBe("grab");
+    await user.keyboard("{/Shift}");
+    await expect(pointer).toBeChecked();
+  },
+};
+
 /** The island's toolbox under the map names the mode and follows the mode keys. */
 export const ToolboxFollowsModes: Story = {
   args: { history: memoryHistory("/petit-planet/planner") },

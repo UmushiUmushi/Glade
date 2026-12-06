@@ -1,7 +1,9 @@
 // The planner's keys (docs/planner/screen.md): one key per tool, mode and view control, as a plain
 // function from a key press to what it does, so the table is tested without a screen. Keys pressed
 // while typing in a field, or with Ctrl, Cmd or Alt, are left alone (those are the browser's, or
-// undo and redo's, later). Tab is never taken: it moves the keyboard between controls.
+// undo and redo's, later). Tab is never taken: it moves the keyboard between controls. Holding Shift
+// swaps Camera and Pointer. The camera's own keys (W A S D, the arrows, Q, E, + and -) are the
+// viewport's.
 
 import type { PlannerAction, PlannerState, ToolId } from "./state";
 
@@ -15,6 +17,18 @@ export interface KeyPress {
   altKey?: boolean;
   /** Whether the key went to a field that takes typing (an input, a text area). */
   typing?: boolean;
+}
+
+/**
+ * Shift going down or coming up: Camera and Pointer swap while it is held. Not while typing (there
+ * Shift makes capitals) or with Ctrl, Cmd or Alt (those are other keys' chords). Letting go always
+ * swaps back.
+ */
+export function swapKey(press: KeyPress, down: boolean): PlannerAction | null {
+  if (press.key !== "Shift") return null;
+  if (!down) return { type: "swap", on: false };
+  if (press.typing || press.ctrlKey || press.metaKey || press.altKey) return null;
+  return { type: "swap", on: true };
 }
 
 const TOOL_KEYS: Record<string, ToolId> = {

@@ -82,3 +82,10 @@ export function zoomPlan(
   const after = screenToPlan(zoomed, size, at);
   return { ...zoomed, cx: cam.cx + before.x - after.x, cy: cam.cy + before.y - after.y };
 }
+
+/** Keep the middle of the screen over the map, so panning can't lose it. */
+export function keepOverMap(cam: PlanCamera, bounds: Box): PlanCamera {
+  const cx = Math.min(bounds.x + bounds.w, Math.max(bounds.x, cam.cx));
+  const cy = Math.min(bounds.y + bounds.h, Math.max(bounds.y, cam.cy));
+  return cx === cam.cx && cy === cam.cy ? cam : { ...cam, cx, cy };
+}

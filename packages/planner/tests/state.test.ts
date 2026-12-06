@@ -3,8 +3,10 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  activeTool,
   initialPlanner,
   isLocked,
+  isSwapped,
   isVisible,
   mapLayers,
   plannerReducer,
@@ -28,6 +30,37 @@ describe("a new planner", () => {
     expect(s.hour).toBe(12);
     expect(s.snow).toBe(false);
     expect(initialPlanner({ panel: "rail", hour: 7 })).toMatchObject({ panel: "rail", hour: 7 });
+  });
+});
+
+describe("holding Shift", () => {
+  const hold: PlannerAction = { type: "swap", on: true };
+
+  it("uses the Camera for the Pointer and the Pointer for the Camera, keeping the picked tool", () => {
+    const pointer = run(hold);
+    expect(pointer.tool).toBe("pointer");
+    expect(activeTool(pointer)).toBe("camera");
+    expect(isSwapped(pointer)).toBe(true);
+    const camera = run({ type: "tool", tool: "camera" }, hold);
+    expect(camera.tool).toBe("camera");
+    expect(activeTool(camera)).toBe("pointer");
+  });
+
+  it("goes back to the picked tool when Shift is let go", () => {
+    const s = run({ type: "tool", tool: "camera" }, hold, { type: "swap", on: false });
+    expect(activeTool(s)).toBe("camera");
+    expect(isSwapped(s)).toBe(false);
+  });
+
+  it("leaves the select tools as they are", () => {
+    const s = run({ type: "tool", tool: "lasso" }, hold);
+    expect(activeTool(s)).toBe("lasso");
+    expect(isSwapped(s)).toBe(false);
+  });
+
+  it("is the same state when nothing changes", () => {
+    const s = initialPlanner();
+    expect(plannerReducer(s, { type: "swap", on: false })).toBe(s);
   });
 });
 

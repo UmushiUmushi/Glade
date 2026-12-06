@@ -1,13 +1,14 @@
 // <MapViewport>: the viewport as a React component. It fills its parent, keeps the canvases sized
-// to it, passes each prop on to the viewport as it changes, and tells it where the pointer is over
-// the plan, for the map's hover marks. The planner draws its controls over it; the viewport draws
-// only the map.
+// to it, passes each prop on to the viewport as it changes, tells it where the pointer is over
+// the plan, for the map's hover marks, and moves the camera with the mouse, the trackpad and the
+// keys (use-camera-input). The planner draws its controls over it; the viewport draws only the map.
 
 import type { Doc } from "@glade/core";
 import type { GladeError } from "@glade/errors";
 import { useEffect, useRef, type RefObject } from "react";
 import type { Environment } from "./environment";
 import { screenToPlan } from "./plan-camera";
+import { useCameraInput } from "./use-camera-input";
 import type { CameraKind, ViewKind } from "./views";
 import { createViewport, type ShownMap, type Viewport, type ViewportDeps } from "./viewport";
 
@@ -18,6 +19,13 @@ export interface MapViewportProps {
   camera: CameraKind;
   environment: Environment;
   layers?: Record<string, boolean>;
+  /**
+   * Whether a left drag moves the camera (the Camera tool): it pans the plan and orbits 3D, and
+   * the cursor is a hand. Off, a left drag is the tool's. A middle drag pans either way.
+   */
+  cameraDrag?: boolean;
+  /** Whether the camera's keys work (W A S D, the arrows, Q, E, + and -). On unless false. */
+  cameraKeys?: boolean;
   /** What the map shows, for screen readers: "Island, 3D view". */
   label: string;
   onFps?: (fps: number) => void;
@@ -31,6 +39,14 @@ export interface MapViewportProps {
   load3d?: ViewportDeps["load3d"];
 }
 
+/** The map's box. Touches are the map's too: the page behind does not scroll or zoom with them. */
+const boxStyle = {
+  position: "relative",
+  width: "100%",
+  height: "100%",
+  overflow: "hidden",
+  touchAction: "none",
+} as const;
 const canvasStyle = { position: "absolute", inset: 0, width: "100%", height: "100%" } as const;
 const hoverStyle = { ...canvasStyle, pointerEvents: "none" } as const;
 
@@ -59,6 +75,21 @@ function usePointerAt(viewport: RefObject<Viewport | null>, latest: RefObject<Ma
     vp?.setHover(p);
     latest.current.onPointer?.(p && vp?.state().view === "2d" ? p : null);
   };
+}
+
+/** Passes each prop on to the viewport when it changes. */
+function useViewportProps(viewport: RefObject<Viewport | null>, props: MapViewportProps) {
+  useEffect(() => viewport.current?.show(props.map, props.doc), [props.map]); // eslint-disable-line react-hooks/exhaustive-deps -- a new document alone is setDoc below
+  useEffect(() => viewport.current?.setDoc(props.doc), [viewport, props.doc]);
+  useEffect(() => void viewport.current?.setView(props.view), [viewport, props.view, props.map]);
+  useEffect(() => viewport.current?.setCamera(props.camera), [viewport, props.camera]);
+  useEffect(
+    () => viewport.current?.setEnvironment(props.environment),
+    [viewport, props.environment],
+  );
+  useEffect(() => {
+    if (props.layers) viewport.current?.setLayers(props.layers);
+  }, [viewport, props.layers]);
 }
 
 export function MapViewport(props: MapViewportProps) {
@@ -98,25 +129,27 @@ export function MapViewport(props: MapViewportProps) {
     };
   }, [latest]);
 
-  useEffect(() => viewport.current?.show(props.map, props.doc), [props.map]); // eslint-disable-line react-hooks/exhaustive-deps -- a new document alone is setDoc below
-  useEffect(() => viewport.current?.setDoc(props.doc), [props.doc]);
-  useEffect(() => void viewport.current?.setView(props.view), [props.view, props.map]);
-  useEffect(() => viewport.current?.setCamera(props.camera), [props.camera]);
-  useEffect(() => viewport.current?.setEnvironment(props.environment), [props.environment]);
-  useEffect(() => {
-    if (props.layers) viewport.current?.setLayers(props.layers);
-  }, [props.layers]);
-
+  useViewportProps(viewport, props);
   const pointerAt = usePointerAt(viewport, latest);
+  const camera = useCameraInput(box, viewport, props);
 
   return (
     <div
       ref={box}
       role="img"
       aria-label={props.label}
-      style={{ position: "relative", width: "100%", height: "100%", overflow: "hidden" }}
-      onPointerMove={(e) => pointerAt(planPoint(e, viewport.current))}
+      style={{ ...boxStyle, cursor: camera.cursor }}
+      onPointerDown={camera.start}
+      onPointerMove={(e) => {
+        camera.move(e);
+        pointerAt(planPoint(e, viewport.current));
+      }}
+      onPointerUp={camera.end}
+      onPointerCancel={camera.end}
+      onLostPointerCapture={camera.end}
       onPointerLeave={() => pointerAt(null)}
+      // A middle press would start the browser's own scrolling; here it pans the map.
+      onMouseDown={(e) => e.button === 1 && e.preventDefault()}
     >
       <canvas ref={plan} data-layer="plan" style={canvasStyle} aria-hidden="true" />
       <canvas ref={hover} data-layer="hover" style={hoverStyle} aria-hidden="true" />

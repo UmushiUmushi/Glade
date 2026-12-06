@@ -111,9 +111,20 @@ export class FakeScene {
   lastBuild = { ms: 12, chunks: 3 };
   stage = {
     world: { x0: 0, x1: 1, y0: 0, y1: 1, z0: 0, z1: 1 },
+    mode: "persp" as "persp" | "top",
+    camera: { position: { x: 10, y: 20, z: 30 } },
+    controls: { enabled: true, target: { x: 1, y: 2, z: 3 } },
     resize: (w: number, h: number) => this.calls.push(`resize ${w}x${h}`),
     frame: (kind: string) => this.calls.push(`frame ${kind}`),
-    switchPreset: (kind: string) => this.calls.push(`preset ${kind}`),
+    switchPreset: (kind: string) => {
+      this.stage.mode = kind === "top" ? "top" : "persp";
+      this.calls.push(`preset ${kind}`);
+    },
+    panBy: (dx: number, dy: number, h: number) => this.calls.push(`pan ${dx},${dy} of ${h}`),
+    dragBy: (...p: number[]) => this.calls.push(`drag ${p.join(",")}`),
+    orbitBy: (yaw: number, pitch: number) => this.calls.push(`orbit ${yaw},${pitch}`),
+    zoomAt: (f: number, toward: unknown) => this.calls.push(`zoom ${f} toward ${String(toward)}`),
+    zoomAtPoint: (f: number, x: number, y: number) => this.calls.push(`zoom ${f} at ${x},${y}`),
     renderer: { dispose: () => this.calls.push("dispose") },
   };
   constructor(readonly canvas: unknown) {

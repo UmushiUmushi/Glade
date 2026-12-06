@@ -11,13 +11,29 @@
 | Camera tool + left drag  | 3D: orbit around the centre of the view. 2D: pan.                               |
 | `W` `A` `S` `D`          | Move the camera forward, left, back, right (slides, does not spin).             |
 | Arrow keys               | Same as WASD, unless the keyboard cursor is on ([Full key map](#full-key-map)). |
-| `Q` / `E`                | Turn the camera left / right.                                                   |
-| Scroll wheel             | Zoom. (Settings can switch the wheel to pan.)                                   |
-| Trackpad pinch           | Zoom.                                                                           |
-| Trackpad two-finger move | Pan.                                                                            |
+| `Q` / `E`                | Turn the camera left / right (3D).                                              |
+| `+` / `-`                | Zoom in / out, on the middle of the view.                                       |
+| Scroll wheel             | Zoom towards the pointer. (Settings can switch the wheel to pan.)               |
+| Trackpad pinch           | Zoom towards the pointer.                                                       |
+| Trackpad two-finger move | Pan, with any tool.                                                             |
 | Middle mouse drag        | Pan, with any tool.                                                             |
 | Hold `Shift`             | Swap Camera ↔ Pointer while held.                                               |
 | Right click              | Open the actions menu for the selection, the picked item, or the hovered item.  |
+
+A recording of these on the real-size island in 3D: [media/camera-3d.webm](media/camera-3d.webm)
+(captured frame by frame, so its FPS readout is not a real speed).
+
+- **With the Pointer** (or any other tool) a left drag leaves the camera alone: it is the tool's.
+- **North stays up** in the 2D plan and in the 3D Top camera. There the Camera tool's drag pans, and
+  `Q` / `E` do nothing.
+- **Keys move the camera while they are held**, and never while typing in a field or with `Ctrl`,
+  `⌘` or `Alt`. The arrow keys are left to a control that has the keyboard's focus (a slider, a
+  toolbar), which uses them itself; click the map to give them back to the camera.
+- **The map can't be lost:** the middle of the view always stays over the map. Fit (`F`) shows the
+  whole map again.
+- **Wheel or trackpad?** Browsers send both as the same event, so Glade reads the signs: a mouse
+  wheel moves in whole notches, straight up and down; a trackpad moves by any amount, often sideways
+  too. A pinch arrives as a wheel event with `Ctrl` (Safari sends its own pinch events).
 
 ### Touch (phones and tablets)
 

@@ -7,7 +7,9 @@ import { Button, Checkbox, Icon, IconButton, Tooltip, type IconId } from "@glade
 import type { ReactNode } from "react";
 import { ToggleButton, ToggleButtonGroup, Toolbar, type Key } from "react-aria-components";
 import {
+  activeTool,
   isLocked,
+  isSwapped,
   isVisible,
   type HostLayer,
   type LayerRow,
@@ -93,6 +95,8 @@ export function ToolGroup(props: {
   chosen: string;
   onChoose: (id: string) => void;
   variant?: "tool" | "segment";
+  /** The chosen tool is only held (Shift): it shows a small dot. */
+  held?: boolean;
 }) {
   const segment = props.variant === "segment";
   return (
@@ -112,6 +116,7 @@ export function ToolGroup(props: {
             id={t.id}
             aria-label={t.label}
             className={segment ? "glade-segment" : "glade-tool"}
+            data-held={props.held && t.id === props.chosen ? "" : undefined}
           >
             <Icon id={t.icon} size={segment ? 18 : 24} strokeWidth={2.6} />
           </ToggleButton>
@@ -232,7 +237,8 @@ export function SidePanel(props: SidePanelProps) {
           <ToolGroup
             label="Tools"
             tools={TOOL_DEFS}
-            chosen={state.tool}
+            chosen={activeTool(state)}
+            held={isSwapped(state)}
             onChoose={(id) => dispatch({ type: "tool", tool: id as ToolId })}
           />
         </PanelSection>

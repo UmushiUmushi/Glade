@@ -1,8 +1,8 @@
-// The planner's own state (not the map's): the active tool, how a new selection combines with the
-// old, the ruler, which layer rows are hidden, the "Always on" ticks, the time of day and snow, the
-// viewport's mode, view and camera, Preview, whether the side panel and the viewport menu are
-// open, and the toolbox's height. A pure reducer, so the rules in docs/planner/screen.md are
-// tested without a screen.
+// The planner's own state (not the map's): the active tool (and Shift swapping Camera and Pointer
+// while held), how a new selection combines with the old, the ruler, which layer rows are hidden,
+// the "Always on" ticks, the time of day and snow, the viewport's mode, view and camera, Preview,
+// whether the side panel and the viewport menu are open, and the toolbox's height. A pure reducer,
+// so the rules in docs/planner/screen.md are tested without a screen.
 
 import { TOOLBOX_MIN_HEIGHT, TOOLBOX_START_HEIGHT } from "./toolbox-size";
 
@@ -27,6 +27,8 @@ export interface PlannerState {
   tool: ToolId;
   /** The select tool used last: the rail's Select button shows it and picks it again. */
   lastSelectTool: ToolId;
+  /** Shift is held: Camera and Pointer swap places until it is let go (see `activeTool`). */
+  swap: boolean;
   selectMode: SelectMode;
   ruler: boolean;
   /** Layer rows the user has hidden, by row id. */
@@ -55,6 +57,7 @@ export interface PlannerState {
 
 export type PlannerAction =
   | { type: "tool"; tool: ToolId }
+  | { type: "swap"; on: boolean }
   | { type: "select-mode"; mode: SelectMode }
   | { type: "ruler"; on: boolean }
   | { type: "toggle-layer"; id: string }
@@ -79,6 +82,7 @@ export function initialPlanner(
   return {
     tool: "pointer",
     lastSelectTool: "select-rect",
+    swap: false,
     selectMode: "set",
     ruler: false,
     hidden: [],
@@ -105,6 +109,8 @@ export function plannerReducer(state: PlannerState, action: PlannerAction): Plan
         tool: action.tool,
         lastSelectTool: SELECT_TOOLS.includes(action.tool) ? action.tool : state.lastSelectTool,
       };
+    case "swap":
+      return state.swap === action.on ? state : { ...state, swap: action.on };
     case "select-mode":
       return state.selectMode === action.mode ? state : { ...state, selectMode: action.mode };
     case "ruler":
@@ -144,6 +150,21 @@ export function plannerReducer(state: PlannerState, action: PlannerAction): Plan
       return state.toolboxHeight === toolboxHeight ? state : { ...state, toolboxHeight };
     }
   }
+}
+
+/**
+ * The tool in use right now: the picked tool, or, while Shift is held, the Pointer for the Camera
+ * and the Camera for the Pointer. The other tools stay as they are.
+ */
+export function activeTool(state: PlannerState): ToolId {
+  if (!state.swap) return state.tool;
+  if (state.tool === "camera") return "pointer";
+  return state.tool === "pointer" ? "camera" : state.tool;
+}
+
+/** Whether Shift is swapping the tool in use (it shows with a small "held" dot). */
+export function isSwapped(state: PlannerState): boolean {
+  return activeTool(state) !== state.tool;
 }
 
 /** A host row is locked (greyed, its eye off) while its "Always on" is unticked. */

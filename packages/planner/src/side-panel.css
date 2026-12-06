@@ -113,6 +113,22 @@
   color: var(--on-selected);
 }
 
+/* The tool in use only while Shift is held: a small dot at its top right. */
+.glade-tool[data-held] {
+  position: relative;
+}
+
+.glade-tool[data-held]::after {
+  content: "";
+  position: absolute;
+  top: calc(5 * var(--u));
+  right: calc(5 * var(--u));
+  width: calc(7 * var(--u));
+  height: calc(7 * var(--u));
+  border-radius: 50%;
+  background: var(--on-selected);
+}
+
 /* The selection modes: a segmented pill; the chosen one stands out on paper. */
 .glade-segments {
   display: flex;

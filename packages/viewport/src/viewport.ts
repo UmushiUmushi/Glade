@@ -3,12 +3,15 @@
 // the plan only when something changed (the hover layer alone when only the pointer moved), and
 // counts frames for the FPS readout. The 3D code loads the first time 3D is shown, so the first
 // page load stays small. If 3D can't start, or the GPU drops it, the viewport says so
-// (GLD-STAGE-001) and shows the plan.
+// (GLD-STAGE-001) and shows the plan. It drives both cameras itself (camera-drive): the stage's own
+// orbit controls are turned off.
 
 import type { Bound, Doc } from "@glade/core";
 import { gladeError, type GladeError } from "@glade/errors";
 import type { RenderableMap } from "@glade/render";
 import type { MapScene } from "@glade/three";
+import { dragCamera, moveCamera, zoomCamera } from "./camera-drive";
+import { isStill, STILL, type DragKind, type Motion } from "./camera-input";
 import { lookAt, type Environment } from "./environment";
 import { createFpsMeter } from "./fps";
 import { fitPlan, planVisible, type PlanCamera, type Size } from "./plan-camera";
@@ -34,6 +37,8 @@ export interface ViewportDeps {
 
 export type ShownMap = Bound<RenderableMap>;
 
+export type Point3 = [x: number, y: number, z: number];
+
 export interface Viewport {
   /** Show a map and one of its documents; the camera fits the whole map. */
   show(map: ShownMap, doc: Doc): void;
@@ -50,6 +55,18 @@ export interface Viewport {
   /** The plan's camera, for input and overlays. */
   planCamera(): PlanCamera | null;
   setPlanCamera(cam: PlanCamera): void;
+  /**
+   * One step of a camera drag by (dx, dy) CSS px, ending at `at` (from the canvas's top left).
+   * "orbit" turns the 3D camera round what it looks at; "pan", and "orbit" where nothing turns
+   * (the plan, and 3D from the top), moves the map with the pointer.
+   */
+  drag(kind: DragKind, dx: number, dy: number, at: { x: number; y: number }): void;
+  /** Zoom by `factor` (above 1 zooms in) towards `at`, in CSS px from the canvas's top left. */
+  zoom(factor: number, at: { x: number; y: number }): void;
+  /** How the camera moves by itself each frame (held keys), until told otherwise. */
+  setMotion(motion: Motion): void;
+  /** Where the 3D camera is and what it looks at, in 3D units, once 3D is ready. */
+  sceneCamera(): { position: Point3; target: Point3 } | null;
   /** The world point under the pointer in the plan, or null when it leaves. */
   setHover(p: { x: number; y: number } | null): void;
   state(): { view: ViewKind; camera: CameraKind; ready3d: boolean };
@@ -71,6 +88,7 @@ interface State {
   planDirty: boolean;
   hover: { x: number; y: number } | null;
   hoverDirty: boolean;
+  motion: Motion;
   scene: MapScene | null;
   loading: Promise<MapScene | null> | null;
 }
@@ -121,6 +139,16 @@ function applyLook(scene: MapScene, s: State): void {
   scene.setLook(lookAt(s.map, s.env), { flat: false, curvature });
 }
 
+/** Where a scene's camera is and what it looks at. */
+function cameraOf(scene: MapScene): { position: Point3; target: Point3 } {
+  const { position } = scene.stage.camera;
+  const { target } = scene.stage.controls;
+  return {
+    position: [position.x, position.y, position.z],
+    target: [target.x, target.y, target.z],
+  };
+}
+
 export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): Viewport {
   const s: State = {
     map: null,
@@ -135,6 +163,7 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
     planDirty: true,
     hover: null,
     hoverDirty: false,
+    motion: STILL,
     scene: null,
     loading: null,
   };
@@ -166,6 +195,8 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
       try {
         const { MapScene: Scene } = await deps.load3d();
         const scene = new Scene(canvases.scene);
+        // The viewport moves the camera itself, the same way in 2D and 3D.
+        scene.stage.controls.enabled = false;
         canvases.scene.addEventListener("webglcontextlost", (e) => {
           e.preventDefault();
           lose3d();
@@ -197,6 +228,7 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
   function loop(now: number): void {
     const dt = last === null ? 0 : (now - last) / 1000;
     last = now;
+    if (!isStill(s.motion)) moveCamera(s, s.motion, dt);
     if (s.view === "3d" && s.scene) {
       s.scene.render(dt);
       frames++;
@@ -275,6 +307,12 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
       s.plan = cam;
       s.planDirty = true;
     },
+    drag: (kind, dx, dy, at) => dragCamera(s, kind, dx, dy, at),
+    zoom: (factor, at) => zoomCamera(s, factor, at),
+    setMotion(motion) {
+      s.motion = motion;
+    },
+    sceneCamera: () => (s.scene ? cameraOf(s.scene) : null),
     setHover(p) {
       const same = p && s.hover ? p.x === s.hover.x && p.y === s.hover.y : p === s.hover;
       if (same) return;

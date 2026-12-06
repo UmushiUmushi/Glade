@@ -8,6 +8,7 @@ import {
   keyAction,
   mapLayers,
   plannerReducer,
+  swapKey,
   timeStopsFor,
   useScreenLayout,
   type LayoutSetting,
@@ -15,26 +16,50 @@ import {
   type PlannerKey,
   type PlannerState,
 } from "@glade/planner";
-import { seasons, startEnvironment, startView, timeStops, type Environment } from "@glade/viewport";
+import {
+  seasons,
+  startEnvironment,
+  startView,
+  inPopup,
+  timeStops,
+  typingIn,
+  type Environment,
+} from "@glade/viewport";
 import { useEffect, useMemo, useReducer, useRef } from "react";
 import type { GamePlanner } from "../games";
 
-/** Whether a key went to a field that takes typing. */
-function typingIn(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  if (target.isContentEditable) return true;
-  if (target instanceof HTMLTextAreaElement) return true;
-  return (
-    target instanceof HTMLInputElement && !["range", "checkbox", "radio"].includes(target.type)
-  );
-}
-
-/** Whether a key went to a window or a menu open over the planner: then the key is theirs. */
-function inPopup(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest('[role="dialog"], [role="menu"]') !== null;
-}
-
 type Commands = { fit: () => void; clearSelection: () => void };
+
+/** What a key event says, for the key tables. */
+function pressOf(e: KeyboardEvent) {
+  const { key, ctrlKey, metaKey, altKey } = e;
+  return { key, ctrlKey, metaKey, altKey, typing: typingIn(e.target) };
+}
+
+/**
+ * Shift, held: Camera and Pointer swap until it is let go. The swap also ends when the window
+ * loses the keyboard, since the key-up would then never arrive. A Shift pressed in a window or a
+ * menu is theirs; letting go always ends the swap.
+ */
+function useSwapKey(dispatch: (action: PlannerAction) => void) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const down = e.type === "keydown";
+      if (down && inPopup(e.target)) return;
+      const action = swapKey(pressOf(e), down);
+      if (action) dispatch(action);
+    };
+    const onBlur = () => dispatch({ type: "swap", on: false });
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("keyup", onKey);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", onKey);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, [dispatch]);
+}
 
 /** The planner's keys, on the whole window, with the newest state each time. */
 function usePlannerKeys(
@@ -51,15 +76,8 @@ function usePlannerKeys(
     const onKey = (e: KeyboardEvent) => {
       if (inPopup(e.target)) return;
       const { state: now, planner: p, commands: run } = latest.current;
-      const press = {
-        key: e.key,
-        ctrlKey: e.ctrlKey,
-        metaKey: e.metaKey,
-        altKey: e.altKey,
-        typing: typingIn(e.target),
-      };
       const action: PlannerKey | null = keyAction(
-        press,
+        pressOf(e),
         now,
         p.modes.map((m) => m.id),
       );
@@ -97,6 +115,7 @@ export function usePlanner(
   );
 
   usePlannerKeys(state, dispatch, planner, commands);
+  useSwapKey(dispatch);
   const defaults = useMemo(
     () => Object.fromEntries(planner.map.ui.layerNames().map((l) => [l.id, l.default])),
     [planner],
