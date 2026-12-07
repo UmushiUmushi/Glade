@@ -87,12 +87,28 @@ Things the last builder learned that the code does not say. One line each; add y
 - **Pictures of the 3D look from any spot:** the render page (`packages/testkit/render/page`)
   takes a `pose` (`at`, `yaw`, `distance`, `pitch`, `fov`, `aspect`) and an hour in its `capture`
   list; serve it with Vite and open it in Chromium with the graphics card, about 10 seconds for
-  three pictures. Swap one game's profile folder for main's with `git checkout <main> -- <folder>`
-  to take the "before" picture from the same spot, then check out `HEAD` again.
+  three pictures. Swap one game's profile folder for main's with
+  `git restore --source=origin/main --worktree -- <folder>` to take the "before" picture from the
+  same spot. Not `git checkout main -- <folder>`: a builder's local `main` can be weeks old, and
+  checkout stages the files. Copy your own changes aside first: putting them back from `HEAD`
+  throws them away.
 - **What the lawn costs in Walk:** the lawn's leaf trace is paid per pixel, and its cost follows
   the size of a lawn leaf (`leaves.lawnSize`): 0.85 cost Walk about 5% more time on the graphics
   card than main, 0.7 costs the same. Skipping cells the trace had already looked at, or leaves
   behind a whole one, saved nothing measurable. Iso is far cheaper and never moved.
+- **The render goldens on Linux:** the Chromium that Playwright installs stops at once with "No
+  usable sandbox" on Ubuntu 23.10 and later; Playwright adds `--no-sandbox` by itself, the render
+  goldens do not. Point `GLADE_CHROME` at a two-line script that runs
+  `~/.cache/ms-playwright/chromium-*/chrome-linux64/chrome --no-sandbox "$@"`.
+- **How even a lawn is in a picture:** the standard deviation of the luma of its green pixels over
+  their mean, in boxes of open lawn with no things and no shadows in them; one shadow in a box
+  doubles it. Split shadow from lit lawn in a box with Otsu's threshold on luma.
+- **How big a leaf looks** is its size over the picture's height at its depth:
+  `lawnSize * P[1][1] / (2 * depth)`, P the projection; in an orthographic view, without the depth.
+  The lawn shader and `leafShare` in Petit Planet's `render3d/land.ts` agree, so a test can say when
+  leaves show from Walk and from Iso.
+- **A colour made lighter in OKLab** keeps its hue but looks washed out unless its chroma grows
+  too: about the square root of how much lighter it got (`lawnRamp`).
 - **Made-up fingers in a story:** send touch pointers (`pointerType: "touch"`) with
   `fireEvent.pointer*`, the first one `isPrimary: true`: the map starts its fingers afresh on a
   primary touch, so a second finger without it is a second finger. `fingersOn` in

@@ -67,10 +67,15 @@ before any single colour.
 What a machine can check, as a guide; the eye decides:
 
 - **Q1.** On open lawn in light, seen from Iso, the brightness varies by about 6 % in reference 15.
-  In Glade it varied by 9 to 10 %.
+  In Glade it varied by 9 to 10 %; since Look 2.5, by 3.5 to 5 %.
 - **Q3.** A shadow on grass is 20 to 33 % darker than the lit lawn beside it in reference 15. In
-  Glade it was up to 43 % darker.
-- **Q4.** In Iso no part of the picture is softened by distance.
+  Glade it was up to 43 % darker; since Look 2.5, about 26 %.
+- **Q4.** In Iso no part of the picture is softened by distance. Since Look 2.5 only Walk softens
+  the distance.
+
+Petit Planet's tests for these: `tests/planet/lawn-look.test.ts` in its profile, and "only Walk
+softens the distance" in `packages/testkit/three/post.test.ts`. Brightness there is the luma of the
+colour, the spread its standard deviation over its mean.
 
 Leaf shapes are not gone. Inside the lawn they show only when the figure stands close, as in shots
 2 and 11, and softly: a leaf differs only a little from its neighbour. From farther away they melt
@@ -81,18 +86,18 @@ into one even green.
 Each line is what the game shows, with the reference pictures that show it. Glade's picture of the
 same spot passes a line when a person can see the same thing in it.
 
-| #   | Part            | The game shows                                                                                                                                                                                   | Pictures      | Glade today                                                                                       |
-| --- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- | ------------------------------------------------------------------------------------------------- |
-| 1   | Lawn            | From Iso: one even green. Close to the figure: overlapping leaf shapes, each one flat green, a leaf only a little lighter or darker than its neighbour.                                          | 2, 11, 15     | Leaf shapes in four greens with strong contrast, at every distance.                               |
-| 2   | Light patches   | A few large areas of slightly brighter light. No darker areas.                                                                                                                                   | 15            | Large lighter and darker areas; the darker ones read as mud.                                      |
-| 3   | Top of a cliff  | A thick, rounded cap of grass, like a trimmed hedge. Big round leaves hang over the face. The cap is dark underneath. From far its edge is a sharp, small leaf line. Cap and lawn are one green. | 6, 10, 13, 15 | A thin edge with a fine fringe, soft from far. The cap is a lighter green than the lawn: a seam.  |
-| 4   | Foot of a cliff | Leaves of the lawn stand in front of the foot of the face.                                                                                                                                       | 1, 10         | Not compared yet.                                                                                 |
-| 5   | Shadows         | A deeper green of the lawn, not grey and not near black. Small, at the foot of the thing. Soft at the rim from far; close to the figure the rim is cut in leaf shapes.                           | 2, 8, 12, 15  | On grass: dark green with a leaf-cut rim, too dark and too heavy from far. Elsewhere: grey-green. |
-| 6   | Face of a cliff | A low cliff: light salmon with soft bands. A tall cliff: stripes of pink, lavender and purple. The bands have clean edges.                                                                       | 3, 10, 15     | A low cliff: dark red-brown with hard dark lines.                                                 |
-| 7   | Distance        | Iso: sharp all over. Walk: near and middle ground are sharp, and only far cliffs soften, into blue haze.                                                                                         | 1, 3, 15      | The blur starts close: things in mid view are soft.                                               |
-| 8   | Sky             | A few small gold stars with four points. A glowing sun in the shape of a paw. Small flat clouds.                                                                                                 | 3, 10         | Many grey stars with five points. No sun. One large blurred cloud.                                |
-| 9   | Water           | Green and see-through, with soft round lighter patches. In a pit, the cliff's face shows above the water.                                                                                        | 4, 8          | The colour is close. A net of sharp light lines instead of soft patches.                          |
-| 10  | Night           | The lawn turns blue-green. Cliff faces turn purple. Shadows stay.                                                                                                                                | 14            | The colours are close. Cliff faces turn dark blue, not purple.                                    |
+| #   | Part            | The game shows                                                                                                                                                                                   | Pictures      | Glade today                                                                                                        |
+| --- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- | ------------------------------------------------------------------------------------------------------------------ |
+| 1   | Lawn            | From Iso: one even green. Close to the figure: overlapping leaf shapes, each one flat green, a leaf only a little lighter or darker than its neighbour.                                          | 2, 11, 15     | From Iso: one even green. Close to the figure: soft leaf shapes, which melt away with distance.                    |
+| 2   | Light patches   | A few large areas of slightly brighter light. No darker areas.                                                                                                                                   | 15            | A few large areas of slightly brighter light. No darker areas.                                                     |
+| 3   | Top of a cliff  | A thick, rounded cap of grass, like a trimmed hedge. Big round leaves hang over the face. The cap is dark underneath. From far its edge is a sharp, small leaf line. Cap and lawn are one green. | 6, 10, 13, 15 | A thin edge with a fine fringe, soft from far. Cap and lawn are one green.                                         |
+| 4   | Foot of a cliff | Leaves of the lawn stand in front of the foot of the face.                                                                                                                                       | 1, 10         | Not compared yet.                                                                                                  |
+| 5   | Shadows         | A deeper green of the lawn, not grey and not near black. Small, at the foot of the thing. Soft at the rim from far; close to the figure the rim is cut in leaf shapes.                           | 2, 8, 12, 15  | On grass: a deeper green, soft at the rim from far, cut in leaf shapes close to the figure. Elsewhere: grey-green. |
+| 6   | Face of a cliff | A low cliff: light salmon with soft bands. A tall cliff: stripes of pink, lavender and purple. The bands have clean edges.                                                                       | 3, 10, 15     | A low cliff: dark red-brown with hard dark lines.                                                                  |
+| 7   | Distance        | Iso: sharp all over. Walk: near and middle ground are sharp, and only far cliffs soften, into blue haze.                                                                                         | 1, 3, 15      | Iso: sharp all over. Walk: the blur starts close, things in mid view are soft.                                     |
+| 8   | Sky             | A few small gold stars with four points. A glowing sun in the shape of a paw. Small flat clouds.                                                                                                 | 3, 10         | Many grey stars with five points. No sun. One large blurred cloud.                                                 |
+| 9   | Water           | Green and see-through, with soft round lighter patches. In a pit, the cliff's face shows above the water.                                                                                        | 4, 8          | The colour is close. A net of sharp light lines instead of soft patches.                                           |
+| 10  | Night           | The lawn turns blue-green. Cliff faces turn purple. Shadows stay.                                                                                                                                | 14            | The colours are close. Cliff faces turn dark blue, not purple.                                                     |
 
 Lines 1, 2 and 5 were first built to shots 2, 4, 11 and 12 alone (Look 2), and compared near the
 spots of those shots: shot 2 ([picture](media/look-2-shot-02.png), the "Shot 2" story, at noon),
@@ -101,6 +106,12 @@ shot 4 ([picture](media/look-2-shot-04.png), from high up behind the figure, at 
 ([picture](media/look-2-shot-12.png), a post of the row of three and its shadow, at 15:00). They
 matched those shots, and from Iso the lawn looked patchy and muddy. The lines above are the new
 ones. The rest were drawn in Iso, before Walk was the game's camera.
+
+Look 2.5 calmed the lawn: lines 1, 2 and 5, the cap's green in line 3, and Iso in line 7. It was
+compared from Iso next to reference 15, with about as much of the island in view
+([picture](media/look-2.5-iso.png), at noon), and from the spot of shot 2
+([picture](media/look-2.5-shot-02.png), the lawn sample, at noon). The Storybook story Petit Planet /
+Lawn shows the same Iso view.
 
 Not compared yet: paths and roads, items.
 
@@ -172,14 +183,16 @@ steps; the names of the steps in Settings (Auto, High, Medium, Low, Lowest).
 | Quality comes before exact colour. Reference 15 is the target for quality, and the yardstick for Iso.                         | Glade's lawn matched the greens of the close-up shots and still looked patchy and muddy. The fault was quality, not colour.                               |
 | Detail on the edges, calm inside. A trial: it is judged on a picture next to reference 15 once it is built.                   | That is the difference between reference 15 and Glade in every one of the five qualities.                                                                 |
 | Iso has no blur by distance.                                                                                                  | Nothing in reference 15 is blurred, and a blurred far half reads as mud.                                                                                  |
+| Leaf shapes inside the lawn show when a lawn leaf is at least 5 % of the picture's height, and are gone below 3 %.            | At shot 1's and shot 2's zoom a leaf is about 7 %; from Iso it is 3 % or less, so Iso is one even green.                                                  |
 
 ## Open
 
 - **How light the lawn is.** Reference 15's lawn is much lighter and yellower than the lawn of the
-  close-up shots, and its exact colour is not the target. Proposed: one sheet with Glade's lawn at
-  three levels of lightness, from today's to reference 15's, and a person who knows the game picks.
-- **How close leaf shapes begin to show.** Proposed: they show inside the lawn at the distance of
-  shot 1 and nearer, and not from Iso's usual distances.
+  close-up shots, and its exact colour is not the target. The [sheet](media/look-2.5-lightness.png)
+  (Storybook, Petit Planet / Lawn, "Lightness") shows the lawn from Iso at three levels of
+  `land.lightness` in Petit Planet's look: 0 is as light as before Look 2.5, 0.41 as light as
+  reference 15's lawn, 0.2 between. Glade draws 0.2 until a person who knows the game picks one.
+  Winter keeps 0: its snow is not the lawn.
 - **Tilt in Walk.** Whether a drag tilts the view in Walk, or the zoom alone sets the tilt as the
   test pictures do today. Proposed: the zoom sets it.
 - **The pass mark.** Proposed: a person who knows the game judges. A builder who works on a line
