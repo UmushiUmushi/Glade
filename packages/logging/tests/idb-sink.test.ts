@@ -74,6 +74,42 @@ describe("saving and reading", () => {
   });
 });
 
+describe("clearing", () => {
+  it("deletes every session's lines and the waiting ones, then saves as before", async () => {
+    const factory = new IDBFactory();
+    const old = await open(factory, "s_old", "2026-10-01T00:00:00Z");
+    old.write(line("s_old", 1));
+    await old.flush();
+    const sink = await open(factory, "s_now", "2026-10-02T00:00:00Z");
+    sink.write(line("s_now", 2));
+    await sink.flush();
+    sink.write(line("s_now", 3));
+
+    expect(await sink.clear()).toEqual({ ok: true, value: undefined });
+    expect(await stored(sink, "s_old")).toEqual([]);
+    expect(await stored(sink, "s_now")).toEqual([]);
+    const sessions = await sink.sessions();
+    expect(sessions.ok && sessions.value).toEqual([
+      { session: "s_now", started: "2026-10-02T00:00:00Z", bytes: 0 },
+    ]);
+    // The line waiting at the time is gone too; the next ones are saved.
+    await sink.flush();
+    expect(await stored(sink, "s_now")).toEqual([]);
+    sink.write(line("s_now", 4));
+    await sink.flush();
+    expect(await stored(sink, "s_now")).toEqual([4]);
+  });
+
+  it("gives GLD-STORE-001 when storage breaks", async () => {
+    const sink = await open(new IDBFactory(), "s_a", "2026-10-01T00:00:00Z");
+    vi.spyOn(IDBDatabase.prototype, "transaction").mockImplementation(() => {
+      throw new Error("gone");
+    });
+    const cleared = await sink.clear();
+    expect(!cleared.ok && cleared.error.code).toBe("GLD-STORE-001");
+  });
+});
+
 describe("limits", () => {
   it("keeps only the newest 5 sessions", async () => {
     const factory = new IDBFactory();

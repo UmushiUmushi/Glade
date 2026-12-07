@@ -21,6 +21,8 @@ export const TEXT_PAIRS: readonly [text: keyof ThemeColors, on: keyof ThemeColor
   ["onFloat", "float"],
   ["onFloat", "floatPress"],
   ["onDanger", "danger"],
+  ["onAccent", "accent"],
+  ["onWarm", "warm"],
 ];
 
 export const MIN_TEXT_CONTRAST = 4.5;

@@ -1,6 +1,6 @@
 // Starts Glade in the browser: logging first (so a crash while starting is logged), then the API
-// client, the browser's history and the saved settings, then the screen. Everything the app needs
-// from the browser is handed in here.
+// client, the browser's history, the saved settings and the log for Settings, then the screen.
+// Everything the app needs from the browser is handed in here.
 
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -8,7 +8,7 @@ import { App } from "./app/app";
 import { browserHistory } from "./app/routes";
 import { browserSettings } from "./app/settings";
 import { createApiClient } from "./platform/api-client";
-import { startLogging } from "./platform/logging";
+import { pageLog, saveFile, startLogging } from "./platform/logging";
 
 const glade = {
   version: import.meta.env.VITE_GLADE_VERSION ?? "0.0.0-dev",
@@ -28,6 +28,8 @@ const logging = startLogging({
   strict: import.meta.env.DEV,
 });
 
+const log = pageLog(logging, { navigator, save: saveFile(document, URL) });
+
 const api = createApiClient({ fetch: (input, init) => window.fetch(input, init) });
 
 const root = document.getElementById("root");
@@ -39,6 +41,7 @@ if (root) {
         history={browserHistory(window)}
         settings={browserSettings(window)}
         build={glade}
+        log={log}
         onError={(error) => logging.logger.error(error)}
       />
     </StrictMode>,

@@ -126,14 +126,14 @@ app's `platform/` folder.
 
 **Settings → Debugging** draws the log list itself. The person opens the Debugging tab and reads the lines there.
 
-| Part      | Detail                                                                                                                                                                               |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Filter    | **All** · **Info** · **Warnings** · **Errors**                                                                                                                                       |
-| Buttons   | **Copy** copies the log, and the button reads "Copied" for a moment. **Download** saves the `.gladelog` file. **Clear** empties the list and deletes the log stored in this browser. |
-| The list  | One line per event: the time, the level (INFO, WARN or ERROR) and the message. Example: "14:03:40 WARN Slow frame: 48 ms while moving the camera".                                   |
-| Empty     | "Nothing logged yet."                                                                                                                                                                |
-| Toggle    | **Attach logs when I report an issue**, with the line "Helps us see what went wrong." under it. The toggle is on at first.                                                           |
-| Last line | "Glade [x.y.z] · build [build] · [browser]": the Glade version, the build and the browser. Example: "Glade 0.6.0 · build a1b2c3d · Firefox 131".                                     |
+| Part      | Detail                                                                                                                                                                                                          |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Filter    | **All** · **Info** · **Warnings** · **Errors**                                                                                                                                                                  |
+| Buttons   | **Copy** copies the lines shown, as text, and the button reads "Copied" for a moment. **Download** saves this visit's `.gladelog` file. **Clear** empties the list and deletes the log stored in this browser.  |
+| The list  | This visit's lines, one per event: the time, the level (INFO, WARN or ERROR) and the message. TRACE and DEBUG show as INFO, FATAL as ERROR. Example: "14:03:40 WARN Slow frame: 48 ms while moving the camera". |
+| Empty     | "Nothing logged yet."                                                                                                                                                                                           |
+| Toggle    | **Attach logs when I report an issue**, with the line "Helps us see what went wrong." under it. The toggle is on at first.                                                                                      |
+| Last line | "Glade [x.y.z] · build [build] · [browser]": the Glade version, the build and the browser. Example: "Glade 0.6.0 · build a1b2c3d · Firefox 131".                                                                |
 
 ## Sending a bug report
 

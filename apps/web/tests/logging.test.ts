@@ -2,10 +2,10 @@
 // session started (with the device class and nothing personal), lines reach storage once it opens,
 // stray errors are caught, hiding the page saves, and stop removes every listener.
 
-import { IDBFactory } from "fake-indexeddb";
-import { openIdbSink, type GladelogHeader } from "@glade/logging";
+import { IDBDatabase, IDBFactory } from "fake-indexeddb";
+import { openIdbSink, readGladelog, type GladelogHeader } from "@glade/logging";
 import { describe, expect, it, vi } from "vitest";
-import { startLogging, type LoggingDeps } from "../src/platform/logging";
+import { pageLog, saveFile, startLogging, type LoggingDeps } from "../src/platform/logging";
 
 const UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36";
@@ -106,5 +106,110 @@ describe("startLogging", () => {
     const codes = logging.ring.lines().map((l) => l.attrs.code);
     expect(codes).toContain("GLD-STORE-001");
     logging.stop();
+  });
+});
+
+describe("clearing", () => {
+  it("empties the memory ring and the log stored in this browser, and logging goes on", async () => {
+    const indexedDB = new IDBFactory();
+    const logging = startLogging(deps({ indexedDB }));
+    await logging.flush();
+    await logging.clear();
+    expect(logging.ring.lines()).toEqual([]);
+    logging.logger.log("log.dropped", { reason: "bad-value" });
+    await logging.flush();
+    const reader = await openIdbSink({ indexedDB, header: { ...HEADER, session: "s_reader" } });
+    if (!reader.ok) throw new Error("no storage");
+    const saved = await reader.value.read(logging.session);
+    expect(saved.ok && saved.value?.lines.map((l) => l.event)).toEqual(["log.dropped"]);
+    logging.stop();
+  });
+
+  it("logs GLD-STORE-001 when the stored log can't be deleted", async () => {
+    const logging = startLogging(deps());
+    await logging.flush();
+    // Storage breaks after it opened.
+    const spy = vi.spyOn(IDBDatabase.prototype, "transaction").mockImplementation(() => {
+      throw new Error("gone");
+    });
+    await logging.clear();
+    spy.mockRestore();
+    expect(logging.ring.lines().map((l) => l.attrs.code)).toEqual(["GLD-STORE-001"]);
+    logging.stop();
+  });
+
+  it("works without browser storage", async () => {
+    const logging = startLogging(deps({ indexedDB: undefined }));
+    await logging.clear();
+    expect(logging.ring.lines()).toEqual([]);
+    logging.stop();
+  });
+});
+
+describe("pageLog", () => {
+  function page(clipboard?: Pick<Clipboard, "writeText">) {
+    const saved: { name: string; text: string }[] = [];
+    return {
+      saved,
+      files: {
+        navigator: { clipboard },
+        save: (name: string, text: string) => void saved.push({ name, text }),
+      },
+    };
+  }
+
+  it("lists the session's lines and names the browser", () => {
+    const logging = startLogging(deps({ indexedDB: undefined }));
+    const log = pageLog(logging, page().files);
+    expect(log.browser).toBe("Chrome 141");
+    expect(log.lines().map((l) => l.event)).toEqual(["session.started"]);
+    logging.stop();
+  });
+
+  it("downloads the session as a .gladelog file named after it", () => {
+    const logging = startLogging(deps({ indexedDB: undefined }));
+    const { saved, files } = page();
+    pageLog(logging, files).download();
+    expect(saved).toHaveLength(1);
+    expect(saved[0].name).toBe(`glade-${logging.session}.gladelog`);
+    const read = readGladelog(saved[0].text);
+    expect(read.ok && read.value.header.session).toBe(logging.session);
+    expect(read.ok && read.value.lines.map((l) => l.event)).toEqual(["session.started"]);
+    logging.stop();
+  });
+
+  it("copies to the clipboard, and says so when the browser refuses", async () => {
+    const logging = startLogging(deps({ indexedDB: undefined }));
+    const writeText = vi.fn(() => Promise.resolve());
+    expect(await pageLog(logging, page({ writeText }).files).copy("hi")).toBe(true);
+    expect(writeText).toHaveBeenCalledWith("hi");
+    const refuse = { writeText: () => Promise.reject(new Error("denied")) };
+    expect(await pageLog(logging, page(refuse).files).copy("hi")).toBe(false);
+    expect(await pageLog(logging, page().files).copy("hi")).toBe(false);
+    logging.stop();
+  });
+
+  it("clears through the logging", async () => {
+    const logging = startLogging(deps({ indexedDB: undefined }));
+    await pageLog(logging, page().files).clear();
+    expect(logging.ring.lines()).toEqual([]);
+    logging.stop();
+  });
+});
+
+describe("saveFile", () => {
+  it("clicks a link to the text, named for the download, and lets the link go a moment later", () => {
+    const link = { href: "", download: "", click: vi.fn() };
+    const doc = { createElement: vi.fn(() => link) } as unknown as Document;
+    const url = { createObjectURL: vi.fn(() => "blob:1"), revokeObjectURL: vi.fn() };
+    vi.useFakeTimers();
+    saveFile(doc, url)("glade-s_1.gladelog", "{}\n");
+    expect(doc.createElement).toHaveBeenCalledWith("a");
+    expect(link).toMatchObject({ href: "blob:1", download: "glade-s_1.gladelog" });
+    expect(link.click).toHaveBeenCalled();
+    expect(url.revokeObjectURL).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1000);
+    expect(url.revokeObjectURL).toHaveBeenCalledWith("blob:1");
+    vi.useRealTimers();
   });
 });

@@ -39,6 +39,7 @@ const CHOSEN: Settings = {
   showFps: false,
   showCoords: false,
   reduceMotion: true,
+  attachLogs: false,
 };
 
 describe("parseSettings", () => {
@@ -50,6 +51,7 @@ describe("parseSettings", () => {
       showFps: true,
       showCoords: true,
       reduceMotion: false,
+      attachLogs: true,
     });
   });
 

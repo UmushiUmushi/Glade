@@ -48,6 +48,12 @@
   color: var(--on-danger);
 }
 
+.glade-button[data-variant="soft"] {
+  padding: 0 calc(16 * var(--u));
+  background: var(--inset);
+  color: var(--ink);
+}
+
 .glade-button[data-variant="quiet"] {
   background: transparent;
   color: var(--ink);

@@ -1,0 +1,64 @@
+/* CardChoice (card-choice.tsx). From the design's theme cards: equal cards 10 px apart, 20 px
+   corners, padding 8 8 12, the picture 70 px tall with 14 px corners, the name at 15 px under it.
+   The chosen card: the selected colour and the chunky shadow. */
+
+.glade-card-choice {
+  display: grid;
+  gap: calc(10 * var(--u));
+}
+
+.glade-card-choice-card {
+  border-radius: calc(20 * var(--u));
+  padding: calc(8 * var(--u)) calc(8 * var(--u)) calc(12 * var(--u));
+  display: flex;
+  flex-direction: column;
+  gap: calc(8 * var(--u));
+  cursor: pointer;
+  font-family: var(--font-ui);
+  color: var(--ink);
+  background: var(--inset);
+}
+
+.glade-card-choice-card[data-selected] {
+  color: var(--on-selected);
+  background: var(--selected);
+  box-shadow: var(--shadow-chunk);
+}
+
+.glade-card-choice-card[data-pressed] {
+  transform: translateY(calc(2 * var(--u)));
+}
+
+.glade-card-choice-card[data-focus-visible] {
+  outline: calc(3 * var(--u)) solid var(--focus);
+  outline-offset: calc(2 * var(--u));
+}
+
+.glade-card-choice-picture {
+  position: relative;
+  display: block;
+  height: calc(70 * var(--u));
+  border-radius: calc(14 * var(--u));
+  overflow: hidden;
+}
+
+.glade-card-choice-name {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(6 * var(--u));
+  font-size: calc(15 * var(--u));
+  line-height: calc(20 * var(--u));
+  font-weight: var(--weight-strong);
+}
+
+.glade-card-choice-tick {
+  width: calc(16 * var(--u));
+  height: calc(16 * var(--u));
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
