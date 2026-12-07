@@ -94,7 +94,7 @@ flowchart LR
     App["Glade app"] --> Ring["Memory ring buffer<br/>(last 5,000 events)"]
     Ring --> IDB["IndexedDB<br/>last 5 sessions, ≤ 2 MB each"]
     IDB -- "only when you send a report" --> Srv["Glade server<br/>reports"]
-    IDB -- "Download log" --> File[".gladelog file"]
+    IDB -- "Download" --> File[".gladelog file"]
     Server["Glade server"] --> Pino["JSON logs (pino)<br/>same field names"] --> Docker["docker logs<br/>(optional: Loki + Grafana)"]
 ```
 
@@ -122,12 +122,26 @@ app's `platform/` folder.
 - Line 1 is a header: file format, Glade version and git commit, session id, start time, device class, settings (non-personal).
 - Every other line is an event ([What a log line looks like](#what-a-log-line-looks-like)).
 
+## The log list in Settings
+
+**Settings → Debugging** draws the log list itself. The person opens the Debugging tab and reads the lines there.
+
+| Part      | Detail                                                                                                                                                                               |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Filter    | **All** · **Info** · **Warnings** · **Errors**                                                                                                                                       |
+| Buttons   | **Copy** copies the log, and the button reads "Copied" for a moment. **Download** saves the `.gladelog` file. **Clear** empties the list and deletes the log stored in this browser. |
+| The list  | One line per event: the time, the level (INFO, WARN or ERROR) and the message. Example: "14:03:40 WARN Slow frame: 48 ms while moving the camera".                                   |
+| Empty     | "Nothing logged yet."                                                                                                                                                                |
+| Toggle    | **Attach logs when I report an issue**, with the line "Helps us see what went wrong." under it. The toggle is on at first.                                                           |
+| Last line | "Glade [x.y.z] · build [build] · [browser]": the Glade version, the build and the browser. Example: "Glade 0.6.0 · build a1b2c3d · Firefox 131".                                     |
+
 ## Sending a bug report
 
-1. Open **Report an issue** (Menu, any error note in the problems tray, or Settings).
+1. Open the issue form. Three places open the issue form: the **Report Issue** button in the Menu, the **Report issue** button on a message in the problems tray, and **Report an issue** in Settings → About. Every message in the problems tray has the same three buttons: **Details**, Report issue and **Dismiss**.
 2. Write what happened (optional, but helps).
-3. Glade shows **exactly what will be sent**, in plain words, with a **View logs** button: the
-   same log viewer as **Settings → Debugging → View logs**.
+3. Glade shows **exactly what will be sent**, in plain words. The log lines are the lines that
+   Settings → Debugging lists. The log goes with the report while the toggle Attach logs when I
+   report an issue is on.
 4. Optional, off by default, with a clear warning that they contain your work:
    - ☐ Attach my map (lets the developer replay your session exactly)
    - ☐ Attach a screenshot

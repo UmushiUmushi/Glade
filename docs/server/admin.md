@@ -101,13 +101,44 @@ sequenceDiagram
 
 ### Reporting
 
-1. A share link's **⋯** menu has **Report**.
-2. The reporter picks a reason (Offensive · Spam · Personal information · Stolen work · Other)
-   and can add a note (500 characters).
+1. On someone else's shared map, the view bar's **⋯** menu has **Report map**. The Menu has a
+   **Report** tile that opens the same dialog. Your own shared map has neither.
+2. The reporter fills in the **Report Map** dialog (below) and clicks **Send Report**.
 3. Reporting needs a session, so the first report quietly makes an anonymous account
    ([accounts](accounts.md#the-anonymous-account)). This lets the server count **different**
    reporters.
 4. One user can report one share once. At most 20 reports per user per day.
+
+| Part of the dialog | What it shows                                                                                                                                                                                                                                                                             |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Title              | "Report Map". Under the title: the map's name, and the author's name, when names exist (Q-28).                                                                                                                                                                                            |
+| **What's wrong?**  | Five reasons (the table below). The reporter picks one.                                                                                                                                                                                                                                   |
+| **Notes**          | A text box for up to 500 characters. The box says "Anything that helps us find it (optional)". With the reason Something else, the box says "What's wrong with this map?" and a note is required.                                                                                         |
+| **Files**          | A box, **Add screenshots or files**. The reporter drops files on the box, or clicks the box. Up to 3 files, images or video, 10 MB each. Glade has no map files, so none can be added. The attached files are listed under the box, each with its name, its size and a **Remove** button. |
+| Buttons            | **Cancel** · Send Report                                                                                                                                                                                                                                                                  |
+
+| Reason                    | Text under the reason               |
+| ------------------------- | ----------------------------------- |
+| **Inappropriate**         | "Hateful, violent or adult content" |
+| **Spam or ads**           | "Links, promotions or junk"         |
+| **Copied without credit** | "Someone else's work as their own"  |
+| **Broken**                | "Won't load or pieces are missing"  |
+| **Something else**        | "Tell us in the notes"              |
+
+A report always carries the map's link and version; the dialog has no box to leave them out. The
+files are kept with the report and deleted with it. A report about someone's personal information
+goes under **Inappropriate**.
+
+Send Report checks the form first:
+
+| The form has                           | The dialog says                           |
+| -------------------------------------- | ----------------------------------------- |
+| No reason picked                       | "Pick a reason first."                    |
+| The reason Something else, and no note | "Tell us a little about it in the notes." |
+
+After sending, the dialog shows a thanks screen: "Thanks for the report", then "We'll take a look
+at "Beach island"." and a sentence that the author won't see who sent the report (with the author's
+name, when names exist (Q-28)). The button **Done** closes the dialog.
 
 ### Cases
 
@@ -132,6 +163,7 @@ their draft.
 When **3 different users** report the same share within 24 hours, the server sets the case to
 **Under review** at once and sends a high-priority alert. Abuse doesn't stay up while you sleep.
 
+- Reports with the reason **Broken** never count: a map that won't load harms nobody.
 - Only reporters whose account is at least 1 day old count, so someone can't make 3 fresh
   accounts and take a map down.
 - You review it later: `glade-admin hide` to keep it down, or `glade-admin dismiss` to put it
@@ -143,13 +175,13 @@ When **3 different users** report the same share within 24 hours, the server set
 server sends one HTTP POST per new case, and once more when a case reaches auto-hide. Nothing is
 sent for the 2nd, 3rd… report until then.
 
-| Alert part | Example                                                                |
-| ---------- | ---------------------------------------------------------------------- |
-| Title      | `🚩 A-12 · "Beach island" reported`                                    |
-| Body       | `Offensive · 1 report · map · shared 3 days ago` + the reporter's note |
-| Image      | The snapshot's thumbnail                                               |
-| Tap        | Opens the share link                                                   |
-| Priority   | Normal. High when auto-hidden.                                         |
+| Alert part | Example                                                                    |
+| ---------- | -------------------------------------------------------------------------- |
+| Title      | `🚩 A-12 · "Beach island" reported`                                        |
+| Body       | `Inappropriate · 1 report · map · shared 3 days ago` + the reporter's note |
+| Image      | The snapshot's thumbnail                                                   |
+| Tap        | Opens the share link                                                       |
+| Priority   | Normal. High when auto-hidden.                                             |
 
 **Where ntfy runs:** self-hosted, as one more container next to Glade, behind Tailscale or with an
 access token. Your map names and reporters' notes then never leave your server. A self-hosted ntfy

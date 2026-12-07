@@ -55,17 +55,17 @@ while dragging, and undo.
 
 ## State
 
-| Store (Zustand slice) | Holds                                                                                                            | Written by                                       |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| `mapMirror`           | Read-only copy of the map                                                                                        | Step 5 only, by applying patches from the worker |
-| `selection`           | Selection mask + derived things per mode                                                                         | Step 5                                           |
-| `tools`               | The tool in hand, the last select shape, how selections combine, brush sizes, path type and corner type per mode | Step 5 (from UI and keys)                        |
-| `view`                | The view (Plan, Iso, Walk), preview, layers, always-on flags                                                     | Step 5                                           |
-| `environment`         | Time (hour), snow                                                                                                | Step 5                                           |
-| `history`             | Labels and selections for undo/redo                                                                              | Step 5                                           |
-| `problems`            | Messages in the problems chip and tray                                                                           | Step 5                                           |
-| `catalog`             | Base items + loaded packs, search index                                                                          | Library actions                                  |
-| `library`             | My drafts and packs (from the server, cached in IndexedDB)                                                       | Library actions                                  |
+| Store (Zustand slice) | Holds                                                                                                         | Written by                                       |
+| --------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `mapMirror`           | Read-only copy of the map                                                                                     | Step 5 only, by applying patches from the worker |
+| `selection`           | Selection mask + derived things per mode                                                                      | Step 5                                           |
+| `tools`               | The tool in hand, the last select shape, how selections combine, brush sizes, path type and cut type per mode | Step 5 (from UI and keys)                        |
+| `view`                | The view (Plan, Iso, Walk), preview, layers, always-on flags                                                  | Step 5                                           |
+| `environment`         | Time (hour), snow                                                                                             | Step 5                                           |
+| `history`             | Labels and selections for undo/redo                                                                           | Step 5                                           |
+| `problems`            | Messages in the problems chip and tray                                                                        | Step 5                                           |
+| `catalog`             | Base items + loaded packs, search index                                                                       | Library actions                                  |
+| `library`             | My drafts and packs (from the server, cached in IndexedDB)                                                    | Library actions                                  |
 
 React components **read** stores. They never write them directly; they send events into the pipeline.
 
@@ -87,7 +87,7 @@ React components **read** stores. They never write them directly; they send even
 ```mermaid
 flowchart LR
     subgraph VP["packages/viewport"]
-        Cam["Camera controller<br/>Hand tool, WASD, Q/E, gestures"]
+        Cam["Camera controller<br/>Camera tool, WASD, Q/E, gestures"]
         Ov["Overlays<br/>hover, selection, ghost,<br/>invalid, spotlight"]
         P2["2D host<br/>canvas, pan, zoom"]
     end
@@ -119,15 +119,15 @@ flowchart LR
 | Screenshots              | `scene.capture({ rect, camera, size, time, season }, looks)` for library cards and bug reports (`looks` tells it how to draw another time of day)                                                                                                                                          |
 
 - **Camera input** has three parts in `packages/viewport`. `camera-input.ts` says what each event
-  means, as pure functions: which button drags what (a left drag with the Hand and a middle drag
+  means, as pure functions: which button drags what (a left drag with the Camera and a middle drag
   slide the ground, a right drag turns), when a press is a drag (4 px) and when a click, whether a
   wheel event is a mouse wheel, a pinch or a two-finger move, which keys move the camera.
   `camera-drive.ts` does the move to the plan's camera or the 3D stage, whichever shows; the plan
   never turns. `use-camera-input.ts` wires the map's pointer and wheel events and the window's
-  keys to them for `<MapViewport>`, which takes `handDrag` (a left drag slides the map: the Hand
+  keys to them for `<MapViewport>`, which takes `handDrag` (a left drag slides the map: the Camera
   is in hand, `Space` is held, or Preview is on) and `onRightClick` (a right press under 4 px).
 - **The planner's keys** are `packages/planner/src/keys.ts`, also pure: tool and mode keys, `N`,
-  `F`, `Esc` stepping back, and `Space` held for the Hand. `apps/web` listens for them on the window.
+  `F`, `Esc` stepping back, and `Space` held for the Camera. `apps/web` listens for them on the window.
   `Space` is heard first (capture), so a button that was only clicked doesn't take it, while one
   reached by keyboard does (`watchKeyboardFocus` notes how each control got the focus); a drag
   under way takes `Esc` first, and the planner skips a key something already took
