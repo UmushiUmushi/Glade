@@ -47,3 +47,11 @@ Things the last builder learned that the code does not say. One line each; add y
   lets the browser go on from there, but `userEvent.tab()` goes on from the button that had the
   focus, so a story never leaves the toolbar. The tool row is its own toolbar with one button in
   the Tab order (`packages/planner/src/tool-row.tsx`); copy that for a toolbar a story tabs out of.
+- **A graphics card in the test browser:** Chromium with `--use-angle=gl-egl --ignore-gpu-blocklist`
+  uses the machine's graphics card when it has one: the real-size island then runs at 60 FPS. Read
+  `WEBGL_debug_renderer_info` in the page to see which one drew it.
+- **Matching a reference shot:** fit the camera to points picked by hand in the shots (a
+  projection with the world's bend, and least squares), several shots at once with one layout.
+  Free one thing per shot at a time and see which fits all of them with fewer numbers: that is how
+  the game's zoom turned out to be its lens. Look at the pictures, and compare them on a grid in
+  your own temporary folder, never in the repository.

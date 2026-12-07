@@ -2,7 +2,7 @@
 // MapScene with the map's default look, as a planner's 3D view starts. No UI. For each view in
 // ?capture=[{ name, request }, ...] it posts { name, png } (or { name, error }) to /api/capture.
 // ?map=<game>/<map> picks the map (the game's default map when left out); ?sample=large draws the
-// map's real-size sample instead of its demo.
+// map's real-size sample instead of its demo, ?sample=lawn its calibration lawn.
 
 import { resolveLook, resolveLookAt, type RenderRequest } from "@glade/render";
 import { MapScene } from "@glade/three";
@@ -15,7 +15,8 @@ if (!entry) throw new Error(`unknown game "${gameId}"`);
 const def = entry.game.maps[mapId ?? entry.game.defaultMap];
 if (!def) throw new Error(`${gameId} has no map "${mapId}"`);
 const samples = entry.maps[def.id];
-const large = query.get("sample") === "large" ? samples.large : undefined;
+const sample = query.get("sample");
+const large = sample === "large" ? samples.large : sample === "lawn" ? samples.lawn : undefined;
 const map = large ? bound(def, { ...samples, items: large.items }) : bound(def, samples);
 const style = map.style.defaults;
 

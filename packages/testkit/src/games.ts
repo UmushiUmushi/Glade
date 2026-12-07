@@ -17,6 +17,8 @@ import {
   demoCatalog,
   homeCatalog,
   islandCatalog,
+  lawnCatalog,
+  lawnMap,
   maps,
   modelsCatalog,
   showroomMap,
@@ -24,6 +26,9 @@ import {
 import type { RenderableMap } from "@glade/render";
 import { petitPlanetIcons, petitPlanetTheme } from "@glade/petit-planet-ui";
 import type { GameIcons, Theme } from "@glade/ui";
+
+/** The calibration lawn's made and changed date, so it is the same map every time. */
+const LAWN_DATE = new Date("2026-12-01T00:00:00Z");
 
 /** A map bound to a catalog: what the tests and the render goldens work with. */
 export type Shown = Bound<RenderableMap>;
@@ -37,6 +42,11 @@ export interface MapSamples {
   showroom?: { items: CatalogItem[]; map: (map: Shown) => Doc };
   /** A real-size map with its own made-up catalog, for speed, views and development. */
   large?: { items: CatalogItem[]; map: () => Doc };
+  /**
+   * The game's calibration lawn, with its own made-up items: where the reference shots of the 3D
+   * look were taken (docs/look/README.md), to stand the walk view's figure there and compare.
+   */
+  lawn?: { items: CatalogItem[]; map: () => Doc };
 }
 
 export interface GameSamples {
@@ -61,6 +71,7 @@ export const games: Record<string, GameSamples> = {
           map: (map) => showroomMap(map.catalog as Catalog),
         },
         large: { items: islandCatalog.entries, map: () => loadMap(maps.island, petitPlanet) },
+        lawn: { items: lawnCatalog.entries, map: () => lawnMap(LAWN_DATE) },
       },
       interior_home_1_10: {
         items: homeCatalog.entries,

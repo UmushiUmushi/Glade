@@ -84,6 +84,7 @@ export class MapScene {
 
   constructor(readonly canvas: HTMLCanvasElement) {
     this.stage = new Stage(canvas);
+    this.stage.ground = (x, z) => this.groundAt(x, z);
     this.stage.renderer.localClippingEnabled = false;
     this.overlays.add(this.mapOverlays);
     this.stage.scene.add(this.overlays);

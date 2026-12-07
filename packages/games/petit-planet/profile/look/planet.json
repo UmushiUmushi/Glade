@@ -14,24 +14,24 @@
     "camera": {
       "walk": {
         "fov": 27,
-        "pitch": 20,
-        "distance": 20,
-        "eye": 2.5,
-        "aspect": 2.22,
+        "pitch": 24.5,
+        "distance": 20.5,
+        "eye": 3,
+        "aspect": 2.14,
         "near": {
-          "distance": 16,
-          "pitch": 12
+          "fov": 14.4
         },
         "far": {
-          "distance": 30,
-          "pitch": 25
+          "fov": 47.7
         }
       }
     },
     "figure": {
-      "height": 3.6,
-      "radius": 0.5,
-      "color": "#c9573a"
+      "height": 4.45,
+      "shoulders": 2.7,
+      "radius": 0.6,
+      "color": "#c9573a",
+      "speed": 8
     }
   },
   "defaultPreset": "midday",

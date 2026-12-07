@@ -23,7 +23,8 @@ import {
   orthoHalfHeight,
   boxBounds,
   shadowFit,
-  walkPitch,
+  walkLens,
+  walkSpan,
   type Bounds,
   type V3,
 } from "./pick";
@@ -103,10 +104,13 @@ export function poseCamera(
   feet: V3,
   aspect: number,
 ): { camera: PerspectiveCamera; target: V3; distance: number } {
-  const distance = pose.distance ?? walk.distance;
-  const pitch = pose.pitch ?? walkPitch(walk, distance);
+  // What the pose leaves out comes from the walk camera zoomed to show what the pose shows.
+  const shown = walkSpan({ distance: pose.distance ?? walk.distance, fov: pose.fov ?? walk.fov });
+  const lens = walkLens(walk, shown);
+  const distance = pose.distance ?? lens.distance;
+  const pitch = pose.pitch ?? lens.pitch;
   const target: V3 = [feet[0], feet[1] + walk.eye, feet[2]];
-  const camera = new PerspectiveCamera(pose.fov ?? walk.fov, aspect, 0.5, 5000);
+  const camera = new PerspectiveCamera(pose.fov ?? lens.fov, aspect, 0.5, 5000);
   camera.position.set(...orbitPosition(target, distance, pose.yaw, pitch));
   camera.lookAt(...target);
   camera.updateMatrixWorld();

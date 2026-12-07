@@ -377,6 +377,18 @@ categories (`samples/island/catalog.ts`); it has no problems under any rule. Aft
 generator, `UPDATE_GOLDENS=1 pnpm test island` rewrites the file. Contributors can keep reference screenshots of the game in `../references/` to compare
 with. That folder is ignored by git.
 
+The calibration lawn, `samples/lawn.ts`, is a made-up copy of the test lawn the game's reference
+shots were taken on, with its own made-up posts, slab, road and dirt path (`lawnCatalog`).
+`LAWN_SHOTS` says where shots 1, 2 and 3 were taken: the figure's tile, which way it faces and the
+zoom. The Storybook page Petit Planet / Walk stands the figure there.
+
+**The walk camera** (`world.camera.walk` in `look/planet.json`) was measured from shots 1, 2 and 3:
+the camera stays 20.5 units (about 10 tiles) behind the figure, 24.5° above the horizon, looking at
+a point 3 units above its feet. The game zooms its lens, not its camera: 27° wide, 14.4° zoomed in
+all the way, 47.7° out all the way. The figure (`world.figure`) is 4.45 units tall with its
+shoulders at 2.7: a raised block with its grass cap comes to its shoulders, as in shot 10. It walks
+8 units (4 tiles) a second.
+
 ## Checked in the game
 
 Checked in the game's beta (October 2026):
