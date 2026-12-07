@@ -1,0 +1,72 @@
+/* The mode buttons (mode-buttons.tsx), from the design: each icon rises out of its pill; the chosen
+   one sits in a pill of the selected colour, bigger, with its name in a dark pill below. */
+
+.glade-modes {
+  display: flex;
+  gap: calc(10 * var(--u));
+  align-items: flex-start;
+}
+
+.glade-mode {
+  border: none;
+  background: transparent;
+  padding: calc(18 * var(--u)) calc(2 * var(--u)) 0;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(5 * var(--u));
+  font-family: var(--font-ui);
+  color: inherit;
+  outline: none;
+}
+
+.glade-mode[data-on] {
+  padding-top: calc(14 * var(--u));
+}
+
+.glade-mode-base {
+  position: relative;
+  display: block;
+  width: calc(52 * var(--u));
+  height: calc(28 * var(--u));
+  border-radius: 999px;
+  transition:
+    width 160ms,
+    height 160ms;
+}
+
+.glade-mode[data-on] .glade-mode-base {
+  width: calc(66 * var(--u));
+  height: calc(34 * var(--u));
+  background: var(--selected);
+  box-shadow: var(--shadow-chunk);
+}
+
+.glade-mode-icon {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  display: flex;
+}
+
+.glade-mode[data-on] .glade-mode-icon {
+  bottom: calc(7 * var(--u));
+}
+
+.glade-mode-name {
+  padding: calc(2 * var(--u)) calc(10 * var(--u));
+  border-radius: 999px;
+  background: var(--strong);
+  color: var(--on-strong);
+  font-size: calc(12 * var(--u));
+  line-height: calc(16 * var(--u));
+  font-weight: var(--weight-strong);
+  white-space: nowrap;
+}
+
+.glade-mode[data-focus-visible] .glade-mode-base {
+  outline: calc(3 * var(--u)) solid var(--focus);
+  outline-offset: calc(2 * var(--u));
+}

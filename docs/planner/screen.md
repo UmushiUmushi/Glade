@@ -215,6 +215,10 @@ The rail is 76 px wide. **Everything in the panel still works from the rail.**
 
 Flyouts open on hover after 300 ms, or at once on click, tap or keyboard focus. `Esc` closes them.
 
+| In Items, the Camera in hand                  | In Cliffs, the Pointer in hand                  |
+| --------------------------------------------- | ----------------------------------------------- |
+| ![The rail in Items mode](img/rail-items.png) | ![The rail in Cliffs mode](img/rail-cliffs.png) |
+
 ## Phone top bar
 
 The phone's top bar is the rail laid on its side: the same items, in a row, without Expand. Each
@@ -465,9 +469,9 @@ in Paths, Cliffs and Water the mode's paint tools, the options of the paint tool
 cut type), a hint and, in Paths, the palette. The Camera, the Pointer and the select tools are not
 here: they are in the [side panel](#tools).
 
-| Starting height (200)                                      | Dragged taller (450)                               |
-| ---------------------------------------------------------- | -------------------------------------------------- |
-| ![The toolbox at its starting height](img/toolbox-200.png) | ![The toolbox dragged taller](img/toolbox-450.png) |
+| Starting height (200), in Items                                      | Dragged taller (450), in Cliffs                               |
+| -------------------------------------------------------------------- | ------------------------------------------------------------- |
+| ![The toolbox at its starting height, in Items](img/toolbox-200.png) | ![The toolbox dragged taller, in Cliffs](img/toolbox-450.png) |
 
 The toolbox **changes with the mode**. It remembers the size, the path type, the cut type and (in Items mode) the drawer's tab and search for each mode, and never the tool ([the tool in hand](behaviour.md#the-tool-in-hand)).
 

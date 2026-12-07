@@ -1,8 +1,8 @@
-// The planner's map: the viewport and the controls over it (undo and redo, the viewport menu with
-// its zoom buttons and compass, FPS and coordinates). The view, camera, look and layers come from
-// the planner's state, and so does what a left drag does (with the Hand in hand it slides the
-// map); the coordinates are the game's words for the point under the pointer. Settings can hide
-// the FPS counter and the coordinates.
+// The planner's map: the viewport and the controls over it (the mode buttons, undo and redo, the
+// viewport menu with its zoom buttons and compass, FPS and coordinates). The view, camera, look and
+// layers come from the planner's state, and so does what a left drag does (with the Camera in hand
+// it slides the map); the coordinates are the game's words for the point under the pointer.
+// Settings can hide the FPS counter and the coordinates.
 
 import { activeTool, ViewportHud } from "@glade/planner";
 import type { Doc } from "@glade/core";
@@ -55,6 +55,7 @@ export function PlannerMap(props: {
       <ViewportHud
         state={plan.state}
         dispatch={plan.dispatch}
+        modes={planner.modes}
         views={views}
         onFit={props.onFit}
         onZoom={(direction) => viewport.current?.zoomStep(direction)}

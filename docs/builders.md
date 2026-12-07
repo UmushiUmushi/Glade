@@ -45,8 +45,10 @@ Things the last builder learned that the code does not say. One line each; add y
   menu with `findByRole("menu", { name: /Change view$/ })`.
 - **React Aria's `Toolbar` and Tab in a story:** on Tab it moves the focus to its last button and
   lets the browser go on from there, but `userEvent.tab()` goes on from the button that had the
-  focus, so a story never leaves the toolbar. The tool row is its own toolbar with one button in
-  the Tab order (`packages/planner/src/tool-row.tsx`); copy that for a toolbar a story tabs out of.
+  focus, so a story never leaves the toolbar. The mode buttons are their own toolbar with one
+  button in the Tab order (`packages/planner/src/mode-buttons.tsx`); copy that for a toolbar a story
+  tabs out of. `ToggleButtonGroup` is such a toolbar too: the side panel's `ToolGroup` keeps it,
+  takes the other buttons out of the Tab order and stops Tab before the group sees it.
 - **A graphics card in the test browser:** Chromium with `--use-angle=gl-egl --ignore-gpu-blocklist`
   uses the machine's graphics card when it has one: the real-size island then runs at 60 FPS. Read
   `WEBGL_debug_renderer_info` in the page to see which one drew it.
@@ -68,3 +70,7 @@ Things the last builder learned that the code does not say. One line each; add y
 - **`textContent` joins spans without spaces:** "Library" and "Maps · Packs" read
   "LibraryMaps · Packs". Join the text nodes yourself (`textOf` in
   `packages/planner/src/main-menu.stories.tsx`).
+- **A group with one button in the Tab order:** keep the focused button the one in the Tab order.
+  Tab from a button that isn't goes to the next one that is, which can be in the same group. And
+  React Aria's `ToggleButtonGroup` brings the focus back to the button it was left from, whatever
+  the Tab order says (`ToolGroup` in `packages/planner/src/side-panel.tsx`).

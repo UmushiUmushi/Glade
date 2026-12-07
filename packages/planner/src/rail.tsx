@@ -1,18 +1,22 @@
 // The rail (docs/planner/screen.md, The rail): the side panel minimized to a 76 px column of round
-// buttons. Everything in the panel still works from it: the last select tool (its flyout holds all
-// four and the modes), Clear and the ruler, the time (its flyout holds the slider) and snow, one
-// button per layer row, the "Always on" ticks, and Expand. The Pointer and the Hand are in the
-// toolbox's tool row.
+// buttons. Everything in the panel still works from it: one Tools button (the Camera or the
+// Pointer; a click swaps them), the last select tool (its flyout holds all four and the modes),
+// Clear and the ruler, the time (its flyout holds the slider) and snow, one button per layer row,
+// the "Always on" ticks, and Expand.
 
 import { Icon, IconButton, Tooltip, type IconId } from "@glade/ui";
 import type { ReactNode } from "react";
 import { ToggleButton } from "react-aria-components";
 import { TimeSlider } from "./environment";
 import { Flyout } from "./flyout";
-import { MODE_DEFS, SELECT_TOOL_DEFS, ToolGroup } from "./side-panel";
+import { MODE_DEFS, SELECT_TOOL_DEFS, TOOL_DEFS, ToolGroup } from "./side-panel";
 import {
+  activeTool,
+  isHandHeld,
   isLocked,
   isVisible,
+  railSwap,
+  railViewTool,
   type HostLayer,
   type LayerRow,
   type PlannerAction,
@@ -59,6 +63,32 @@ function RailToggle(props: {
         <Icon id={props.icon} size={20} />
       </ToggleButton>
     </Tooltip>
+  );
+}
+
+/**
+ * The Tools button: the Camera or the Pointer, whichever is in hand or was last; the Camera while
+ * Space is held, with its dot. A click swaps them; with another tool in hand it takes the one it
+ * shows. Filled while either is in hand.
+ */
+function RailTools({ state, dispatch }: RailProps) {
+  const shown = TOOL_DEFS.find((t) => t.id === railViewTool(state)) ?? TOOL_DEFS[0];
+  const now = activeTool(state);
+  const label = `${shown.label}: click to swap, or hold Space`;
+  return (
+    <div className="glade-rail-section">
+      <Tooltip text={label} placement="end">
+        <ToggleButton
+          className="glade-tool"
+          aria-label={label}
+          isSelected={now === "hand" || now === "pointer"}
+          data-held={isHandHeld(state) ? "" : undefined}
+          onChange={() => dispatch({ type: "tool", tool: railSwap(state) })}
+        >
+          <Icon id={shown.icon} size={24} strokeWidth={2.6} />
+        </ToggleButton>
+      </Tooltip>
+    </div>
   );
 }
 
@@ -205,6 +235,7 @@ export function Rail(props: RailProps) {
         />
       </div>
       <div className="glade-rail-body">
+        <RailTools {...props} />
         <RailSelect {...props} />
         <RailTime {...props} />
         <RailLayers {...props} />

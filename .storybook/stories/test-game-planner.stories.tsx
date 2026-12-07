@@ -4,8 +4,8 @@
 // so its viewport menu has the View control (Plan, Iso, Walk) and Z switches between the Plan and
 // 3D; the sheet has only a plan, so it has no View control and Z does nothing. Both have the zoom
 // buttons, which stop where the wheel stops, and the compass, which follows a turn. Its look is
-// fixed and its maps have no modes, so neither the panel nor the rail shows an Environment section
-// or mode buttons.
+// fixed and its maps have no modes, so neither the panel nor the rail shows an Environment section,
+// the map has no mode buttons and the toolbox's top line reads "Toolbox".
 
 import { App } from "@glade/web/src/app/app";
 import { memoryHistory } from "@glade/web/src/app/routes";
@@ -52,29 +52,39 @@ type Story = StoryObj<typeof meta>;
 /** The first 3D picture is drawn in software in the test browser, which takes a while. */
 const SLOW = { timeout: 30_000 };
 
-/** The panel shows the test game's layers and nothing it doesn't have: no Environment, no modes. */
+/**
+ * The panel shows the Tools and the test game's layers, and nothing it doesn't have: no
+ * Environment, no modes.
+ */
 async function panelShowsOnlyTheGame(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   const panel = within(canvas.getByRole("complementary", { name: "Planner controls" }));
   await expect(panel.getByRole("button", { name: "Game: Test game. Switch game" })).toBeVisible();
   const headings = panel.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-  await expect(headings).toEqual(["Select", "Layers"]);
+  await expect(headings).toEqual(["Tools", "Select", "Layers"]);
+  const tools = within(panel.getByRole("radiogroup", { name: "Tools" }));
+  await expect(tools.getAllByRole("radio").map((r) => r.getAttribute("aria-label"))).toEqual([
+    "Camera",
+    "Pointer",
+  ]);
   const rows = within(panel.getByRole("toolbar", { name: "Layers" }));
   for (const name of ["Ground", "Things", "Grid"]) {
     await expect(rows.getByRole("button", { name })).toBeVisible();
   }
   await expect(panel.queryByRole("slider", { name: "Time of day" })).toBeNull();
   await expect(panel.queryByRole("checkbox", { name: "Snow" })).toBeNull();
-  // No mode buttons: the toolbox's row starts with the Pointer and the Hand.
+  // No mode buttons, and a toolbox with no mode to name.
   await expect(canvas.queryByRole("button", { name: /mode$/ })).toBeNull();
-  const row = within(canvas.getByRole("toolbar", { name: "Modes and tools" }));
-  await expect(row.getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
-    "Pointer: click to select, drag to move",
-    "Hand: drag to slide the map",
-  ]);
+  await expect(canvas.queryByRole("toolbar", { name: "Viewport mode" })).toBeNull();
+  const card = within(canvas.getByRole("region", { name: "Toolbox" }));
+  await expect(card.getByRole("heading", { level: 2 })).toHaveTextContent("Toolbox");
+  await expect(card.queryAllByRole("button")).toEqual([]);
 }
 
-/** Minimized, the rail shows the layers and no time of day or snow; Expand opens the panel again. */
+/**
+ * Minimized, the rail shows the Tools button and the layers, and no time of day or snow; Expand
+ * opens the panel again.
+ */
 async function railShowsOnlyTheGame(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   await userEvent.click(canvas.getByRole("button", { name: "Minimize panel" }));
@@ -82,6 +92,9 @@ async function railShowsOnlyTheGame(canvasElement: HTMLElement) {
     await canvas.findByRole("navigation", { name: "Planner controls, minimized" }),
   );
   await expect(rail.getByRole("button", { name: "Game: Test game. Switch game" })).toBeVisible();
+  await expect(
+    rail.getByRole("button", { name: "Pointer: click to swap, or hold Space" }),
+  ).toBeVisible();
   for (const name of ["Ground", "Things", "Always on: Grid"]) {
     await expect(rail.getByRole("button", { name })).toBeVisible();
   }

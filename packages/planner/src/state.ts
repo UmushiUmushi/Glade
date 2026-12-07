@@ -1,5 +1,5 @@
-// The planner's own state (not the map's): the active tool (and the Hand while Space is held, or in
-// Preview), how a new selection combines with the old, the ruler, which layer rows are hidden,
+// The planner's own state (not the map's): the active tool (and the Camera while Space is held, or
+// in Preview; the tool id stays "hand"), how a new selection combines with the old, the ruler, which layer rows are hidden,
 // the "Always on" ticks, the time of day and snow, the viewport's mode, view and camera, Preview,
 // whether the side panel and the viewport menu are open, and the toolbox's height. A pure reducer,
 // so the rules in docs/planner/screen.md are tested without a screen.
@@ -10,6 +10,9 @@ import { TOOLBOX_MIN_HEIGHT, TOOLBOX_START_HEIGHT } from "./toolbox-size";
 export type ToolId = "hand" | "pointer" | "lasso" | "select-rect" | "select-circle" | "magic";
 
 export const SELECT_TOOLS: readonly ToolId[] = ["lasso", "select-rect", "select-circle", "magic"];
+
+/** The two tools every mode has, in the side panel's Tools: the Camera ("hand") and the Pointer. */
+export type ViewToolId = Extract<ToolId, "hand" | "pointer">;
 
 /** How a new selection combines with the old one. */
 export type SelectMode = "set" | "add" | "subtract";
@@ -27,7 +30,9 @@ export interface PlannerState {
   tool: ToolId;
   /** The select tool used last: the rail's Select button shows it and picks it again. */
   lastSelectTool: ToolId;
-  /** Space is held: the Hand is in hand until it is let go, then `tool` again (see `activeTool`). */
+  /** The Camera or the Pointer, whichever was picked last: the rail's Tools button shows it. */
+  lastViewTool: ViewToolId;
+  /** Space is held: the Camera is in hand until it is let go, then `tool` again (see `activeTool`). */
   handHeld: boolean;
   selectMode: SelectMode;
   ruler: boolean;
@@ -83,6 +88,7 @@ export function initialPlanner(
   return {
     tool: "pointer",
     lastSelectTool: "select-rect",
+    lastViewTool: "pointer",
     handHeld: false,
     selectMode: "set",
     ruler: false,
@@ -103,12 +109,15 @@ export function initialPlanner(
 export function plannerReducer(state: PlannerState, action: PlannerAction): PlannerState {
   switch (action.type) {
     case "tool":
-      // Picking the active tool again does nothing (for the Hand, the Pointer and the select tools).
+      // Picking the active tool again does nothing (for the Camera, the Pointer and the select
+      // tools).
       if (state.tool === action.tool) return state;
       return {
         ...state,
         tool: action.tool,
         lastSelectTool: SELECT_TOOLS.includes(action.tool) ? action.tool : state.lastSelectTool,
+        lastViewTool:
+          action.tool === "hand" || action.tool === "pointer" ? action.tool : state.lastViewTool,
       };
     case "hold-hand":
       return state.handHeld === action.on ? state : { ...state, handHeld: action.on };
@@ -154,7 +163,7 @@ export function plannerReducer(state: PlannerState, action: PlannerAction): Plan
 }
 
 /**
- * The tool in use right now: the Hand while Space is held, from any tool, and in Preview, where
+ * The tool in use right now: the Camera while Space is held, from any tool, and in Preview, where
  * only the view moves; otherwise the picked tool. Letting go of Space, or leaving Preview, gives
  * the picked tool back.
  */
@@ -162,9 +171,29 @@ export function activeTool(state: PlannerState): ToolId {
   return state.handHeld || state.preview ? "hand" : state.tool;
 }
 
-/** Whether the Hand is only held (Space), not picked: it shows with a small "held" dot. */
+/** Whether the Camera is only held (Space), not picked: it shows with a small "held" dot. */
 export function isHandHeld(state: PlannerState): boolean {
   return state.handHeld && state.tool !== "hand";
+}
+
+/**
+ * What the rail's one Tools button shows: the Camera or the Pointer, whichever is in hand (the
+ * Camera while Space is held), else the one picked last.
+ */
+export function railViewTool(state: PlannerState): ViewToolId {
+  const now = activeTool(state);
+  return now === "hand" || now === "pointer" ? now : state.lastViewTool;
+}
+
+/**
+ * What a click on the rail's Tools button takes: with the Pointer in hand the Camera, with the
+ * Camera in hand the Pointer; with another tool in hand, the one the button shows.
+ */
+export function railSwap(state: PlannerState): ViewToolId {
+  const now = activeTool(state);
+  if (now === "pointer") return "hand";
+  if (now === "hand") return "pointer";
+  return state.lastViewTool;
 }
 
 /** A host row is locked (greyed, its eye off) while its "Always on" is unticked. */

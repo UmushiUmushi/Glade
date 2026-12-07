@@ -1,19 +1,18 @@
 // The toolbox card under the map, in the planner's layout with made-up modes, driven by the
 // planner's reducer and keys. Play steps drag its top edge past both limits (140 interface pixels,
 // half the window), resize it by keys and read what a screen reader hears, and go into Preview and
-// back at the same height. The tool row on top: the modes, then the Pointer and the Hand, then
-// room for the options; each mode by click and by key; a mode change that keeps the tool in hand;
-// the row by keyboard (Tab in, the arrows along it, each button's name and key in its tooltip,
-// Tab on to the options); and a map without modes.
+// back at the same height. Its top line names the mode, follows the mode keys and holds no
+// buttons (the modes are over the map, the tools in the side panel); a map without modes reads
+// "Toolbox".
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useEffect, useReducer } from "react";
-import { expect, fireEvent, userEvent, waitFor, within } from "storybook/test";
+import { useEffect, useMemo, useReducer } from "react";
+import { expect, fireEvent, userEvent, within } from "storybook/test";
 import { keyAction } from "./keys";
+import type { ModeDef } from "./mode-buttons";
 import { PlannerLayout } from "./planner-layout";
 import { initialPlanner, plannerReducer } from "./state";
 import { Toolbox } from "./toolbox";
-import type { ModeDef } from "./tool-row";
 import { TOOLBOX_MIN_HEIGHT, toolboxMaxHeight } from "./toolbox-size";
 
 const MODES: ModeDef[] = [
@@ -22,17 +21,8 @@ const MODES: ModeDef[] = [
   { id: "dig", label: "Dig", icon: "layers", tip: "Dig mode: shape the ground" },
 ];
 
-/** A made-up option of the tool in hand, where Set, Add, Subtract or Size will be. */
-function Options() {
-  return (
-    <button type="button" className="glade-story-option">
-      Size 3
-    </button>
-  );
-}
-
-function Planner(props: { withModes: boolean; withOptions: boolean }) {
-  const modes = props.withModes ? MODES : [];
+function Planner(props: { withModes: boolean }) {
+  const modes = useMemo(() => (props.withModes ? MODES : []), [props.withModes]);
   const [state, dispatch] = useReducer(plannerReducer, { mode: modes[0]?.id }, initialPlanner);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -52,14 +42,7 @@ function Planner(props: { withModes: boolean; withOptions: boolean }) {
       preview={state.preview}
       panel={<div />}
       viewport={<div style={{ padding: 18, color: "var(--ink-muted)" }}>Map</div>}
-      toolbox={
-        <Toolbox
-          state={state}
-          dispatch={dispatch}
-          modes={modes}
-          options={props.withOptions ? <Options /> : undefined}
-        />
-      }
+      toolbox={<Toolbox mode={modes.find((m) => m.id === state.mode)} />}
       toolboxHeight={state.toolboxHeight}
       onToolboxHeight={(height) => dispatch({ type: "toolbox-height", height })}
     />
@@ -87,7 +70,7 @@ async function dragBy(handle: HTMLElement, dy: number) {
 const meta = {
   title: "Glade/Planner/Toolbox",
   component: Planner,
-  args: { withModes: true, withOptions: false },
+  args: { withModes: true },
   parameters: { layout: "fullscreen" },
 } satisfies Meta<typeof Planner>;
 
@@ -177,168 +160,39 @@ export const PreviewKeepsHeight: Story = {
   },
 };
 
-/** The tool row's toolbar and the names of its buttons, in order. */
-function row(canvasElement: HTMLElement) {
-  const toolbox = within(canvasElement).getByRole("region", { name: "Toolbox" });
-  const bar = within(toolbox).getByRole("toolbar", { name: "Modes and tools" });
-  const buttons = () => within(bar).getAllByRole("button");
-  return { toolbox, bar, buttons, names: () => buttons().map((b) => b.getAttribute("aria-label")) };
-}
-
-const pressed = (el: HTMLElement) => el.getAttribute("aria-pressed") === "true";
-
 /**
- * The top row: the mode buttons first, then the Pointer and the Hand, in the toolbox and not over
- * the map. Each mode, by click and by its key: its button is pressed and shows its name, the
- * others are not, and the Pointer stays in hand through every change.
+ * The card's top line names the current mode and follows the mode keys. It holds no buttons: the
+ * only control in the card is its height handle.
  */
-export const RowInEachMode: Story = {
+export const FollowsTheMode: Story = {
   play: async ({ canvasElement }) => {
-    const { bar, names } = row(canvasElement);
-    await expect(names()).toEqual([
-      "Build mode",
-      "Draw mode",
-      "Dig mode",
-      "Pointer: click to select, drag to move",
-      "Hand: drag to slide the map",
-    ]);
-    const map = within(canvasElement).getByRole("region", { name: "Map viewport" });
-    await expect(within(map).queryByRole("button", { name: /mode$/ })).toBeNull();
-    // The row is the card's top row: nothing in the card sits above it.
     const card = within(canvasElement).getByRole("region", { name: "Toolbox" });
-    await expect(bar.getBoundingClientRect().top - card.getBoundingClientRect().top).toBeLessThan(
+    const toolbox = within(card);
+    const title = toolbox.getByRole("heading", { level: 2, name: "Build" });
+    await expect(title).toBeVisible();
+    // The top line: nothing in the card sits above the name.
+    await expect(title.getBoundingClientRect().top - card.getBoundingClientRect().top).toBeLessThan(
       40 * unit(card),
     );
-
-    const pointer = within(bar).getByRole("button", { name: /^Pointer/ });
-    const check = async (on: ModeDef) => {
-      for (const m of MODES) {
-        const button = within(bar).getByRole("button", { name: `${m.label} mode` });
-        await expect(pressed(button)).toBe(m.id === on.id);
-        if (m.id === on.id) await expect(within(button).getByText(m.label)).toBeVisible();
-        else await expect(within(button).queryByText(m.label)).toBeNull();
-      }
-      await expect(pointer).toHaveAttribute("aria-pressed", "true");
-    };
-    await check(MODES[0]);
-    // By click.
-    for (const m of [MODES[1], MODES[2], MODES[0]]) {
-      await userEvent.click(within(bar).getByRole("button", { name: `${m.label} mode` }));
-      await check(m);
-    }
-    // By key: 1, 2, 3.
-    for (const [i, m] of [MODES[2], MODES[1], MODES[0]].map(
-      (m) => [MODES.indexOf(m), m] as const,
-    )) {
-      await userEvent.keyboard(String(i + 1));
-      await check(m);
-    }
-  },
-};
-
-/** A mode change never arms a tool: the Hand stays the Hand, the Pointer stays the Pointer. */
-export const ModeChangeKeepsTheTool: Story = {
-  play: async ({ canvasElement }) => {
-    const { bar } = row(canvasElement);
-    const pointer = within(bar).getByRole("button", { name: /^Pointer/ });
-    const hand = within(bar).getByRole("button", { name: /^Hand/ });
-    await userEvent.keyboard("h");
-    await expect(hand).toHaveAttribute("aria-pressed", "true");
+    await expect(toolbox.queryAllByRole("button")).toEqual([]);
+    await expect(toolbox.queryByRole("toolbar")).toBeNull();
+    await expect(toolbox.queryAllByRole("radio")).toEqual([]);
     await userEvent.keyboard("2");
-    await expect(hand).toHaveAttribute("aria-pressed", "true");
-    await expect(pointer).toHaveAttribute("aria-pressed", "false");
-    await userEvent.click(within(bar).getByRole("button", { name: "Dig mode" }));
-    await expect(hand).toHaveAttribute("aria-pressed", "true");
-    // Clicking the tool in hand again keeps it in hand.
-    await userEvent.click(hand);
-    await expect(hand).toHaveAttribute("aria-pressed", "true");
-    await userEvent.click(pointer);
-    await expect(pointer).toHaveAttribute("aria-pressed", "true");
-    await expect(hand).toHaveAttribute("aria-pressed", "false");
+    await expect(toolbox.getByRole("heading", { level: 2, name: "Draw" })).toBeVisible();
+    await userEvent.keyboard("3");
+    await expect(toolbox.getByRole("heading", { level: 2, name: "Dig" })).toBeVisible();
     await userEvent.keyboard("1");
-    await expect(pointer).toHaveAttribute("aria-pressed", "true");
-    await expect(hand).toHaveAttribute("aria-pressed", "false");
+    await expect(toolbox.getByRole("heading", { level: 2, name: "Build" })).toBeVisible();
+    await expect(toolbox.queryAllByRole("button")).toEqual([]);
   },
 };
 
-/** The tooltip that shows for the focused button: its text and its key. */
-async function tooltipOf(canvasElement: HTMLElement) {
-  const body = within(canvasElement.ownerDocument.body);
-  const tip = await body.findByRole("tooltip");
-  const key = tip.querySelector("kbd")?.textContent ?? "";
-  return { text: (tip.textContent ?? "").slice(0, -key.length || undefined), key };
-}
-
-/**
- * By keyboard: Tab from the height handle enters the row; the arrows move along it, one button
- * at a time; each button's tooltip gives its name and its key; Enter and Space press. Tab moves on
- * to the options of the tool in hand, which sit after the tools on the same row.
- */
-export const RowByKeyboard: Story = {
-  args: { withOptions: true },
-  play: async ({ canvasElement }) => {
-    const { bar, buttons } = row(canvasElement);
-    const handle = within(canvasElement).getByRole("separator", { name: "Toolbox height" });
-    const user = userEvent.setup();
-    await user.tab();
-    await expect(handle).toHaveFocus();
-    await user.tab();
-    const all = buttons();
-    await expect(all[0]).toHaveFocus();
-
-    const expected = [
-      { text: "Build mode: place things", key: "1" },
-      { text: "Draw mode: draw lines", key: "2" },
-      { text: "Dig mode: shape the ground", key: "3" },
-      { text: "Pointer: click to select, drag to move", key: "V" },
-      { text: "Hand: drag to slide the map. Hold Space for it from any tool", key: "H" },
-    ];
-    for (const [i, want] of expected.entries()) {
-      if (i > 0) await user.keyboard("{ArrowRight}");
-      await expect(all[i]).toHaveFocus();
-      await expect(all[i]).toHaveAccessibleName();
-      await waitFor(async () => expect(await tooltipOf(canvasElement)).toEqual(want));
-    }
-    // The end of the row: the arrow stays on the Hand; Space takes it.
-    await user.keyboard("{ArrowRight}");
-    await expect(all[4]).toHaveFocus();
-    await user.keyboard(" ");
-    await expect(all[4]).toHaveAttribute("aria-pressed", "true");
-    // Back along the row to Draw; Enter picks it, and the Hand stays in hand.
-    await user.keyboard("{ArrowLeft}{ArrowLeft}{ArrowLeft}");
-    await expect(all[1]).toHaveFocus();
-    await user.keyboard("{Enter}");
-    await expect(all[1]).toHaveAttribute("aria-pressed", "true");
-    await expect(all[4]).toHaveAttribute("aria-pressed", "true");
-
-    // Tab leaves the toolbar for the options, which sit after the tools on the same row.
-    await user.tab();
-    const option = within(canvasElement).getByRole("button", { name: "Size 3" });
-    await expect(option).toHaveFocus();
-    const hand = all[4].getBoundingClientRect();
-    const box = option.getBoundingClientRect();
-    await expect(box.left).toBeGreaterThan(hand.right);
-    await expect(box.top).toBeLessThan(hand.bottom);
-    await expect(box.bottom).toBeGreaterThan(hand.top);
-    // Shift+Tab comes back to the button last used in the toolbar.
-    await user.tab({ shift: true });
-    await expect(all[1]).toHaveFocus();
-    await expect(bar).toContainElement(document.activeElement as HTMLElement);
-  },
-};
-
-/** A map without modes: the row starts with the Pointer and the Hand. */
+/** A map without modes: the top line reads "Toolbox". */
 export const NoModes: Story = {
   args: { withModes: false },
   play: async ({ canvasElement }) => {
-    const { names } = row(canvasElement);
-    await expect(names()).toEqual([
-      "Pointer: click to select, drag to move",
-      "Hand: drag to slide the map",
-    ]);
-    await userEvent.keyboard("h");
-    await expect(row(canvasElement).buttons()[1]).toHaveAttribute("aria-pressed", "true");
-    await userEvent.keyboard("v");
-    await expect(row(canvasElement).buttons()[0]).toHaveAttribute("aria-pressed", "true");
+    const card = within(canvasElement).getByRole("region", { name: "Toolbox" });
+    await expect(within(card).getByRole("heading", { level: 2, name: "Toolbox" })).toBeVisible();
+    await expect(within(card).queryAllByRole("button")).toEqual([]);
   },
 };
