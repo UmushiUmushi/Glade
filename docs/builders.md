@@ -122,3 +122,16 @@ Things the last builder learned that the code does not say. One line each; add y
   `getByRole("checkbox").check()` waits forever ("intercepts pointer events"); use
   `check({ force: true })`, or click its label. Several jobs may run Storybook at once: read its
   port from its own log (6006 may be another worktree's).
+- **Made-up fingers in a story:** send touch pointers (`pointerType: "touch"`) with
+  `fireEvent.pointer*`, the first one `isPrimary: true`: the map starts its fingers afresh on a
+  primary touch, so a second finger without it is a second finger. `fingersOn` in
+  `.storybook/stories/viewport-demo.tsx` does this, one finger after another as a screen does.
+- **Real fingers in a test browser:** a Playwright context with `hasTouch` and `isMobile`, then
+  `Input.dispatchTouchEvent` over `context.newCDPSession(page)`. `touchEnd` takes no points and
+  lifts them all. Those touches go through the browser's own scrolling and zooming, so they show
+  what `touch-action` stops; made-up pointer events never scroll anything.
+- **A page wider than a phone** (the planner, until its phone layout): a finger's scroll moves
+  `visualViewport` (`offsetLeft`, `offsetTop`), not `scrollX` / `scrollY`, so check both. And
+  `position: fixed` sticks to the wider page, not to what the phone shows.
+- **The walk figure moves in a frame**, not with the drag: read `figure()` after the next frame
+  (`stats().frames` has grown), or read `sceneCamera()`, which moves at once.

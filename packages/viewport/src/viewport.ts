@@ -120,8 +120,12 @@ export interface Viewport {
    * same limits as the wheel.
    */
   zoomStep(direction: 1 | -1): void;
-  /** Turn the 3D view by `deg` degrees (above 0 turns it left). The plan stays north up. */
-  turn(deg: number): void;
+  /**
+   * Turn the 3D view by `deg` degrees (above 0 turns it left), round its middle, or round the
+   * ground under `at` (CSS px from the canvas's top left), which stays there. The tilt stays, and
+   * the plan stays north up.
+   */
+  turn(deg: number, at?: { x: number; y: number }): void;
   /**
    * Where north is on screen, in degrees clockwise from straight up (-180 to 180): 0 in the plan.
    */
@@ -531,7 +535,7 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
     northUp: () => northUp(s),
     zoom: (factor, at) => zoomCamera(s, factor, at),
     zoomStep: (direction) => zoomMiddle(s, ZOOM_STEP ** direction),
-    turn: (deg) => turnCamera(s, deg),
+    turn: (deg, at) => turnCamera(s, deg, at),
     heading: () => headingOf(s),
     setMotion(motion) {
       s.motion = motion;

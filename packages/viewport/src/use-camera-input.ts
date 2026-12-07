@@ -1,6 +1,6 @@
-// The camera's input for <MapViewport>: the map's pointer, wheel and pinch events and the window's
-// keys, passed to the viewport as camera moves. What each event means is camera-input's; this is
-// only the wiring to the page.
+// The camera's input for <MapViewport>: the map's pointer, finger, wheel and pinch events and the
+// window's keys, passed to the viewport as camera moves. What each event means is camera-input's
+// and fingers'; this is only the wiring to the page.
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
 import {
@@ -13,6 +13,7 @@ import {
   type CameraMove,
   type DragKind,
 } from "./camera-input";
+import { createFingers, type FingerStep, type Fingers } from "./fingers";
 import type { Viewport } from "./viewport";
 
 /** Whether a key went to a field that takes typing. */
@@ -168,6 +169,46 @@ export function useCameraDrag(
   return { dragging, start, move, end };
 }
 
+/** Whether a pointer event is a finger on a touch screen (a pen and a mouse are not). */
+function isFinger(e: PointerEvent<HTMLElement>): boolean {
+  return e.pointerType === "touch";
+}
+
+/** Moves the view as the fingers ask. */
+function stepView(vp: Viewport | null, steps: FingerStep[]): void {
+  for (const step of steps) {
+    if (step.kind === "pan") vp?.drag("pan", step.dx, step.dy, step.at);
+    else if (step.kind === "zoom") vp?.zoom(step.factor, step.at);
+    else vp?.turn(step.deg, step.at);
+  }
+}
+
+/**
+ * Fingers on the map: one finger slides the ground with the Camera (`hand`) once it has moved
+ * FINGER_DRAG_START_PX; two fingers slide, pinch and twist, with any tool (fingers.ts). The browser
+ * holds each finger for the map while it is down, so the map hears it go up, wherever that is.
+ * Gives the handlers for finger events on the map's box, and how many fingers are on it.
+ */
+export function useFingers(viewport: RefObject<Viewport | null>, hand: boolean) {
+  const fingers = useRef<Fingers | null>(null);
+  const on = () => (fingers.current ??= createFingers());
+  return {
+    count: useCallback(() => fingers.current?.count() ?? 0, []),
+    down(e: PointerEvent<HTMLElement>) {
+      // The first finger of a touch: none is down, whatever went missing before.
+      if (e.isPrimary) fingers.current = createFingers();
+      on().down(e.pointerId, pointIn(e.currentTarget, e), hand);
+    },
+    move(e: PointerEvent<HTMLElement>) {
+      stepView(viewport.current, on().move(e.pointerId, pointIn(e.currentTarget, e)));
+    },
+    up(e: PointerEvent<HTMLElement>) {
+      // A finger always ends with pointerup or pointercancel; the capture it loses after is no news.
+      if (e.type !== "lostpointercapture") on().up(e.pointerId);
+    },
+  };
+}
+
 /** The older wheelDelta, which says a mouse wheel's notches where the browser still has it. */
 type LegacyWheel = WheelEvent & { wheelDeltaX?: number; wheelDeltaY?: number };
 
@@ -177,11 +218,13 @@ type PinchEvent = Event & { scale?: number; clientX: number; clientY: number };
 /**
  * The wheel and the trackpad over the map: a mouse wheel and a pinch zoom towards the pointer, a
  * two-finger move pans. Listened for directly, since the page must not scroll or zoom with them
- * and React's own wheel listener can't stop that.
+ * and React's own wheel listener can't stop that. `fingersOn` says how many fingers are on the
+ * map: Safari sends their pinch as its own pinch events too, and the fingers zoom the map already.
  */
 export function useCameraWheel(
   box: RefObject<HTMLElement | null>,
   viewport: RefObject<Viewport | null>,
+  fingersOn: () => number = () => 0,
 ) {
   useEffect(() => {
     const el = box.current;
@@ -206,7 +249,8 @@ export function useCameraWheel(
     const onPinch = (e: PinchEvent) => {
       e.preventDefault();
       const scale = e.scale && e.scale > 0 ? e.scale : 1;
-      if (e.type === "gesturechange") viewport.current?.zoom(scale / spread, pointIn(el, e));
+      if (e.type === "gesturechange" && fingersOn() === 0)
+        viewport.current?.zoom(scale / spread, pointIn(el, e));
       spread = e.type === "gesturestart" ? 1 : scale;
     };
     const pinch = onPinch as EventListener;
@@ -218,7 +262,7 @@ export function useCameraWheel(
       el.removeEventListener("gesturestart", pinch);
       el.removeEventListener("gesturechange", pinch);
     };
-  }, [box, viewport]);
+  }, [box, viewport, fingersOn]);
 }
 
 /**
@@ -271,9 +315,9 @@ export function useCameraKeys(viewport: RefObject<Viewport | null>, on: boolean)
 }
 
 /**
- * All of the camera's input for the map's box: the wheel, the trackpad and the keys, the drag
- * handlers to put on the box, and its cursor (an open hand with the Hand in hand, a closed one
- * while the view is dragged).
+ * All of the camera's input for the map's box: the wheel, the trackpad, fingers and the keys, the
+ * pointer handlers to put on the box (a finger goes to the fingers, a mouse or a pen to the drag),
+ * and its cursor (an open hand with the Hand in hand, a closed one while the view is dragged).
  */
 export function useCameraInput(
   box: RefObject<HTMLElement | null>,
@@ -289,8 +333,14 @@ export function useCameraInput(
     !!options.handDrag,
     options.onRightClick,
   );
-  useCameraWheel(box, viewport);
+  const fingers = useFingers(viewport, !!options.handDrag);
+  useCameraWheel(box, viewport, fingers.count);
   useCameraKeys(viewport, options.cameraKeys !== false);
   const cursor = dragging ? "grabbing" : options.handDrag ? "grab" : undefined;
-  return { cursor, start, move, end };
+  return {
+    cursor,
+    start: (e: PointerEvent<HTMLElement>) => (isFinger(e) ? fingers.down(e) : start(e)),
+    move: (e: PointerEvent<HTMLElement>) => (isFinger(e) ? fingers.move(e) : move(e)),
+    end: (e: PointerEvent<HTMLElement>) => (isFinger(e) ? fingers.up(e) : end(e)),
+  };
 }

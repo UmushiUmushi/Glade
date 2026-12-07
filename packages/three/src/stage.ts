@@ -606,6 +606,24 @@ export class Stage {
   }
 
   /**
+   * Turn the view `yaw` degrees (above 0 turns its heading left) round the ground under a canvas
+   * point, in CSS px, which stays under it: a two-finger twist. The tilt stays. The walk view
+   * turns round the figure, and the top view stays north up.
+   */
+  turnAtPoint(yaw: number, x: number, y: number): void {
+    if (this.mode === "top") return;
+    const held = this.walking ? null : this.focusPoint(x, y);
+    this.orbitBy(yaw, 0);
+    const now = held ? this.focusPoint(x, y) : null;
+    if (!held || !now) return;
+    const move = held.sub(now);
+    this.camera.position.add(move);
+    this.controls.target.add(move);
+    this.keepOverMap();
+    this.controls.update();
+  }
+
+  /**
    * Turn north up again: the camera swings round what it looks at to its south, keeping its tilt
    * and distance. The top view is always north up.
    */
