@@ -1,5 +1,6 @@
-// The controls over the map with made-up modes, on a plain backdrop, driven by the planner's
-// reducer. Play steps pick a mode, check undo and redo wait for history, pick Walk, Plan and Iso
+// The controls over the map, on a plain backdrop, driven by the planner's reducer. Play steps check
+// that no mode buttons sit over the map (they are in the toolbox's tool row), that undo and redo
+// wait for history, pick Walk, Plan and Iso
 // from the View control, fit, fold the menu to its tag and back, go into Preview and out; a map
 // with one view has no View control; and the save pill in its three states.
 
@@ -7,12 +8,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useReducer } from "react";
 import { expect, fn, userEvent, within } from "storybook/test";
 import { initialPlanner, plannerReducer } from "./state";
-import { SaveStatus, ViewportHud, type ModeDef } from "./viewport-hud";
-
-const MODES: ModeDef[] = [
-  { id: "build", label: "Build", icon: "home", tip: "Build mode: place things" },
-  { id: "draw", label: "Draw", icon: "pencil", tip: "Draw mode: draw lines" },
-];
+import { SaveStatus, ViewportHud } from "./viewport-hud";
 
 function Hud(props: { onFit: () => void; views: ("2d" | "3d")[] }) {
   const [state, dispatch] = useReducer(plannerReducer, { mode: "build" }, initialPlanner);
@@ -30,7 +26,6 @@ function Hud(props: { onFit: () => void; views: ("2d" | "3d")[] }) {
       <ViewportHud
         state={state}
         dispatch={dispatch}
-        modes={MODES}
         views={props.views}
         onFit={props.onFit}
         fps={60}
@@ -52,17 +47,11 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const ModesAndHistory: Story = {
+/** Undo and redo wait for history; no mode buttons over the map (they are in the tool row). */
+export const History: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const build = canvas.getByRole("button", { name: "Build mode" });
-    await expect(build).toHaveAttribute("aria-pressed", "true");
-    await expect(within(build).getByText("Build")).toBeVisible();
-    await userEvent.click(canvas.getByRole("button", { name: "Draw mode" }));
-    await expect(canvas.getByRole("button", { name: "Draw mode" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    await expect(canvas.queryByRole("button", { name: /mode$/ })).toBeNull();
     await expect(canvas.getByRole("button", { name: "Nothing to undo" })).toBeDisabled();
     await expect(canvas.getByRole("button", { name: "Nothing to redo" })).toBeDisabled();
     await expect(canvas.getByText("60 FPS")).toBeVisible();
@@ -106,9 +95,9 @@ export const Preview: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole("button", { name: /^Preview/ }));
-    await expect(canvas.queryByRole("group", { name: "Viewport mode" })).toBeNull();
+    await expect(canvas.queryByRole("button", { name: "Nothing to undo" })).toBeNull();
     await userEvent.click(canvas.getByRole("button", { name: "Exit preview" }));
-    await expect(canvas.getByRole("group", { name: "Viewport mode" })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Nothing to undo" })).toBeVisible();
   },
 };
 

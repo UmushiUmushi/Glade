@@ -43,3 +43,7 @@ Things the last builder learned that the code does not say. One line each; add y
   (`focusin`), not in the key's handler (`watchKeyboardFocus` in `packages/viewport`).
 - **A Menu is named after the button that opens it**, not its `label`: find the View control's
   menu with `findByRole("menu", { name: /Change view$/ })`.
+- **React Aria's `Toolbar` and Tab in a story:** on Tab it moves the focus to its last button and
+  lets the browser go on from there, but `userEvent.tab()` goes on from the button that had the
+  focus, so a story never leaves the toolbar. The tool row is its own toolbar with one button in
+  the Tab order (`packages/planner/src/tool-row.tsx`); copy that for a toolbar a story tabs out of.

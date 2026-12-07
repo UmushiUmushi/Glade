@@ -1,8 +1,9 @@
-// The controls over the map (docs/planner/screen.md, Viewport): the mode buttons, undo and redo
-// and the save status at the top left; the viewport menu at the top right (Preview, the View
+// The controls over the map (docs/planner/screen.md, Viewport): undo and redo and the save status
+// at the top left; the viewport menu at the top right (Preview, the View
 // control with Plan, Iso and Walk, Fit, and Collapse to a slim tag); FPS and coordinates at the
-// bottom left. In Preview only a closed-eye button stays, to come back. The modes come from the
-// game; the views from the map, and a map with only one shows no View control.
+// bottom left. In Preview only a closed-eye button stays, to come back. The views come from the
+// map, and a map with only one shows no View control. The mode buttons are in the toolbox's tool
+// row (tool-row.tsx).
 
 import { Icon, IconButton, Menu, MenuItem, Pill, Tooltip, type IconId } from "@glade/ui";
 import type { ReactNode } from "react";
@@ -10,19 +11,9 @@ import { Button as AriaButton } from "react-aria-components";
 import type { CameraKind, PlannerAction, PlannerState, ViewKind } from "./state";
 import "./viewport-hud.css";
 
-/** One of a map's modes, from its game: "Items", with its icon and what it is for. */
-export interface ModeDef {
-  id: string;
-  label: string;
-  icon: IconId;
-  /** What the mode is for: "Items mode: place and move items". */
-  tip: string;
-}
-
 export interface ViewportHudProps {
   state: PlannerState;
   dispatch: (action: PlannerAction) => void;
-  modes: readonly ModeDef[];
   /** The views the map has: both, or only one (then no View control when that one is the plan). */
   views: readonly ViewKind[];
   onFit: () => void;
@@ -50,34 +41,6 @@ function viewChoices(views: readonly ViewKind[]): ViewChoice[] {
     ...(views.includes("2d") ? (["plan"] as const) : []),
     ...(views.includes("3d") ? (["iso", "walk"] as const) : []),
   ];
-}
-
-function ModeButtons({ modes, state, dispatch }: ViewportHudProps) {
-  return (
-    <div role="group" aria-label="Viewport mode" className="glade-modes">
-      {modes.map((m, i) => {
-        const on = m.id === state.mode;
-        return (
-          <Tooltip key={m.id} text={m.tip} shortcut={String(i + 1)} placement="bottom">
-            <AriaButton
-              className="glade-mode"
-              aria-label={`${m.label} mode`}
-              aria-pressed={on}
-              data-on={on ? "" : undefined}
-              onPress={() => dispatch({ type: "mode", mode: m.id })}
-            >
-              <span className="glade-mode-base">
-                <span className="glade-mode-icon">
-                  <Icon id={m.icon} size={on ? 50 : 40} />
-                </span>
-              </span>
-              {on && <span className="glade-mode-name">{m.label}</span>}
-            </AriaButton>
-          </Tooltip>
-        );
-      })}
-    </div>
-  );
 }
 
 /** The viewport menu folded into a slim tag; it opens again on a click. */
@@ -192,8 +155,6 @@ export function ViewportHud(props: ViewportHudProps) {
   return (
     <>
       <div className="glade-hud-top">
-        {props.modes.length > 0 && <ModeButtons {...props} />}
-        {props.modes.length > 0 && <div className="glade-hud-divider" aria-hidden="true" />}
         <div className="glade-hud-history">
           <IconButton
             label="Nothing to undo"

@@ -92,47 +92,6 @@
   flex-direction: column;
 }
 
-.glade-tool {
-  width: calc(44 * var(--u));
-  height: calc(44 * var(--u));
-  flex: none;
-  border: none;
-  border-radius: calc(999 * var(--u));
-  padding: 0;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  background: transparent;
-  color: var(--ink);
-  transition: background 140ms;
-  outline: none;
-}
-
-.glade-tool[data-hovered] {
-  background: var(--inset);
-}
-
-.glade-tool[data-selected] {
-  background: var(--selected);
-  color: var(--on-selected);
-}
-
-/* The Hand while Space is held: a small dot at its top right. */
-.glade-tool[data-held] {
-  position: relative;
-}
-
-.glade-tool[data-held]::after {
-  content: "";
-  position: absolute;
-  top: calc(5 * var(--u));
-  right: calc(5 * var(--u));
-  width: calc(7 * var(--u));
-  height: calc(7 * var(--u));
-  border-radius: 50%;
-  background: var(--on-selected);
-}
-
 /* The selection modes: a segmented pill; the chosen one stands out on paper. */
 .glade-segments {
   display: flex;
@@ -160,7 +119,6 @@
   box-shadow: 0 calc(2 * var(--u)) 0 var(--lip);
 }
 
-.glade-tool[data-focus-visible],
 .glade-segment[data-focus-visible],
 .glade-layer-row[data-focus-visible] {
   outline: calc(3 * var(--u)) solid var(--focus);

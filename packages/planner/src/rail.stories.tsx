@@ -1,6 +1,6 @@
 // The rail with made-up layer rows and time stops, driven by the planner's reducer. Play steps
-// pick the Hand and the Pointer, pick the last select tool and open its flyout by hovering and by keyboard (the
-// right arrow moves in, Esc comes back), toggle the ruler and snow, move the time in its flyout,
+// check the Hand and the Pointer are not there (they are in the toolbox), pick the last select tool
+// and open its flyout by hovering and by keyboard (the right arrow moves in, Esc comes back), toggle the ruler and snow, move the time in its flyout,
 // toggle layers and "Always on", and expand.
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
@@ -68,16 +68,10 @@ export const ToolsAndSelect: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     const body = within(canvasElement.ownerDocument.body);
-    // The Hand and the Pointer, one button each, their names beside the rail.
-    const hand = canvas.getByRole("radio", { name: "Hand: drag to slide the map" });
-    const pointer = canvas.getByRole("radio", { name: /^Pointer/ });
-    await expect(pointer).toBeChecked();
-    await userEvent.click(hand);
-    await expect(hand).toBeChecked();
-    await expect(pointer).not.toBeChecked();
-    await expect(hand).not.toHaveAttribute("data-held");
-    await userEvent.click(pointer);
-    await expect(pointer).toBeChecked();
+    // No Hand or Pointer: they are in the toolbox's tool row.
+    await expect(canvas.queryByRole("radio", { name: /^Hand/ })).toBeNull();
+    await expect(canvas.queryByRole("radio", { name: /^Pointer/ })).toBeNull();
+    await expect(canvas.queryByRole("button", { name: /^(Hand|Pointer)/ })).toBeNull();
     // The Select button picks the last select tool, and shows the mode's badge.
     const select = canvas.getByRole("button", { name: "Select: Rectangle select, set" });
     await expect(select).toHaveTextContent("=");

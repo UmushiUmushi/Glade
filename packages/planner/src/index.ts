@@ -11,6 +11,7 @@ export * from "./screen-size";
 export * from "./side-panel";
 export * from "./state";
 export * from "./time";
+export * from "./tool-row";
 export * from "./toolbox";
 export * from "./toolbox-size";
 export * from "./viewport-hud";

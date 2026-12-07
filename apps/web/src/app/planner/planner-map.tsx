@@ -1,5 +1,5 @@
-// The planner's map: the viewport and the controls over it (modes, undo and redo, the viewport
-// menu, FPS and coordinates). The view, camera, look and layers come from the planner's state, and
+// The planner's map: the viewport and the controls over it (undo and redo, the viewport menu, FPS
+// and coordinates). The view, camera, look and layers come from the planner's state, and
 // so does what a left drag does (with the Hand in hand it slides the map); the coordinates are
 // the game's words for the point under the pointer. Settings can hide the FPS counter and the
 // coordinates.
@@ -47,7 +47,6 @@ export function PlannerMap(props: {
       <ViewportHud
         state={plan.state}
         dispatch={plan.dispatch}
-        modes={planner.modes}
         views={views}
         onFit={props.onFit}
         fps={props.showFps ? fps : null}
