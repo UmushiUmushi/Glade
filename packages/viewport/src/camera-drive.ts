@@ -83,6 +83,38 @@ export function zoomCamera(host: CameraHost, factor: number, at: { x: number; y:
   else movePlan(host, (cam, range) => zoomPlan(cam, factor, at, host.size, range));
 }
 
+/** Zoom by `factor` (above 1 zooms in) on the middle of the view: a zoom button's step. */
+export function zoomMiddle(host: CameraHost, factor: number): void {
+  const stage = stageOf(host);
+  if (stage) stage.zoomAt(1 / factor, null);
+  else zoomCamera(host, factor, { x: host.size.w / 2, y: host.size.h / 2 });
+}
+
+/**
+ * Turn the 3D view round its middle by `deg` degrees (above 0 turns it left, like `Q`), keeping
+ * its tilt. The plan, and 3D from the top, stay north up.
+ */
+export function turnCamera(host: CameraHost, deg: number): void {
+  const stage = stageOf(host);
+  if (stage && stage.mode !== "top") stage.orbitBy(deg, 0);
+}
+
+/**
+ * Where north is on screen, in degrees clockwise from straight up (-180 to 180): 0 in the plan
+ * and from the top. A 3D camera that looks north (from the south) has north up; one that looks
+ * west (from the east) has north to the right, 90.
+ */
+export function headingOf(host: CameraHost): number {
+  const stage = stageOf(host);
+  if (!stage || stage.mode === "top") return 0;
+  const p = stage.camera.position;
+  const t = stage.controls.target;
+  const dx = p.x - t.x;
+  const dz = p.z - t.z;
+  if (dx === 0 && dz === 0) return 0;
+  return (Math.atan2(dx, dz) * 180) / Math.PI;
+}
+
 /** Turn north up again: the 3D view turns, keeping its tilt; the plan is always north up. */
 export function northUp(host: CameraHost): void {
   stageOf(host)?.northUp();

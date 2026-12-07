@@ -32,6 +32,8 @@ export interface MapViewportProps {
   onFps?: (fps: number) => void;
   onError?: (error: GladeError) => void;
   onView?: (view: ViewKind) => void;
+  /** Where north is on screen, in degrees clockwise from up, as the view turns (the compass). */
+  onHeading?: (deg: number) => void;
   /** The viewport, once made, for input and overlays. */
   onReady?: (viewport: Viewport) => void;
   /** The map point under the pointer in the plan (2D), or null when it leaves or in 3D. */
@@ -94,6 +96,19 @@ function usePointerAt(viewport: RefObject<Viewport | null>, latest: RefObject<Ma
   };
 }
 
+/** What the viewport needs of the page: its frames, the 3D code, and the props' callbacks. */
+function pageDeps(latest: RefObject<MapViewportProps>): ViewportDeps {
+  return {
+    requestFrame: (run) => requestAnimationFrame(run),
+    cancelFrame: (id) => cancelAnimationFrame(id),
+    load3d: () => (latest.current.load3d ?? (() => import("@glade/three")))(),
+    onFps: (fps) => latest.current.onFps?.(fps),
+    onError: (e) => latest.current.onError?.(e),
+    onView: (v) => latest.current.onView?.(v),
+    onHeading: (deg) => latest.current.onHeading?.(deg),
+  };
+}
+
 /** Passes each prop on to the viewport when it changes. */
 function useViewportProps(viewport: RefObject<Viewport | null>, props: MapViewportProps) {
   useEffect(() => viewport.current?.show(props.map, props.doc), [props.map]); // eslint-disable-line react-hooks/exhaustive-deps -- a new document alone is setDoc below
@@ -120,17 +135,12 @@ export function MapViewport(props: MapViewportProps) {
   // Make the viewport once, and size it with its box.
   useEffect(() => {
     if (!box.current || !plan.current || !scene.current) return;
-    const vp = createViewport(
-      { plan: plan.current, scene: scene.current, hover: hover.current ?? undefined },
-      {
-        requestFrame: (run) => requestAnimationFrame(run),
-        cancelFrame: (id) => cancelAnimationFrame(id),
-        load3d: () => (latest.current.load3d ?? (() => import("@glade/three")))(),
-        onFps: (fps) => latest.current.onFps?.(fps),
-        onError: (e) => latest.current.onError?.(e),
-        onView: (v) => latest.current.onView?.(v),
-      },
-    );
+    const canvases = {
+      plan: plan.current,
+      scene: scene.current,
+      hover: hover.current ?? undefined,
+    };
+    const vp = createViewport(canvases, pageDeps(latest));
     viewport.current = vp;
     const el = box.current;
     const fitBox = () =>

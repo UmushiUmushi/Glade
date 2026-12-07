@@ -5,7 +5,15 @@
 // on a tile, W S walk it, Q E turn round it, the zoom moves the view and never walks.
 
 import { beforeEach, describe, expect, it } from "vitest";
-import { KEY_PAN_PX_PER_S, KEY_ZOOM_PER_S, STILL, TURN_DEG_PER_PX } from "../src/camera-input";
+import {
+  KEY_PAN_PX_PER_S,
+  KEY_ZOOM_PER_S,
+  STILL,
+  TURN_DEG_PER_PX,
+  TURN_STEP_DEG,
+  WHEEL_ZOOM_PER_NOTCH,
+  ZOOM_STEP,
+} from "../src/camera-input";
 import {
   fitPlan,
   planVisible,
@@ -113,6 +121,32 @@ describe("zooming the plan", () => {
     vp.setMotion({ ...STILL, zoom: 1 });
     for (let t = 1; t < 200; t++) frames.step(t * 100);
     expect(planVisible(cam(), size).w).toBeCloseTo(ZOOM_IN_TILES);
+  });
+
+  it("zooms one step (25 %) on the middle with the zoom buttons", () => {
+    const { vp, cam } = setup();
+    vp.drag("pan", 40, 30, { x: 200, y: 150 });
+    const middle = screenToPlan(cam(), size, { x: 200, y: 150 });
+    const before = cam().pxPerUnit;
+    vp.zoomStep(1);
+    expect(ZOOM_STEP).toBe(1.25);
+    expect(cam().pxPerUnit).toBeCloseTo(before * 1.25);
+    expect(screenToPlan(cam(), size, { x: 200, y: 150 }).x).toBeCloseTo(middle.x);
+    vp.zoomStep(-1);
+    expect(cam().pxPerUnit).toBeCloseTo(before);
+  });
+
+  it("stops the zoom buttons at the same limits as the wheel", () => {
+    const wheel = setup();
+    const buttons = setup();
+    for (const dir of [1, -1] as const) {
+      for (let i = 0; i < 100; i++) {
+        wheel.vp.zoom(WHEEL_ZOOM_PER_NOTCH ** dir, { x: 200, y: 150 });
+        buttons.vp.zoomStep(dir);
+      }
+      expect(buttons.cam().pxPerUnit).toBeCloseTo(wheel.cam().pxPerUnit);
+    }
+    expect(planVisible(buttons.cam(), size).w).toBeCloseTo(bounds.w / (1 - 2 * ZOOM_OUT_MARGIN));
   });
 
   it("Fit shows the whole map again after any panning and zooming", () => {
@@ -223,6 +257,69 @@ describe("the 3D camera", () => {
       // A tile is one world unit, and the scene draws a world unit 2 units wide.
       tile: 2,
     });
+  });
+
+  it("zooms one step on the middle with the zoom buttons, within the stage's limits", async () => {
+    const { vp, scene } = await setup3d();
+    vp.zoomStep(1);
+    vp.zoomStep(-1);
+    // The stage takes the distance's factor, and zooms on what it looks at.
+    expect(scene.calls).toEqual(["zoom 0.8 toward null", "zoom 1.25 toward null"]);
+  });
+
+  it("turns one step with the compass's arrows: left above 0, like Q; never from the top", async () => {
+    const { vp, scene } = await setup3d();
+    vp.turn(TURN_STEP_DEG);
+    vp.turn(-TURN_STEP_DEG);
+    expect(scene.calls).toEqual(["orbit 45,0", "orbit -45,0"]);
+    vp.setCamera("top");
+    scene.calls = [];
+    vp.turn(TURN_STEP_DEG);
+    expect(scene.calls).toEqual([]);
+  });
+
+  it("says where north is: from the camera's place round what it looks at; 0 in the plan", async () => {
+    const { vp, scene } = await setup3d();
+    const { camera, controls } = scene.stage;
+    // From the south, looking north: north is up.
+    Object.assign(camera.position, { x: 1, z: 13 });
+    expect(vp.heading()).toBeCloseTo(0);
+    // From the east, looking west: north is to the right.
+    Object.assign(camera.position, { x: 11, z: 3 });
+    expect(vp.heading()).toBeCloseTo(90);
+    // From the south-west, looking north-east: north is up and to the left.
+    Object.assign(camera.position, { x: -9, z: 13 });
+    expect(vp.heading()).toBeCloseTo(-45);
+    expect(controls.target).toEqual({ x: 1, y: 2, z: 3 });
+    await vp.setView("2d");
+    expect(vp.heading()).toBe(0);
+  });
+
+  it("tells the page where north is as it turns, once per degree", async () => {
+    const frames = fakeFrames();
+    const told: number[] = [];
+    const vp = createViewport(fakeCanvases().canvases, {
+      ...frames,
+      load3d,
+      onHeading: (deg) => told.push(Math.round(deg)),
+    });
+    vp.resize(size, 1);
+    vp.show(fakeMap({ plan: true, scene: true }), doc);
+    frames.step(0);
+    expect(told).toEqual([]);
+    await vp.setView("3d");
+    const { camera } = FakeScene.made[0].stage;
+    Object.assign(camera.position, { x: 11, z: 3 });
+    frames.step(16);
+    Object.assign(camera.position, { x: 11, z: 3.01 });
+    frames.step(32);
+    expect(told).toEqual([90]);
+    Object.assign(camera.position, { x: 1, z: 13 });
+    frames.step(48);
+    await vp.setView("2d");
+    Object.assign(camera.position, { x: 11, z: 3 });
+    frames.step(64);
+    expect(told).toEqual([90, 0]);
   });
 
   it("zooms towards the pointer", async () => {

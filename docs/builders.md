@@ -55,3 +55,7 @@ Things the last builder learned that the code does not say. One line each; add y
   Free one thing per shot at a time and see which fits all of them with fewer numbers: that is how
   the game's zoom turned out to be its lens. Look at the pictures, and compare them on a grid in
   your own temporary folder, never in the repository.
+- **A made-up wheel event lands on whole pixels.** Chrome rounds its `clientX`/`clientY`, and the
+  map's box can sit at a fractional x, so a wheel "at the middle" is up to half a pixel off and a
+  zoom to the limit there drifts sideways. To compare zoom limits, check that one input goes no
+  further at the other's limit (`SheetZoomButtons` in `.storybook/stories/test-game-planner.stories.tsx`).

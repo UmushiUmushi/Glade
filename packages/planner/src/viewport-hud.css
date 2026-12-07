@@ -88,9 +88,121 @@
   box-shadow: var(--shadow-float);
 }
 
+/* The zoom buttons: + over − in one cream capsule, a thin line between. */
+.glade-zoom {
+  width: calc(44 * var(--u));
+  border-radius: 999px;
+  background: var(--float);
+  color: var(--on-float);
+  box-shadow: var(--shadow-chunk);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.glade-zoom-line {
+  width: calc(24 * var(--u));
+  height: calc(1.5 * var(--u));
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.25;
+}
+
+.glade-zoom-step,
+.glade-compass-dial,
+.glade-compass-turn {
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  outline: none;
+  color: inherit;
+  background: transparent;
+}
+
+.glade-zoom-step {
+  width: calc(44 * var(--u));
+  height: calc(38 * var(--u));
+  border-radius: 999px;
+}
+
+.glade-zoom-step[data-pressed],
+.glade-compass-dial[data-pressed] {
+  background: var(--float-press);
+}
+
+/* The compass: a cream dial whose needle points north, and the two turn arrows under it. */
+.glade-compass {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(2 * var(--u));
+}
+
+.glade-compass-dial {
+  width: calc(44 * var(--u));
+  height: calc(44 * var(--u));
+  border-radius: 999px;
+  background: var(--float);
+  color: var(--on-float);
+  box-shadow: var(--shadow-chunk);
+}
+
+.glade-compass-needle {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: calc(36 * var(--u));
+  height: calc(36 * var(--u));
+  transition: transform 120ms ease-out;
+}
+
+.glade-compass-needle .glade-icon {
+  fill: currentColor;
+  margin-top: calc(4 * var(--u));
+}
+
+.glade-compass-n {
+  position: absolute;
+  top: calc(-1 * var(--u));
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--font-title);
+  font-size: calc(9 * var(--u));
+  line-height: calc(10 * var(--u));
+  font-weight: var(--weight-title);
+}
+
+.glade-compass-turns {
+  display: flex;
+  /* Two 24 px arrows: a little wider than the buttons above, into the card's padding. */
+  margin: 0 calc(-2 * var(--u));
+}
+
+.glade-compass-turn {
+  width: calc(24 * var(--u));
+  height: calc(24 * var(--u));
+  border-radius: 999px;
+  color: var(--ink);
+}
+
+.glade-compass-turn[data-hovered] {
+  background: var(--inset);
+}
+
+.glade-compass-turn[data-disabled] {
+  cursor: default;
+  color: var(--ink-muted);
+  opacity: 0.5;
+}
+
 .glade-view-pick[data-focus-visible],
 .glade-view-collapse[data-focus-visible],
 .glade-view-tag[data-focus-visible],
+.glade-zoom-step[data-focus-visible],
+.glade-compass-dial[data-focus-visible],
+.glade-compass-turn[data-focus-visible],
 .glade-save[data-focus-visible] {
   outline: calc(3 * var(--u)) solid var(--focus);
   outline-offset: calc(2 * var(--u));

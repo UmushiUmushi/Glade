@@ -23,6 +23,10 @@ export const DRAG_START_PX = 4;
 export const KEY_PAN_PX_PER_S = 700;
 export const KEY_TURN_DEG_PER_S = 90;
 export const KEY_ZOOM_PER_S = 2.5;
+/** A zoom button (and its key, one press): one step, 25 % closer or farther. */
+export const ZOOM_STEP = 1.25;
+/** A compass arrow: one step of a turn, in degrees. */
+export const TURN_STEP_DEG = 45;
 
 /**
  * A view drag: "pan" slides the ground with the pointer (the Hand's left drag, a middle drag);
