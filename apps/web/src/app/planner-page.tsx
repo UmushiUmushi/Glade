@@ -73,6 +73,7 @@ export function PlannerPage(props: PlannerPageProps) {
             showCoords={settings.showCoords}
             onViewport={(vp) => (viewport.current = vp)}
             onFit={fit}
+            onNorthUp={northUp}
           />
         }
         toolbox={<Toolbox state={plan.state} dispatch={plan.dispatch} modes={planner.modes} />}

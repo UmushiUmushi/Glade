@@ -26,9 +26,9 @@ export const USER_TEXTS = {
     actions: ["report"],
   },
   "view-paused": {
-    what: "3D view paused.",
+    what: "Iso and Walk paused.",
     safe: "Your map is safe.",
-    next: "Try again, or keep working in 2D.",
+    next: "Try again, or keep working in the Plan.",
     actions: ["retry"],
   },
   "storage-unavailable": {

@@ -63,7 +63,7 @@ export const ERROR_CODES = {
     text: "editor-restarted",
   },
   "GLD-STAGE-001": {
-    title: "The 3D view lost its graphics context. The view switched to 2D.",
+    title: "The 3D view lost its graphics context. The view switched to the Plan.",
     step: "ui",
     severity: "warn",
     text: "view-paused",

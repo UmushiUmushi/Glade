@@ -1,16 +1,18 @@
 // The made-up test game (packages/games/_fixture) in the whole planner, as the app opens it: the
 // app's own registry and routes, at /_fixture/planner (the board) and /_fixture/planner?map=sheet.
 // It shows the panel, the rail, the map and the viewport controls. The board has the Plan and 3D,
-// so its viewport menu has the View control (Plan, Iso, Walk); the sheet has only a plan, so it has
-// no View control. Its look is fixed and its maps have no modes, so neither the panel nor the rail
-// shows an Environment section or mode buttons.
+// so its viewport menu has the View control (Plan, Iso, Walk) and Z switches between the Plan and
+// 3D; the sheet has only a plan, so it has no View control and Z does nothing. Both have the zoom
+// buttons, which stop where the wheel stops, and the compass, which follows a turn. Its look is
+// fixed and its maps have no modes, so neither the panel nor the rail shows an Environment section
+// or mode buttons.
 
 import { App } from "@glade/web/src/app/app";
 import { memoryHistory } from "@glade/web/src/app/routes";
 import type { ApiClient } from "@glade/web/src/platform/api-client";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useMemo } from "react";
-import { expect, fireEvent, fn, userEvent, within } from "storybook/test";
+import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
 
 /** Each of the test game's maps, and the address that opens it. */
 const PATHS = {
@@ -152,6 +154,11 @@ export const Sheet: Story = {
     await expect(canvas.queryByRole("button", { name: /Change view$/ })).toBeNull();
     await expect(menu.getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
       "Preview: hide the panels",
+      "Zoom in",
+      "Zoom out",
+      "North up",
+      "Turn left",
+      "Turn right",
       "Fit: back to the default view",
       "Collapse viewport menu",
     ]);
@@ -163,5 +170,104 @@ export const Sheet: Story = {
     await expect(await canvas.findByText(/^Cell \d, \d$/)).toBeVisible();
     await panelShowsOnlyTheGame(canvasElement);
     await railShowsOnlyTheGame(canvasElement);
+  },
+};
+
+/** The plan as drawn now, once the next frame has drawn it. */
+async function planPicture(map: HTMLElement): Promise<string> {
+  for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done));
+  return map.querySelector<HTMLCanvasElement>('canvas[data-layer="plan"]')?.toDataURL() ?? "";
+}
+
+/**
+ * The sheet has only a plan: Z does nothing, the compass shows north up with its arrows greyed,
+ * and the zoom buttons zoom, and stop where a mouse wheel stops, in and out: at the buttons'
+ * limit the wheel goes no further, and at the wheel's limit the buttons go no further.
+ */
+export const SheetZoomButtons: Story = {
+  name: "Sheet zoom buttons",
+  args: { map: "sheet" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const map = canvas.getByRole("img", { name: "Test game map, new and empty" });
+    const menu = await viewportControls(canvasElement);
+    await expect(menu.getByRole("button", { name: "North up" })).toHaveAccessibleDescription(
+      "North is up",
+    );
+    await expect(menu.getByRole("button", { name: "Turn left" })).toBeDisabled();
+    await expect(menu.getByRole("button", { name: "Turn right" })).toBeDisabled();
+    await userEvent.keyboard("z");
+    await expect(
+      map.querySelector<HTMLElement>('canvas[data-layer="plan"]')?.style.visibility,
+    ).toBe("visible");
+    await expect(
+      map.querySelector<HTMLElement>('canvas[data-layer="scene"]')?.style.visibility,
+    ).toBe("hidden");
+
+    const fit = menu.getByRole("button", { name: "Fit: back to the default view" });
+    const start = await planPicture(map);
+    await userEvent.click(menu.getByRole("button", { name: "Zoom in" }));
+    await expect(await planPicture(map)).not.toBe(start);
+
+    const box = map.getBoundingClientRect();
+    const middle = { clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 };
+    // One notch of a mouse wheel over the middle of the map, `times` times.
+    const wheel = async (notch: number, times: number) => {
+      for (let i = 0; i < times; i++)
+        await fireEvent.wheel(map, { deltaY: notch, deltaMode: 1, ...middle });
+    };
+    const press = async (name: string, times: number) => {
+      for (let i = 0; i < times; i++) await userEvent.click(menu.getByRole("button", { name }));
+    };
+    for (const [button, notch] of [
+      ["Zoom in", -3],
+      ["Zoom out", 3],
+    ] as const) {
+      // At the buttons' limit, the wheel goes no further...
+      await userEvent.click(fit);
+      await press(button, 40);
+      const byButtons = await planPicture(map);
+      await expect(byButtons).not.toBe(start);
+      await wheel(notch, 3);
+      await expect(await planPicture(map)).toBe(byButtons);
+      // ...and at the wheel's limit, the buttons go no further.
+      await userEvent.click(fit);
+      await wheel(notch, 40);
+      const byWheel = await planPicture(map);
+      await press(button, 3);
+      await expect(await planPicture(map)).toBe(byWheel);
+    }
+  },
+};
+
+/**
+ * The board's compass shows where north is: Iso looks from the south-east, so north is 45° to the
+ * right. Turn left swings it to 90°, a click on the needle turns north up, and Z goes to the Plan
+ * (north up, the arrows greyed) and back to Iso.
+ */
+export const BoardCompassAndZ: Story = {
+  name: "Board compass and Z",
+  args: { map: "board" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const menu = within(canvas.getByRole("toolbar", { name: "Viewport menu" }));
+    const north = menu.getByRole("button", { name: "North up" });
+    const says = (words: string) =>
+      waitFor(() => expect(north).toHaveAccessibleDescription(words), SLOW);
+    await says("North is 45° to the right");
+    await userEvent.click(menu.getByRole("button", { name: "Turn left" }));
+    await says("North is 90° to the right");
+    await userEvent.click(north);
+    await says("North is up");
+    await userEvent.keyboard("z");
+    await expect(
+      await menu.findByRole("button", { name: "View: Plan. Change view" }, SLOW),
+    ).toBeVisible();
+    await expect(menu.getByRole("button", { name: "Turn left" })).toBeDisabled();
+    await userEvent.keyboard("z");
+    await expect(
+      await menu.findByRole("button", { name: "View: Iso. Change view" }, SLOW),
+    ).toBeVisible();
+    await expect(menu.getByRole("button", { name: "Turn left" })).toBeEnabled();
   },
 };

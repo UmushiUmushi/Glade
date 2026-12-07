@@ -26,9 +26,9 @@ Every error Glade can report. How errors are handled: [error handling](logging/e
 
 ## STAGE: Drawing the map (2D and 3D)
 
-| Code            | Severity | Step | What went wrong                                                 | User sees       |
-| --------------- | -------- | ---- | --------------------------------------------------------------- | --------------- |
-| `GLD-STAGE-001` | warn     | ui   | The 3D view lost its graphics context. The view switched to 2D. | 3D view paused. |
+| Code            | Severity | Step | What went wrong                                                       | User sees            |
+| --------------- | -------- | ---- | --------------------------------------------------------------------- | -------------------- |
+| `GLD-STAGE-001` | warn     | ui   | The 3D view lost its graphics context. The view switched to the Plan. | Iso and Walk paused. |
 
 ## STORE: Browser storage
 

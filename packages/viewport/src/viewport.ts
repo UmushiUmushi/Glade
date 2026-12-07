@@ -4,14 +4,22 @@
 // counts frames for the FPS readout. The 3D code loads the first time 3D is shown, so the first
 // page load stays small. If 3D can't start, or the GPU drops it, the viewport says so
 // (GLD-STAGE-001) and shows the plan. It drives both cameras itself (camera-drive): the stage's own
-// orbit controls are turned off.
+// orbit controls are turned off. It says where north is as the view turns, for the compass.
 
 import type { Bound, Doc } from "@glade/core";
 import { gladeError, type GladeError } from "@glade/errors";
 import type { RenderableMap } from "@glade/render";
 import type { MapScene } from "@glade/three";
-import { dragCamera, moveCamera, northUp, zoomCamera } from "./camera-drive";
-import { isStill, STILL, type DragKind, type Motion } from "./camera-input";
+import {
+  dragCamera,
+  headingOf,
+  moveCamera,
+  northUp,
+  turnCamera,
+  zoomCamera,
+  zoomMiddle,
+} from "./camera-drive";
+import { isStill, STILL, ZOOM_STEP, type DragKind, type Motion } from "./camera-input";
 import { lookAt, type Environment } from "./environment";
 import { createFpsMeter } from "./fps";
 import {
@@ -40,6 +48,8 @@ export interface ViewportDeps {
   onError?(error: GladeError): void;
   /** The view changed by itself (3D lost: back to the plan). */
   onView?(view: ViewKind): void;
+  /** Where north is turned to now (`heading()`), each time it turns by a degree or more. */
+  onHeading?(deg: number): void;
 }
 
 export type ShownMap = Bound<RenderableMap>;
@@ -72,6 +82,17 @@ export interface Viewport {
   northUp(): void;
   /** Zoom by `factor` (above 1 zooms in) towards `at`, in CSS px from the canvas's top left. */
   zoom(factor: number, at: { x: number; y: number }): void;
+  /**
+   * One zoom step (ZOOM_STEP, 25 %) on the middle of the view: in (1) or out (-1). It stops at the
+   * same limits as the wheel.
+   */
+  zoomStep(direction: 1 | -1): void;
+  /** Turn the 3D view by `deg` degrees (above 0 turns it left). The plan stays north up. */
+  turn(deg: number): void;
+  /**
+   * Where north is on screen, in degrees clockwise from straight up (-180 to 180): 0 in the plan.
+   */
+  heading(): number;
   /** How the camera moves by itself each frame (held keys), until told otherwise. */
   setMotion(motion: Motion): void;
   /** Where the 3D camera is and what it looks at, in 3D units, once 3D is ready. */
@@ -183,6 +204,16 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
   let last: number | null = null;
   let frames = 0;
   let frameId: number | null = null;
+  let heading = 0;
+
+  /** Tell the page where north is, when it has turned by a degree or more since last told. */
+  function reportHeading(): void {
+    const now = headingOf(s);
+    const turned = Math.abs(((now - heading + 540) % 360) - 180);
+    if (turned < 1 && !(now === 0 && heading !== 0)) return;
+    heading = now;
+    deps.onHeading?.(now);
+  }
 
   /** Show the canvas of the current view only. */
   function showCanvas(): void {
@@ -258,6 +289,7 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
       s.hoverDirty = false;
       frames++;
     }
+    reportHeading();
     const reading = fps.frame(now);
     if (reading !== null) deps.onFps?.(reading);
     frameId = deps.requestFrame(loop);
@@ -329,6 +361,9 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
     drag: (kind, dx, dy, at) => dragCamera(s, kind, dx, dy, at),
     northUp: () => northUp(s),
     zoom: (factor, at) => zoomCamera(s, factor, at),
+    zoomStep: (direction) => zoomMiddle(s, ZOOM_STEP ** direction),
+    turn: (deg) => turnCamera(s, deg),
+    heading: () => headingOf(s),
     setMotion(motion) {
       s.motion = motion;
     },

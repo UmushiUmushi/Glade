@@ -1,7 +1,8 @@
 // The planner's own state for one map, and the keys that change it: open on a desktop, the rail on
 // a tablet (the phone layout, a top bar, arrives in step 1.9), the first of the game's modes, the
 // map's first view, the look's starting time; the map layer toggles the layer rows give the
-// viewport, the time stops, and the look the time and snow ask for. Space, held, gives the Hand.
+// viewport, the time stops, and the look the time and snow ask for. Space, held, gives the Hand,
+// and Z switches between the Plan and 3D on a map that has both.
 
 import {
   initialPlanner,
@@ -23,6 +24,7 @@ import {
   inPopup,
   timeStops,
   typingIn,
+  viewsOf,
   watchKeyboardFocus,
   type Environment,
 } from "@glade/viewport";
@@ -99,12 +101,8 @@ function usePlannerKeys(
       // A key something took already (a drag's Esc, a flyout's) is not the planner's too.
       if (e.defaultPrevented || inPopup(e.target)) return;
       const { state: now, planner: p, commands: run } = latest.current;
-      const action: PlannerKey | null = keyAction(
-        pressOf(e),
-        now,
-        p.modes.map((m) => m.id),
-        run.hasSelection(),
-      );
+      const map = { modes: p.modes.map((m) => m.id), views: viewsOf(p.map) };
+      const action: PlannerKey | null = keyAction(pressOf(e), now, map, run.hasSelection());
       if (!action) return;
       e.preventDefault();
       if (action.type === "fit") run.fit();

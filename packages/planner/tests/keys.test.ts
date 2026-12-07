@@ -1,15 +1,15 @@
 // The planner's keys: tools (H for the Hand), modes by number, the ruler, Preview, Fit, N for north
-// up, and Esc stepping back one thing at a time to the Pointer with nothing selected; Space, held,
-// giving the Hand; nothing while typing or with Ctrl, Cmd or Alt; in Preview only the ways back and
-// the view; never Tab; and Shift swapping nothing.
+// up, Z between the Plan and the 3D view used last, and Esc stepping back one thing at a time to the
+// Pointer with nothing selected; Space, held, giving the Hand; nothing while typing or with Ctrl,
+// Cmd or Alt; in Preview only the ways back and the view; never Tab; and Shift swapping nothing.
 
 import { describe, expect, it } from "vitest";
 import { keyAction, spaceKey, type PlannerKey } from "../src/keys";
 import { activeTool, initialPlanner, plannerReducer, type PlannerState } from "../src/state";
 
-const MODES = ["first", "second", "third"];
+const MAP = { modes: ["first", "second", "third"], views: ["2d", "3d"] as const };
 const s = initialPlanner({ mode: "first" });
-const press = (key: string, extra = {}) => keyAction({ key, ...extra }, s, MODES);
+const press = (key: string, extra = {}) => keyAction({ key, ...extra }, s, MAP);
 
 /** The state after a key's action, if it changes the state. */
 function after(state: PlannerState, key: PlannerKey | null): PlannerState {
@@ -44,16 +44,16 @@ describe("keys", () => {
 
   it("in Preview, only come back (Esc or P) and move the view (F, N)", () => {
     const preview = plannerReducer(s, { type: "preview", on: true });
-    expect(keyAction({ key: "Escape" }, preview, MODES)).toEqual({ type: "preview", on: false });
-    expect(keyAction({ key: "p" }, preview, MODES)).toEqual({ type: "preview", on: false });
-    expect(keyAction({ key: "n" }, preview, MODES)).toEqual({ type: "north" });
-    expect(keyAction({ key: "f" }, preview, MODES)).toEqual({ type: "fit" });
-    expect(keyAction({ key: "h" }, preview, MODES)).toBeNull();
-    expect(keyAction({ key: "2" }, preview, MODES)).toBeNull();
+    expect(keyAction({ key: "Escape" }, preview, MAP)).toEqual({ type: "preview", on: false });
+    expect(keyAction({ key: "p" }, preview, MAP)).toEqual({ type: "preview", on: false });
+    expect(keyAction({ key: "n" }, preview, MAP)).toEqual({ type: "north" });
+    expect(keyAction({ key: "f" }, preview, MAP)).toEqual({ type: "fit" });
+    expect(keyAction({ key: "h" }, preview, MAP)).toBeNull();
+    expect(keyAction({ key: "2" }, preview, MAP)).toBeNull();
   });
 
   it("none fire while typing in a field", () => {
-    for (const key of ["h", "v", "n", "f", "p", "r", "1", "Escape", " "])
+    for (const key of ["h", "v", "n", "f", "p", "r", "z", "Z", "1", "Escape", " "])
       expect(press(key, { typing: true })).toBeNull();
     expect(spaceKey({ key: " ", typing: true }, true)).toBeNull();
   });
@@ -64,7 +64,7 @@ describe("keys", () => {
     expect(press("n", { altKey: true })).toBeNull();
     expect(press("Tab")).toBeNull();
     expect(
-      keyAction({ key: "Tab" }, plannerReducer(s, { type: "tool", tool: "hand" }), MODES),
+      keyAction({ key: "Tab" }, plannerReducer(s, { type: "tool", tool: "hand" }), MAP),
     ).toBeNull();
     expect(spaceKey({ key: "Tab" }, true)).toBeNull();
   });
@@ -75,17 +75,61 @@ describe("keys", () => {
   });
 });
 
+describe("Z", () => {
+  /** Press Z on `state` and do what it says. */
+  const z = (state: PlannerState, map = MAP) => after(state, keyAction({ key: "z" }, state, map));
+  const plan = plannerReducer(s, { type: "view", view: "2d" });
+
+  it("goes from the Plan to Iso the first time, and back to the Plan", () => {
+    expect(keyAction({ key: "z" }, plan, MAP)).toEqual({ type: "view", view: "3d" });
+    const iso = z(plan);
+    expect([iso.view, iso.camera]).toEqual(["3d", "iso"]);
+    expect(z(iso).view).toBe("2d");
+    expect(keyAction({ key: "Z" }, iso, MAP)).toEqual({ type: "view", view: "2d" });
+  });
+
+  it("goes back to the 3D view used last: Walk, after Walk was picked", () => {
+    const walk = plannerReducer(plannerReducer(plan, { type: "camera", camera: "walk" }), {
+      type: "view",
+      view: "3d",
+    });
+    const back = z(walk);
+    expect([back.view, back.camera]).toEqual(["2d", "walk"]);
+    const again = z(back);
+    expect([again.view, again.camera]).toEqual(["3d", "walk"]);
+    // Iso picked again: Z remembers Iso.
+    const iso = plannerReducer(again, { type: "camera", camera: "iso" });
+    expect(z(z(iso))).toMatchObject({ view: "3d", camera: "iso" });
+  });
+
+  it("does nothing on a map that has only a Plan, or only 3D", () => {
+    expect(keyAction({ key: "z" }, plan, { ...MAP, views: ["2d"] })).toBeNull();
+    expect(keyAction({ key: "z" }, s, { ...MAP, views: ["3d"] })).toBeNull();
+  });
+
+  it("works in Preview too, where the view moves", () => {
+    const preview = plannerReducer(plan, { type: "preview", on: true });
+    expect(keyAction({ key: "z" }, preview, MAP)).toEqual({ type: "view", view: "3d" });
+  });
+
+  it("never fires while typing, nor with Ctrl or Cmd (undo's)", () => {
+    expect(keyAction({ key: "z", typing: true }, plan, MAP)).toBeNull();
+    expect(keyAction({ key: "z", ctrlKey: true }, plan, MAP)).toBeNull();
+    expect(keyAction({ key: "z", metaKey: true }, plan, MAP)).toBeNull();
+  });
+});
+
 describe("Esc", () => {
   it("puts the tool down: the Pointer is in hand", () => {
     for (const tool of ["hand", "lasso", "magic"] as const) {
       const held = plannerReducer(s, { type: "tool", tool });
-      expect(keyAction({ key: "Escape" }, held, MODES)).toEqual({ type: "tool", tool: "pointer" });
+      expect(keyAction({ key: "Escape" }, held, MAP)).toEqual({ type: "tool", tool: "pointer" });
     }
   });
 
   it("clears the selection first, when there is one", () => {
     const hand = plannerReducer(s, { type: "tool", tool: "hand" });
-    expect(keyAction({ key: "Escape" }, hand, MODES, true)).toEqual({ type: "clear-selection" });
+    expect(keyAction({ key: "Escape" }, hand, MAP, true)).toEqual({ type: "clear-selection" });
   });
 
   it("leaves Preview before anything else", () => {
@@ -93,7 +137,7 @@ describe("Esc", () => {
       type: "preview",
       on: true,
     });
-    expect(keyAction({ key: "Escape" }, preview, MODES, true)).toEqual({
+    expect(keyAction({ key: "Escape" }, preview, MAP, true)).toEqual({
       type: "preview",
       on: false,
     });
@@ -107,7 +151,7 @@ describe("Esc", () => {
     let selected = true;
     const steps: (string | undefined)[] = [];
     for (let i = 0; i < 5; i++) {
-      const key = keyAction({ key: "Escape" }, state, MODES, selected);
+      const key = keyAction({ key: "Escape" }, state, MAP, selected);
       steps.push(key?.type);
       if (key?.type === "clear-selection") selected = false;
       state = after(state, key);

@@ -47,3 +47,7 @@ Things the last builder learned that the code does not say. One line each; add y
   lets the browser go on from there, but `userEvent.tab()` goes on from the button that had the
   focus, so a story never leaves the toolbar. The tool row is its own toolbar with one button in
   the Tab order (`packages/planner/src/tool-row.tsx`); copy that for a toolbar a story tabs out of.
+- **A made-up wheel event lands on whole pixels.** Chrome rounds its `clientX`/`clientY`, and the
+  map's box can sit at a fractional x, so a wheel "at the middle" is up to half a pixel off and a
+  zoom to the limit there drifts sideways. To compare zoom limits, check that one input goes no
+  further at the other's limit (`SheetZoomButtons` in `.storybook/stories/test-game-planner.stories.tsx`).
