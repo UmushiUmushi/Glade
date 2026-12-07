@@ -1,20 +1,15 @@
-// The controls over the map with made-up modes, on a plain backdrop, driven by the planner's
-// reducer, with a made-up heading for the compass. Play steps pick a mode, check undo and redo
-// wait for history, pick Walk, Plan and Iso from the View control, fit, fold the menu to its tag and
-// back, go into Preview and out; go down the viewport menu by keyboard, each control naming itself
-// and its key; zoom, turn and turn north up; a map with one view has no View control and greyed
-// turn arrows; and the save pill in its three states.
+// The controls over the map, on a plain backdrop, driven by the planner's reducer, with a made-up
+// heading for the compass. Play steps check that no mode buttons sit over the map (they are in the
+// toolbox's tool row), that undo and redo wait for history, pick Walk, Plan and Iso from the View
+// control, fit, fold the menu to its tag and back, go into Preview and out; go down the viewport
+// menu by keyboard, each control naming itself and its key; zoom, turn and turn north up; a map
+// with one view has no View control and greyed turn arrows; and the save pill in its three states.
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useReducer, useState } from "react";
 import { expect, fn, userEvent, within } from "storybook/test";
 import { initialPlanner, plannerReducer } from "./state";
-import { SaveStatus, ViewportHud, type ModeDef } from "./viewport-hud";
-
-const MODES: ModeDef[] = [
-  { id: "build", label: "Build", icon: "home", tip: "Build mode: place things" },
-  { id: "draw", label: "Draw", icon: "pencil", tip: "Draw mode: draw lines" },
-];
+import { SaveStatus, ViewportHud } from "./viewport-hud";
 
 /** Where north is after a turn of `deg` (above 0: the view turns left, north swings right). */
 const turned = (heading: number, deg: number) =>
@@ -46,7 +41,6 @@ function Hud(props: {
       <ViewportHud
         state={state}
         dispatch={dispatch}
-        modes={MODES}
         views={props.views}
         onFit={props.onFit}
         onZoom={props.onZoom}
@@ -72,17 +66,11 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const ModesAndHistory: Story = {
+/** Undo and redo wait for history; no mode buttons over the map (they are in the tool row). */
+export const History: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const build = canvas.getByRole("button", { name: "Build mode" });
-    await expect(build).toHaveAttribute("aria-pressed", "true");
-    await expect(within(build).getByText("Build")).toBeVisible();
-    await userEvent.click(canvas.getByRole("button", { name: "Draw mode" }));
-    await expect(canvas.getByRole("button", { name: "Draw mode" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    await expect(canvas.queryByRole("button", { name: /mode$/ })).toBeNull();
     await expect(canvas.getByRole("button", { name: "Nothing to undo" })).toBeDisabled();
     await expect(canvas.getByRole("button", { name: "Nothing to redo" })).toBeDisabled();
     await expect(canvas.getByText("60 FPS")).toBeVisible();
@@ -126,19 +114,19 @@ export const Preview: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole("button", { name: /^Preview/ }));
-    await expect(canvas.queryByRole("group", { name: "Viewport mode" })).toBeNull();
+    await expect(canvas.queryByRole("button", { name: "Nothing to undo" })).toBeNull();
     await userEvent.click(canvas.getByRole("button", { name: "Exit preview" }));
-    await expect(canvas.getByRole("group", { name: "Viewport mode" })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Nothing to undo" })).toBeVisible();
   },
 };
 
 /** Tab to each control in the viewport menu in turn: what its tooltip says, name then key. */
 async function tooltipsInOrder(canvasElement: HTMLElement, count: number) {
-  const canvas = within(canvasElement);
   const body = within(canvasElement.ownerDocument.body);
   const said: string[] = [];
-  // Start on the control before the menu, then go down it by keyboard.
-  canvas.getAllByRole("button", { name: /mode$/ }).at(-1)?.focus();
+  // Undo and redo wait for history, so nothing before the menu takes the focus: start from the
+  // page, then go down the menu by keyboard.
+  (canvasElement.ownerDocument.activeElement as HTMLElement | null)?.blur();
   for (let i = 0; i < count; i++) {
     await userEvent.tab();
     const tip = await body.findByRole("tooltip");

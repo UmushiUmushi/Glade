@@ -190,6 +190,24 @@ describe("the viewport", () => {
   });
 });
 
+describe("a mode change", () => {
+  it("never arms a tool: the tool in hand stays in hand", () => {
+    for (const tool of ["pointer", "hand", "lasso", "magic"] as const) {
+      const s = run({ type: "mode", mode: "first" }, { type: "tool", tool });
+      const after = plannerReducer(s, { type: "mode", mode: "second" });
+      expect(after.mode).toBe("second");
+      expect(after.tool).toBe(tool);
+      expect(activeTool(after)).toBe(tool);
+    }
+  });
+
+  it("keeps the Hand held by Space, and gives the tool back after", () => {
+    const s = run({ type: "hold-hand", on: true }, { type: "mode", mode: "second" });
+    expect(activeTool(s)).toBe("hand");
+    expect(activeTool(plannerReducer(s, { type: "hold-hand", on: false }))).toBe("pointer");
+  });
+});
+
 describe("the panel", () => {
   it("opens and shrinks to the rail", () => {
     const rail = run({ type: "panel", panel: "rail" });

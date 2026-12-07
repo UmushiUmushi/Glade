@@ -173,26 +173,26 @@ export const HandAndSpace: Story = {
     shown.blur();
 
     const map = canvas.getByRole("img", { name: "Petit Planet map, new and empty" });
-    const hand = canvas.getByRole("radio", { name: "Hand: drag to slide the map" });
-    const pointer = canvas.getByRole("radio", { name: /^Pointer/ });
-    await expect(pointer).toBeChecked();
+    const hand = canvas.getByRole("button", { name: "Hand: drag to slide the map" });
+    const pointer = canvas.getByRole("button", { name: /^Pointer/ });
+    await expect(pointer).toHaveAttribute("aria-pressed", "true");
     await expect(getComputedStyle(map).cursor).not.toBe("grab");
     // One keyboard for the whole story, so a key held in one step is let go in a later one.
     const user = userEvent.setup();
     await user.keyboard("h");
-    await expect(hand).toBeChecked();
+    await expect(hand).toHaveAttribute("aria-pressed", "true");
     await expect(hand).not.toHaveAttribute("data-held");
     await expect(getComputedStyle(map).cursor).toBe("grab");
     await user.keyboard("{Escape}");
-    await expect(pointer).toBeChecked();
+    await expect(pointer).toHaveAttribute("aria-pressed", "true");
 
     // Space held: the Hand, with the held dot; let go: the Pointer again.
     await user.keyboard("[Space>]");
-    await expect(hand).toBeChecked();
+    await expect(hand).toHaveAttribute("aria-pressed", "true");
     await expect(hand).toHaveAttribute("data-held");
     await expect(getComputedStyle(map).cursor).toBe("grab");
     await user.keyboard("[/Space]");
-    await expect(pointer).toBeChecked();
+    await expect(pointer).toHaveAttribute("aria-pressed", "true");
     await expect(hand).not.toHaveAttribute("data-held");
     await expect(getComputedStyle(map).cursor).not.toBe("grab");
     // The View control did not take that Space: its menu stays shut, and it is still the Plan.
@@ -201,19 +201,19 @@ export const HandAndSpace: Story = {
 
     // From a select tool the same: letting go gives the Lasso back.
     await user.keyboard("l[Space>]");
-    await expect(hand).toBeChecked();
+    await expect(hand).toHaveAttribute("aria-pressed", "true");
     await user.keyboard("[/Space]");
     await expect(canvas.getByRole("radio", { name: "Lasso" })).toBeChecked();
     // Esc puts it down: the Pointer is in hand, and the next Esc changes nothing.
     await user.keyboard("{Escape}");
-    await expect(pointer).toBeChecked();
+    await expect(pointer).toHaveAttribute("aria-pressed", "true");
     await user.keyboard("{Escape}");
-    await expect(pointer).toBeChecked();
+    await expect(pointer).toHaveAttribute("aria-pressed", "true");
 
     // Shift no longer swaps tools.
     await user.keyboard("{Shift>}");
-    await expect(pointer).toBeChecked();
-    await expect(hand).not.toBeChecked();
+    await expect(pointer).toHaveAttribute("aria-pressed", "true");
+    await expect(hand).toHaveAttribute("aria-pressed", "false");
     await expect(getComputedStyle(map).cursor).not.toBe("grab");
     await user.keyboard("{/Shift}");
 
@@ -223,15 +223,18 @@ export const HandAndSpace: Story = {
     canvasElement.append(field);
     field.focus();
     await user.keyboard("[Space>]");
-    await expect(pointer).toBeChecked();
+    await expect(pointer).toHaveAttribute("aria-pressed", "true");
     await user.keyboard("[/Space]hn");
     await expect(field.value).toBe(" hn");
-    await expect(pointer).toBeChecked();
+    await expect(pointer).toHaveAttribute("aria-pressed", "true");
     field.remove();
   },
 };
 
-/** The island's toolbox under the map names the mode and follows the mode keys. */
+/**
+ * The island's toolbox under the map: its top row holds the mode buttons, then the Pointer and the
+ * Hand; it follows the mode keys, and a mode change leaves the Pointer in hand.
+ */
 export const ToolboxFollowsModes: Story = {
   args: { history: memoryHistory("/petit-planet/planner") },
   play: async ({ canvasElement }) => {
@@ -246,10 +249,28 @@ export const ToolboxFollowsModes: Story = {
       map.getBoundingClientRect().width,
       0,
     );
-    const toolbox = within(card);
-    await expect(toolbox.getByRole("heading", { level: 2, name: "Items" })).toBeVisible();
+    const row = within(card).getByRole("toolbar", { name: "Modes and tools" });
+    await expect(
+      within(row)
+        .getAllByRole("button")
+        .map((b) => b.getAttribute("aria-label")),
+    ).toEqual([
+      "Items mode",
+      "Paths mode",
+      "Cliffs mode",
+      "Water mode",
+      "Pointer: click to select, drag to move",
+      "Hand: drag to slide the map",
+    ]);
+    // Nothing of the row is left over the map.
+    await expect(within(map).queryByRole("button", { name: /mode$/ })).toBeNull();
+    const pressed = (name: string | RegExp) =>
+      within(row).getByRole("button", { name }).getAttribute("aria-pressed");
+    await expect(pressed("Items mode")).toBe("true");
     await userEvent.keyboard("4");
-    await expect(toolbox.getByRole("heading", { level: 2, name: "Water" })).toBeVisible();
+    await expect(pressed("Water mode")).toBe("true");
+    await expect(pressed("Items mode")).toBe("false");
+    await expect(pressed(/^Pointer/)).toBe("true");
   },
 };
 

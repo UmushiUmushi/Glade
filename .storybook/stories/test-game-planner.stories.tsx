@@ -58,14 +58,20 @@ async function panelShowsOnlyTheGame(canvasElement: HTMLElement) {
   const panel = within(canvas.getByRole("complementary", { name: "Planner controls" }));
   await expect(panel.getByRole("button", { name: "Game: Test game. Switch game" })).toBeVisible();
   const headings = panel.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-  await expect(headings).toEqual(["Tools", "Select", "Layers"]);
+  await expect(headings).toEqual(["Select", "Layers"]);
   const rows = within(panel.getByRole("toolbar", { name: "Layers" }));
   for (const name of ["Ground", "Things", "Grid"]) {
     await expect(rows.getByRole("button", { name })).toBeVisible();
   }
   await expect(panel.queryByRole("slider", { name: "Time of day" })).toBeNull();
   await expect(panel.queryByRole("checkbox", { name: "Snow" })).toBeNull();
-  await expect(canvas.queryByRole("group", { name: "Viewport mode" })).toBeNull();
+  // No mode buttons: the toolbox's row starts with the Pointer and the Hand.
+  await expect(canvas.queryByRole("button", { name: /mode$/ })).toBeNull();
+  const row = within(canvas.getByRole("toolbar", { name: "Modes and tools" }));
+  await expect(row.getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
+    "Pointer: click to select, drag to move",
+    "Hand: drag to slide the map",
+  ]);
 }
 
 /** Minimized, the rail shows the layers and no time of day or snow; Expand opens the panel again. */
