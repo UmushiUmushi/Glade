@@ -118,3 +118,7 @@ Things the last builder learned that the code does not say. One line each; add y
   colour the grade turns into theirs (`ungraded`).
 - **A pointer leaving the map in a story:** React's `onPointerLeave` comes from `pointerout`, so
   `fireEvent.pointerLeave` does nothing; send `fireEvent.pointerOut(el, { relatedTarget: body })`.
+- **Ticking a Glade checkbox from Playwright:** the drawn box covers the real input, so
+  `getByRole("checkbox").check()` waits forever ("intercepts pointer events"); use
+  `check({ force: true })`, or click its label. Several jobs may run Storybook at once: read its
+  port from its own log (6006 may be another worktree's).
