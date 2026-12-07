@@ -4,8 +4,16 @@
 // only the map shows. The Menu's Settings opens the Settings window here, over the planner, on the
 // tab it was left on; View Profile opens it on Account. The toolbox under the map names the current
 // mode and its top edge drags it taller or shorter; what each mode puts in it arrives in Phase 2.
+// On a phone the panel is the top bar and the toolbox a sheet over the map, its top line naming
+// the mode and the tool in hand; a tap or a drag on that line opens or closes it.
 
-import { PlannerLayout, Toolbox, type Account, type LayoutSetting } from "@glade/planner";
+import {
+  PlannerLayout,
+  Toolbox,
+  toolInHandName,
+  type Account,
+  type LayoutSetting,
+} from "@glade/planner";
 import { gladeTheme } from "@glade/ui";
 import type { Viewport } from "@glade/viewport";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
@@ -81,6 +89,15 @@ function PageSettings(
   );
 }
 
+/** The phone's toolbox sheet: open or closed, and the tool in hand on its top line. */
+function toolboxSheet(plan: ReturnType<typeof usePlanner>) {
+  return {
+    open: plan.state.sheetOpen,
+    onOpenChange: (open: boolean) => plan.dispatch({ type: "sheet", open }),
+    detail: toolInHandName(plan.state),
+  };
+}
+
 export function PlannerPage(props: PlannerPageProps) {
   const { game, planner, games, layout, settings } = props;
   const settingsWindow = useSettingsWindow();
@@ -92,6 +109,7 @@ export function PlannerPage(props: PlannerPageProps) {
   const plan = usePlanner(planner, layout, { fit, northUp, clearSelection, hasSelection });
   const doc = useMemo(() => planner.newDoc(), [planner]);
   const mode = planner.modes.find((m) => m.id === plan.state.mode);
+  const phone = plan.screen === "phone";
   useEffect(() => {
     document.title = `${game.title} planner · Glade`;
   }, [game.title]);
@@ -101,6 +119,8 @@ export function PlannerPage(props: PlannerPageProps) {
       <PlannerLayout
         panelState={plan.state.panel}
         preview={plan.state.preview}
+        phone={phone}
+        sheetOpen={plan.state.sheetOpen}
         panel={
           <PlannerPanel
             game={game}
@@ -126,9 +146,10 @@ export function PlannerPage(props: PlannerPageProps) {
             onViewport={(vp) => (viewport.current = vp)}
             onFit={fit}
             onNorthUp={northUp}
+            phone={phone}
           />
         }
-        toolbox={<Toolbox mode={mode} />}
+        toolbox={<Toolbox mode={mode} sheet={phone ? toolboxSheet(plan) : undefined} />}
         toolboxHeight={plan.state.toolboxHeight}
         onToolboxHeight={(height) => plan.dispatch({ type: "toolbox-height", height })}
       />

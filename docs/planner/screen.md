@@ -55,9 +55,22 @@ The user can force a layout in Settings: **Auto**, **Desktop**, **Phone portrait
 | FPS and coords | A small pill just above the toolbox sheet, on the right.                                                                                                                                                                       |
 | Toolbox        | A bottom sheet over the viewport. It can collapse: tap or drag its top line. Open, in Paths, Cliffs and Water: the paint tools at its top, then the palette (Paths), then the options of the tool in hand (size, cut type).    |
 
-- A tap uses a control. A long press on a control shows its name.
+- A tap uses a control. A long press on a control (500 ms) shows its name.
 - A long press on the map, with the Pointer or the Camera, opens the actions menu.
-- Portrait and landscape use the same parts.
+- Portrait and landscape use the same parts. Held sideways, the screen is too short for the
+  viewport menu and Undo, Redo and the save status in one column: they stand left of the menu,
+  and a menu taller than the room above the sheet scrolls inside its card.
+- The page is exactly the screen and never scrolls, with the sheet open or closed.
+
+| Upright (390 × 844), sheet open               | Upright, sheet closed                                     |
+| --------------------------------------------- | --------------------------------------------------------- |
+| ![The planner on a phone](img/phone-open.png) | ![The sheet closed to its top line](img/phone-closed.png) |
+
+Sideways (844 × 390), sheet open, then closed:
+
+![The planner on a phone held sideways](img/phone-sideways-open.png)
+
+![Sideways, the sheet closed to its top line](img/phone-sideways-closed.png)
 
 ## Side panel (expanded)
 
@@ -224,7 +237,7 @@ Flyouts open on hover after 300 ms, or at once on click, tap or keyboard focus. 
 The phone's top bar is the rail laid on its side: the same items, in a row, without Expand. Each
 item works as it does on the rail.
 
-- Height 52 px.
+- Height 64 px (51 screen pixels at the default interface size), as in the design.
 - **Menu** and the game picker stay pinned on the left. The rest scrolls sideways, the tools button and the select button first, so they show without scrolling. A soft fade on the right edge shows there is more.
 - The tools button shows the Camera or the Pointer, and a tap swaps them ("Camera: tap to swap").
 - The select button shows the last select tool used; on a new map that is **Rectangle select**. A tap takes that tool and opens its flyout: the 4 select tools and the 3 ways to combine (Set, Add, Subtract), as on the rail. A tap on a tool in the flyout takes it and closes the flyout.
@@ -460,9 +473,12 @@ size). Preview hides the card; it comes back at the same height. Its top line na
 mode ("Items").
 
 Phone: a bottom sheet over the viewport. Its top line is the handle: the mode's name, then the
-name of the tool in hand (in Items: the item count), then an arrow. A tap or a drag on that line
-opens or closes the sheet. Closed, only that line shows, and the map has the rest of the screen.
-Example: closed, in Cliffs with the Brush in hand, the line reads "Cliffs · Brush".
+name of the tool in hand (in Items: the item count, once the item drawer is there), then an
+arrow. A tap or a drag on that line opens or closes the sheet: a drag up opens it, a drag down
+closes it. Closed, only that line shows, and the map has the rest of the screen. Open, it has the
+toolbox's height (200 px to start, at most half the screen). Example: closed, in Cliffs with the
+Brush in hand, the line reads "Cliffs · Brush". The line is a heading with a button that says
+whether the sheet is open, so a screen reader hears "Cliffs Brush, expanded".
 
 The toolbox holds what the mode needs, and only that: in Items the [item drawer](#items-mode-the-item-drawer);
 in Paths, Cliffs and Water the mode's paint tools, the options of the paint tool in hand (size,

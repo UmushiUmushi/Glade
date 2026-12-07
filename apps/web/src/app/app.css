@@ -3,6 +3,8 @@
 
 .glade-app {
   min-height: 100vh;
+  /* A phone's browser bars take part of 100vh; dvh is what is left, so the page fits it. */
+  min-height: 100dvh;
   background: var(--ground);
   color: var(--ink);
   font-family: var(--font-ui);

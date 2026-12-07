@@ -79,3 +79,73 @@
   line-height: 1;
   font-weight: var(--weight-strong);
 }
+
+/* The phone's top bar (rail.tsx, TopBar): the rail on its side. From the design: the Menu and the
+   game picker pinned on the left behind a dotted line, then the rail's sections in one row that
+   scrolls sideways, split by dotted lines; a soft fade on the right edge while there is more. */
+
+.glade-bar-pinned {
+  flex: none;
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: calc(6 * var(--u));
+  padding: 0 calc(8 * var(--u)) 0 calc(10 * var(--u));
+  border-right: calc(2 * var(--u)) dotted var(--line);
+}
+
+.glade-bar-strip {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  padding: 0 calc(4 * var(--u));
+}
+
+.glade-bar-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.glade-bar-strip[data-more] {
+  mask-image: linear-gradient(to right, #000 calc(100% - 32 * var(--u)), transparent);
+}
+
+.glade-bar-strip .glade-rail-section {
+  flex: none;
+  flex-direction: row;
+  border-top: none;
+  border-left: calc(2 * var(--u)) dotted var(--line);
+  padding: 0 calc(6 * var(--u));
+  height: calc(28 * var(--u));
+  overflow: visible;
+}
+
+.glade-bar-strip .glade-rail-section:first-child {
+  border-left: none;
+}
+
+.glade-bar-strip .glade-rail-layers {
+  padding-bottom: 0;
+  padding-right: calc(10 * var(--u));
+}
+
+.glade-bar-strip .glade-rail-rule {
+  width: 0;
+  height: calc(28 * var(--u));
+  border-top: none;
+  border-left: calc(2 * var(--u)) dotted var(--line);
+  margin: 0 calc(2 * var(--u));
+}
+
+/* A long press shows a control's name; the browser's own menu and text selection stay away. */
+.glade-bar-pinned button,
+.glade-bar-strip button {
+  -webkit-touch-callout: none;
+  user-select: none;
+}

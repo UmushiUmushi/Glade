@@ -93,3 +93,21 @@ Things the last builder learned that the code does not say. One line each; add y
   the size of a lawn leaf (`leaves.lawnSize`): 0.85 cost Walk about 5% more time on the graphics
   card than main, 0.7 costs the same. Skipping cells the trace had already looked at, or leaves
   behind a whole one, saved nothing measurable. Iso is far cheaper and never moved.
+- **A story at a phone's size:** give the story `parameters.viewport.options` (a name, and
+  `styles: { width: "390px", height: "844px" }`) and `globals: { viewport: { value: <name> } }`;
+  the Vitest addon then sizes the test browser to it (`page.viewport`), so the app's own size
+  check picks the phone layout. Without one a story test runs at 1200 × 900. Add
+  `parameters: { frame: false }` to drop the 24 px frame, or the page scrolls by 48 px whatever
+  the app does (`packages/planner/src/phone.stories.tsx`).
+- **A made-up finger in a story:** `fireEvent.pointerDown` with `pointerType: "touch"` needs a
+  `width`, a `height` and a `pressure`: without them React Aria takes the press for a screen
+  reader's and waits for the click instead. `fireEvent` from `storybook/test` returns a promise:
+  await it, or lint fails (`press` in `packages/planner/src/phone.stories.tsx`).
+- **Hover is for a mouse only:** after a tap a phone sends made-up mouse events, and its "mouse
+  left" closed the flyout the tap had just opened (only a real finger showed it; a story's click
+  did not). Flyouts take `onPointerEnter`/`onPointerLeave` when `pointerType` is "mouse". To test
+  it, send `pointerOut`/`mouseOut` with a `relatedTarget`: React makes its enter and leave from
+  those, so `fireEvent.mouseLeave` does nothing (`TapUsesOrOpensItsFlyout`).
+- **A long press that names a control** is in the shared `Tooltip` (`watchLongPress`): every
+  control with a tooltip gets it, with no extra element round the button, because CSS rules like
+  `.glade-panel-grow > *` style a button by being its parent's child.

@@ -1,8 +1,15 @@
-// The planner's side panel, or the rail when it is minimized, with the Menu (Home goes to the home
-// page, Settings opens the Settings window) and the game picker to suit: the pill in the panel,
-// the game's logo on the rail.
+// The planner's side panel, or the rail when it is minimized, or the phone's top bar, with the
+// Menu (Home goes to the home page, Settings opens the Settings window) and the game picker to
+// suit: the pill in the panel, the game's logo on the rail and the top bar.
 
-import { EnvironmentSection, MainMenu, Rail, SidePanel, type Account } from "@glade/planner";
+import {
+  EnvironmentSection,
+  MainMenu,
+  Rail,
+  SidePanel,
+  TopBar,
+  type Account,
+} from "@glade/planner";
 import { GamePicker, type GameChoice } from "@glade/ui";
 import type { RefObject } from "react";
 import type { GamePlanner, GladeGame } from "../games";
@@ -43,7 +50,7 @@ export interface PlannerPanelProps {
   onClearSelection: () => void;
 }
 
-/** The Menu: under its button in the panel, beside it on the rail. */
+/** The Menu: under its button in the panel and the top bar, beside it on the rail. */
 function PanelMenu({
   mapName,
   account,
@@ -68,15 +75,29 @@ function PanelMenu({
 
 export function PlannerPanel(props: PlannerPanelProps) {
   const history = useHistory();
-  const { state, dispatch, time } = props.plan;
-  const picker = (compact: boolean) => (
+  const { state, dispatch, time, screen } = props.plan;
+  const picker = (compact: boolean, placement?: "bottom start") => (
     <GamePicker
       games={gameChoices(props.games, props.game.id)}
       current={props.game.id}
       compact={compact}
+      placement={placement}
       onPick={(id) => history.push(routePath({ page: "planner", game: id }))}
     />
   );
+  if (screen === "phone") {
+    return (
+      <TopBar
+        state={state}
+        dispatch={dispatch}
+        menu={<PanelMenu {...props} rail={false} />}
+        picker={picker(true, "bottom start")}
+        layers={props.planner.layers}
+        time={time}
+        onClearSelection={props.onClearSelection}
+      />
+    );
+  }
   if (state.panel === "rail") {
     return (
       <Rail

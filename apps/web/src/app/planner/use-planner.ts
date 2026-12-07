@@ -1,5 +1,5 @@
 // The planner's own state for one map, and the keys that change it: open on a desktop, the rail on
-// a tablet (the phone layout, a top bar, arrives in step 1.9), the first of the game's modes, the
+// a tablet and behind the phone's top bar, which screen it is, the first of the game's modes, the
 // map's first view, the look's starting time; the map layer toggles the layer rows give the
 // viewport, the time stops, and the look the time and snow ask for. Space, held, gives the Hand,
 // and Z switches between the Plan and 3D on a map that has both.
@@ -159,7 +159,7 @@ export function usePlanner(
     }),
     [state.hour, state.snow, planner, start],
   );
-  return { state, dispatch, layers, time, environment };
+  return { state, dispatch, layers, time, environment, screen };
 }
 
 export type Plan = ReturnType<typeof usePlanner>;

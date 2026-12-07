@@ -1,7 +1,8 @@
 // The planner's own state (not the map's): the active tool (and the Camera while Space is held, or
 // in Preview; the tool id stays "hand"), how a new selection combines with the old, the ruler, which layer rows are hidden,
 // the "Always on" ticks, the time of day and snow, the viewport's mode, view and camera, Preview,
-// whether the side panel and the viewport menu are open, and the toolbox's height. A pure reducer,
+// whether the side panel and the viewport menu are open, the toolbox's height, and whether the
+// phone's toolbox sheet is open. A pure reducer,
 // so the rules in docs/planner/screen.md are tested without a screen.
 
 import { TOOLBOX_MIN_HEIGHT, TOOLBOX_START_HEIGHT } from "./toolbox-size";
@@ -59,6 +60,8 @@ export interface PlannerState {
    * this, so it comes back the same; the layout keeps it under half the window.
    */
   toolboxHeight: number;
+  /** On a phone: the toolbox sheet open, or closed to its top line. */
+  sheetOpen: boolean;
 }
 
 export type PlannerAction =
@@ -76,11 +79,12 @@ export type PlannerAction =
   | { type: "view-menu"; open: boolean }
   | { type: "snow"; on: boolean }
   | { type: "panel"; panel: "open" | "rail" }
-  | { type: "toolbox-height"; height: number };
+  | { type: "toolbox-height"; height: number }
+  | { type: "sheet"; open: boolean };
 
 /**
  * A new planner: the Pointer, Set, no ruler, every layer shown, the grid always on, no snow, at
- * `hour` (the look's default time).
+ * `hour` (the look's default time), the phone's toolbox sheet open.
  */
 export function initialPlanner(
   start: { panel?: "open" | "rail"; hour?: number; mode?: string; view?: ViewKind } = {},
@@ -103,6 +107,7 @@ export function initialPlanner(
     viewMenu: "open",
     panel: start.panel ?? "open",
     toolboxHeight: TOOLBOX_START_HEIGHT,
+    sheetOpen: true,
   };
 }
 
@@ -159,6 +164,8 @@ export function plannerReducer(state: PlannerState, action: PlannerAction): Plan
       const toolboxHeight = Math.max(TOOLBOX_MIN_HEIGHT, Math.round(action.height));
       return state.toolboxHeight === toolboxHeight ? state : { ...state, toolboxHeight };
     }
+    case "sheet":
+      return state.sheetOpen === action.open ? state : { ...state, sheetOpen: action.open };
   }
 }
 
@@ -169,6 +176,17 @@ export function plannerReducer(state: PlannerState, action: PlannerAction): Plan
  */
 export function activeTool(state: PlannerState): ToolId {
   return state.handHeld || state.preview ? "hand" : state.tool;
+}
+
+/**
+ * The tool in hand as the phone's toolbox sheet names it after the mode: "Camera", "Pointer", or
+ * "Select" for any select tool (docs/planner/screen.md, Toolbox).
+ */
+export function toolInHandName(state: PlannerState): string {
+  const now = activeTool(state);
+  if (now === "hand") return "Camera";
+  if (now === "pointer") return "Pointer";
+  return "Select";
 }
 
 /** Whether the Camera is only held (Space), not picked: it shows with a small "held" dot. */

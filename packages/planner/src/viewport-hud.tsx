@@ -4,6 +4,11 @@
 // tag); FPS and coordinates at the bottom left. In Preview only a closed-eye button stays, to come
 // back. The modes come from the game; the views from the map, and a map with only one shows no
 // View control. Every control in the menu has a name, and its key in the tooltip.
+//
+// On a phone (Phone): the viewport menu at the top right with Undo, Redo and the save status
+// under it (beside it on a phone held sideways, which is too short for both); the mode buttons in
+// a row just above the toolbox sheet on the left, and the FPS pill just above it on the right. The
+// layout says how tall the sheet is (`--glade-sheet`), so they ride on it as it opens and closes.
 
 import { Icon, IconButton, Menu, MenuItem, Pill, Tooltip, type IconId } from "@glade/ui";
 import { useId, type ReactNode } from "react";
@@ -34,6 +39,8 @@ export interface ViewportHudProps {
   coords: string | null;
   /** The save status pill, once the map saves (Phase 2). */
   saveStatus?: ReactNode;
+  /** The phone's places for the controls (the toolbox is then a sheet over the map). */
+  phone?: boolean;
 }
 
 /** A view as the View control names it: the plan, or one of the 3D cameras. */
@@ -260,6 +267,65 @@ function ViewportMenu(props: ViewportHudProps) {
   );
 }
 
+/** Undo and Redo, greyed until there is something to undo or redo, then the save status. */
+function History(props: Pick<ViewportHudProps, "saveStatus" | "phone">) {
+  const tip = props.phone ? "start" : undefined;
+  return (
+    <div className="glade-hud-history" data-phone={props.phone ? "" : undefined}>
+      <IconButton
+        label="Nothing to undo"
+        icon="undo"
+        shortcut="Ctrl+Z"
+        variant="float"
+        tooltipPlacement={tip}
+        isDisabled
+      />
+      <IconButton
+        label="Nothing to redo"
+        icon="redo"
+        shortcut="Ctrl+Y"
+        variant="float"
+        tooltipPlacement={tip}
+        isDisabled
+      />
+      {props.saveStatus}
+    </div>
+  );
+}
+
+/** FPS and the coordinates: small dark pills. */
+function Stats(props: Pick<ViewportHudProps, "fps" | "coords">) {
+  return (
+    <>
+      {props.fps !== null && <Pill>{`${props.fps} FPS`}</Pill>}
+      {props.coords && <Pill>{props.coords}</Pill>}
+    </>
+  );
+}
+
+/** The phone's places: the menu and history on the right, modes and FPS above the sheet. */
+function PhoneHud(props: ViewportHudProps) {
+  const { state, dispatch } = props;
+  return (
+    <>
+      <div className="glade-hud-side">
+        <ViewportMenu {...props} />
+        <History saveStatus={props.saveStatus} phone />
+      </div>
+      <div className="glade-hud-above-sheet">
+        {props.modes.length > 0 ? (
+          <ModeButtons state={state} dispatch={dispatch} modes={props.modes} compact />
+        ) : (
+          <span />
+        )}
+        <div className="glade-hud-pills">
+          <Stats fps={props.fps} coords={props.coords} />
+        </div>
+      </div>
+    </>
+  );
+}
+
 export function ViewportHud(props: ViewportHudProps) {
   const { state, dispatch } = props;
   if (state.preview) {
@@ -276,6 +342,7 @@ export function ViewportHud(props: ViewportHudProps) {
       </div>
     );
   }
+  if (props.phone) return <PhoneHud {...props} />;
   return (
     <>
       <div className="glade-hud-top">
@@ -285,30 +352,13 @@ export function ViewportHud(props: ViewportHudProps) {
             <div className="glade-hud-divider" aria-hidden="true" />
           </>
         )}
-        <div className="glade-hud-history">
-          <IconButton
-            label="Nothing to undo"
-            icon="undo"
-            shortcut="Ctrl+Z"
-            variant="float"
-            isDisabled
-          />
-          <IconButton
-            label="Nothing to redo"
-            icon="redo"
-            shortcut="Ctrl+Y"
-            variant="float"
-            isDisabled
-          />
-          {props.saveStatus}
-        </div>
+        <History saveStatus={props.saveStatus} />
       </div>
       <div className="glade-hud-corner">
         <ViewportMenu {...props} />
       </div>
       <div className="glade-hud-stats">
-        {props.fps !== null && <Pill>{`${props.fps} FPS`}</Pill>}
-        {props.coords && <Pill>{props.coords}</Pill>}
+        <Stats fps={props.fps} coords={props.coords} />
       </div>
     </>
   );
@@ -322,17 +372,31 @@ const SAVE_WORDS: Record<SaveState, { label: string; icon: IconId }> = {
   failed: { label: "Couldn't save", icon: "alert" },
 };
 
+/** The phone's shorter words, under the icon (docs/planner/screen.md, Save status). */
+const SAVE_WORDS_PHONE: Record<SaveState, string> = {
+  saved: "Saved",
+  saving: "Saving",
+  failed: "Retry",
+};
+
 /**
  * The save status pill: "Saved", "Saving…" or "Couldn't save" (then a click tries again). Its
- * tooltip says where the map lives; screen readers hear the changes as they happen.
+ * tooltip says where the map lives; screen readers hear the changes as they happen. On a phone
+ * it is a small square chip under Undo and Redo, the icon over a short word.
  */
-export function SaveStatus(props: { state: SaveState; where: string; onRetry: () => void }) {
+export function SaveStatus(props: {
+  state: SaveState;
+  where: string;
+  onRetry: () => void;
+  compact?: boolean;
+}) {
   const words = SAVE_WORDS[props.state];
   const detail = props.state === "failed" ? "Try saving again" : `Saved ${props.where}`;
   return (
-    <Tooltip text={detail} placement="bottom">
+    <Tooltip text={detail} placement={props.compact ? "start" : "bottom"}>
       <AriaButton
         className="glade-save"
+        data-compact={props.compact ? "" : undefined}
         data-state={props.state}
         aria-label={`${words.label}. ${detail}`}
         onPress={() => {
@@ -340,7 +404,7 @@ export function SaveStatus(props: { state: SaveState; where: string; onRetry: ()
         }}
       >
         <Icon id={words.icon} size={18} strokeWidth={2.6} />
-        <span>{words.label}</span>
+        <span>{props.compact ? SAVE_WORDS_PHONE[props.state] : words.label}</span>
         <span role="status" className="glade-visually-hidden">
           {words.label}
         </span>

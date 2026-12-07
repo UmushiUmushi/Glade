@@ -70,3 +70,38 @@
   outline: calc(3 * var(--u)) solid var(--focus);
   outline-offset: calc(2 * var(--u));
 }
+
+/* On a phone (data-compact), from the design: smaller pills (44 × 24, the chosen one 56 × 30) and
+   a smaller name, the row a little tighter. */
+.glade-modes[data-compact] {
+  gap: calc(6 * var(--u));
+}
+
+.glade-modes[data-compact] .glade-mode {
+  padding: calc(14 * var(--u)) 0 0;
+  gap: calc(4 * var(--u));
+}
+
+.glade-modes[data-compact] .glade-mode[data-on] {
+  padding-top: calc(12 * var(--u));
+}
+
+.glade-modes[data-compact] .glade-mode-base {
+  width: calc(44 * var(--u));
+  height: calc(24 * var(--u));
+}
+
+.glade-modes[data-compact] .glade-mode[data-on] .glade-mode-base {
+  width: calc(56 * var(--u));
+  height: calc(30 * var(--u));
+}
+
+.glade-modes[data-compact] .glade-mode[data-on] .glade-mode-icon {
+  bottom: calc(6 * var(--u));
+}
+
+.glade-modes[data-compact] .glade-mode-name {
+  padding: calc(1 * var(--u)) calc(8 * var(--u));
+  font-size: calc(11 * var(--u));
+  line-height: calc(15 * var(--u));
+}
