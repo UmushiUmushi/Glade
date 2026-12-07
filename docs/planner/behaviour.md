@@ -61,7 +61,7 @@ view it was last seen in; a new map opens in Iso, or in the Plan on a device tha
 | Wheel · trackpad pinch · pinch                    | Zoom towards the pointer. (Settings can switch the wheel to slide the map.)                                                                                                       |
 | `+` (or `=`) / `-` · the zoom buttons             | Zoom one step (25 % closer or farther), on the middle of the view.                                                                                                                |
 | Right drag                                        | Iso and Walk: turns the view around its middle, and tilts it up and down.                                                                                                         |
-| Two-finger twist                                  | Iso and Walk: turns the view. It does not tilt.                                                                                                                                   |
+| Two-finger twist                                  | Iso and Walk: turns the view round the ground between the fingers (Walk: round the figure), once they have turned 10°. It does not tilt.                                          |
 | `Q` / `E`                                         | Iso and Walk: turn the view left / right, while held.                                                                                                                             |
 | The compass's **◀** **▶**                         | Iso and Walk: turn the view one step (45°) per click.                                                                                                                             |
 | `N` · a click on the compass needle               | North up again.                                                                                                                                                                   |
@@ -245,11 +245,11 @@ cancels. While a thing is carried, its bar shows only ⟲ ⟳ ✓ ✕. After **�
 | Double tap, with the Pointer            | Selects everything connected.                                                                                                                                                          |
 | One finger drag on what is selected     | Moves the selection.                                                                                                                                                                   |
 | One finger drag anywhere else (Pointer) | Slides the map.                                                                                                                                                                        |
-| One finger, Camera                      | Slides the map.                                                                                                                                                                        |
+| One finger, Camera                      | Slides the map once it has moved 8 px: the ground under the finger follows the finger, in the Plan, Iso and Walk.                                                                      |
 | One finger, select or paint tool        | Uses the tool (draws a selection, paints).                                                                                                                                             |
-| Two finger drag                         | Slides the map, with any tool.                                                                                                                                                         |
-| Pinch / spread                          | Zooms, with any tool.                                                                                                                                                                  |
-| Two finger twist                        | Turns the view (Iso and Walk).                                                                                                                                                         |
+| Two finger drag                         | Slides the map, with any tool, from the first pixel: the ground under the middle of the fingers follows it.                                                                            |
+| Pinch / spread                          | Zooms towards the middle of the fingers, with any tool, and stops at the zoom limits. In Walk it moves the view nearer to the figure or farther, as the wheel does.                    |
+| Two finger twist                        | Iso and Walk: turns the view once the fingers have turned 10°, round the ground between them (Walk: round the figure). It never tilts. The Plan stays north up.                        |
 | A second finger during a drag or stroke | Cancels it and moves the view.                                                                                                                                                         |
 | Long press on the map (500 ms)          | With the Pointer or the Camera: opens the actions menu. A small ring fills up to show the press. With a select or paint tool a press uses the tool at once; the menu is under **•••**. |
 | Two finger tap                          | Undo (optional, off by default).                                                                                                                                                       |
@@ -257,6 +257,15 @@ cancels. While a thing is carried, its bar shows only ⟲ ⟳ ✓ ✕. After **�
 A finger can't hover, so on touch: corner dots show all the time while Cut is in hand; cards are
 tapped, not dragged (a drag on the drawer scrolls it); and choosing any tool cancels a half-made
 shape.
+
+- **The page behind never moves.** Every touch on the map is the map's: the page doesn't scroll or
+  zoom with it, and Safari's own pinch events are cancelled there (the fingers zoom the map).
+- **A twist needs 10°** before the view turns, so a slide or a pinch doesn't turn it by accident;
+  from there the view turns as far as the fingers do. A pinch and a slide need no such start.
+- **One of two fingers lifted:** with the Camera the other slides on at once; with another tool it
+  does nothing until it lifts too. A third finger is left out.
+- [A recording](media/fingers.webm) shows slide, pinch and twist in each view, in a phone-sized
+  browser with touch on.
 
 ### Another way for everything
 

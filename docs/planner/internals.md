@@ -118,14 +118,20 @@ flowchart LR
 | After each commit        | `scene.setDoc(newMap)`. `MapScene` rebuilds only the touched chunks (all island items are one chunk today; roadmap task T-2).                                                                                                                                                              |
 | Screenshots              | `scene.capture({ rect, camera, size, time, season }, looks)` for library cards and bug reports (`looks` tells it how to draw another time of day)                                                                                                                                          |
 
-- **Camera input** has three parts in `packages/viewport`. `camera-input.ts` says what each event
+- **Camera input** has four parts in `packages/viewport`. `camera-input.ts` says what each event
   means, as pure functions: which button drags what (a left drag with the Camera and a middle drag
   slide the ground, a right drag turns), when a press is a drag (4 px) and when a click, whether a
   wheel event is a mouse wheel, a pinch or a two-finger move, which keys move the camera.
+  `fingers.ts` does the same for fingers on a touch screen, as plain state with no screen: one
+  finger with the Camera slides after 8 px, and two fingers ask for a slide of their middle, a
+  zoom by their spread and, past 10°, a turn by their twist, each at their middle.
   `camera-drive.ts` does the move to the plan's camera or the 3D stage, whichever shows; the plan
-  never turns. `use-camera-input.ts` wires the map's pointer and wheel events and the window's
-  keys to them for `<MapViewport>`, which takes `handDrag` (a left drag slides the map: the Camera
-  is in hand, `Space` is held, or Preview is on) and `onRightClick` (a right press under 4 px).
+  never turns, and a twist turns the stage round the ground under the fingers (`turnAtPoint`).
+  `use-camera-input.ts` wires the map's pointer and wheel events and the window's keys to them for
+  `<MapViewport>`: a pointer whose `pointerType` is `touch` goes to the fingers, a mouse or a pen
+  to the drag. `<MapViewport>` takes `handDrag` (a left drag or one finger slides the map: the
+  Camera is in hand, `Space` is held, or Preview is on) and `onRightClick` (a right press under 4
+  px). Its box has `touch-action: none`, so the page behind never scrolls or zooms with a touch.
 - **The planner's keys** are `packages/planner/src/keys.ts`, also pure: tool and mode keys, `N`,
   `F`, `Esc` stepping back, and `Space` held for the Camera. `apps/web` listens for them on the window.
   `Space` is heard first (capture), so a button that was only clicked doesn't take it, while one

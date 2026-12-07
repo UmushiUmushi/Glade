@@ -91,12 +91,15 @@ export function zoomMiddle(host: CameraHost, factor: number): void {
 }
 
 /**
- * Turn the 3D view round its middle by `deg` degrees (above 0 turns it left, like `Q`), keeping
- * its tilt. The plan, and 3D from the top, stay north up.
+ * Turn the 3D view by `deg` degrees (above 0 turns it left, like `Q`), keeping its tilt: round its
+ * middle, or with `at` (CSS px, a two-finger twist) round the ground there, which stays under it.
+ * Walk turns round the figure. The plan, and 3D from the top, stay north up.
  */
-export function turnCamera(host: CameraHost, deg: number): void {
+export function turnCamera(host: CameraHost, deg: number, at?: { x: number; y: number }): void {
   const stage = stageOf(host);
-  if (stage && stage.mode !== "top") stage.orbitBy(deg, 0);
+  if (!stage || stage.mode === "top") return;
+  if (at) stage.turnAtPoint(deg, at.x, at.y);
+  else stage.orbitBy(deg, 0);
 }
 
 /**

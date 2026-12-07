@@ -4,6 +4,7 @@
 
 export * from "./camera-input";
 export * from "./environment";
+export * from "./fingers";
 export * from "./fps";
 export * from "./map-viewport";
 export * from "./plan-camera";
