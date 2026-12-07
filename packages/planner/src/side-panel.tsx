@@ -1,13 +1,15 @@
 // The side panel (docs/planner/screen.md, Side panel): a pinned header (Menu, game picker,
-// Minimize) over sections that scroll: Select, the game's Environment, and Layers. Each
-// section has a real heading; each group of buttons is a toolbar (Tab enters it, arrow keys move
-// inside it). The same panel for every game: a game gives it its layer rows and its environment.
-// The Pointer and the Hand are in the toolbox's tool row (tool-row.tsx).
+// Minimize) over sections that scroll: Tools (the Camera and the Pointer), Select, the game's
+// Environment, and Layers. Each section has a real heading; each group of buttons is a toolbar
+// (Tab enters it, arrow keys move inside it). The same panel for every game: a game gives it its
+// layer rows and its environment.
 
 import { Button, Checkbox, Icon, IconButton, Tooltip, type IconId } from "@glade/ui";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ToggleButton, ToggleButtonGroup, Toolbar, type Key } from "react-aria-components";
 import {
+  activeTool,
+  isHandHeld,
   isLocked,
   isVisible,
   type HostLayer,
@@ -18,7 +20,6 @@ import {
   type ToolId,
 } from "./state";
 import "./side-panel.css";
-import "./tool-row.css";
 
 export interface SidePanelProps {
   state: PlannerState;
@@ -35,10 +36,34 @@ export interface SidePanelProps {
 
 export interface ToolDef {
   id: ToolId | SelectMode;
+  /** Its name: what a screen reader hears. */
   label: string;
   icon: IconId;
   shortcut?: string;
+  /** The tooltip, when it says more than the name. */
+  tip?: string;
 }
+
+/**
+ * The tools every mode has, in the Tools section's order: the Camera (its id is "hand"; its icon
+ * the hand), then the Pointer.
+ */
+export const TOOL_DEFS: ToolDef[] = [
+  {
+    id: "hand",
+    label: "Camera",
+    icon: "grab",
+    shortcut: "H",
+    tip: "Camera: drag to slide the map",
+  },
+  {
+    id: "pointer",
+    label: "Pointer",
+    icon: "pointer",
+    shortcut: "V",
+    tip: "Pointer: click to select, drag to move",
+  },
+];
 
 export const SELECT_TOOL_DEFS: ToolDef[] = [
   { id: "lasso", label: "Lasso", icon: "lasso", shortcut: "L" },
@@ -78,47 +103,68 @@ export function PanelSection(props: {
   );
 }
 
-/** A group of round tool buttons, one of them chosen: a toolbar of toggles. */
+/**
+ * A group of round tool buttons, one of them chosen: a toolbar of toggles. One button is in the
+ * Tab order: the chosen one, else the one last focused, else the first. So Tab enters the group
+ * there and the next Tab leaves it; the arrow keys move inside.
+ */
 export function ToolGroup(props: {
   label: string;
   tools: ToolDef[];
   chosen: string;
   onChoose: (id: string) => void;
   variant?: "tool" | "segment";
+  /** The chosen tool is only held (the Camera while Space is held): it shows a small dot. */
+  held?: boolean;
   /** A column (the rail), its names shown beside it; a row otherwise. */
   orientation?: "horizontal" | "vertical";
 }) {
   const segment = props.variant === "segment";
   const vertical = props.orientation === "vertical";
+  const [last, setLast] = useState<string | null>(null);
+  const has = (id: string | null) => id !== null && props.tools.some((t) => t.id === id);
+  const tabStop = has(props.chosen) ? props.chosen : has(last) ? last : props.tools[0]?.id;
   return (
-    <ToggleButtonGroup
-      aria-label={props.label}
-      orientation={props.orientation}
-      className={segment ? "glade-segments" : "glade-tool-group"}
-      selectionMode="single"
-      selectedKeys={props.tools.some((t) => t.id === props.chosen) ? [props.chosen] : []}
-      onSelectionChange={(keys) => {
-        const [first] = keys as Set<Key>;
-        if (first !== undefined) props.onChoose(String(first));
+    // Tab is the browser's: from the one button in the Tab order it goes on to the next control.
+    // React Aria's group would first move the focus to its last button.
+    <div
+      className="glade-tool-group-keys"
+      onKeyDownCapture={(e) => {
+        if (e.key === "Tab") e.stopPropagation();
       }}
     >
-      {props.tools.map((t) => (
-        <Tooltip
-          key={t.id}
-          text={t.label}
-          shortcut={t.shortcut}
-          placement={vertical ? "end" : undefined}
-        >
-          <ToggleButton
-            id={t.id}
-            aria-label={t.label}
-            className={segment ? "glade-segment" : "glade-tool"}
+      <ToggleButtonGroup
+        aria-label={props.label}
+        orientation={props.orientation}
+        className={segment ? "glade-segments" : "glade-tool-group"}
+        selectionMode="single"
+        selectedKeys={props.tools.some((t) => t.id === props.chosen) ? [props.chosen] : []}
+        onSelectionChange={(keys) => {
+          const [first] = keys as Set<Key>;
+          if (first !== undefined) props.onChoose(String(first));
+        }}
+      >
+        {props.tools.map((t) => (
+          <Tooltip
+            key={t.id}
+            text={t.tip ?? t.label}
+            shortcut={t.shortcut}
+            placement={vertical ? "end" : undefined}
           >
-            <Icon id={t.icon} size={segment ? 18 : 24} strokeWidth={2.6} />
-          </ToggleButton>
-        </Tooltip>
-      ))}
-    </ToggleButtonGroup>
+            <ToggleButton
+              id={t.id}
+              aria-label={t.label}
+              className={segment ? "glade-segment" : "glade-tool"}
+              excludeFromTabOrder={t.id !== tabStop}
+              onFocus={() => setLast(t.id)}
+              data-held={props.held && t.id === props.chosen ? "" : undefined}
+            >
+              <Icon id={t.icon} size={segment ? 18 : 24} strokeWidth={2.6} />
+            </ToggleButton>
+          </Tooltip>
+        ))}
+      </ToggleButtonGroup>
+    </div>
   );
 }
 
@@ -144,6 +190,20 @@ function LayerToggle(props: {
       <span className="glade-layer-name">{row.label}</span>
       <Icon id={visible ? "eye" : "eye-off"} size={20} />
     </ToggleButton>
+  );
+}
+
+function ToolsSection({ state, dispatch }: SidePanelProps) {
+  return (
+    <PanelSection id="glade-panel-tools" title="Tools" aside="Hold Space for the Camera">
+      <ToolGroup
+        label="Tools"
+        tools={TOOL_DEFS}
+        chosen={activeTool(state)}
+        held={isHandHeld(state)}
+        onChoose={(id) => dispatch({ type: "tool", tool: id as ToolId })}
+      />
+    </PanelSection>
   );
 }
 
@@ -229,6 +289,7 @@ export function SidePanel(props: SidePanelProps) {
         />
       </div>
       <div className="glade-panel-body">
+        <ToolsSection {...props} />
         <SelectSection {...props} />
         {props.environment}
         <LayersSection {...props} />

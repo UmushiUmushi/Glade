@@ -1,6 +1,6 @@
-/* The controls over the map (viewport-hud.tsx). From the design: cream round buttons for undo and
-   redo at the top left; a slim white card for the viewport menu at the top right; dark pills at
-   the bottom left. */
+/* The controls over the map (viewport-hud.tsx). From the design: the mode buttons
+   (mode-buttons.css), a thin rule and cream round buttons for undo and redo at the top left; a
+   slim white card for the viewport menu at the top right; dark pills at the bottom left. */
 
 .glade-hud-top {
   position: absolute;
@@ -19,11 +19,19 @@
   pointer-events: auto;
 }
 
+.glade-hud-divider {
+  width: calc(2 * var(--u));
+  height: calc(28 * var(--u));
+  border-radius: calc(2 * var(--u));
+  background: rgba(245, 240, 209, 0.4);
+  margin: calc(22 * var(--u)) calc(4 * var(--u)) 0;
+}
+
 .glade-hud-history {
   display: flex;
   align-items: center;
   gap: calc(8 * var(--u));
-  margin-top: calc(10 * var(--u));
+  margin-top: calc(14 * var(--u));
 }
 
 .glade-hud-corner {

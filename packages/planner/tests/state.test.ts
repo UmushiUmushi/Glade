@@ -10,6 +10,8 @@ import {
   isVisible,
   mapLayers,
   plannerReducer,
+  railSwap,
+  railViewTool,
   type LayerRow,
   type PlannerAction,
   type PlannerState,
@@ -62,6 +64,39 @@ describe("holding Space", () => {
   it("is the same state when nothing changes", () => {
     const s = initialPlanner();
     expect(plannerReducer(s, letGo)).toBe(s);
+  });
+});
+
+describe("the rail's Tools button", () => {
+  const hold: PlannerAction = { type: "hold-hand", on: true };
+
+  it("shows the Pointer on a new map, and swaps to the Camera and back", () => {
+    const s = initialPlanner();
+    expect(railViewTool(s)).toBe("pointer");
+    expect(railSwap(s)).toBe("hand");
+    const camera = plannerReducer(s, { type: "tool", tool: railSwap(s) });
+    expect(railViewTool(camera)).toBe("hand");
+    expect(railSwap(camera)).toBe("pointer");
+  });
+
+  it("with a select tool in hand, shows the one last in hand and takes it", () => {
+    const fromCamera = run({ type: "tool", tool: "hand" }, { type: "tool", tool: "lasso" });
+    expect(railViewTool(fromCamera)).toBe("hand");
+    expect(railSwap(fromCamera)).toBe("hand");
+    const fromPointer = run(
+      { type: "tool", tool: "hand" },
+      { type: "tool", tool: "pointer" },
+      { type: "tool", tool: "magic" },
+    );
+    expect(railViewTool(fromPointer)).toBe("pointer");
+    expect(railSwap(fromPointer)).toBe("pointer");
+  });
+
+  it("shows the Camera while Space is held, and the picked one after", () => {
+    const s = run({ type: "tool", tool: "lasso" }, hold);
+    expect(railViewTool(s)).toBe("hand");
+    expect(s.lastViewTool).toBe("pointer");
+    expect(railViewTool(plannerReducer(s, { type: "hold-hand", on: false }))).toBe("pointer");
   });
 });
 

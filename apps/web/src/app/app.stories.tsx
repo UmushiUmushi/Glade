@@ -147,11 +147,11 @@ export const ModesAndPreview: Story = {
 };
 
 /**
- * The Hand and Space, in the Plan: H picks the Hand and the map's cursor is an open hand; Esc puts
- * it down. Holding Space gives the Hand from any tool (shown with the "held" dot) and letting go
- * gives the tool back. Shift swaps nothing. In a field, Space and the keys type.
+ * The Camera and Space, in the Plan: H picks the Camera and the map's cursor is an open hand; Esc
+ * puts it down. Holding Space gives the Camera from any tool (shown with the "held" dot) and
+ * letting go gives the tool back. Shift swaps nothing. In a field, Space and the keys type.
  */
-export const HandAndSpace: Story = {
+export const CameraAndSpace: Story = {
   args: { history: memoryHistory("/petit-planet/planner") },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -173,27 +173,27 @@ export const HandAndSpace: Story = {
     shown.blur();
 
     const map = canvas.getByRole("img", { name: "Petit Planet map, new and empty" });
-    const hand = canvas.getByRole("button", { name: "Hand: drag to slide the map" });
-    const pointer = canvas.getByRole("button", { name: /^Pointer/ });
-    await expect(pointer).toHaveAttribute("aria-pressed", "true");
+    const camera = canvas.getByRole("radio", { name: "Camera" });
+    const pointer = canvas.getByRole("radio", { name: "Pointer" });
+    await expect(pointer).toBeChecked();
     await expect(getComputedStyle(map).cursor).not.toBe("grab");
     // One keyboard for the whole story, so a key held in one step is let go in a later one.
     const user = userEvent.setup();
     await user.keyboard("h");
-    await expect(hand).toHaveAttribute("aria-pressed", "true");
-    await expect(hand).not.toHaveAttribute("data-held");
+    await expect(camera).toBeChecked();
+    await expect(camera).not.toHaveAttribute("data-held");
     await expect(getComputedStyle(map).cursor).toBe("grab");
     await user.keyboard("{Escape}");
-    await expect(pointer).toHaveAttribute("aria-pressed", "true");
+    await expect(pointer).toBeChecked();
 
-    // Space held: the Hand, with the held dot; let go: the Pointer again.
+    // Space held: the Camera, with the held dot; let go: the Pointer again.
     await user.keyboard("[Space>]");
-    await expect(hand).toHaveAttribute("aria-pressed", "true");
-    await expect(hand).toHaveAttribute("data-held");
+    await expect(camera).toBeChecked();
+    await expect(camera).toHaveAttribute("data-held");
     await expect(getComputedStyle(map).cursor).toBe("grab");
     await user.keyboard("[/Space]");
-    await expect(pointer).toHaveAttribute("aria-pressed", "true");
-    await expect(hand).not.toHaveAttribute("data-held");
+    await expect(pointer).toBeChecked();
+    await expect(camera).not.toHaveAttribute("data-held");
     await expect(getComputedStyle(map).cursor).not.toBe("grab");
     // The View control did not take that Space: its menu stays shut, and it is still the Plan.
     await expect(body.queryByRole("menu", { name: /Change view$/ })).toBeNull();
@@ -201,19 +201,19 @@ export const HandAndSpace: Story = {
 
     // From a select tool the same: letting go gives the Lasso back.
     await user.keyboard("l[Space>]");
-    await expect(hand).toHaveAttribute("aria-pressed", "true");
+    await expect(camera).toBeChecked();
     await user.keyboard("[/Space]");
     await expect(canvas.getByRole("radio", { name: "Lasso" })).toBeChecked();
     // Esc puts it down: the Pointer is in hand, and the next Esc changes nothing.
     await user.keyboard("{Escape}");
-    await expect(pointer).toHaveAttribute("aria-pressed", "true");
+    await expect(pointer).toBeChecked();
     await user.keyboard("{Escape}");
-    await expect(pointer).toHaveAttribute("aria-pressed", "true");
+    await expect(pointer).toBeChecked();
 
     // Shift no longer swaps tools.
     await user.keyboard("{Shift>}");
-    await expect(pointer).toHaveAttribute("aria-pressed", "true");
-    await expect(hand).toHaveAttribute("aria-pressed", "false");
+    await expect(pointer).toBeChecked();
+    await expect(camera).not.toBeChecked();
     await expect(getComputedStyle(map).cursor).not.toBe("grab");
     await user.keyboard("{/Shift}");
 
@@ -223,54 +223,144 @@ export const HandAndSpace: Story = {
     canvasElement.append(field);
     field.focus();
     await user.keyboard("[Space>]");
-    await expect(pointer).toHaveAttribute("aria-pressed", "true");
+    await expect(pointer).toBeChecked();
     await user.keyboard("[/Space]hn");
     await expect(field.value).toBe(" hn");
-    await expect(pointer).toHaveAttribute("aria-pressed", "true");
+    await expect(pointer).toBeChecked();
     field.remove();
   },
 };
 
+/** What a person reads and hears on the page: its text, and each control's name and tooltip. */
+function wordsOn(root: HTMLElement): string {
+  const named = [...root.querySelectorAll("[aria-label], [title], [aria-valuetext]")].map((el) =>
+    ["aria-label", "title", "aria-valuetext"].map((a) => el.getAttribute(a) ?? "").join(" "),
+  );
+  return [root.innerText, ...named].join("\n");
+}
+
 /**
- * The island's toolbox under the map: its top row holds the mode buttons, then the Pointer and the
- * Hand; it follows the mode keys, and a mode change leaves the Pointer in hand.
+ * Where the island's controls are: the toolbox under the map, as wide as it; the mode buttons over
+ * the map, at its top left, left of Undo; the side panel's Tools (the Camera and the Pointer, and
+ * the hint) above Select.
  */
-export const ToolboxFollowsModes: Story = {
+async function controlPlaces(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  const card = canvas.getByRole("region", { name: "Toolbox" });
+  const map = canvas.getByRole("region", { name: "Map viewport" });
+  const panel = within(canvas.getByRole("complementary", { name: "Planner controls" }));
+  const box = (el: Element) => el.getBoundingClientRect();
+  await expect(box(card).top).toBeGreaterThan(box(map).bottom);
+  await expect(box(card).width).toBeCloseTo(box(map).width, 0);
+  const modes = within(map).getByRole("toolbar", { name: "Viewport mode" });
+  const names = (el: HTMLElement, role: string) =>
+    within(el)
+      .getAllByRole(role)
+      .map((b) => b.getAttribute("aria-label"));
+  await expect(names(modes, "button")).toEqual([
+    "Items mode",
+    "Paths mode",
+    "Cliffs mode",
+    "Water mode",
+  ]);
+  const undo = within(map).getByRole("button", { name: "Nothing to undo" });
+  await expect(box(modes).left - box(map).left).toBeLessThan(60 * unit(map));
+  await expect(box(modes).top - box(map).top).toBeLessThan(60 * unit(map));
+  await expect(box(modes).right).toBeLessThan(box(undo).left);
+  const headings = panel.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+  await expect(headings).toEqual(["Tools", "Select", "Environment", "Layers"]);
+  await expect(panel.getByText("Hold Space for the Camera")).toBeVisible();
+  const tools = panel.getByRole("radiogroup", { name: "Tools" });
+  await expect(names(tools, "radio")).toEqual(["Camera", "Pointer"]);
+  const select = panel.getByRole("radiogroup", { name: "Selection tool" });
+  await expect(box(tools).bottom).toBeLessThan(box(select).top);
+  return { card, modes };
+}
+
+/**
+ * The chosen mode shows: its button pressed, a filled pill with its name below, the others icons
+ * only; its name on the toolbox's top line, which holds no buttons. Nothing says "Hand".
+ */
+async function modeShows(canvasElement: HTMLElement, name: string) {
+  const card = within(canvasElement).getByRole("region", { name: "Toolbox" });
+  const modes = within(canvasElement).getByRole("toolbar", { name: "Viewport mode" });
+  for (const button of within(modes).getAllByRole("button")) {
+    const on = button.getAttribute("aria-label") === `${name} mode`;
+    await expect(button).toHaveAttribute("aria-pressed", String(on));
+    const base = button.querySelector(".glade-mode-base") as HTMLElement;
+    await expect(getComputedStyle(base).backgroundColor !== "rgba(0, 0, 0, 0)").toBe(on);
+    if (on) await expect(within(button).getByText(name)).toBeVisible();
+    else await expect(button).toHaveTextContent("");
+  }
+  const title = within(card).getByRole("heading", { level: 2 });
+  await expect(title).toHaveTextContent(name);
+  const below = title.getBoundingClientRect().top - card.getBoundingClientRect().top;
+  await expect(below).toBeLessThan(40 * unit(card));
+  await expect(within(card).queryAllByRole("button")).toEqual([]);
+  await expect(within(card).queryAllByRole("radio")).toEqual([]);
+  await expect(wordsOn(canvasElement)).not.toMatch(/\bhand\b/i);
+}
+
+/**
+ * The island's controls where the design has them, in Items and in Cliffs (controlPlaces). The
+ * keys 1 to 4 and a click pick a mode (modeShows); a mode change leaves the Pointer in hand.
+ */
+export const ControlsWhereTheDesignHasThem: Story = {
+  args: { history: memoryHistory("/petit-planet/planner") },
+  play: async ({ canvasElement }) => {
+    const { modes } = await controlPlaces(canvasElement);
+    await modeShows(canvasElement, "Items");
+    for (const [key, name] of [
+      ["3", "Cliffs"],
+      ["2", "Paths"],
+      ["4", "Water"],
+      ["1", "Items"],
+    ]) {
+      await userEvent.keyboard(key);
+      await modeShows(canvasElement, name);
+    }
+    await userEvent.click(within(modes).getByRole("button", { name: "Cliffs mode" }));
+    await modeShows(canvasElement, "Cliffs");
+    await controlPlaces(canvasElement);
+    await expect(within(canvasElement).getByRole("radio", { name: "Pointer" })).toBeChecked();
+  },
+};
+
+/**
+ * Minimized, the rail has one Tools button: the Pointer, then a click swaps it for the Camera and
+ * the next one back; H, V and Space follow. In Items and in Cliffs. Nothing says "Hand".
+ */
+export const RailTools: Story = {
   args: { history: memoryHistory("/petit-planet/planner") },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const card = canvas.getByRole("region", { name: "Toolbox" });
-    const map = canvas.getByRole("region", { name: "Map viewport" });
-    // Under the map, as wide as it.
-    await expect(card.getBoundingClientRect().top).toBeGreaterThan(
-      map.getBoundingClientRect().bottom,
+    await userEvent.click(canvas.getByRole("button", { name: "Minimize panel" }));
+    const rail = within(
+      await canvas.findByRole("navigation", { name: "Planner controls, minimized" }),
     );
-    await expect(card.getBoundingClientRect().width).toBeCloseTo(
-      map.getBoundingClientRect().width,
-      0,
+    const tools = () => rail.getByRole("button", { name: /^(Camera|Pointer): click to swap/ });
+    await expect(rail.getAllByRole("button", { name: /^(Camera|Pointer)\b/ })).toHaveLength(1);
+    await expect(tools()).toHaveAccessibleName("Pointer: click to swap, or hold Space");
+    await expect(tools()).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(tools());
+    await expect(tools()).toHaveAccessibleName("Camera: click to swap, or hold Space");
+    await expect(tools()).toHaveAttribute("aria-pressed", "true");
+    await expect(wordsOn(canvasElement)).not.toMatch(/\bhand\b/i);
+    (canvasElement.ownerDocument.activeElement as HTMLElement | null)?.blur();
+    await userEvent.keyboard("3");
+    await expect(canvas.getByRole("button", { name: "Cliffs mode" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
     );
-    const row = within(card).getByRole("toolbar", { name: "Modes and tools" });
-    await expect(
-      within(row)
-        .getAllByRole("button")
-        .map((b) => b.getAttribute("aria-label")),
-    ).toEqual([
-      "Items mode",
-      "Paths mode",
-      "Cliffs mode",
-      "Water mode",
-      "Pointer: click to select, drag to move",
-      "Hand: drag to slide the map",
-    ]);
-    // Nothing of the row is left over the map.
-    await expect(within(map).queryByRole("button", { name: /mode$/ })).toBeNull();
-    const pressed = (name: string | RegExp) =>
-      within(row).getByRole("button", { name }).getAttribute("aria-pressed");
-    await expect(pressed("Items mode")).toBe("true");
-    await userEvent.keyboard("4");
-    await expect(pressed("Water mode")).toBe("true");
-    await expect(pressed("Items mode")).toBe("false");
-    await expect(pressed(/^Pointer/)).toBe("true");
+    await expect(tools()).toHaveAccessibleName("Camera: click to swap, or hold Space");
+    await userEvent.click(tools());
+    await expect(tools()).toHaveAccessibleName("Pointer: click to swap, or hold Space");
+    (canvasElement.ownerDocument.activeElement as HTMLElement | null)?.blur();
+    await userEvent.keyboard("h");
+    await expect(tools()).toHaveAccessibleName("Camera: click to swap, or hold Space");
+    await userEvent.keyboard("v");
+    await expect(tools()).toHaveAccessibleName("Pointer: click to swap, or hold Space");
+    await expect(wordsOn(canvasElement)).not.toMatch(/\bhand\b/i);
   },
 };
 

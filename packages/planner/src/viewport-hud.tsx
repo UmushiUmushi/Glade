@@ -1,19 +1,22 @@
-// The controls over the map (docs/planner/screen.md, Viewport): undo and redo and the save status
-// at the top left; the viewport menu at the top right (Preview, the View control with Plan, Iso
-// and Walk, the zoom buttons, the compass, Fit, and Collapse to a slim tag); FPS and coordinates
-// at the bottom left. In Preview only a closed-eye button stays, to come back. The views come from
-// the map, and a map with only one shows no View control. Every control in the menu has a name,
-// and its key in the tooltip. The mode buttons are in the toolbox's tool row (tool-row.tsx).
+// The controls over the map (docs/planner/screen.md, Viewport): the mode buttons, undo and redo
+// and the save status at the top left; the viewport menu at the top right (Preview, the View
+// control with Plan, Iso and Walk, the zoom buttons, the compass, Fit, and Collapse to a slim
+// tag); FPS and coordinates at the bottom left. In Preview only a closed-eye button stays, to come
+// back. The modes come from the game; the views from the map, and a map with only one shows no
+// View control. Every control in the menu has a name, and its key in the tooltip.
 
 import { Icon, IconButton, Menu, MenuItem, Pill, Tooltip, type IconId } from "@glade/ui";
 import { useId, type ReactNode } from "react";
 import { Button as AriaButton } from "react-aria-components";
+import { ModeButtons, type ModeDef } from "./mode-buttons";
 import type { CameraKind, PlannerAction, PlannerState, ViewKind } from "./state";
 import "./viewport-hud.css";
 
 export interface ViewportHudProps {
   state: PlannerState;
   dispatch: (action: PlannerAction) => void;
+  /** The map's modes, from its game; none for a map without modes (then no mode buttons). */
+  modes: readonly ModeDef[];
   /** The views the map has: both, or only one (then no View control when that one is the plan). */
   views: readonly ViewKind[];
   onFit: () => void;
@@ -276,6 +279,12 @@ export function ViewportHud(props: ViewportHudProps) {
   return (
     <>
       <div className="glade-hud-top">
+        {props.modes.length > 0 && (
+          <>
+            <ModeButtons state={state} dispatch={dispatch} modes={props.modes} />
+            <div className="glade-hud-divider" aria-hidden="true" />
+          </>
+        )}
         <div className="glade-hud-history">
           <IconButton
             label="Nothing to undo"

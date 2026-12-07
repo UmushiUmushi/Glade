@@ -1,15 +1,26 @@
-// The controls over the map, on a plain backdrop, driven by the planner's reducer, with a made-up
-// heading for the compass. Play steps check that no mode buttons sit over the map (they are in the
-// toolbox's tool row), that undo and redo wait for history, pick Walk, Plan and Iso from the View
-// control, fit, fold the menu to its tag and back, go into Preview and out; go down the viewport
-// menu by keyboard, each control naming itself and its key; zoom, turn and turn north up; a map
-// with one view has no View control and greyed turn arrows; and the save pill in its three states.
+// The controls over the map with made-up modes, on a plain backdrop, driven by the planner's
+// reducer and its mode keys, with a made-up heading for the compass. Play steps pick each mode by
+// click and by key (the chosen one filled and named, at the top left, left of Undo), go along the
+// modes by keyboard (Tab in, the arrows, Home and End inside, Tab out), check that undo and redo
+// wait for history, pick Walk, Plan and Iso from the View control, fit, fold the menu to its tag
+// and back, go into Preview and out; go down the viewport menu by keyboard, each control naming
+// itself and its key; zoom, turn and turn north up; a map with one view has no View control and
+// greyed turn arrows; a map without modes has no mode buttons; and the save pill in its three
+// states.
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useReducer, useState } from "react";
-import { expect, fn, userEvent, within } from "storybook/test";
+import { useEffect, useMemo, useReducer, useState } from "react";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import { keyAction } from "./keys";
+import type { ModeDef } from "./mode-buttons";
 import { initialPlanner, plannerReducer } from "./state";
 import { SaveStatus, ViewportHud } from "./viewport-hud";
+
+const MODES: ModeDef[] = [
+  { id: "build", label: "Build", icon: "home", tip: "Build mode: place things" },
+  { id: "draw", label: "Draw", icon: "pencil", tip: "Draw mode: draw lines" },
+  { id: "dig", label: "Dig", icon: "layers", tip: "Dig mode: shape the ground" },
+];
 
 /** Where north is after a turn of `deg` (above 0: the view turns left, north swings right). */
 const turned = (heading: number, deg: number) =>
@@ -19,12 +30,26 @@ function Hud(props: {
   onFit: () => void;
   onZoom: (direction: 1 | -1) => void;
   views: ("2d" | "3d")[];
+  withModes: boolean;
 }) {
+  const modes = useMemo(() => (props.withModes ? MODES : []), [props.withModes]);
   const [state, dispatch] = useReducer(
     plannerReducer,
-    { mode: "build", view: props.views.includes("3d") ? "3d" : "2d" },
+    { mode: modes[0]?.id, view: props.views.includes("3d") ? "3d" : "2d" },
     initialPlanner,
   );
+  // The mode keys, 1 to 3, as the planner page hears them.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const action = keyAction({ key: e.key }, state, {
+        modes: modes.map((m) => m.id),
+        views: props.views,
+      });
+      if (action?.type === "mode") dispatch(action);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [state, modes, props.views]);
   // Iso looks from the south-east: north is up and to the right.
   const [heading, setHeading] = useState(45);
   return (
@@ -41,6 +66,7 @@ function Hud(props: {
       <ViewportHud
         state={state}
         dispatch={dispatch}
+        modes={modes}
         views={props.views}
         onFit={props.onFit}
         onZoom={props.onZoom}
@@ -60,17 +86,139 @@ function Hud(props: {
 const meta = {
   title: "Glade/Planner/Viewport controls",
   component: Hud,
-  args: { onFit: fn(), onZoom: fn(), views: ["2d", "3d"] },
+  args: { onFit: fn(), onZoom: fn(), views: ["2d", "3d"], withModes: true },
 } satisfies Meta<typeof Hud>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Undo and redo wait for history; no mode buttons over the map (they are in the tool row). */
+const pressed = (el: HTMLElement) => el.getAttribute("aria-pressed") === "true";
+
+/** The mode buttons, and checks that `on` is the chosen one: pressed, filled and named. */
+function modeButtons(canvasElement: HTMLElement) {
+  const bar = within(canvasElement).getByRole("toolbar", { name: "Viewport mode" });
+  const button = (m: ModeDef) => within(bar).getByRole("button", { name: `${m.label} mode` });
+  const check = async (on: ModeDef) => {
+    for (const m of MODES) {
+      await expect(pressed(button(m))).toBe(m.id === on.id);
+      const base = button(m).querySelector(".glade-mode-base") as HTMLElement;
+      const fill = getComputedStyle(base).backgroundColor;
+      if (m.id === on.id) {
+        // A filled pill with the mode's name below it.
+        await expect(fill).not.toBe("rgba(0, 0, 0, 0)");
+        const name = within(button(m)).getByText(m.label);
+        await expect(name).toBeVisible();
+        await expect(name.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+          base.getBoundingClientRect().bottom,
+        );
+      } else {
+        await expect(fill).toBe("rgba(0, 0, 0, 0)");
+        await expect(within(button(m)).queryByText(m.label)).toBeNull();
+      }
+    }
+  };
+  return { bar, button, check };
+}
+
+/**
+ * The mode buttons sit at the top left, left of Undo. Each mode, by click and by its key: its
+ * button is pressed, a filled pill with its name below; the others show only their icon.
+ */
+export const Modes: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const { bar, button, check } = modeButtons(canvasElement);
+    const undo = canvas.getByRole("button", { name: "Nothing to undo" });
+    const box = canvasElement.querySelector(".glade-hud-top")?.parentElement as HTMLElement;
+    const left = (el: Element) => el.getBoundingClientRect().left;
+    await expect(left(bar) - box.getBoundingClientRect().left).toBeLessThan(40);
+    await expect(bar.getBoundingClientRect().top - box.getBoundingClientRect().top).toBeLessThan(
+      40,
+    );
+    await expect(bar.getBoundingClientRect().right).toBeLessThan(left(undo));
+    await expect(
+      within(bar)
+        .getAllByRole("button")
+        .map((b) => b.getAttribute("aria-label")),
+    ).toEqual(["Build mode", "Draw mode", "Dig mode"]);
+
+    await check(MODES[0]);
+    for (const m of [MODES[1], MODES[2], MODES[0]]) {
+      await userEvent.click(button(m));
+      await check(m);
+    }
+    (canvasElement.ownerDocument.activeElement as HTMLElement | null)?.blur();
+    for (const i of [3, 2, 1]) {
+      await userEvent.keyboard(String(i));
+      await check(MODES[i - 1]);
+    }
+  },
+};
+
+/** The tooltip that shows for the focused button: its text and its key. */
+async function tooltipOf(canvasElement: HTMLElement) {
+  const body = within(canvasElement.ownerDocument.body);
+  const tip = await body.findByRole("tooltip");
+  const key = tip.querySelector("kbd")?.textContent ?? "";
+  return { text: (tip.textContent ?? "").slice(0, -key.length || undefined), key };
+}
+
+/**
+ * The modes by keyboard: one Tab enters them, at the first; the arrows, Home and End move inside,
+ * each button's tooltip giving what the mode is for and its key; Enter and Space pick. The next Tab
+ * leaves for the viewport menu, and Shift+Tab comes back to the mode last focused.
+ */
+export const ModesByKeyboard: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const { bar, button, check } = modeButtons(canvasElement);
+    const user = userEvent.setup();
+    (canvasElement.ownerDocument.activeElement as HTMLElement | null)?.blur();
+    await user.tab();
+    await expect(button(MODES[0])).toHaveFocus();
+    const said = [
+      { text: "Build mode: place things", key: "1" },
+      { text: "Draw mode: draw lines", key: "2" },
+      { text: "Dig mode: shape the ground", key: "3" },
+    ];
+    for (const [i, want] of said.entries()) {
+      if (i > 0) await user.keyboard("{ArrowRight}");
+      await expect(button(MODES[i])).toHaveFocus();
+      await waitFor(async () => expect(await tooltipOf(canvasElement)).toEqual(want));
+    }
+    // The end of the row: the arrow stays on Dig; Space picks it.
+    await user.keyboard("{ArrowRight}");
+    await expect(button(MODES[2])).toHaveFocus();
+    await user.keyboard(" ");
+    await check(MODES[2]);
+    await user.keyboard("{Home}");
+    await expect(button(MODES[0])).toHaveFocus();
+    await user.keyboard("{End}{ArrowLeft}{Enter}");
+    await check(MODES[1]);
+    // Tab leaves the modes: Undo and Redo wait for history, so the viewport menu is next.
+    await user.tab();
+    await expect(canvas.getByRole("button", { name: /^Preview/ })).toHaveFocus();
+    await user.tab({ shift: true });
+    await expect(button(MODES[1])).toHaveFocus();
+    await expect(bar).toContainElement(document.activeElement as HTMLElement);
+  },
+};
+
+/** A map without modes: no mode buttons, and Undo first at the top left. */
+export const NoModes: Story = {
+  args: { withModes: false },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByRole("toolbar", { name: "Viewport mode" })).toBeNull();
+    await expect(canvas.queryByRole("button", { name: /mode$/ })).toBeNull();
+    await expect(canvas.getByRole("button", { name: "Nothing to undo" })).toBeVisible();
+  },
+};
+
+/** Undo and redo wait for history; FPS and the coordinates at the bottom left. */
 export const History: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.queryByRole("button", { name: /mode$/ })).toBeNull();
     await expect(canvas.getByRole("button", { name: "Nothing to undo" })).toBeDisabled();
     await expect(canvas.getByRole("button", { name: "Nothing to redo" })).toBeDisabled();
     await expect(canvas.getByText("60 FPS")).toBeVisible();
@@ -124,8 +272,8 @@ export const Preview: Story = {
 async function tooltipsInOrder(canvasElement: HTMLElement, count: number) {
   const body = within(canvasElement.ownerDocument.body);
   const said: string[] = [];
-  // Undo and redo wait for history, so nothing before the menu takes the focus: start from the
-  // page, then go down the menu by keyboard.
+  // Undo and redo wait for history, so only the modes come before the menu: start from the page,
+  // go into the modes (one Tab stop), then down the menu by keyboard.
   (canvasElement.ownerDocument.activeElement as HTMLElement | null)?.blur();
   for (let i = 0; i < count; i++) {
     await userEvent.tab();
@@ -143,7 +291,8 @@ async function tooltipsInOrder(canvasElement: HTMLElement, count: number) {
 export const MenuByKeyboard: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    await expect(await tooltipsInOrder(canvasElement, 9)).toEqual([
+    await expect(await tooltipsInOrder(canvasElement, 10)).toEqual([
+      "Build mode: place things [1]",
       "Preview: hide the panels [P]",
       "Change view [Z]",
       "Zoom in [+]",

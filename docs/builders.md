@@ -45,8 +45,10 @@ Things the last builder learned that the code does not say. One line each; add y
   menu with `findByRole("menu", { name: /Change view$/ })`.
 - **React Aria's `Toolbar` and Tab in a story:** on Tab it moves the focus to its last button and
   lets the browser go on from there, but `userEvent.tab()` goes on from the button that had the
-  focus, so a story never leaves the toolbar. The tool row is its own toolbar with one button in
-  the Tab order (`packages/planner/src/tool-row.tsx`); copy that for a toolbar a story tabs out of.
+  focus, so a story never leaves the toolbar. The mode buttons are their own toolbar with one
+  button in the Tab order (`packages/planner/src/mode-buttons.tsx`); copy that for a toolbar a story
+  tabs out of. `ToggleButtonGroup` is such a toolbar too: the side panel's `ToolGroup` keeps it,
+  takes the other buttons out of the Tab order and stops Tab before the group sees it.
 - **A graphics card in the test browser:** Chromium with `--use-angle=gl-egl --ignore-gpu-blocklist`
   uses the machine's graphics card when it has one: the real-size island then runs at 60 FPS. Read
   `WEBGL_debug_renderer_info` in the page to see which one drew it.

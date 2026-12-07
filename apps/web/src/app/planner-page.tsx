@@ -2,8 +2,8 @@
 // tray. The side panel (or its rail) and the controls over the map drive the planner's own state;
 // the layer rows hide map layers and the time and snow set the look in the viewport. In Preview
 // only the map shows. The Menu's Settings opens the Settings window here, over the planner. The
-// toolbox under the map holds the tool row (the game's modes, the Pointer and the Hand) and its top
-// edge drags it taller or shorter; what each mode puts in it arrives in Phase 2.
+// toolbox under the map names the current mode and its top edge drags it taller or shorter; what
+// each mode puts in it arrives in Phase 2.
 
 import { PlannerLayout, Toolbox, type LayoutSetting } from "@glade/planner";
 import type { Viewport } from "@glade/viewport";
@@ -42,6 +42,7 @@ export function PlannerPage(props: PlannerPageProps) {
   const northUp = () => viewport.current?.northUp();
   const plan = usePlanner(planner, layout, { fit, northUp, clearSelection, hasSelection });
   const doc = useMemo(() => planner.newDoc(), [planner]);
+  const mode = planner.modes.find((m) => m.id === plan.state.mode);
   useEffect(() => {
     document.title = `${game.title} planner · Glade`;
   }, [game.title]);
@@ -76,7 +77,7 @@ export function PlannerPage(props: PlannerPageProps) {
             onNorthUp={northUp}
           />
         }
-        toolbox={<Toolbox state={plan.state} dispatch={plan.dispatch} modes={planner.modes} />}
+        toolbox={<Toolbox mode={mode} />}
         toolboxHeight={plan.state.toolboxHeight}
         onToolboxHeight={(height) => plan.dispatch({ type: "toolbox-height", height })}
       />
