@@ -100,12 +100,36 @@ the fence, the two raised blocks and the far cliffs sit where they sit in the sh
 
 ### Look 2: The lawn and its shadows
 
-- The lawn is made of leaf shapes with clear edges, in three or four flat greens (line 1).
-- Large lighter and darker areas cross the lawn (line 2).
-- Shadows are dark green with a clear edge, cut in leaf shapes where they fall on grass (line 5).
+Built. It matched shots 2, 4, 11 and 12, and from Iso the lawn looked patchy and muddy. Look 2.5
+puts that right.
+
+- The lawn is made of leaf shapes with clear edges, in three or four flat greens.
+- Large lighter and darker areas cross the lawn.
+- Shadows are dark green with a clear edge, cut in leaf shapes where they fall on grass.
 
 **Exit:** next to reference shots 2, 11 and 12, a person sees the same leaf shapes and the same
 shadow edge in Glade's picture of the lawn.
+
+### Look 2.5: The calm lawn
+
+The five qualities of [quality first](look/README.md#quality-first), on the lawn. Next in line,
+before Look 3.
+
+- From Iso the open lawn is one even green, with a few areas of slightly brighter light and no dark
+  patches (Q1, lines 1 and 2).
+- Leaf shapes inside the lawn show only when the figure stands close, and softly. The detail a
+  person sees from Iso sits on the edges: where the lawn ends at a cliff top, at the foot of a
+  post, at the rim of a shadow (Q2).
+- A shadow on grass is a slightly deeper green, small and soft at its rim, never near black (Q3,
+  line 5).
+- Nothing is blurred by distance in Iso (Q4, line 7).
+- The lawn and the top of a cliff are one green: no seam between them.
+- One sheet shows the lawn at three levels of lightness, from today's to reference 15's, for a
+  person to pick (Q5).
+
+**Exit:** next to reference 15, with about as much of the island in view, a person calls Glade's
+lawn calm and clean: no dark patches, no blur, a small soft shadow under each thing. From the spot
+of reference shot 2, the lawn near the figure still shows its leaves.
 
 ### Look 3: Cliffs
 
@@ -120,7 +144,7 @@ and its foot.
 
 ### Look 4: Distance, sky, water and night
 
-- Near and middle ground are sharp; only far cliffs soften into blue haze (line 7).
+- In Walk near and middle ground are sharp; only far cliffs soften into blue haze (line 7).
 - The sky has a few small gold stars with four points, a glowing sun in the shape of a paw, and
   small flat clouds (line 8).
 - Water shows soft round lighter patches, and a pit shows the cliff's face above its water (line 9).
