@@ -30,7 +30,7 @@ import {
 } from "./pick";
 import type { Stage } from "./stage";
 import { shared } from "./materials";
-import { needsPost, Post } from "./post";
+import { needsPost, Post, postFor } from "./post";
 
 /** The offscreen post pass, made on the first render that needs it. */
 let postOff: Post | null = null;
@@ -190,7 +190,8 @@ export function capture(host: CaptureHost, req: RenderRequest): string {
     if (view) st.fitShadowsToView();
     else host.stage.fitShadows(shadowBox.at, shadowBox.half);
     renderer.shadowMap.needsUpdate = true;
-    const post = host.stage.post;
+    // Only Walk softens the distance: a reference pose, the walk camera, or the viewer walking.
+    const post = postFor(host.stage.post, !!pose || req.camera === "walk" || (view && st.walking));
     if (needsPost(post)) {
       postOff ??= new Post(renderer, true);
       postOff.setSize(w, h);
