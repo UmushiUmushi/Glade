@@ -109,6 +109,19 @@ Things the last builder learned that the code does not say. One line each; add y
   leaves show from Walk and from Iso.
 - **A colour made lighter in OKLab** keeps its hue but looks washed out unless its chroma grows
   too: about the square root of how much lighter it got (`lawnRamp`).
+- **Screen-sized lines and labels in 3D** (the grid and area lines, `three/ground-lines.ts`):
+  three's `LineMaterial` copies a `resolution` given to it, so to share the canvas size hand all
+  of them the same `Vector2` as `uniforms.resolution.value`. Anything drawn with `depthTest` off
+  in a bent world shows through the near ground from past the horizon: hide it where the bent
+  ground faces away from the camera. And the look's grade washes out a theme colour: draw such
+  things after the frame (a second `renderer.render` with `autoClear` off), or give them the
+  colour the grade turns into theirs (`ungraded`).
+- **A pointer leaving the map in a story:** React's `onPointerLeave` comes from `pointerout`, so
+  `fireEvent.pointerLeave` does nothing; send `fireEvent.pointerOut(el, { relatedTarget: body })`.
+- **Ticking a Glade checkbox from Playwright:** the drawn box covers the real input, so
+  `getByRole("checkbox").check()` waits forever ("intercepts pointer events"); use
+  `check({ force: true })`, or click its label. Several jobs may run Storybook at once: read its
+  port from its own log (6006 may be another worktree's).
 - **Made-up fingers in a story:** send touch pointers (`pointerType: "touch"`) with
   `fireEvent.pointer*`, the first one `isPrimary: true`: the map starts its fingers afresh on a
   primary touch, so a second finger without it is a second finger. `fingersOn` in

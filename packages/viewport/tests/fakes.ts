@@ -1,9 +1,10 @@
-// Fakes for the viewport's tests in Node: a made-up map with a small style, canvases that record
-// what is drawn, a 3D scene that records what it is told, and a frame loop the test steps by hand.
+// Fakes for the viewport's tests in Node: a made-up map with a small style (and, when asked, tiles
+// and areas), canvases that record what is drawn, a 3D scene that records what it is told, and a
+// frame loop the test steps by hand.
 
 import type { Doc } from "@glade/core";
 import type { RenderableMap, Style } from "@glade/render";
-import type { MapScene } from "@glade/three";
+import type { MapScene, SceneLines } from "@glade/three";
 import type { ShownMap, ViewportCanvases } from "../src/viewport";
 
 const style = {
@@ -22,13 +23,42 @@ export const planCalls: { visible: unknown; pxPerUnit: number; layers: Record<st
 /** Calls the plan view's hover marks get: the point under the pointer. */
 export const hoverCalls: { x: number; y: number }[] = [];
 
-export function fakeMap(views: { plan: boolean; scene: boolean; curvature?: boolean }): ShownMap {
+/** The yard's grids, when a test asks for them: tiles, blocks half a tile off, and 16 x 16 areas. */
+const yardGrids = {
+  space: {
+    tile: { cell: [1, 1], origin: [0, 0], size: [40, 30] },
+    block: { cell: [1, 1], origin: [-0.5, -0.5], size: [41, 31] },
+    area: { cell: [16, 16], origin: [0, 0], size: [3, 2] },
+  },
+  ui: () => ({
+    snap: [
+      { grid: "tile", label: "Tile", color: "10,20,30", alpha: 0.5 },
+      { grid: "block", label: "Block", color: "40,50,60", alpha: 0.25 },
+    ],
+    fine: "tile",
+    areas: "area",
+  }),
+};
+
+export function fakeMap(views: {
+  plan: boolean;
+  scene: boolean;
+  curvature?: boolean;
+  grids?: boolean;
+}): ShownMap {
   return {
     game: "toy",
     id: "yard",
-    space: { unit: "m", bounds: { x: 0, y: 0, w: 40, h: 30 }, grids: {} },
+    space: {
+      unit: "m",
+      bounds: { x: 0, y: 0, w: 40, h: 30 },
+      grids: views.grids ? yardGrids.space : {},
+    },
     style: { schema: {} as never, defaults: style },
-    ui: { layerNames: () => [{ id: "things", label: "Things", default: true }] },
+    ui: {
+      layerNames: () => [{ id: "things", label: "Things", default: true }],
+      ...(views.grids ? { grids: yardGrids.ui } : {}),
+    },
     views: {
       plan: views.plan
         ? {
@@ -62,17 +92,53 @@ export const doc = {
   meta: {},
 } as unknown as Doc;
 
-/** A canvas that records its 2D context's transforms and clears. */
+/** A canvas that records its 2D context's transforms and clears, and what it draws. */
 export function fakeCanvas() {
   const ctx = {
     transforms: [] as number[][],
     clears: 0,
+    /** Drawing calls, as text: "moveTo 3,4", "stroke rgba(…) 2", "fillText Area A1". */
+    ops: [] as string[],
+    strokeStyle: "",
+    fillStyle: "",
+    lineWidth: 1,
+    font: "",
+    textAlign: "",
+    textBaseline: "",
+    dash: [] as number[],
     setTransform(...m: number[]) {
       this.transforms.push(m);
     },
     clearRect() {
       this.clears++;
     },
+    save() {},
+    restore() {},
+    beginPath() {
+      this.ops.push("beginPath");
+    },
+    moveTo(x: number, y: number) {
+      this.ops.push(`moveTo ${x},${y}`);
+    },
+    lineTo(x: number, y: number) {
+      this.ops.push(`lineTo ${x},${y}`);
+    },
+    roundRect(x: number, y: number, w: number, h: number, r: number) {
+      this.ops.push(`roundRect ${x},${y},${w},${h},${r}`);
+    },
+    setLineDash(d: number[]) {
+      this.dash = d;
+    },
+    stroke() {
+      this.ops.push(`stroke ${this.strokeStyle} ${this.lineWidth} [${this.dash.join(",")}]`);
+    },
+    fill() {
+      this.ops.push(`fill ${this.fillStyle}`);
+    },
+    fillText(text: string) {
+      this.ops.push(`fillText ${text}`);
+    },
+    measureText: (text: string) => ({ width: text.length * 6 }),
   };
   const listeners = new Map<string, (e: Event) => void>();
   const canvas = {
@@ -160,6 +226,17 @@ export class FakeScene {
   }
   setLayers() {
     this.calls.push("layers");
+  }
+  /** The host's lines it was last told to show. */
+  lines: SceneLines | null = null;
+  setLines(lines: SceneLines) {
+    this.lines = lines;
+    this.calls.push("lines");
+  }
+  /** The ground under a canvas point: a tenth of its CSS px, as if the map lay flat. */
+  pickAt(x: number, y: number) {
+    this.calls.push(`pick ${x},${y}`);
+    return { x: x / 10, y: y / 10 };
   }
   setLook(look: unknown, opts: { curvature: boolean }) {
     this.looks.push(look);

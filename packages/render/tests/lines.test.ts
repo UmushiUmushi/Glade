@@ -1,0 +1,232 @@
+// The host's lines as data, on a made-up map: a grid's lines inside a box, the areas a box overlaps
+// and the one under a point, area sides shared once, and lines laid on stepped ground in 3D (on a
+// step's top, climbing beside its face, with points close enough for a curved world), laid again
+// only when the ground's heights changed.
+
+import type { Space } from "@glade/core";
+import { describe, expect, it } from "vitest";
+import {
+  areaAt,
+  areaSides,
+  areasIn,
+  drapeLine,
+  drapeLines,
+  gridLines,
+  groundHeights,
+  labelFont,
+  labelSize,
+  linesOf,
+  rgbOf,
+  sameHeights,
+  segmentsOf,
+  DEFAULT_AREA_LOOK,
+  type DrapeOptions,
+} from "../src";
+
+/** 40 x 24 tiles: tiles, half tiles, blocks centred on tile corners, and areas of 16 x 16. */
+const space: Space = {
+  unit: "tile",
+  bounds: { x: 0, y: 0, w: 40, h: 24 },
+  grids: {
+    tile: { cell: [1, 1], origin: [0, 0], size: [40, 24] },
+    half: { cell: [0.5, 0.5], origin: [0, 0], size: [80, 48] },
+    block: { cell: [1, 1], origin: [-0.5, -0.5], size: [41, 25] },
+    area: { cell: [16, 16], origin: [0, 0], size: [3, 2] },
+  },
+};
+
+describe("a grid's lines", () => {
+  it("are every cell edge inside the box, both ends included", () => {
+    const lines = gridLines(space, "tile", { x: 2.5, y: 3, w: 3, h: 2 });
+    expect(lines.xs).toEqual([3, 4, 5]);
+    expect(lines.ys).toEqual([3, 4, 5]);
+    expect(lines.box).toEqual({ x: 2.5, y: 3, w: 3, h: 2 });
+  });
+
+  it("stay on the map", () => {
+    const lines = gridLines(space, "tile", { x: -10, y: 20, w: 100, h: 100 });
+    expect(lines.xs[0]).toBe(0);
+    expect(lines.xs.at(-1)).toBe(40);
+    expect(lines.ys).toEqual([20, 21, 22, 23, 24]);
+    expect(lines.box).toEqual({ x: 0, y: 20, w: 40, h: 4 });
+  });
+
+  it("follow a grid that starts off the map: blocks' edges are half a tile off the tiles'", () => {
+    const lines = gridLines(space, "block", space.bounds);
+    expect(lines.xs.slice(0, 3)).toEqual([0.5, 1.5, 2.5]);
+    expect(lines.xs.at(-1)).toBe(39.5);
+    expect(lines.ys).toHaveLength(24);
+  });
+
+  it("are none off the map", () => {
+    expect(gridLines(space, "tile", { x: 50, y: 0, w: 5, h: 5 })).toMatchObject({ xs: [], ys: [] });
+  });
+
+  it("become lines on the map, east–west then north–south", () => {
+    const lines = linesOf(gridLines(space, "tile", { x: 0, y: 0, w: 2, h: 1 }));
+    expect(lines).toEqual([
+      { axis: "x", at: 0, from: 0, to: 2 },
+      { axis: "x", at: 1, from: 0, to: 2 },
+      { axis: "y", at: 0, from: 0, to: 1 },
+      { axis: "y", at: 1, from: 0, to: 1 },
+      { axis: "y", at: 2, from: 0, to: 1 },
+    ]);
+  });
+});
+
+describe("areas", () => {
+  it("a box overlaps, row by row, the last ones clipped to the map", () => {
+    const areas = areasIn(space, "area", space.bounds);
+    expect(areas.map((a) => [a.column, a.row])).toEqual([
+      [0, 0],
+      [1, 0],
+      [2, 0],
+      [0, 1],
+      [1, 1],
+      [2, 1],
+    ]);
+    expect(areas[5].box).toEqual({ x: 32, y: 16, w: 8, h: 8 });
+  });
+
+  it("only those the box touches", () => {
+    const areas = areasIn(space, "area", { x: 15, y: 15, w: 2, h: 0.5 });
+    expect(areas.map((a) => [a.column, a.row])).toEqual([
+      [0, 0],
+      [1, 0],
+    ]);
+    expect(areasIn(space, "area", { x: 50, y: 0, w: 1, h: 1 })).toEqual([]);
+  });
+
+  it("one under a point, and none off the map", () => {
+    expect(areaAt(space, "area", { x: 20, y: 3 })).toMatchObject({ column: 1, row: 0 });
+    expect(areaAt(space, "area", { x: 39.9, y: 23.9 })).toMatchObject({ column: 2, row: 1 });
+    expect(areaAt(space, "area", { x: 40, y: 3 })).toBeNull();
+    expect(areaAt(space, "area", { x: -1, y: 3 })).toBeNull();
+  });
+
+  it("share a side once", () => {
+    const sides = areaSides(areasIn(space, "area", { x: 0, y: 0, w: 32, h: 16 }));
+    // Two areas side by side: 7 sides, the middle one shared.
+    expect(sides).toHaveLength(7);
+    expect(sides.filter((s) => s.axis === "y" && s.at === 16)).toHaveLength(1);
+  });
+});
+
+/** Ground two levels high (1.0) on blocks x >= 3, else 0, in 3D units. */
+const stepped = (x: number) => (Math.floor(x + 0.5) >= 3 ? 1 : 0);
+const opts: DrapeOptions = {
+  scale: 2,
+  fine: { origin: [0, 0], cell: [0.5, 0.5] },
+  span: 2,
+  lift: 0.01,
+  standOff: 0.1,
+};
+/** The points of a drape as [x, y, z] triples. */
+const triples = (p: number[]) =>
+  Array.from({ length: p.length / 3 }, (_, i) => p.slice(i * 3, i * 3 + 3));
+
+describe("lines on the ground", () => {
+  it("lie on level ground, lifted a little, with points no further apart than the span", () => {
+    const pts = triples(drapeLine({ axis: "x", at: 1, from: 0, to: 5 }, () => 0.5, opts));
+    expect(pts[0]).toEqual([0, 0.52, 2]);
+    expect(pts.at(-1)).toEqual([10, 0.52, 2]);
+    for (let i = 1; i < pts.length; i++) expect(pts[i][0] - pts[i - 1][0]).toBeLessThanOrEqual(4);
+    expect(pts.every((p) => p[1] === 0.52 && p[2] === 2)).toBe(true);
+  });
+
+  it("climb a step beside its face, on the low side", () => {
+    const pts = triples(drapeLine({ axis: "x", at: 1, from: 0, to: 5 }, stepped, opts));
+    // The step is at x 2.5 (block 3 starts there); going up, the climb stands off before it.
+    const climb = pts.findIndex((p, i) => i > 0 && p[0] === pts[i - 1][0]);
+    expect(pts[climb - 1]).toEqual([(2.5 - 0.1) * 2, 0.02, 2]);
+    expect(pts[climb]).toEqual([(2.5 - 0.1) * 2, 1.02, 2]);
+    expect(pts.at(-1)).toEqual([10, 1.02, 2]);
+  });
+
+  it("climb down beside the face too, on the low side", () => {
+    const down = (x: number) => 1 - stepped(x);
+    const pts = triples(drapeLine({ axis: "x", at: 1, from: 0, to: 5 }, down, opts));
+    const climb = pts.findIndex((p, i) => i > 0 && p[0] === pts[i - 1][0]);
+    expect(pts[climb - 1]).toEqual([(2.5 + 0.1) * 2, 1.02, 2]);
+    expect(pts[climb]).toEqual([(2.5 + 0.1) * 2, 0.02, 2]);
+  });
+
+  it("lie on the top of a step whose edge they run along", () => {
+    // A line along y at x 2.5: the step's edge. It takes the higher side.
+    const pts = triples(drapeLine({ axis: "y", at: 2.5, from: 0, to: 3 }, stepped, opts));
+    expect(pts.every((p) => p[1] === 1.02 && p[0] === 5)).toBe(true);
+    expect(pts[0][2]).toBe(0);
+    expect(pts.at(-1)?.[2]).toBe(6);
+  });
+
+  it("never stand off further than half a cell", () => {
+    const wide = { ...opts, standOff: 5 };
+    const pts = triples(drapeLine({ axis: "x", at: 1, from: 0, to: 5 }, stepped, wide));
+    const climb = pts.findIndex((p, i) => i > 0 && p[0] === pts[i - 1][0]);
+    expect(pts[climb][0]).toBe((2.5 - 0.25) * 2);
+  });
+
+  it("become separate segments for a line mesh", () => {
+    expect(segmentsOf([0, 0, 0, 1, 0, 0, 2, 1, 0])).toEqual([0, 0, 0, 1, 0, 0, 1, 0, 0, 2, 1, 0]);
+    const all = drapeLines(
+      [
+        { axis: "x", at: 0, from: 0, to: 1 },
+        { axis: "y", at: 0, from: 0, to: 1 },
+      ],
+      () => 0,
+      opts,
+    );
+    expect(all).toBeInstanceOf(Float32Array);
+    expect(all.length).toBe(12);
+  });
+});
+
+describe("the ground's heights", () => {
+  const step = (x: number) => (x >= 10.5 ? 1 : 0);
+
+  it("are read in the middle of each cell of the finest grid, row by row", () => {
+    const h = groundHeights(space, "half", (x, y) => step(x) + (y > 23.5 ? 10 : 0));
+    expect(h).toHaveLength(80 * 48);
+    expect([h[19], h[20], h[21]]).toEqual([0, 0, 1]);
+    expect(h[47 * 80]).toBe(10);
+  });
+
+  it("tell whether the lines need laying again", () => {
+    const a = groundHeights(space, "half", (x) => step(x));
+    expect(
+      sameHeights(
+        a,
+        groundHeights(space, "half", (x) => step(x)),
+      ),
+    ).toBe(true);
+    expect(
+      sameHeights(
+        a,
+        groundHeights(space, "half", (x) => step(x - 1)),
+      ),
+    ).toBe(false);
+    expect(
+      sameHeights(
+        a,
+        groundHeights(space, "tile", (x) => step(x)),
+      ),
+    ).toBe(false);
+    expect(sameHeights(a, null)).toBe(false);
+  });
+});
+
+describe("how areas look", () => {
+  it("turns #rrggbb into r,g,b", () => {
+    expect(rgbOf("#f9e260")).toBe("249,226,96");
+    expect(rgbOf(" #3D3632 ")).toBe("61,54,50");
+    expect(rgbOf("blue")).toBe("");
+  });
+
+  it("sizes the label's pill by its text, at the interface's size", () => {
+    const ctx = { font: "", measureText: (t: string) => ({ width: t.length * 6 }) as TextMetrics };
+    const look = { ...DEFAULT_AREA_LOOK, unit: 0.8, font: "Nunito" };
+    expect(labelSize(ctx, "Area C3", look)).toEqual({ w: Math.ceil(42 + 16), h: 22 * 0.8 });
+    expect(ctx.font).toBe("900 9.6px Nunito");
+    expect(labelFont(DEFAULT_AREA_LOOK)).toBe("900 12px system-ui, sans-serif");
+  });
+});

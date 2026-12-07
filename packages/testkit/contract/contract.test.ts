@@ -15,7 +15,18 @@ import {
 import { createDraft, diffDocs, freezeDoc } from "@glade/edit";
 import { readMapFile, writeMapFile } from "@glade/formats";
 import { contrastProblems } from "@glade/ui";
-import { resolveLook, styleProblems, type InstancesSpec, type MeshSpec } from "@glade/render";
+import {
+  areaSides,
+  areasIn,
+  drapeLines,
+  drapeOptions,
+  gridLines,
+  linesOf,
+  resolveLook,
+  styleProblems,
+  type InstancesSpec,
+  type MeshSpec,
+} from "@glade/render";
 import { describe, expect, it } from "vitest";
 import { allMaps, bound, games } from "../src/games";
 
@@ -250,6 +261,52 @@ for (const { game, map, demo, samples } of MAPS) {
       if (map.ui.clickSelect) {
         const sel = map.ui.clickSelect(doc, map, p);
         expect(sel === null || Array.isArray(sel.rects ?? [])).toBe(true);
+      }
+    });
+
+    it("grid and area lines: each snap grid's and the areas' lie inside the map", () => {
+      const { snap, fine, areas } = map.ui.grids();
+      const b = map.space.bounds;
+      const inside = (v: number, lo: number, len: number) => v >= lo - 1e-9 && v <= lo + len + 1e-9;
+      for (const grid of [fine, ...snap.map((s) => s.grid), ...(areas ? [areas] : [])]) {
+        expect(map.space.grids[grid], grid).toBeDefined();
+      }
+      for (const { grid } of snap) {
+        const lines = gridLines(map.space, grid, b);
+        expect(lines.xs.length * lines.ys.length, grid).toBeGreaterThan(0);
+        for (const x of lines.xs) expect(inside(x, b.x, b.w), `${grid} x ${x}`).toBe(true);
+        for (const y of lines.ys) expect(inside(y, b.y, b.h), `${grid} y ${y}`).toBe(true);
+      }
+      if (areas) {
+        const all = areasIn(map.space, areas, b);
+        expect(all.length).toBeGreaterThan(0);
+        for (const a of all) {
+          expect(inside(a.box.x, b.x, b.w) && inside(a.box.x + a.box.w, b.x, b.w)).toBe(true);
+          expect(inside(a.box.y, b.y, b.h) && inside(a.box.y + a.box.h, b.y, b.h)).toBe(true);
+        }
+      }
+    });
+
+    it.runIf(map.views.scene)("grid and area lines in 3D lie on the ground, never under it", () => {
+      const scene = map.views.scene!;
+      const doc = demo();
+      const ground = scene.ground(doc, map, resolveLook(map.style.defaults));
+      const { snap, fine, areas } = map.ui.grids();
+      const o = drapeOptions(map.space, fine, scene.scale);
+      const lines = [
+        ...snap.map((s) => linesOf(gridLines(map.space, s.grid, map.space.bounds))),
+        ...(areas ? [areaSides(areasIn(map.space, areas, map.space.bounds))] : []),
+      ];
+      for (const set of lines) {
+        const points = drapeLines(set, ground, o);
+        expect(points.length).toBeGreaterThan(0);
+        for (let i = 0; i < points.length; i += 3) {
+          const [x, y, z] = [points[i], points[i + 1], points[i + 2]];
+          expect(Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z)).toBe(true);
+          // Not under the ground where it lies (a climb stands on the step's low side).
+          const under = ground(x / scene.scale, z / scene.scale);
+          if (y < under - 1e-6) expect({ x, y, z, under }).toBeNull();
+        }
       }
     });
 

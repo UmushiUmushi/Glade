@@ -141,7 +141,9 @@ A map lists the views it can be seen in (`views`): `plan` (from straight above, 
 **UI** (`ui`), shared by every view: name your layer toggles, the grids the viewport snaps to
 (`snap`), the finest grid (`fine`: zoom limits and 3D draping) and an optional area grid. `hover`
 returns the cursor text (`"off map"` outside), and `clickSelect` what a click selects. The
-viewport draws grid lines, violations, highlights, selection, ruler and hover.
+viewport draws grid lines, violations, highlights, selection, ruler and hover. A snap grid's
+`color` and `alpha` are its lines' colour, and the ground the 3D lines lie on is `ground`'s, so
+the ground's height may change only on the finest grid's cell edges.
 
 **Plan** (`views.plan`): `draw` gets a canvas already transformed to world units.
 
@@ -188,6 +190,9 @@ and `style.defaults` is the style used when the file is missing.
    add only what no other game has.
 3. **UI** (`@glade/<id>-ui`): theme, icons and fonts, and for each map you support: modes, layers,
    environment, rule text and screen reader text. Data only, no React (lint refuses it).
+   - Each mode names the snap grid whose lines the Grid row shows in it (`grid`; the map's first
+     snap grid when left out), and a map with areas may name them (`areaLabel`, "Area C3" when
+     left out).
    - The theme fills in `@glade/ui`'s tokens (`Theme`) and must pass `contrastProblems`.
    - Draw only the icons the game wants as its own, as SVG files in `theme/icons/`. Every other
      icon comes from the shared set.

@@ -6,12 +6,19 @@
 // (GLD-STAGE-001) and shows the plan. It drives both cameras itself (camera-drive): the stage's own
 // orbit controls are turned off. In Walk a figure stands on a tile of the map: the one in the middle
 // of the view when Walk is picked, or one asked for (stand), and the view sits close behind it.
-// It says where north is as the view turns, for the compass.
+// It says where north is as the view turns, for the compass. It draws the host's lines too (a
+// grid's cell lines and the areas, map-lines): over the plan on the hover layer, on the ground in 3D.
 
 import type { Bound, Doc } from "@glade/core";
 import { gladeError, type GladeError } from "@glade/errors";
-import type { RenderableMap } from "@glade/render";
-import type { MapScene } from "@glade/three";
+import {
+  DEFAULT_AREA_LOOK,
+  type AreaLook,
+  type MapArea,
+  type RenderableMap,
+  type WorldToScreen,
+} from "@glade/render";
+import type { MapScene, SceneLines } from "@glade/three";
 import {
   dragCamera,
   headingOf,
@@ -25,6 +32,15 @@ import { isStill, STILL, ZOOM_STEP, type DragKind, type Motion } from "./camera-
 import { lookAt, type Environment } from "./environment";
 import { createFpsMeter } from "./fps";
 import {
+  defaultAreaLabel,
+  drawAreas,
+  drawGridLines,
+  gridColor,
+  NO_LINES,
+  shownAreas,
+  type MapLines,
+} from "./map-lines";
+import {
   fitPlan,
   planVisible,
   ZOOM_IN_TILES,
@@ -37,7 +53,10 @@ import { tileCentre, tileOf, viewsOf, type CameraKind, type ViewKind } from "./v
 export interface ViewportCanvases {
   plan: HTMLCanvasElement;
   scene: HTMLCanvasElement;
-  /** Over the plan, for what the map marks under the pointer (PlanView.drawHover). */
+  /**
+   * Over the plan: the host's lines (a grid's cell lines and the areas) and what the map marks
+   * under the pointer (PlanView.drawHover). Without it the plan shows neither.
+   */
   hover?: HTMLCanvasElement;
 }
 
@@ -124,6 +143,15 @@ export interface Viewport {
   figure(): Required<WalkSpot> | null;
   /** The world point under the pointer in the plan, or null when it leaves. */
   setHover(p: { x: number; y: number } | null): void;
+  /**
+   * Where the pointer is over the map, in CSS px from its top left, or null when it leaves. In 3D
+   * the area under it shows when only that area's lines show (the plan uses `setHover`'s point).
+   */
+  setPointer(at: { x: number; y: number } | null): void;
+  /** Which of the host's lines show: a grid's cell lines, and every area, the pointer's or none. */
+  setLines(lines: MapLines): void;
+  /** How the areas' lines and labels look: the theme's colours and font, the interface's size. */
+  setAreaLook(look: AreaLook): void;
   state(): { view: ViewKind; camera: CameraKind; ready3d: boolean };
   /** Frames drawn so far, and how long the 3D scene's last build took. */
   stats(): { frames: number; build: { ms: number; chunks: number } | null };
@@ -144,7 +172,15 @@ interface State {
   /** How wide the map's tiles are, in world units: the zoom stops at a few across the view. */
   tile: number;
   hover: { x: number; y: number } | null;
-  hoverDirty: boolean;
+  /** The layer over the plan (lines and hover marks) needs drawing again. */
+  overlayDirty: boolean;
+  lines: MapLines;
+  areaLook: AreaLook;
+  /** The pointer over the map in CSS px, and whether it moved since 3D last looked under it. */
+  pointer: { x: number; y: number } | null;
+  pointerMoved: boolean;
+  /** The area under the pointer in 3D (when only that one shows). */
+  pointerArea: MapArea | null;
   motion: Motion;
   /** Where Walk stands the figure when 3D is ready, if a spot was asked for. */
   spot: WalkSpot | null;
@@ -179,13 +215,59 @@ function drawPlan(canvas: HTMLCanvasElement, s: State): void {
   if (ctx) plan.draw(ctx, s.doc, s.map, s.layers, planVisible(s.plan, s.size), s.plan.pxPerUnit);
 }
 
-/** The hover layer: cleared, then the map's marks for the point under the pointer, if any. */
-function drawHover(canvas: HTMLCanvasElement, s: State): void {
-  const ctx = worldContext(canvas, s);
-  const plan = s.map?.views.plan;
-  if (!ctx || !plan?.drawHover || !s.map || !s.doc || !s.plan || !s.hover) return;
-  plan.drawHover(ctx, s.doc, s.map, s.hover, s.plan.pxPerUnit);
+/** World units to the plan canvas's device pixels. */
+function planScreen(plan: PlanCamera, s: State): WorldToScreen {
+  return {
+    scale: plan.pxPerUnit * s.dpr,
+    ox: (s.size.w / 2 - plan.cx * plan.pxPerUnit) * s.dpr,
+    oy: (s.size.h / 2 - plan.cy * plan.pxPerUnit) * s.dpr,
+  };
 }
+
+/** The grid's lines and the areas that show, over the visible part of the plan. */
+function drawLines(ctx: CanvasRenderingContext2D, map: ShownMap, plan: PlanCamera, s: State): void {
+  const visible = planVisible(plan, s.size);
+  const screen = planScreen(plan, s);
+  const grid = s.lines.grid;
+  if (grid && map.space.grids[grid]) {
+    drawGridLines(ctx, map.space, grid, visible, screen, s.dpr, gridColor(map, grid));
+  }
+  const areas = shownAreas(map.space, areaGridOf(map), s.lines, visible, s.hover);
+  drawAreas(ctx, areas, screen, s.dpr, s.areaLook, s.lines.areaLabel ?? defaultAreaLabel);
+}
+
+/** The layer over the plan: cleared, the host's lines, then the map's marks under the pointer. */
+function drawOverlay(canvas: HTMLCanvasElement, s: State): void {
+  const ctx = worldContext(canvas, s);
+  if (!ctx || !s.map || !s.doc || !s.plan) return;
+  drawLines(ctx, s.map, s.plan, s);
+  const plan = s.map.views.plan;
+  if (plan?.drawHover && s.hover) plan.drawHover(ctx, s.doc, s.map, s.hover, s.plan.pxPerUnit);
+}
+
+/** The map's area grid, if it has one. */
+function areaGridOf(map: ShownMap): string | undefined {
+  const grid = map.ui.grids?.().areas;
+  return grid && map.space.grids[grid] ? grid : undefined;
+}
+
+/** The host's lines for the 3D scene: the grid's, and the areas that show (in pointer mode, one). */
+function sceneLinesOf(map: ShownMap, s: State): SceneLines {
+  const g = s.lines.grid;
+  const grid = g && map.space.grids[g] ? { grid: g, color: gridColor(map, g) } : null;
+  const list =
+    s.lines.areas === "pointer"
+      ? s.pointerArea
+        ? [s.pointerArea]
+        : []
+      : shownAreas(map.space, areaGridOf(map), s.lines, map.space.bounds, null);
+  const label = s.lines.areaLabel ?? defaultAreaLabel;
+  return { grid, areas: list.length ? { list, label, look: s.areaLook } : null };
+}
+
+/** Whether two areas are the same one (both none counts). */
+const sameArea = (a: MapArea | null, b: MapArea | null) =>
+  a === b || (!!a && !!b && a.column === b.column && a.row === b.row);
 
 /** The middle of a map, in world units. */
 function middleOf(map: ShownMap): { x: number; y: number } {
@@ -247,7 +329,12 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
     planDirty: true,
     tile: 1,
     hover: null,
-    hoverDirty: false,
+    overlayDirty: false,
+    lines: NO_LINES,
+    areaLook: DEFAULT_AREA_LOOK,
+    pointer: null,
+    pointerMoved: false,
+    pointerArea: null,
     motion: STILL,
     spot: null,
     scene: null,
@@ -308,6 +395,26 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
     return s.loading;
   }
 
+  /** Tell the 3D scene which of the host's lines show. */
+  function syncLines(): void {
+    if (s.scene && s.map) s.scene.setLines(sceneLinesOf(s.map, s));
+  }
+
+  /** In 3D, with only the pointer's area showing: the area under the pointer, once it moved. */
+  function followPointer(scene: MapScene): void {
+    if (!s.pointerMoved || s.lines.areas !== "pointer" || !s.map) return;
+    s.pointerMoved = false;
+    const grid = areaGridOf(s.map);
+    const at = s.pointer && grid ? scene.pickAt(s.pointer.x, s.pointer.y) : null;
+    const area =
+      at && grid
+        ? (shownAreas(s.map.space, grid, s.lines, s.map.space.bounds, at)[0] ?? null)
+        : null;
+    if (sameArea(area, s.pointerArea)) return;
+    s.pointerArea = area;
+    syncLines();
+  }
+
   /** Bring the scene up to date: size, map, document, layers, look and (when asked) the camera. */
   function syncScene(reframe: boolean): void {
     const scene = s.scene;
@@ -318,6 +425,7 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
     scene.setDoc(s.doc);
     scene.setLayers(s.layers);
     applyLook(scene, s);
+    scene.setLines(sceneLinesOf(s.map, s));
     // The 3D view zooms between the same limits as the plan, in its own units.
     scene.stage.zoomLimits = {
       margin: ZOOM_OUT_MARGIN,
@@ -332,14 +440,15 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
     last = now;
     if (!isStill(s.motion)) moveCamera(s, s.motion, dt);
     if (s.view === "3d" && s.scene) {
+      followPointer(s.scene);
       s.scene.render(dt);
       frames++;
-    } else if (s.view === "2d" && (s.planDirty || s.hoverDirty)) {
+    } else if (s.view === "2d" && (s.planDirty || s.overlayDirty)) {
       if (s.planDirty) drawPlan(canvases.plan, s);
-      // The hover marks follow the plan's camera, so they redraw with it.
-      if (canvases.hover) drawHover(canvases.hover, s);
+      // The lines and hover marks follow the plan's camera, so they redraw with it.
+      if (canvases.hover) drawOverlay(canvases.hover, s);
       s.planDirty = false;
-      s.hoverDirty = false;
+      s.overlayDirty = false;
       frames++;
     }
     reportHeading();
@@ -355,6 +464,7 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
       if (s.map && s.map !== map) s.spot = null;
       s.map = map;
       s.doc = doc;
+      s.pointerArea = null;
       s.layers = Object.fromEntries(map.ui.layerNames().map((l) => [l.id, l.default]));
       s.tile = tileOf(map);
       s.plan = fitPlan(map.space.bounds, s.size);
@@ -454,7 +564,29 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
       const same = p && s.hover ? p.x === s.hover.x && p.y === s.hover.y : p === s.hover;
       if (same) return;
       s.hover = p ? { x: p.x, y: p.y } : null;
-      s.hoverDirty = true;
+      s.overlayDirty = true;
+    },
+    setPointer(at) {
+      s.pointer = at ? { x: at.x, y: at.y } : null;
+      s.pointerMoved = true;
+    },
+    setLines(lines) {
+      const now = s.lines;
+      const same =
+        now.grid === lines.grid && now.areas === lines.areas && now.areaLabel === lines.areaLabel;
+      if (same) return;
+      s.lines = { ...lines };
+      s.pointerMoved = true;
+      s.overlayDirty = true;
+      syncLines();
+    },
+    setAreaLook(look) {
+      const now = s.areaLook;
+      const keys = Object.keys(look) as (keyof AreaLook)[];
+      if (keys.every((k) => now[k] === look[k])) return;
+      s.areaLook = { ...look };
+      s.overlayDirty = true;
+      syncLines();
     },
     state: () => ({ view: s.view, camera: s.camera, ready3d: !!s.scene }),
     stats: () => ({ frames, build: s.scene ? { ...s.scene.lastBuild } : null }),

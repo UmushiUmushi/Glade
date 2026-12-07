@@ -16,6 +16,7 @@ import {
 } from "@glade/fixture-ui";
 import { petitPlanet } from "@glade/petit-planet-profile";
 import {
+  islandAreaLabel,
   islandCoords,
   islandLayers,
   islandModes,
@@ -67,6 +68,8 @@ export interface GamePlanner {
   modes: readonly ModeDef[];
   /** Where a map point is, in the mode's words, for the coordinates pill. */
   coords?: (mode: string, doc: Doc, p: { x: number; y: number }) => string | null;
+  /** An area's name on the map, from its column and row (from 0): "Area C3". */
+  areaLabel?: (column: number, row: number) => string;
 }
 
 /** What a game's planner opens: its first map, or the map `?map=` names; null if there is none. */
@@ -121,6 +124,7 @@ export const games: readonly GladeGame[] = [
       snowSeason: islandSnowSeason,
       modes: islandModes,
       coords: islandCoords,
+      areaLabel: islandAreaLabel,
     },
   },
   { id: "palworld", title: "Palworld", theme: null, planner: null },
