@@ -2,7 +2,8 @@
 // viewport menu with its zoom buttons and compass, FPS and coordinates). The view, camera, look,
 // layers and the grid and area lines come from the planner's state, and so does what a left drag
 // does (with the Camera in hand it slides the map); the coordinates are the game's words for the
-// point under the pointer. Settings can hide the FPS counter and the coordinates.
+// point under the pointer. Settings can hide the FPS counter and the coordinates. On a phone the
+// controls take the phone's places.
 
 import { activeTool, hostLines, ViewportHud } from "@glade/planner";
 import type { Doc } from "@glade/core";
@@ -23,6 +24,8 @@ export function PlannerMap(props: {
   onViewport: (viewport: Viewport) => void;
   onFit: () => void;
   onNorthUp: () => void;
+  /** The phone's places for the controls over the map. */
+  phone?: boolean;
 }) {
   const { planner, plan, doc } = props;
   const [fps, setFps] = useState<number | null>(null);
@@ -66,6 +69,7 @@ export function PlannerMap(props: {
         heading={heading}
         fps={props.showFps ? fps : null}
         coords={props.showCoords ? coords : null}
+        phone={props.phone}
       />
     </div>
   );

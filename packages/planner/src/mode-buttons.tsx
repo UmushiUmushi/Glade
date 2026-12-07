@@ -2,7 +2,8 @@
 // Each mode's icon rises out of its pill; the chosen one is a pill in the selected colour, with a
 // bigger icon and the mode's name below. The buttons are one toolbar: Tab enters it at one button
 // (the one last focused, else the first), the arrow keys, Home and End move inside it, and the next
-// Tab leaves it. The keys 1 to 4 pick a mode from anywhere (keys.ts).
+// Tab leaves it. The keys 1 to 4 pick a mode from anywhere (keys.ts). On a phone they are a little
+// smaller and ride just above the toolbox sheet, their names showing above them.
 
 import { Icon, Tooltip, type IconId } from "@glade/ui";
 import { useState, type FocusEvent, type KeyboardEvent } from "react";
@@ -29,6 +30,8 @@ export interface ModeButtonsProps {
   dispatch: (action: PlannerAction) => void;
   /** The map's modes, from its game. */
   modes: readonly ModeDef[];
+  /** The phone's smaller buttons, above the toolbox sheet. */
+  compact?: boolean;
 }
 
 /** Where an arrow key, Home or End takes the keyboard in a row of `count` buttons; null: not ours. */
@@ -53,11 +56,17 @@ function ModeButton(props: {
   on: boolean;
   /** The one button of the toolbar that Tab reaches. */
   tabbable: boolean;
+  compact: boolean;
   dispatch: ModeButtonsProps["dispatch"];
 }) {
-  const { mode, on } = props;
+  const { mode, on, compact } = props;
+  const size = compact ? (on ? 42 : 34) : on ? 50 : 40;
   return (
-    <Tooltip text={mode.tip} shortcut={String(props.index + 1)} placement="bottom">
+    <Tooltip
+      text={mode.tip}
+      shortcut={String(props.index + 1)}
+      placement={compact ? "top" : "bottom"}
+    >
       <AriaButton
         className="glade-mode"
         aria-label={`${mode.label} mode`}
@@ -69,7 +78,7 @@ function ModeButton(props: {
       >
         <span className="glade-mode-base">
           <span className="glade-mode-icon">
-            <Icon id={mode.icon} size={on ? 50 : 40} />
+            <Icon id={mode.icon} size={size} />
           </span>
         </span>
         {on && <span className="glade-mode-name">{mode.label}</span>}
@@ -79,7 +88,7 @@ function ModeButton(props: {
 }
 
 /** The map's modes as a row of buttons, the chosen one filled and named. */
-export function ModeButtons({ state, dispatch, modes }: ModeButtonsProps) {
+export function ModeButtons({ state, dispatch, modes, compact = false }: ModeButtonsProps) {
   // React Aria's Toolbar moves the focus to its last button on Tab and lets the browser go on from
   // there; with one button in the Tab order, Tab goes on from wherever the keyboard is
   // (docs/builders.md).
@@ -106,6 +115,7 @@ export function ModeButtons({ state, dispatch, modes }: ModeButtonsProps) {
       aria-label="Viewport mode"
       aria-orientation="horizontal"
       className="glade-modes"
+      data-compact={compact ? "" : undefined}
       onFocus={onFocus}
       onKeyDown={onKeyDown}
     >
@@ -116,6 +126,7 @@ export function ModeButtons({ state, dispatch, modes }: ModeButtonsProps) {
           index={i}
           on={m.id === state.mode}
           tabbable={current === m.id}
+          compact={compact}
           dispatch={dispatch}
         />
       ))}

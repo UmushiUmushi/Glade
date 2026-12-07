@@ -1,6 +1,6 @@
 // The planner's own state: one active tool, the select mode and ruler, hiding layer rows, the
-// "Always on" ticks locking the grid and area rows, the panel, and the map layers and host lines
-// that follow.
+// "Always on" ticks locking the grid and area rows, the panel, the phone's toolbox sheet, and the
+// map layers and host lines that follow.
 
 import { describe, expect, it } from "vitest";
 import {
@@ -14,6 +14,7 @@ import {
   plannerReducer,
   railSwap,
   railViewTool,
+  toolInHandName,
   type LayerRow,
   type PlannerAction,
   type PlannerState,
@@ -176,6 +177,25 @@ describe("the toolbox's height", () => {
       { type: "preview", on: false },
     );
     expect(s.toolboxHeight).toBe(320);
+  });
+});
+
+describe("the phone's toolbox sheet", () => {
+  it("starts open, closes and opens, and stays the same object when nothing changes", () => {
+    expect(initialPlanner().sheetOpen).toBe(true);
+    const closed = run({ type: "sheet", open: false });
+    expect(closed.sheetOpen).toBe(false);
+    expect(plannerReducer(closed, { type: "sheet", open: false })).toBe(closed);
+    expect(plannerReducer(closed, { type: "sheet", open: true }).sheetOpen).toBe(true);
+  });
+
+  it("names the tool in hand: the Camera, the Pointer, or Select for any select tool", () => {
+    expect(toolInHandName(initialPlanner())).toBe("Pointer");
+    expect(toolInHandName(run({ type: "tool", tool: "hand" }))).toBe("Camera");
+    expect(toolInHandName(run({ type: "tool", tool: "lasso" }))).toBe("Select");
+    expect(toolInHandName(run({ type: "tool", tool: "magic" }))).toBe("Select");
+    // Space held: the Camera, whatever is picked.
+    expect(toolInHandName(run({ type: "hold-hand", on: true }))).toBe("Camera");
   });
 });
 

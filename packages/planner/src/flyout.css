@@ -14,6 +14,11 @@
   outline: none;
 }
 
+/* Under the phone's top bar it clears the bar's edge (10 px under its button) by 8 px more. */
+.glade-flyout[data-placement="bottom"] {
+  margin-top: calc(10 * var(--u));
+}
+
 .glade-flyout-body {
   padding: calc(10 * var(--u)) calc(14 * var(--u)) calc(12 * var(--u));
   display: flex;

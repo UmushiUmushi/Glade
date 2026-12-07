@@ -1,7 +1,7 @@
 /* The planner's layout (planner-layout.tsx). From the design: the tray fills the window with a
    gap round and between the cards; each card has the theme's corners, border and a solid lip under
-   it. Below 1080 x 760 the tray keeps that size and the page scrolls (the phone layout comes
-   later). */
+   it. Below 1080 x 760 the tray keeps that size and the page scrolls; the phone layout (below)
+   takes the screens under 900 px wide or 500 px tall. */
 
 .glade-planner-tray {
   box-sizing: border-box;
@@ -69,5 +69,69 @@
 /* Preview: only the map shows. */
 .glade-planner-tray[data-preview] .glade-planner-panel,
 .glade-planner-tray[data-preview] .glade-planner-toolbox {
+  display: none;
+}
+
+/* The phone (data-phone). From the design: the top bar on paper with a line under it, the map
+   filling the rest of the screen edge to edge, and the toolbox sheet over the bottom of the map:
+   paper, round top corners, a soft shadow upwards. The tray is exactly the screen, so the page
+   never scrolls (dvh: the part a phone's browser leaves for the page). */
+.glade-planner-tray[data-phone] {
+  min-width: 0;
+  min-height: 0;
+  height: 100vh;
+  height: 100dvh;
+  padding: 0;
+  gap: 0;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.glade-planner-bar {
+  flex: none;
+  box-sizing: border-box;
+  height: calc(64 * var(--u));
+  display: flex;
+  align-items: center;
+  background: var(--paper);
+  border-bottom: calc(2 * var(--u)) solid var(--line);
+  z-index: 20;
+}
+
+.glade-planner-tray[data-phone] .glade-planner-main {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  gap: 0;
+}
+
+.glade-planner-tray[data-phone] .glade-planner-viewport {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--inset);
+}
+
+.glade-planner-sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  max-height: 100%;
+  padding: calc(4 * var(--u)) calc(16 * var(--u)) calc(20 * var(--u));
+  padding-bottom: max(calc(20 * var(--u)), env(safe-area-inset-bottom));
+  background: var(--paper);
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  box-shadow: 0 calc(-6 * var(--u)) calc(24 * var(--u)) rgba(36, 30, 20, 0.2);
+  display: flex;
+  flex-direction: column;
+  z-index: 15;
+}
+
+.glade-planner-tray[data-phone][data-preview] .glade-planner-bar,
+.glade-planner-tray[data-phone][data-preview] .glade-planner-sheet {
   display: none;
 }

@@ -260,3 +260,94 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* The phone's places (PhoneHud). From the design: the viewport menu at the top right with Undo,
+   Redo and the save chip in a column under it; the mode buttons and the FPS pill in a row riding
+   just above the toolbox sheet (--glade-sheet is its height, set by the layout). The column stops
+   above the FPS pill; a menu taller than the room left scrolls inside its card. */
+
+.glade-hud-side {
+  position: absolute;
+  top: calc(12 * var(--u));
+  right: calc(12 * var(--u));
+  bottom: calc(var(--glade-sheet, 0px) + 46 * var(--u));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: calc(10 * var(--u));
+  z-index: 12;
+  pointer-events: none;
+}
+
+.glade-hud-side > * {
+  pointer-events: auto;
+}
+
+.glade-hud-side .glade-view-menu,
+.glade-hud-side .glade-view-tag {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 100%;
+}
+
+.glade-hud-side .glade-view-menu {
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.glade-hud-side .glade-view-menu > * {
+  flex: none;
+}
+
+.glade-hud-history[data-phone] {
+  flex: none;
+  flex-direction: column;
+  margin-top: 0;
+  gap: calc(10 * var(--u));
+}
+
+/* A phone held sideways is too short for the menu and the history in one column: they stand side
+   by side, the menu on the right. */
+@media (max-height: 499px) {
+  .glade-hud-side {
+    flex-direction: row-reverse;
+    align-items: flex-start;
+  }
+}
+
+.glade-hud-above-sheet {
+  position: absolute;
+  left: calc(12 * var(--u));
+  right: calc(12 * var(--u));
+  bottom: calc(var(--glade-sheet, 0px) + 10 * var(--u));
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: calc(8 * var(--u));
+  z-index: 10;
+  pointer-events: none;
+}
+
+.glade-hud-above-sheet > * {
+  pointer-events: auto;
+}
+
+.glade-hud-pills {
+  flex: none;
+  display: flex;
+  gap: calc(6 * var(--u));
+  font-variant-numeric: tabular-nums;
+}
+
+/* The save status on a phone: a square chip, the icon over a short word. */
+.glade-save[data-compact] {
+  width: calc(52 * var(--u));
+  height: calc(52 * var(--u));
+  padding: 0;
+  border-radius: calc(18 * var(--u));
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(2 * var(--u));
+  font-size: calc(10 * var(--u));
+  line-height: calc(12 * var(--u));
+}
