@@ -25,11 +25,11 @@ Petit Planet's terrain is a **heightmap**: one height (0–8) per block, with an
 on top. Overhangs can't exist. Another game will likely store terrain another way (Minecraft has
 3D blocks with overhangs), so its terrain ops would be different code, not different settings.
 
-| Shared by every game                                                             | Per game                                       |
-| -------------------------------------------------------------------------------- | ---------------------------------------------- |
-| The tools: Raise and Lower, Brush and Eraser, the level stepper, select and drag | The terrain ops behind them                    |
-| The intents the tools send (`PaintTerrain`, `RaiseLower`, `MoveSelection`)       | How each intent becomes ops (the mode planner) |
-| Draft, patch, transaction, undo                                                  | The terrain model and its rules (profile)      |
+| Shared by every game                                                       | Per game                                       |
+| -------------------------------------------------------------------------- | ---------------------------------------------- |
+| The tools: Brush and Eraser, Raise / Lower, select and drag                | The terrain ops behind them                    |
+| The intents the tools send (`PaintTerrain`, `RaiseLower`, `MoveSelection`) | How each intent becomes ops (the mode planner) |
+| Draft, patch, transaction, undo                                            | The terrain model and its rules (profile)      |
 
 So the controls stay the same in every game, and each game's terrain is free to be its own model.
 If a second game ever uses the same heightmap, the shared parts move to `@glade/edit`.
@@ -45,7 +45,7 @@ Terrain changes happen live. There is no "settle" step after a change.
 
 How terraces are found: [lift and drop](../planner/behaviour.md#lift-and-drop). The one-layer
 tools never terrace: blocks they can't change get red stripes instead
-([one-layer tools](../planner/behaviour.md#one-layer-tools-raise-lower-brush-eraser)).
+([one-layer tools](../planner/behaviour.md#one-layer-tools-brush-and-eraser)).
 
 ## The editor
 
@@ -94,9 +94,9 @@ The planner turns input into an **intent**; the game's mode planner turns the in
 | `PaintPath { cells, type }`                 | Brush stroke                                                   | `setPath`                                                                                                                | `setPathAt`                                                         |
 | `ErasePath { cells }`                       | Eraser stroke                                                  | `clearPath`                                                                                                              | `setPathAt`                                                         |
 | `Fill { cells, type }`                      | Fill tool (Paths)                                              | `setPath`                                                                                                                | `setPathAt`                                                         |
-| `ShapeCorner { cell, corner, shape }`       | Corners tool                                                   | `setCorner`                                                                                                              | `setCornerAt`, `resolvePathCorner`, `resolveTerrainCorner`          |
-| `RaiseLower { cells, delta }`               | Level stepper, `Page Up` / `Page Down`                         | `raise` / `lower` (Cliffs) or `raiseWater` / `lowerWater` (Water), with terraces                                         | `setTerrain`, `isEditableTerrain`, `maxStepBetweenNeighbors`        |
-| `PaintTerrain { cells, level, dir }`        | Raise and Lower (Cliffs)                                       | `brushLayer`: only cells at `level` change, by `dir` (+1 or −1); no terraces                                             | `setTerrain`, `isEditableTerrain`                                   |
+| `ShapeCorner { cell, corner, shape }`       | Cut tool                                                       | `setCorner`                                                                                                              | `setCornerAt`, `resolvePathCorner`, `resolveTerrainCorner`          |
+| `RaiseLower { cells, delta }`               | Raise / Lower, `Page Up` / `Page Down`                         | `raise` / `lower` (Cliffs) or `raiseWater` / `lowerWater` (Water), with terraces                                         | `setTerrain`, `isEditableTerrain`, `maxStepBetweenNeighbors`        |
+| `PaintTerrain { cells, level, dir }`        | Brush and Eraser (Cliffs)                                      | `brushLayer`: only cells at `level` change, by `dir` (+1 or −1); no terraces                                             | `setTerrain`, `isEditableTerrain`                                   |
 | `PaintWater { cells, level, on }`           | Water Brush, Eraser and Fill                                   | `setWater` on cells at `level`                                                                                           | `setTerrain`                                                        |
 | `Paste { fragment, at, turn }`              | Paste, Duplicate                                               | the ops that recreate the fragment, turned; terrain uses `transplant` with live terraces                                 | —                                                                   |
 | `Select { shape, combine }`                 | Pointer click and double-click, select tools, the actions menu | none (selection is not a map edit; the planner updates its selection store)                                              | `floodRegion`, `cellsInRect`                                        |

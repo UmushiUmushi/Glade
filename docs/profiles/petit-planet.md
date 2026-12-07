@@ -8,7 +8,7 @@ kinds and params). This page shows how the game's five packages fit together in 
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@glade/petit-planet-profile` | The island and the homes: grids, layers, rules, kinds, params, look. Exists today.                                                          |
 | `@glade/petit-planet-catalog` | Base items with original models, categories.                                                                                                |
-| `@glade/petit-planet-edit`    | Terrain editing (Raise and Lower, the level stepper, lift and drop, terraces, later sculpt) and bridges that span a gap.                    |
+| `@glade/petit-planet-edit`    | Terrain editing (the Brush and the Eraser, Raise / Lower, lift and drop, terraces, later sculpt) and bridges that span a gap.               |
 | `@glade/petit-planet-ui`      | Theme, fonts, hand-drawn icons (the Grab glove, plants, items…), modes, layers, rule text, guide pages. Theme, fonts and icons exist today. |
 | `@glade/petit-planet-builder` | The builder's side of the game: 12 templates, smart parts, materials, the builder's look.                                                   |
 
