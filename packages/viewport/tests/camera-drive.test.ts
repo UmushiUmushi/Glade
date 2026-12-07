@@ -278,6 +278,31 @@ describe("the 3D camera", () => {
     expect(scene.calls).toEqual([]);
   });
 
+  it("turns round the ground between two fingers with a twist, in Iso and Walk; never from the top", async () => {
+    const { vp, scene } = await setup3d();
+    vp.turn(12, { x: 150, y: 90 });
+    // The stage turns round that ground and keeps the tilt (Walk: round the figure).
+    expect(scene.calls).toEqual(["turn 12 at 150,90"]);
+    vp.setCamera("walk");
+    scene.calls = [];
+    vp.turn(-5, { x: 150, y: 90 });
+    expect(scene.calls).toEqual(["turn -5 at 150,90"]);
+    vp.setCamera("top");
+    scene.calls = [];
+    vp.turn(12, { x: 150, y: 90 });
+    expect(scene.calls).toEqual([]);
+  });
+
+  it("leaves the plan north up when two fingers twist", async () => {
+    const { vp, scene, cam } = await setup3d();
+    await vp.setView("2d");
+    const before = cam();
+    scene.calls = [];
+    vp.turn(30, { x: 150, y: 90 });
+    expect(scene.calls).toEqual([]);
+    expect(cam()).toBe(before);
+  });
+
   it("says where north is: from the camera's place round what it looks at; 0 in the plan", async () => {
     const { vp, scene } = await setup3d();
     const { camera, controls } = scene.stage;

@@ -142,6 +142,7 @@ export class FakeScene {
     panBy: (dx: number, dy: number, h: number) => this.calls.push(`pan ${dx},${dy} of ${h}`),
     dragBy: (...p: number[]) => this.calls.push(`drag ${p.join(",")}`),
     orbitBy: (yaw: number, pitch: number) => this.calls.push(`orbit ${yaw},${pitch}`),
+    turnAtPoint: (yaw: number, x: number, y: number) => this.calls.push(`turn ${yaw} at ${x},${y}`),
     zoomAt: (f: number, toward: unknown) => this.calls.push(`zoom ${f} toward ${String(toward)}`),
     zoomAtPoint: (f: number, x: number, y: number) => this.calls.push(`zoom ${f} at ${x},${y}`),
     northUp: () => this.calls.push("north"),

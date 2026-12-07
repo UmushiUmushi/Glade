@@ -19,6 +19,7 @@ import {
   planVisible,
   planZoomRange,
   screenToPlan,
+  TWIST_START_DEG,
   WHEEL_ZOOM_PER_NOTCH,
   ZOOM_IN_TILES,
   type CameraKind,
@@ -29,7 +30,7 @@ import {
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useMemo } from "react";
 import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
-import { framesReported, planDrawn, ViewportDemo } from "./viewport-demo";
+import { fingersOn, framesReported, pairAt, planDrawn, ViewportDemo } from "./viewport-demo";
 
 interface Props {
   sample: "island" | "demo";
@@ -327,6 +328,122 @@ export const Island2DPointerLeavesCamera: Story = {
   },
 };
 
+/** Whether the world points `a` and `b` are the same, to a millionth. */
+async function samePoint(a: { x: number; y: number }, b: { x: number; y: number }) {
+  await expect(a.x).toBeCloseTo(b.x, 6);
+  await expect(a.y).toBeCloseTo(b.y, 6);
+}
+
+/**
+ * Fingers on the 2D island with the Camera: one finger slides the map once it has moved 8 px, and
+ * the ground under it follows it; two fingers slide it; a pinch zooms on their middle and stops at
+ * 4 tiles across and at the whole map with 10 % round it; a twist leaves the plan north up. The
+ * page behind keeps still: the map takes every touch (touch-action), and Safari's own pinch events
+ * for the fingers are cancelled, leaving the zoom to the fingers.
+ */
+export const Island2DFingers: Story = {
+  name: "Island 2D fingers",
+  args: { view: "2d", tool: "hand", onViewport: (vp) => (shown.viewport = vp) },
+  play: async ({ canvasElement }) => {
+    await framesReported(canvasElement);
+    const fingers = fingersOn(canvasElement);
+    const { size } = fingers;
+    const fitted = planCamera();
+    // The browser leaves touches on the map to the map: the page doesn't scroll or zoom.
+    await expect(getComputedStyle(fingers.box).touchAction).toBe("none");
+
+    // One finger that has moved 7 px is still a tap: the view stays.
+    const [one] = await fingers.down({ x: 300, y: 200 });
+    await fingers.move(one, { x: 305, y: 205 });
+    await expect(planCamera()).toEqual(fitted);
+    // From 8 px it slides the map: the ground under the finger follows the finger.
+    const grabbed = screenToPlan(fitted, size, { x: 300, y: 200 });
+    await fingers.move(one, { x: 308, y: 200 });
+    await samePoint(screenToPlan(planCamera(), size, { x: 308, y: 200 }), grabbed);
+    await fingers.gesture([{ x: 420, y: 260 }]);
+    await samePoint(screenToPlan(planCamera(), size, { x: 420, y: 260 }), grabbed);
+    await fingers.up(one);
+    const slid = planCamera();
+    await expect(slid.pxPerUnit).toBe(fitted.pxPerUnit);
+
+    // Two fingers slide it: the ground under their middle follows the middle.
+    const two = await fingers.down(...pairAt({ x: 450, y: 280 }, 200));
+    const middle = screenToPlan(slid, size, { x: 450, y: 280 });
+    await fingers.gesture(pairAt({ x: 400, y: 300 }, 200));
+    await samePoint(screenToPlan(planCamera(), size, { x: 400, y: 300 }), middle);
+    await expect(planCamera().pxPerUnit).toBeCloseTo(slid.pxPerUnit, 6);
+
+    // Spread from 200 px apart to 300 they zoom in 1.5 times, on their middle.
+    await fingers.gesture(pairAt({ x: 400, y: 300 }, 300));
+    const pinched = planCamera();
+    await expect(pinched.pxPerUnit).toBeCloseTo(slid.pxPerUnit * 1.5, 6);
+    await samePoint(screenToPlan(pinched, size, { x: 400, y: 300 }), middle);
+
+    // A twist does nothing in the plan: north stays up, and the map stays where it was.
+    await fingers.gesture(pairAt({ x: 400, y: 300 }, 300, 60), 12);
+    await expect(planCamera().pxPerUnit).toBeCloseTo(pinched.pxPerUnit, 6);
+    await samePoint(screenToPlan(planCamera(), size, { x: 400, y: 300 }), middle);
+    await expect(shown.viewport?.heading()).toBe(0);
+
+    // Safari sends a pinch of the fingers as its own pinch events too: the map cancels them, so
+    // the page doesn't zoom, and they don't zoom the map twice.
+    const before = planCamera();
+    const safari = ["gesturestart", "gesturechange"].map((type) =>
+      Object.assign(new Event(type, { bubbles: true, cancelable: true }), {
+        scale: 2,
+        clientX: 400,
+        clientY: 300,
+      }),
+    );
+    for (const e of safari) fingers.box.dispatchEvent(e);
+    await expect(safari.map((e) => e.defaultPrevented)).toEqual([true, true]);
+    await expect(planCamera()).toEqual(before);
+    await fingers.up(...two);
+
+    // Pinched open again and again, the zoom stops at 4 tiles across the view...
+    const pinch = async (from: number, to: number) => {
+      const ids = await fingers.down(...pairAt({ x: 450, y: 280 }, from));
+      await fingers.gesture(pairAt({ x: 450, y: 280 }, to), 2);
+      await fingers.up(...ids);
+    };
+    for (let i = 0; i < 10; i++) await pinch(100, 300);
+    await expect(planVisible(planCamera(), size).w).toBeCloseTo(ZOOM_IN_TILES, 6);
+    // ...and pinched closed, at the whole map with 10 % of the view round it.
+    for (let i = 0; i < 10; i++) await pinch(300, 100);
+    const bounds = load("island").map.space.bounds;
+    await expect(planCamera().pxPerUnit).toBeCloseTo(planZoomRange(bounds, size, 1).min, 6);
+    await planDrawn(canvasElement);
+  },
+};
+
+/**
+ * Fingers on the 2D island with the Pointer: one finger is the tool's and leaves the view alone,
+ * however far it goes; two fingers slide the map and pinch it all the same.
+ */
+export const Island2DFingersWithPointer: Story = {
+  name: "Island 2D fingers with the pointer",
+  args: { view: "2d", tool: "pointer", onViewport: (vp) => (shown.viewport = vp) },
+  play: async ({ canvasElement }) => {
+    await framesReported(canvasElement);
+    const fingers = fingersOn(canvasElement);
+    const { size } = fingers;
+    const fitted = planCamera();
+    const [one] = await fingers.down({ x: 300, y: 200 });
+    await fingers.gesture([{ x: 500, y: 300 }]);
+    await fingers.up(one);
+    await expect(planCamera()).toEqual(fitted);
+
+    const middle = screenToPlan(fitted, size, { x: 450, y: 280 });
+    const two = await fingers.down(...pairAt({ x: 450, y: 280 }, 200));
+    await fingers.gesture(pairAt({ x: 380, y: 240 }, 200));
+    await samePoint(screenToPlan(planCamera(), size, { x: 380, y: 240 }), middle);
+    await fingers.gesture(pairAt({ x: 380, y: 240 }, 400));
+    await expect(planCamera().pxPerUnit).toBeCloseTo(fitted.pxPerUnit * 2, 6);
+    await samePoint(screenToPlan(planCamera(), size, { x: 380, y: 240 }), middle);
+    await fingers.up(...two);
+  },
+};
+
 /**
  * The keys on the 2D island: D slides the camera right for as long as it is held, + zooms in, and
  * neither does anything while typing in a field.
@@ -389,7 +506,8 @@ function sceneCamera() {
  * The small demo island in 3D: the scene starts and draws (the test browser draws slowly). Then
  * the Hand's left drag slides the ground and does not orbit; a right drag turns and tilts round the
  * middle of the view, and a right press under 4 px is a click; the tilt stops 15° above the ground;
- * N turns north up; the wheel zooms in; a middle drag slides; and Q turns the camera.
+ * N turns north up; the wheel zooms in; a middle drag slides; and Q turns the camera. Then fingers:
+ * one slides the ground, two twist the view round without tilting it, and a pinch zooms.
  */
 export const DemoIsland: Story = {
   args: { sample: "demo", tool: "hand", onViewport: (vp) => (shown.viewport = vp) },
@@ -469,5 +587,159 @@ export const DemoIsland: Story = {
     const turnedByKey = sceneCamera();
     await expect(turnedByKey.distance).toBeCloseTo(panned.distance, 3);
     for (const i of [0, 1, 2]) await expect(turnedByKey.target[i]).toBeCloseTo(panned.target[i], 6);
+    await demoIslandFingers(canvasElement);
+  },
+};
+
+/** Whether two places of the 3D camera are the same, to `digits` digits. */
+async function sameCamera(a: ReturnType<typeof sceneCamera>, b: typeof a, digits = 6) {
+  for (const i of [0, 1, 2]) {
+    await expect(a.target[i]).toBeCloseTo(b.target[i], digits);
+    await expect(a.position[i]).toBeCloseTo(b.position[i], digits);
+  }
+}
+
+/**
+ * Fingers on the demo island in Iso, with the Camera: one finger slides the ground once it has
+ * moved 8 px, step for step as the Camera's mouse drag does, so the ground under it follows it;
+ * two fingers that twist turn the view by as much, less the first 10°, and never tilt it; a pinch
+ * zooms, and stops where the wheel stops.
+ */
+async function demoIslandFingers(canvasElement: HTMLElement) {
+  const fingers = fingersOn(canvasElement);
+  const mouse = mouseOn(canvasElement);
+  // Fit: the whole island from the Iso angle, ground all round the middle.
+  shown.viewport?.fit();
+  const start = sceneCamera();
+
+  // A finger that has moved 7 px is a tap: the view stays.
+  const [tap] = await fingers.down({ x: 450, y: 280 });
+  await fingers.move(tap, { x: 455, y: 285 });
+  await fingers.up(tap);
+  await sameCamera(sceneCamera(), start);
+  // One that goes on slides the ground: from where it went down, the way the mouse slides it.
+  const [one] = await fingers.down({ x: 450, y: 280 });
+  await fingers.move(one, { x: 495, y: 255 });
+  await fingers.move(one, { x: 540, y: 230 });
+  await fingers.up(one);
+  const slid = sceneCamera();
+  await expect(
+    Math.hypot(slid.target[0] - start.target[0], slid.target[2] - start.target[2]),
+  ).toBeGreaterThan(1);
+  await expect(slid.distance).toBeCloseTo(start.distance, 3);
+  await expect(slid.heading).toBeCloseTo(start.heading, 3);
+  await expect(slid.tilt).toBeCloseTo(start.tilt, 3);
+  shown.viewport?.fit();
+  await mouse.drag({ x: 450, y: 280 }, { x: 540, y: 230 });
+  await sameCamera(sceneCamera(), slid);
+
+  // Two fingers twist 40° clockwise: the view turns by 30° (the first 10° only start the turn),
+  // the way Q turns it, and it doesn't tilt. Turned back by 30° it faces as it did.
+  const before = sceneCamera();
+  const two = await fingers.down(...pairAt({ x: 450, y: 280 }, 240));
+  await fingers.gesture(pairAt({ x: 450, y: 280 }, 240, 40), 8);
+  await fingers.up(...two);
+  const twisted = sceneCamera();
+  await expect(twisted.tilt).toBeCloseTo(before.tilt, 6);
+  await expect(twisted.distance).toBeCloseTo(before.distance, 3);
+  shown.viewport?.turn(-(40 - TWIST_START_DEG));
+  await expect(sceneCamera().heading).toBeCloseTo(before.heading, 1);
+
+  // A pinch from 150 px apart to 300 zooms in two times, on the middle of the fingers.
+  const pinch = async (from: number, to: number) => {
+    const ids = await fingers.down(...pairAt({ x: 450, y: 280 }, from));
+    await fingers.gesture(pairAt({ x: 450, y: 280 }, to), 2);
+    await fingers.up(...ids);
+  };
+  const unpinched = sceneCamera();
+  await pinch(150, 300);
+  await expect(sceneCamera().distance).toBeCloseTo(unpinched.distance / 2, 3);
+  await expect(sceneCamera().tilt).toBeCloseTo(unpinched.tilt, 6);
+  // Pinched in again and again it stops: a notch of the wheel goes no nearer.
+  for (let i = 0; i < 8; i++) await pinch(100, 300);
+  const nearest = sceneCamera();
+  await mouse.wheel({ x: 450, y: 280 }, NOTCH_UP);
+  await expect(sceneCamera().distance).toBeCloseTo(nearest.distance, 6);
+  // Pinched closed again and again it stops at the whole map: the wheel goes no farther.
+  for (let i = 0; i < 8; i++) await pinch(300, 100);
+  const farthest = sceneCamera();
+  await mouse.wheel({ x: 450, y: 280 }, { deltaY: 3, deltaMode: 1 });
+  await expect(sceneCamera().distance).toBeCloseTo(farthest.distance, 6);
+  await expect(farthest.distance).toBeGreaterThan(nearest.distance * 10);
+}
+
+/** How far the 3D view looks down, in degrees, from where the camera is and what it looks at. */
+function tiltOf(vp: Viewport): number {
+  const cam = vp.sceneCamera();
+  if (!cam) throw new Error("the 3D view is ready");
+  const [dx, dy, dz] = cam.position.map((v, i) => v - cam.target[i]);
+  return (Math.atan2(dy, Math.hypot(dx, dz)) * 180) / Math.PI;
+}
+
+/** The walk view's figure, once a frame has stood it where the view now is. */
+async function figureAfterFrame(vp: Viewport) {
+  const frames = vp.stats().frames;
+  await waitFor(() => expect(vp.stats().frames).toBeGreaterThan(frames), { timeout: 30000 });
+  const figure = vp.figure();
+  if (!figure) throw new Error("the figure stands in Walk");
+  return figure;
+}
+
+/**
+ * Fingers on the demo island in Walk, with the Camera: one finger slides the ground once it has
+ * moved 8 px, and the figure goes with it; two fingers that twist turn the view round the figure,
+ * which stays on its spot, and never tilt it; a pinch moves the view nearer to the figure, and
+ * never walks it.
+ */
+export const DemoIslandWalkFingers: Story = {
+  name: "Demo island walk fingers",
+  args: {
+    sample: "demo",
+    camera: "walk",
+    tool: "hand",
+    onViewport: (vp) => (shown.viewport = vp),
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(shown.viewport?.state().ready3d).toBe(true), { timeout: 60000 });
+    const vp = shown.viewport;
+    if (!vp) throw new Error("the viewport is ready");
+    const start = await figureAfterFrame(vp);
+    const fingers = fingersOn(canvasElement);
+    const tilt = tiltOf(vp);
+
+    // A finger that has moved 7 px is a tap; one that goes on up the screen slides the ground
+    // down it, so the figure goes back, away from where it faces (north).
+    const camera = vp.sceneCamera();
+    const [one] = await fingers.down({ x: 450, y: 300 });
+    await fingers.move(one, { x: 455, y: 305 });
+    await expect(vp.sceneCamera()).toEqual(camera);
+    await fingers.gesture([{ x: 450, y: 220 }]);
+    await fingers.up(one);
+    const slid = await figureAfterFrame(vp);
+    await expect(slid.y).toBeGreaterThan(start.y + 0.5);
+    // Straight back: the world's bend leaves it a crumb to the side, under a quarter of a tile.
+    await expect(Math.abs(slid.x - start.x)).toBeLessThan(0.25);
+    await expect(slid.facing).toBeCloseTo(start.facing, 6);
+    await expect(tiltOf(vp)).toBeCloseTo(tilt, 6);
+
+    // Two fingers twist 40° clockwise: the view turns round the figure by 30° (the first 10° only
+    // start the turn), and doesn't tilt. As a touch screen reports them, one finger moves a little
+    // before the other: the middle between them wobbles, and the figure by under a tenth of a tile.
+    const two = await fingers.down(...pairAt({ x: 450, y: 300 }, 240));
+    await fingers.gesture(pairAt({ x: 450, y: 300 }, 240, 40), 8);
+    await fingers.up(...two);
+    const turned = await figureAfterFrame(vp);
+    await expect(Math.hypot(turned.x - slid.x, turned.y - slid.y)).toBeLessThan(0.1);
+    const by = ((turned.facing - slid.facing + 540) % 360) - 180;
+    await expect(Math.abs(by)).toBeCloseTo(40 - TWIST_START_DEG, 1);
+    await expect(tiltOf(vp)).toBeCloseTo(tilt, 6);
+
+    // A pinch from 150 px apart to 225 zooms 1.5 times nearer to the figure, which stays put.
+    const pinch = await fingers.down(...pairAt({ x: 600, y: 200 }, 150));
+    await fingers.gesture(pairAt({ x: 600, y: 200 }, 225), 2);
+    await fingers.up(...pinch);
+    const nearer = await figureAfterFrame(vp);
+    await expect(nearer.zoom).toBeCloseTo(start.zoom * 1.5, 3);
+    await expect(Math.hypot(nearer.x - turned.x, nearer.y - turned.y)).toBeLessThan(0.1);
   },
 };

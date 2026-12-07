@@ -93,3 +93,16 @@ Things the last builder learned that the code does not say. One line each; add y
   the size of a lawn leaf (`leaves.lawnSize`): 0.85 cost Walk about 5% more time on the graphics
   card than main, 0.7 costs the same. Skipping cells the trace had already looked at, or leaves
   behind a whole one, saved nothing measurable. Iso is far cheaper and never moved.
+- **Made-up fingers in a story:** send touch pointers (`pointerType: "touch"`) with
+  `fireEvent.pointer*`, the first one `isPrimary: true`: the map starts its fingers afresh on a
+  primary touch, so a second finger without it is a second finger. `fingersOn` in
+  `.storybook/stories/viewport-demo.tsx` does this, one finger after another as a screen does.
+- **Real fingers in a test browser:** a Playwright context with `hasTouch` and `isMobile`, then
+  `Input.dispatchTouchEvent` over `context.newCDPSession(page)`. `touchEnd` takes no points and
+  lifts them all. Those touches go through the browser's own scrolling and zooming, so they show
+  what `touch-action` stops; made-up pointer events never scroll anything.
+- **A page wider than a phone** (the planner, until its phone layout): a finger's scroll moves
+  `visualViewport` (`offsetLeft`, `offsetTop`), not `scrollX` / `scrollY`, so check both. And
+  `position: fixed` sticks to the wider page, not to what the phone shows.
+- **The walk figure moves in a frame**, not with the drag: read `figure()` after the next frame
+  (`stats().frames` has grown), or read `sceneCamera()`, which moves at once.
