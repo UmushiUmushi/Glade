@@ -79,10 +79,12 @@ view it was last seen in; a new map opens in Iso, or in the Plan on a device tha
   margin of 10 % of the view, to 4 tiles across the view.
 - **Speed.** A held key slides the view half its width per second. A turn key turns 90° per second.
 - **In Walk** a small figure stands on the ground and the view follows close behind it, as the
-  game's camera does ([the 3D look](../look/README.md#walk-is-the-games-camera)): `W` `S` walk the
-  figure forward and back, `A` `D` step sideways, the zoom moves the view nearer to the figure or
-  farther from it, a turn looks around the figure, and Fit jumps to the selection, or to the middle
-  of the map.
+  game's camera does ([the 3D look](../look/README.md#walk-is-the-games-camera)). Picking Walk
+  stands the figure on the tile in the middle of the view, facing the way the view looked. `W` `S`
+  walk the figure forward and back, `A` `D` step sideways, at the figure's own speed; the zoom
+  moves the view nearer to the figure or farther from it, and never walks it; a turn looks around
+  the figure; `N` turns it to face north; a drag slides the ground, and the figure with it; and Fit
+  jumps to the selection, or to the middle of the map.
 - **`Space` is held, not pressed.** `Space` is left to a control that has the keyboard (it presses
   the button), to a field you type in, and to the
   [keyboard cursor](#the-keyboard-cursor-for-keyboard-only-use) when it is on.

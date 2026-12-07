@@ -4,7 +4,9 @@
 // counts frames for the FPS readout. The 3D code loads the first time 3D is shown, so the first
 // page load stays small. If 3D can't start, or the GPU drops it, the viewport says so
 // (GLD-STAGE-001) and shows the plan. It drives both cameras itself (camera-drive): the stage's own
-// orbit controls are turned off. It says where north is as the view turns, for the compass.
+// orbit controls are turned off. In Walk a figure stands on a tile of the map: the one in the middle
+// of the view when Walk is picked, or one asked for (stand), and the view sits close behind it.
+// It says where north is as the view turns, for the compass.
 
 import type { Bound, Doc } from "@glade/core";
 import { gladeError, type GladeError } from "@glade/errors";
@@ -30,7 +32,7 @@ import {
   type PlanCamera,
   type Size,
 } from "./plan-camera";
-import { tileOf, viewsOf, type CameraKind, type ViewKind } from "./views";
+import { tileCentre, tileOf, viewsOf, type CameraKind, type ViewKind } from "./views";
 
 export interface ViewportCanvases {
   plan: HTMLCanvasElement;
@@ -55,6 +57,18 @@ export interface ViewportDeps {
 export type ShownMap = Bound<RenderableMap>;
 
 export type Point3 = [x: number, y: number, z: number];
+
+/**
+ * Where the walk view's figure stands: a world point (it stands in the middle of that tile), which
+ * way it faces in compass degrees (0 north, 90 east, 180 south, 270 west), and the zoom, as many
+ * times nearer than the game's own view (1 when left out; 2 shows half as much, 0.5 twice as much).
+ */
+export interface WalkSpot {
+  x: number;
+  y: number;
+  facing: number;
+  zoom?: number;
+}
 
 export interface Viewport {
   /** Show a map and one of its documents; the camera fits the whole map. */
@@ -97,6 +111,13 @@ export interface Viewport {
   setMotion(motion: Motion): void;
   /** Where the 3D camera is and what it looks at, in 3D units, once 3D is ready. */
   sceneCamera(): { position: Point3; target: Point3 } | null;
+  /**
+   * Walk, with the figure on the tile at `spot`, facing the way it says: to stand where a
+   * reference shot was taken. Before 3D is ready the spot waits for it.
+   */
+  stand(spot: WalkSpot): void;
+  /** Where the walk view's figure stands now (its tile's middle), or null outside Walk. */
+  figure(): Required<WalkSpot> | null;
   /** The world point under the pointer in the plan, or null when it leaves. */
   setHover(p: { x: number; y: number } | null): void;
   state(): { view: ViewKind; camera: CameraKind; ready3d: boolean };
@@ -121,6 +142,8 @@ interface State {
   hover: { x: number; y: number } | null;
   hoverDirty: boolean;
   motion: Motion;
+  /** Where Walk stands the figure when 3D is ready, if a spot was asked for. */
+  spot: WalkSpot | null;
   scene: MapScene | null;
   loading: Promise<MapScene | null> | null;
 }
@@ -160,9 +183,34 @@ function drawHover(canvas: HTMLCanvasElement, s: State): void {
   plan.drawHover(ctx, s.doc, s.map, s.hover, s.plan.pxPerUnit);
 }
 
-/** Point the 3D camera at the whole map with the chosen preset. */
-function frameScene(scene: MapScene, camera: CameraKind): void {
-  scene.stage.frame(camera, scene.stage.world);
+/** The middle of a map, in world units. */
+function middleOf(map: ShownMap): { x: number; y: number } {
+  const b = map.space.bounds;
+  return { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+}
+
+/** Walk, with the figure in the middle of the tile at `spot` and the view behind it. */
+function standOn(scene: MapScene, map: ShownMap, spot: WalkSpot): void {
+  const tile = tileCentre(map, spot);
+  const k = scene.scale;
+  scene.stage.standAt(tile.x * k, tile.y * k, spot.facing, spot.zoom);
+}
+
+/** Walk from the 3D view on show: the figure on the tile in its middle, facing the way it looks. */
+function standHere(scene: MapScene, map: ShownMap): void {
+  const { target } = scene.stage.controls;
+  const k = scene.scale;
+  standOn(scene, map, { x: target.x / k, y: target.z / k, facing: scene.stage.heading() });
+}
+
+/**
+ * Point the 3D camera at the whole map with the chosen preset; Walk stands the figure on the spot
+ * asked for, or in the middle of the map facing north.
+ */
+function frameScene(scene: MapScene, s: State): void {
+  if (s.camera === "walk" && s.map)
+    standOn(scene, s.map, s.spot ?? { ...middleOf(s.map), facing: 0 });
+  else scene.stage.frame(s.camera, scene.stage.world);
 }
 
 function applyLook(scene: MapScene, s: State): void {
@@ -197,6 +245,7 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
     hover: null,
     hoverDirty: false,
     motion: STILL,
+    spot: null,
     scene: null,
     loading: null,
   };
@@ -271,7 +320,7 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
       tiles: ZOOM_IN_TILES,
       tile: s.tile * scene.scale,
     };
-    if (reframe) frameScene(scene, s.camera);
+    if (reframe) frameScene(scene, s);
   }
 
   function loop(now: number): void {
@@ -298,6 +347,8 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
 
   const viewport: Viewport = {
     show(map, doc) {
+      // A spot to stand on belongs to its map.
+      if (s.map && s.map !== map) s.spot = null;
       s.map = map;
       s.doc = doc;
       s.layers = Object.fromEntries(map.ui.layerNames().map((l) => [l.id, l.default]));
@@ -322,7 +373,10 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
     },
     setCamera(camera) {
       s.camera = camera;
-      s.scene?.stage.switchPreset(camera);
+      const scene = s.scene;
+      if (!scene || !s.map) return;
+      if (camera !== "walk") scene.stage.switchPreset(camera);
+      else if (!scene.stage.walking) standHere(scene, s.map);
     },
     setEnvironment(env) {
       s.env = env;
@@ -337,7 +391,12 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
     fit() {
       if (s.map) s.plan = fitPlan(s.map.space.bounds, s.size);
       s.planDirty = true;
-      if (s.scene) frameScene(s.scene, s.camera);
+      if (!s.scene || !s.map) return;
+      // Walk keeps its facing and goes to the middle of the map (the selection, once there is one).
+      if (s.camera === "walk") {
+        s.spot = null;
+        standOn(s.scene, s.map, { ...middleOf(s.map), facing: s.scene.stage.heading() });
+      } else frameScene(s.scene, s);
     },
     resize(size, dpr) {
       const first = s.size.w <= 1;
@@ -368,6 +427,25 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
       s.motion = motion;
     },
     sceneCamera: () => (s.scene ? cameraOf(s.scene) : null),
+    stand(spot) {
+      s.spot = { ...spot };
+      s.camera = "walk";
+      if (s.scene && s.map) standOn(s.scene, s.map, spot);
+    },
+    figure() {
+      const walker = s.scene?.stage.walker();
+      if (!s.scene || !walker) return null;
+      const k = s.scene.scale;
+      const { feet, facing, zoom } = walker;
+      // To a millionth: the camera's maths leaves crumbs (facing 359.9999999 for north).
+      const round = (v: number) => Math.round(v * 1e6) / 1e6;
+      return {
+        x: round(feet[0] / k),
+        y: round(feet[2] / k),
+        facing: round(facing) % 360,
+        zoom: round(zoom),
+      };
+    },
     setHover(p) {
       const same = p && s.hover ? p.x === s.hover.x && p.y === s.hover.y : p === s.hover;
       if (same) return;

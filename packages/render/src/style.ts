@@ -118,10 +118,15 @@ export interface WalkCameraStyle {
   eye: number;
   /** The game's screen aspect (width / height); the walk view letterboxes to it. */
   aspect?: number;
-  /** Zoomed all the way in: distance and pitch there (zooming blends toward them). */
-  near?: { distance: number; pitch: number };
-  /** Zoomed all the way out, likewise. Without it the zoom stops at 1.6 x distance. */
-  far?: { distance: number; pitch: number };
+  /**
+   * Zoomed all the way in: the camera's distance, pitch and field of view there; zooming blends
+   * toward them, and what is left out stays as above. A game whose camera moves nearer gives a
+   * distance; one that narrows its lens gives a field of view. Without it the camera moves to
+   * 0.4 x distance.
+   */
+  near?: { distance?: number; pitch?: number; fov?: number };
+  /** Zoomed all the way out, likewise. Without it the camera moves to 1.6 x distance. */
+  far?: { distance?: number; pitch?: number; fov?: number };
 }
 
 /**
@@ -144,11 +149,19 @@ export interface ReferencePose {
   aspect?: number;
 }
 
-/** A figure the size of the player in the walk view, for scale. */
+/**
+ * A plain figure the size of the player in the walk view, for scale. Lengths are in 3D units:
+ * `height` to the top of its head, `shoulders` where its body ends and its head starts (the game's
+ * character next to a raised block), `radius` its body's.
+ */
 export interface FigureStyle {
   height: number;
   radius: number;
   color: string;
+  /** Height of its shoulders; 0.63 of `height` when left out. */
+  shoulders?: number;
+  /** How fast it walks (W S, A D), in 3D units a second; 8 when left out. */
+  speed?: number;
 }
 
 export interface WorldStyle {

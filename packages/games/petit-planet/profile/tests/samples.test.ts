@@ -3,7 +3,17 @@
 import { bind, loadMap, serializeMap, validate, type Doc } from "@glade/core";
 import { describe, expect, it } from "vitest";
 import { entryProblems, petitPlanet, planet } from "../src";
-import { demoCatalog, maps, modelsCatalog, showroomMap, testCatalog } from "../samples";
+import {
+  demoCatalog,
+  LAWN_SPOT,
+  lawnCatalog,
+  lawnMap,
+  maps,
+  modelsCatalog,
+  showroomMap,
+  testCatalog,
+} from "../samples";
+import { itemsOf, pathAt, terrainAt } from "../src/maps/planet/model";
 
 const entityItems = (map: Doc, layer: string) =>
   (map.layers[layer] as { items: Record<string, unknown> }).items;
@@ -21,9 +31,34 @@ describe("the demo island", () => {
   });
 });
 
+describe("the calibration lawn", () => {
+  const game = bind(planet, lawnCatalog);
+  const map = lawnMap(new Date("2026-12-01T00:00:00Z"));
+  const { X, Y } = LAWN_SPOT;
+
+  it("is valid with its catalog", () => {
+    expect(validate(map, game)).toEqual([]);
+  });
+
+  it("has the figure's slab on flat lawn, two raised blocks, a pit, a road and the posts", () => {
+    expect(pathAt(map, X, Y)).toBe("lawn-stone");
+    // Terrain blocks sit on tile corners: the one north-east of the slab's middle is lawn.
+    expect(terrainAt(map, X + 1, Y + 1)).toEqual({ h: 1, water: false });
+    // The big block: 2 to 5 tiles east, 0 to 3 north; the small one 4 to 5 east, 6 to 7 north.
+    expect(terrainAt(map, X + 3, Y)?.h).toBe(2);
+    expect(terrainAt(map, X + 5, Y - 6)?.h).toBe(2);
+    expect(terrainAt(map, X + 9, Y - 5)?.h).toBe(0);
+    expect(pathAt(map, X, Y - 14)).toBe("lawn-road");
+    // Cliffs 21 tiles north, a river west.
+    expect(terrainAt(map, X, Y - 21)?.h).toBe(3);
+    expect(terrainAt(map, X - 14, Y)).toEqual({ h: 0, water: true });
+    expect(itemsOf(map).filter((i) => i.type === "lawn-logs")).toHaveLength(18);
+  });
+});
+
 describe("the sample catalogs", () => {
   it("are valid entries", () => {
-    for (const e of [...demoCatalog.entries, ...testCatalog.entries])
+    for (const e of [...demoCatalog.entries, ...testCatalog.entries, ...lawnCatalog.entries])
       expect(entryProblems(planet, e), e.type).toEqual([]);
   });
 });

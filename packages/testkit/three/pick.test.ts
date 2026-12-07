@@ -19,8 +19,13 @@ import {
   shadowFit,
   shadowMapSize,
   topHalfRange,
-  walkPitch,
+  facingOf,
+  walkMove,
+  walkLens,
   walkRange,
+  walkSpan,
+  walkZoom,
+  yawOf,
   zoomStep,
 } from "../../three/src/pick";
 import { poseCamera } from "../../three/src/capture";
@@ -98,6 +103,7 @@ describe("3D camera math", () => {
 });
 
 describe("walk camera zoom and reference poses", () => {
+  // A camera that moves nearer and farther, as some games' do.
   const walk = {
     fov: 27,
     pitch: 20,
@@ -106,20 +112,27 @@ describe("walk camera zoom and reference poses", () => {
     near: { distance: 16, pitch: 12 },
     far: { distance: 30, pitch: 25 },
   };
+  const span = (distance: number) => walkSpan({ distance, fov: 27 });
 
-  it("zooms from near to far, or 0.4x to 1.6x without them", () => {
-    expect(walkRange(walk)).toEqual([16, 30]);
-    expect(walkRange({ fov: 30, pitch: 20, distance: 10, eye: 1 })).toEqual([4, 16]);
+  it("zooms from near to far, or 0.4x to 1.6x the distance without them", () => {
+    const [lo, hi] = walkRange(walk);
+    expect(lo).toBeCloseTo(span(16));
+    expect(hi).toBeCloseTo(span(30));
+    const [lo2, hi2] = walkRange({ fov: 30, pitch: 20, distance: 10, eye: 1 });
+    expect(lo2).toBeCloseTo(walkSpan({ distance: 4, fov: 30 }));
+    expect(hi2).toBeCloseTo(walkSpan({ distance: 16, fov: 30 }));
   });
 
-  it("blends pitch near -> default -> far, flat past the ends", () => {
-    expect(walkPitch(walk, 10)).toBe(12);
-    expect(walkPitch(walk, 16)).toBe(12);
-    expect(walkPitch(walk, 18)).toBeCloseTo(16);
-    expect(walkPitch(walk, 20)).toBe(20);
-    expect(walkPitch(walk, 25)).toBeCloseTo(22.5);
-    expect(walkPitch(walk, 40)).toBe(25);
-    expect(walkPitch({ fov: 30, pitch: 20, distance: 10, eye: 1 }, 3)).toBe(20);
+  it("moves the camera nearer, blending pitch near -> default -> far, flat past the ends", () => {
+    expect(walkLens(walk, span(20))).toEqual({ distance: 20, pitch: 20, fov: 27 });
+    expect(walkLens(walk, span(16)).pitch).toBeCloseTo(12);
+    expect(walkLens(walk, span(10))).toEqual({ distance: 16, pitch: 12, fov: 27 });
+    const between = walkLens(walk, span(18));
+    expect(between.distance).toBeCloseTo(18);
+    expect(between.fov).toBeCloseTo(27);
+    expect(between.pitch).toBeGreaterThan(12);
+    expect(between.pitch).toBeLessThan(20);
+    expect(walkLens(walk, span(40)).pitch).toBe(25);
   });
 
   it("puts a pose's figure straight below the screen centre", () => {
@@ -141,6 +154,91 @@ describe("walk camera zoom and reference poses", () => {
     const p = poseCamera({ at: [0, 0], yaw: 90, distance: 30, fov: 20 }, walk, feet, 2);
     expect(p.camera.fov).toBe(20);
     expect(p.camera.position.x).toBeGreaterThan(feet[0] + 25);
+  });
+});
+
+describe("the walk view's figure", () => {
+  const map = { x0: 0, x1: 100, z0: 0, z1: 80 };
+  // The camera south of the figure, looking north (and up above it: only the heading counts).
+  const camera: [number, number, number] = [50, 12, 60];
+  const figure: [number, number, number] = [50, 3, 40];
+
+  it("walks forward the way the view looks, and back", () => {
+    expect(walkMove(camera, figure, 4, 0, map)).toEqual([0, -4]);
+    expect(walkMove(camera, figure, -4, 0, map)).toEqual([0, 4]);
+  });
+
+  it("steps right and left of the way the view looks", () => {
+    const [dx, dz] = walkMove(camera, figure, 0, 3, map);
+    expect(dx).toBe(3);
+    expect(dz).toBeCloseTo(0);
+    // Looking west from the east, right is north.
+    const [nx, nz] = walkMove([70, 12, 40], figure, 0, 3, map);
+    expect(nx).toBeCloseTo(0);
+    expect(nz).toBeCloseTo(-3);
+  });
+
+  it("walks as far on a slant: a step is the same length whichever way the view looks", () => {
+    const [dx, dz] = walkMove([60, 12, 50], figure, 5, 0, map);
+    expect(Math.hypot(dx, dz)).toBeCloseTo(5);
+    expect(dx).toBeCloseTo(-5 / Math.SQRT2);
+    expect(dz).toBeCloseTo(-5 / Math.SQRT2);
+  });
+
+  it("stays on the map", () => {
+    expect(walkMove(camera, [50, 3, 1], 10, 0, map)).toEqual([0, -1]);
+    expect(walkMove([99, 12, 60], [99, 3, 40], 0, 10, map)).toEqual([1, 0]);
+  });
+
+  it("walks north when the view looks straight down", () => {
+    expect(walkMove([50, 30, 40], figure, 2, 0, map)).toEqual([0, -2]);
+  });
+
+  it("faces the way the view looks: north from the south, east from the west", () => {
+    expect(facingOf(0)).toBe(0);
+    expect(facingOf(90)).toBe(270);
+    expect(facingOf(-90)).toBe(90);
+    expect(facingOf(180)).toBe(180);
+    for (const facing of [0, 45, 90, 135, 180, 270, 315])
+      expect(facingOf(yawOf(facing))).toBe(facing);
+  });
+});
+
+describe("the walk view's zoom", () => {
+  // Petit Planet's camera: it stays where it is and narrows its lens to zoom in, as the game does.
+  const walk = {
+    fov: 27,
+    pitch: 24.5,
+    distance: 20.5,
+    eye: 3,
+    near: { fov: 14.4 },
+    far: { fov: 47.7 },
+  };
+  const middle = walkSpan(walk);
+
+  it("shows less, by the zoom's factor, zooming in, and more zooming out", () => {
+    expect(walkZoom(walk, middle, 0.75)).toBeCloseTo(middle * 0.75);
+    expect(walkZoom(walk, middle, 1.5)).toBeCloseTo(middle * 1.5);
+  });
+
+  it("narrows the lens and leaves the camera where it is, as Petit Planet does", () => {
+    const nearer = walkLens(walk, middle * 0.6);
+    expect(nearer.distance).toBeCloseTo(20.5);
+    expect(nearer.pitch).toBeCloseTo(24.5);
+    // 0.6 times as much shown: 0.6 times the tangent of half the lens's angle.
+    const half = (fov: number) => Math.tan((fov * Math.PI) / 360);
+    expect(half(nearer.fov)).toBeCloseTo(half(27) * 0.6, 6);
+    expect(walkLens(walk, middle).fov).toBeCloseTo(27);
+  });
+
+  it("stops at the style's near and far lenses", () => {
+    const [lo, hi] = walkRange(walk);
+    expect(walkZoom(walk, middle, 0.1)).toBe(lo);
+    expect(walkZoom(walk, middle, 10)).toBe(hi);
+    // Zoomed all the way in and out: the lens of shot 2 and of shot 3 (docs/look/README.md).
+    expect(walkLens(walk, lo).fov).toBeCloseTo(14.4);
+    expect(walkLens(walk, hi).fov).toBeCloseTo(47.7);
+    expect(walkLens(walk, lo / 2)).toEqual(walkLens(walk, lo));
   });
 });
 

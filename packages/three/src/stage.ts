@@ -1,10 +1,13 @@
 // Renderer, cameras, lights, sky, fog, and orbit controls for the 3D view. Presets: top
 // (orthographic, north up, matches 2D), iso (35° pitch, 45° yaw), and walk: the game's own camera,
-// close behind a player-sized figure at the focus point, with the style's field of view, pitch and
-// distance (world.camera.walk). The sun's shadow camera follows the view, so shadows stay sharp
-// close up and soft by the style's blur.
+// close behind a plain figure the player's size that stands on the ground at the focus point, with
+// the style's field of view, pitch and distance (world.camera.walk). In walk the figure follows
+// what the camera looks at, keeps its back to the camera and walks; the zoom moves the camera
+// nearer or farther, never the figure. The sun's shadow camera follows the view, so shadows stay
+// sharp close up and soft by the style's blur.
 
 import {
+  BoxGeometry,
   CapsuleGeometry,
   DirectionalLight,
   Group,
@@ -31,17 +34,22 @@ import {
   boundsCenter,
   CAMERA_PRESETS,
   distanceRange,
+  facingOf,
   fitDistance,
   ORBIT_PITCH,
   orbitPosition,
   orbitStep,
   orthoHalfHeight,
   rayCurvedGround,
-  walkPitch,
+  walkLens,
   walkRange,
+  walkSpan,
   shadowFit,
   shadowMapSize,
   topHalfRange,
+  walkMove,
+  walkZoom,
+  yawOf,
   yawPitch,
   zoomStep,
   type Bounds,
@@ -70,6 +78,10 @@ const GRAB_REACH = 6;
 /** Used when the style has no world.camera.walk / world.figure. */
 export const DEFAULT_WALK: WalkCameraStyle = { fov: 45, pitch: 14, distance: 5, eye: 1 };
 const DEFAULT_FIGURE: FigureStyle = { height: 1.9, radius: 0.34, color: "#c9573a" };
+/** How fast the figure walks when the style does not say, in 3D units a second. */
+const WALK_SPEED = 8;
+/** How fast the view catches up with the ground under the figure (a step up or down), a second. */
+const FOLLOW_PER_S = 12;
 
 export class Stage {
   readonly renderer: WebGLRenderer;
@@ -85,8 +97,12 @@ export class Stage {
   /** In the walk view: the camera follows the figure at the controls' target. */
   walking = false;
   walkCam: WalkCameraStyle = DEFAULT_WALK;
-  /** The player-sized figure, shown in the walk view (feet at its origin). */
+  /** The player-sized figure, shown in the walk view (feet at its origin, its back to +z). */
   readonly figure = new Group();
+  /** How fast the figure walks, in 3D units a second (the style's world.figure.speed). */
+  walkSpeed = WALK_SPEED;
+  /** The map's ground height under a 3D point (x, z), in 3D units; the walk view stands on it. */
+  ground: ((x: number, z: number) => number) | null = null;
   /** Map bounds, for shadow fitting and fit-map. */
   world: Bounds = { x0: 0, x1: 320, y0: 0, y1: 8, z0: 0, z1: 288 };
   /**
@@ -189,11 +205,10 @@ export class Stage {
     const walk = { ...DEFAULT_WALK, ...look.world.camera?.walk };
     const walkChanged = JSON.stringify(walk) !== JSON.stringify(this.walkCam);
     this.walkCam = walk;
-    this.buildFigure({ ...DEFAULT_FIGURE, ...look.world.figure });
-    if (this.walking) {
-      this.persp.fov = walk.fov;
-      if (walkChanged) this.placeWalkCamera(walk.distance);
-    }
+    const figure = { ...DEFAULT_FIGURE, ...look.world.figure };
+    this.walkSpeed = figure.speed ?? WALK_SPEED;
+    this.buildFigure(figure);
+    if (this.walking && walkChanged) this.placeWalkCamera(walkSpan(walk));
     this.persp.updateProjectionMatrix();
     this.hemi.color.set(ambient.sky);
     this.hemi.groundColor.set(ambient.ground);
@@ -283,6 +298,10 @@ export class Stage {
     this.fitShadows(t.clone().addScaledVector(fwd, ahead), half);
   }
 
+  /**
+   * The figure: a body up to its shoulders, a round head above them and a pack on its back, so
+   * which way it faces shows. Its back is to +z: with no turn it faces north.
+   */
   private buildFigure(f: FigureStyle): void {
     const key = JSON.stringify(f);
     if (this.figure.userData.key === key) return;
@@ -292,17 +311,23 @@ export class Stage {
       (c.material as MeshToonMaterial).dispose();
     }
     this.figure.clear();
-    const head = f.radius * 1.15;
-    const bodyH = Math.max(f.height - 2 * head, f.radius * 2.2);
+    const r = f.radius;
+    const shoulders = Math.max(2 * r, Math.min(f.height - r, f.shoulders ?? f.height * 0.63));
+    // The head reaches the top, a little clear of the shoulders.
+    const head = 0.45 * (f.height - shoulders);
     const body = new Mesh(
-      new CapsuleGeometry(f.radius, bodyH - 2 * f.radius, 4, 12).translate(0, bodyH / 2, 0),
+      new CapsuleGeometry(r, shoulders - 2 * r, 4, 12).translate(0, shoulders / 2, 0),
       curved(new MeshToonMaterial({ color: f.color }), "figure-body"),
     );
     const top = new Mesh(
-      new SphereGeometry(head, 16, 12).translate(0, bodyH + head * 0.9, 0),
+      new SphereGeometry(head, 16, 12).translate(0, f.height - head, 0),
       curved(new MeshToonMaterial({ color: "#f0d2b4" }), "figure-head"),
     );
-    for (const m of [body, top]) {
+    const pack = new Mesh(
+      new BoxGeometry(1.5 * r, 0.4 * shoulders, 0.7 * r).translate(0, 0.62 * shoulders, 0.85 * r),
+      curved(new MeshToonMaterial({ color: "#5b4636" }), "figure-pack"),
+    );
+    for (const m of [body, top, pack]) {
       m.castShadow = true;
       m.receiveShadow = true;
       this.figure.add(m);
@@ -342,6 +367,11 @@ export class Stage {
   }
 
   private setWalking(on: boolean): void {
+    // Leaving the walk view, the view looks at the ground again, not at the figure's eye.
+    if (this.walking && !on) {
+      this.controls.target.y -= this.walkCam.eye;
+      this.persp.position.y -= this.walkCam.eye;
+    }
     this.walking = on;
     this.figure.visible = on;
     this.persp.fov = on ? this.walkCam.fov : FOV;
@@ -352,94 +382,101 @@ export class Stage {
     }
   }
 
-  /** Distance from the figure in the walk view; zooming changes it within the style's range. */
-  walkDistance = DEFAULT_WALK.distance;
+  /** How much the walk view shows (walkSpan); zooming changes it within the style's range. */
+  walkShown = walkSpan(DEFAULT_WALK);
 
-  /** The walk pitch for a distance: the style's pitch, blending to near / far as it zooms. */
-  walkPitch(distance: number): number {
-    return walkPitch(this.walkCam, distance);
-  }
-
-  /**
-   * Put the walk camera at `distance` behind the figure, keeping its yaw; pitch follows the zoom
-   * unless given (a reference pose).
-   */
-  private placeWalkCamera(distance: number, yaw?: number, pitch?: number): void {
+  /** Put the walk camera behind the figure, zoomed to show `span`, keeping its yaw unless given. */
+  private placeWalkCamera(span: number, yaw?: number): void {
     const [lo, hi] = walkRange(this.walkCam);
-    this.walkDistance = Math.min(hi, Math.max(lo, distance));
+    this.walkShown = Math.min(hi, Math.max(lo, span));
+    const lens = walkLens(this.walkCam, this.walkShown);
     const t = this.controls.target;
     const y = yaw ?? yawPitch([...this.persp.position.toArray()] as V3, [t.x, t.y, t.z]).yaw;
-    const p = pitch ?? this.walkPitch(this.walkDistance);
-    this.persp.position.set(...orbitPosition([t.x, t.y, t.z], this.walkDistance, y, p));
+    this.persp.fov = lens.fov;
+    this.persp.updateProjectionMatrix();
+    this.persp.position.set(...orbitPosition([t.x, t.y, t.z], lens.distance, y, lens.pitch));
     this.persp.lookAt(t);
     // Like the game: turn freely, but the pitch belongs to the zoom.
-    const polar = ((90 - p) * Math.PI) / 180;
+    const polar = ((90 - lens.pitch) * Math.PI) / 180;
     this.controls.minPolarAngle = this.controls.maxPolarAngle = polar;
     this.controls.update();
   }
 
   /**
-   * The walk view: the figure stands at (x, ground, z) and the camera sits behind it at the
-   * style's distance and pitch, looking the way `yaw` says (orbitPosition's convention). A
-   * reference pose's `view` overrides distance, pitch and field of view until the next zoom.
+   * The walk view: the figure stands at (x, ground, z) and the camera sits behind it, looking the
+   * way `yaw` says (orbitPosition's convention), zoomed to `zoom` times the style's own (above 1
+   * nearer; 1 when left out).
    */
-  walkAt(
-    x: number,
-    ground: number,
-    z: number,
-    yaw: number,
-    view?: { distance?: number; pitch?: number; fov?: number },
-  ): void {
-    const w = this.walkCam;
+  walkAt(x: number, ground: number, z: number, yaw: number, zoom = 1): void {
     this.setWalking(true);
     this.mode = "persp";
-    this.controls.target.set(x, ground + w.eye, z);
+    this.controls.target.set(x, ground + this.walkCam.eye, z);
     this.controls.object = this.persp;
     this.controls.enableRotate = true;
-    if (view?.fov) {
-      this.persp.fov = view.fov;
-      this.persp.updateProjectionMatrix();
-    }
-    this.placeWalkCamera(view?.distance ?? w.distance, yaw, view?.pitch);
+    this.placeWalkCamera(walkSpan(this.walkCam) / zoom, yaw);
     this.figure.position.set(x, ground, z);
+    this.figure.rotation.y = (yaw * Math.PI) / 180;
   }
 
   /**
-   * Per frame in the walk view: move the figure by (forward, right) 3D units relative to where the
-   * camera looks, turn by `turn` degrees, and keep the camera's eye height over `ground`.
+   * Per frame in the walk view: walk the figure (forward, right) 3D units relative to the way the
+   * camera looks, and turn the view round it by `turn` degrees (above 0 turns its heading left).
+   * The camera comes along; the figure stays on the map. Up and down follow the ground (tick).
    */
-  walkStep(
-    forward: number,
-    right: number,
-    turn: number,
-    ground: (x: number, z: number) => number,
-    dt: number,
-  ): void {
+  walkStep(forward: number, right: number, turn: number): void {
+    if (!this.walking) return;
     const t = this.controls.target;
     const cam = this.persp.position;
     if (forward || right) {
-      const fwd = t.clone().sub(cam).setY(0);
-      if (fwd.lengthSq() < 1e-8) fwd.set(0, 0, -1);
-      fwd.normalize();
-      const side = new Vector3(-fwd.z, 0, fwd.x);
-      const move = fwd.multiplyScalar(forward).addScaledVector(side, right);
-      const w = this.world;
-      move.x = Math.min(w.x1, Math.max(w.x0, t.x + move.x)) - t.x;
-      move.z = Math.min(w.z1, Math.max(w.z0, t.z + move.z)) - t.z;
-      t.add(move);
-      cam.add(move);
+      const [dx, dz] = walkMove(cam.toArray() as V3, t.toArray() as V3, forward, right, this.world);
+      t.x += dx;
+      t.z += dz;
+      cam.x += dx;
+      cam.z += dz;
     }
-    if (turn) {
-      const a = (turn * Math.PI) / 180;
-      const off = cam.clone().sub(t);
-      const [c, s] = [Math.cos(a), Math.sin(a)];
-      cam.set(t.x + off.x * c - off.z * s, cam.y, t.z + off.x * s + off.z * c);
-    }
-    const g = ground(t.x, t.z);
-    const dy = (g + this.walkCam.eye - t.y) * Math.min(1, dt * 12);
+    if (turn) this.orbitBy(turn, 0);
+  }
+
+  /**
+   * The walk view's figure: its feet on the ground under what the camera looks at, its back to the
+   * camera. The view eases up and down with the ground, so a step does not jolt it.
+   */
+  private followGround(dt: number): void {
+    const t = this.controls.target;
+    const cam = this.persp.position;
+    const feet = this.ground ? this.ground(t.x, t.z) : t.y - this.walkCam.eye;
+    const dy = (feet + this.walkCam.eye - t.y) * Math.min(1, dt * FOLLOW_PER_S);
     t.y += dy;
     cam.y += dy;
-    this.figure.position.set(t.x, t.y - this.walkCam.eye, t.z);
+    this.figure.position.set(t.x, feet, t.z);
+    this.figure.rotation.y = Math.atan2(cam.x - t.x, cam.z - t.z);
+  }
+
+  /**
+   * The walk view with the figure's feet on the ground at (x, z), facing `facing` compass degrees
+   * (0 north, 90 east), zoomed to `zoom` times the style's own (above 1 nearer).
+   */
+  standAt(x: number, z: number, facing: number, zoom = 1): void {
+    const ground = this.ground ? this.ground(x, z) : 0;
+    this.walkAt(x, ground, z, yawOf(facing), zoom);
+  }
+
+  /** Which way the camera looks, in compass degrees (0 north, 90 east); north from the top. */
+  heading(): number {
+    if (this.mode === "top") return 0;
+    const t = this.controls.target;
+    return facingOf(yawPitch(this.persp.position.toArray() as V3, [t.x, t.y, t.z]).yaw);
+  }
+
+  /**
+   * Where the walk view's figure stands (3D units), which way it faces (compass degrees) and the
+   * zoom (times the style's own, above 1 nearer); null outside the walk view.
+   */
+  walker(): { feet: V3; facing: number; zoom: number } | null {
+    if (!this.walking) return null;
+    const f = this.figure.position;
+    const zoom = walkSpan(this.walkCam) / this.walkShown;
+    return { feet: [f.x, f.y, f.z], facing: this.heading(), zoom };
   }
 
   /** Switch preset around the current focus point, keeping roughly the same visible extent. */
@@ -515,10 +552,11 @@ export class Stage {
     this.ray.setFromCamera(new Vector2((x / size.x) * 2 - 1, 1 - (y / size.y) * 2), cam);
     const { origin, direction } = this.ray.ray;
     const t = this.controls.target;
+    // In the walk view the camera looks at the figure's eye: the ground is below it.
     const hit = rayCurvedGround(
       origin.toArray() as V3,
       direction.toArray() as V3,
-      t.y,
+      this.walking ? t.y - this.walkCam.eye : t.y,
       [t.x, t.z],
       this.bend(),
     );
@@ -615,11 +653,7 @@ export class Stage {
     const cam = this.camera;
     const wanted = Math.min(4, Math.max(0.25, factor));
     if (this.walking) {
-      if (this.persp.fov !== this.walkCam.fov) {
-        this.persp.fov = this.walkCam.fov;
-        this.persp.updateProjectionMatrix();
-      }
-      this.placeWalkCamera(this.walkDistance * wanted);
+      this.placeWalkCamera(walkZoom(this.walkCam, this.walkShown, wanted));
       return;
     }
     const offset = cam.position.clone().sub(target);
@@ -685,6 +719,7 @@ export class Stage {
   /** Per frame: controls, curvature center (the camera's ground point), time, shadow box. */
   tick(dt: number, camera: Camera = this.camera): void {
     this.controls.update(dt);
+    if (this.walking) this.followGround(dt);
     shared.uTime.value += dt;
     const t = this.controls.target;
     shared.uCurveCenter.value.set(t.x, t.z);

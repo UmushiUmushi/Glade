@@ -102,7 +102,7 @@ export function fakeCanvases(withHover = true) {
   };
 }
 
-/** A 3D scene that records what the viewport asks of it. */
+/** A 3D scene that records what the viewport asks of it. Its view looks north-east (heading 30). */
 export class FakeScene {
   static made: FakeScene[] = [];
   calls: string[] = [];
@@ -116,12 +116,29 @@ export class FakeScene {
     mode: "persp" as "persp" | "top",
     camera: { position: { x: 10, y: 20, z: 30 } },
     controls: { enabled: true, target: { x: 1, y: 2, z: 3 } },
+    /** Walk: the figure's feet (3D units), its facing and the zoom. */
+    walking: false,
+    walkSpeed: 8,
+    standing: { feet: [0, 0, 0] as [number, number, number], facing: 0, zoom: 1 },
     resize: (w: number, h: number) => this.calls.push(`resize ${w}x${h}`),
-    frame: (kind: string) => this.calls.push(`frame ${kind}`),
+    frame: (kind: string) => {
+      this.stage.walking = false;
+      this.calls.push(`frame ${kind}`);
+    },
     switchPreset: (kind: string) => {
       this.stage.mode = kind === "top" ? "top" : "persp";
+      this.stage.walking = false;
       this.calls.push(`preset ${kind}`);
     },
+    heading: () => 30,
+    standAt: (x: number, z: number, facing: number, zoom?: number) => {
+      this.stage.walking = true;
+      this.stage.standing = { feet: [x, 0, z], facing, zoom: zoom ?? 1 };
+      this.calls.push(`stand ${x},${z} facing ${facing}${zoom ? ` zoom ${zoom}` : ""}`);
+    },
+    walker: () => (this.stage.walking ? this.stage.standing : null),
+    walkStep: (forward: number, right: number, turn: number) =>
+      this.calls.push(`walk ${forward},${right} turn ${turn}`),
     panBy: (dx: number, dy: number, h: number) => this.calls.push(`pan ${dx},${dy} of ${h}`),
     dragBy: (...p: number[]) => this.calls.push(`drag ${p.join(",")}`),
     orbitBy: (yaw: number, pitch: number) => this.calls.push(`orbit ${yaw},${pitch}`),

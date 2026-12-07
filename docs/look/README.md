@@ -62,7 +62,7 @@ spot passes a line when a person can see the same thing in it.
 | 9 | Water | Green and see-through, with soft round lighter patches. In a pit, the cliff's face shows above the water. | 4, 8 | The colour is close. A net of sharp light lines instead of soft patches. |
 | 10 | Night | The lawn turns blue-green and keeps its leaf shapes. Cliff faces turn purple. Shadows stay. | 14 | The colours are close. Cliff faces turn dark blue, not purple. |
 
-Glade's side of these comparisons was drawn in Iso, because Walk is not the game's camera yet.
+Glade's side of these comparisons was drawn in Iso, before Walk was the game's camera.
 Not compared yet: paths and roads, items.
 
 ## Walk is the game's camera
@@ -75,6 +75,12 @@ Not compared yet: paths and roads, items.
   reference shot 2 is shot 1 zoomed in. `W` `S` walk the figure.
 - A person can stand the figure where a reference shot was taken, at the same hour, and see the
   same picture.
+- Measured from shots 1, 2 and 3: the game's camera stays about 10 tiles behind the figure and
+  looks 24.5° down. The game zooms its lens, not its camera: the view narrows to zoom in (shot 2)
+  and widens to zoom out (shot 3), and the camera does not move. Glade's Walk zooms the same way.
+- Where to see it: Storybook, Petit Planet / Walk. "Shot 1" stands the figure on the calibration
+  lawn (a made-up copy of the test lawn) where shot 1 was taken; "Shot 2" is the same spot zoomed
+  in. Its controls pick the tile, the facing, the hour and the zoom.
 
 ## How close each part can get
 
@@ -122,6 +128,7 @@ steps; the names of the steps in Settings (Auto, High, Medium, Low, Lowest).
 | The seven terrain lines above are the list, worked in that order, the lawn first.                                             | The lawn covers most of every picture, so fixing it changes the most.                                                                                     |
 | On a slow device the look gives way in fixed steps, and 30 frames a second holds.                                             | A planner that stutters is hard to use, and the far blur is the part the game shows least. This answers roadmap Q-30 for graphics quality and shadows.    |
 | Walk is the game's camera, with a plain figure made by Glade. The zoom moves the view nearer or farther, and no longer walks. | Every reference shot is taken from that camera, and the figure gives the scale. Zooming as the game does lets a person match a zoomed shot.               |
+| Walk zooms the lens, as the game does: the camera stays where it is.                                                          | One camera place with a lens per shot fits shots 1, 2 and 3 better than a camera that moves nearer, and only that way does shot 2 line up.                |
 
 ## Open
 

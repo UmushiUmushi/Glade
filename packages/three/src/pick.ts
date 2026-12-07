@@ -175,30 +175,104 @@ export function topHalfRange(
   return { min: Math.min(min, max), max };
 }
 
-/** How far the walk camera zooms: near.distance (else 0.4 x) to far.distance (else 1.6 x). */
-export function walkRange(w: WalkCameraStyle): [number, number] {
-  const lo = Math.min(w.near?.distance ?? w.distance * 0.4, w.distance);
-  const hi = Math.max(w.far?.distance ?? w.distance * 1.6, w.distance);
-  return [lo, hi];
+/** The walk camera at one zoom: its distance from what it looks at, its pitch and field of view. */
+export interface WalkLens {
+  distance: number;
+  pitch: number;
+  fov: number;
 }
 
 /**
- * The walk pitch at a zoom distance, as in the game: the style's pitch at its distance, blending
- * linearly to near.pitch zoomed in and far.pitch zoomed out, flat past either end.
+ * The walk camera zoomed all the way in ("near") or out ("far"): the style's end, with what it
+ * leaves out from the middle (the style's own). A style with no end there moves the camera to
+ * 0.4 times its distance (in) or 1.6 times (out).
  */
-export function walkPitch(w: WalkCameraStyle, distance: number): number {
-  const stops = [w.near, { distance: w.distance, pitch: w.pitch }, w.far]
-    .filter((s): s is { distance: number; pitch: number } => !!s)
-    .sort((a, b) => a.distance - b.distance);
-  if (distance <= stops[0].distance) return stops[0].pitch;
-  for (let i = 1; i < stops.length; i++) {
-    const [a, b] = [stops[i - 1], stops[i]];
-    if (distance <= b.distance) {
-      const k = (distance - a.distance) / (b.distance - a.distance || 1);
-      return a.pitch + (b.pitch - a.pitch) * k;
-    }
-  }
-  return stops[stops.length - 1].pitch;
+export function walkEnd(w: WalkCameraStyle, end: "near" | "far"): WalkLens {
+  const middle = { distance: w.distance, pitch: w.pitch, fov: w.fov };
+  const e = w[end];
+  if (!e) return { ...middle, distance: w.distance * (end === "near" ? 0.4 : 1.6) };
+  return { ...middle, ...e };
+}
+
+/** How much a walk view shows: the picture's height at the point it looks at, in 3D units. */
+export function walkSpan(v: Pick<WalkLens, "distance" | "fov">): number {
+  return 2 * v.distance * Math.tan((v.fov * Math.PI) / 360);
+}
+
+/** How much the walk view shows zoomed all the way in, and all the way out. */
+export function walkRange(w: WalkCameraStyle): [number, number] {
+  const middle = walkSpan(w);
+  return [
+    Math.min(walkSpan(walkEnd(w, "near")), middle),
+    Math.max(walkSpan(walkEnd(w, "far")), middle),
+  ];
+}
+
+/**
+ * The walk camera showing `span` (walkSpan): from the style's middle toward its near or far end,
+ * the distance and the width of the lens in even steps (each zoom step the same), the pitch in a
+ * line; past an end it stays there. A game whose camera moves in gives its ends a distance; one
+ * that narrows its lens gives them a field of view.
+ */
+export function walkLens(w: WalkCameraStyle, span: number): WalkLens {
+  const middle = { distance: w.distance, pitch: w.pitch, fov: w.fov };
+  const s0 = walkSpan(middle);
+  const end = walkEnd(w, span < s0 ? "near" : "far");
+  const s1 = walkSpan(end);
+  const k =
+    Math.abs(s1 - s0) < 1e-9
+      ? 0
+      : Math.min(1, Math.max(0, Math.log(span / s0) / Math.log(s1 / s0)));
+  const even = (a: number, b: number) => a * (b / a) ** k;
+  const half = (fov: number) => Math.tan((fov * Math.PI) / 360);
+  return {
+    distance: even(middle.distance, end.distance),
+    pitch: middle.pitch + (end.pitch - middle.pitch) * k,
+    fov: (Math.atan(even(half(middle.fov), half(end.fov))) * 360) / Math.PI,
+  };
+}
+
+/**
+ * How much the walk view shows after a zoom by `factor` (below 1 nearer), between the style's
+ * near and far ends (walkRange). The figure stays where it is: a zoom never walks.
+ */
+export function walkZoom(w: WalkCameraStyle, span: number, factor: number): number {
+  const [lo, hi] = walkRange(w);
+  return Math.min(hi, Math.max(lo, span * factor));
+}
+
+/**
+ * Which way a figure faces, in compass degrees (0 north, 90 east), for a walk camera behind it at
+ * `yaw` (orbitPosition's: 0 is the camera to the south looking north, 90 to the east looking
+ * west), and back. Each is the other's inverse; both give 0 to 360.
+ */
+export function facingOf(yaw: number): number {
+  return ((-yaw % 360) + 360) % 360;
+}
+export const yawOf = facingOf;
+
+/**
+ * One step of the walk: the figure's move on the ground, (forward, right) 3D units relative to the
+ * way the camera looks (`from` the camera `to` the figure), kept on `bounds`. Returns the move
+ * [dx, dz]; up and down follow the ground elsewhere.
+ */
+export function walkMove(
+  from: V3,
+  to: V3,
+  forward: number,
+  right: number,
+  bounds: Pick<Bounds, "x0" | "x1" | "z0" | "z1">,
+): [dx: number, dz: number] {
+  let [fx, fz] = [to[0] - from[0], to[2] - from[2]];
+  const len = Math.hypot(fx, fz);
+  // Straight down there is no way ahead: north it is.
+  [fx, fz] = len < 1e-9 ? [0, -1] : [fx / len, fz / len];
+  // Right of the way ahead, seen from above with north up: (−z, x) turned, so east of north.
+  const [sx, sz] = [-fz, fx];
+  const x = to[0] + fx * forward + sx * right;
+  const z = to[2] + fz * forward + sz * right;
+  const keep = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+  return [keep(x, bounds.x0, bounds.x1) - to[0], keep(z, bounds.z0, bounds.z1) - to[2]];
 }
 
 export const CAMERA_PRESETS = {

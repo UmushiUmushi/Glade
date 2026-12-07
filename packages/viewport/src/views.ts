@@ -31,3 +31,21 @@ export function tileOf(map: Pick<RenderableMap, "space" | "ui">): number {
   const cell = main ? map.space.grids[main]?.cell[0] : undefined;
   return cell && cell > 0 ? cell : 1;
 }
+
+/**
+ * The middle of the tile a world point is on: a cell of the map's main grid (as tileOf), or of a
+ * one-unit grid for a map that names none. The walk view's figure stands there.
+ */
+export function tileCentre(
+  map: Pick<RenderableMap, "space" | "ui">,
+  p: { x: number; y: number },
+): { x: number; y: number } {
+  const main = map.ui.grids?.().snap[0]?.grid;
+  const grid = main ? map.space.grids[main] : undefined;
+  const [cw, ch] = grid?.cell ?? [1, 1];
+  const [ox, oy] = grid?.origin ?? [0, 0];
+  return {
+    x: ox + (Math.floor((p.x - ox) / cw) + 0.5) * cw,
+    y: oy + (Math.floor((p.y - oy) / ch) + 0.5) * ch,
+  };
+}

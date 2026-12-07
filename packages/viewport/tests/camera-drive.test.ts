@@ -1,7 +1,8 @@
 // The viewport's camera moves, with fakes: a drag slides the plan with the pointer, a zoom keeps
 // the point under the pointer within its limits, held keys move it a little each frame, nothing
 // turns the plan from north up, the map can't be lost and Fit brings it all back; in 3D the same
-// moves go to the stage as drags, turns and zooms, and N turns it north up.
+// moves go to the stage as drags, turns and zooms, and N turns it north up. In Walk a figure stands
+// on a tile, W S walk it, Q E turn round it, the zoom moves the view and never walks.
 
 import { beforeEach, describe, expect, it } from "vitest";
 import {
@@ -353,5 +354,92 @@ describe("the 3D camera", () => {
   it("has no camera to speak of before it is ready", () => {
     const { vp } = setup();
     expect(vp.sceneCamera()).toBeNull();
+  });
+});
+
+describe("the walk view", () => {
+  /** 3D showing, then Walk picked, with the stage's calls so far forgotten. */
+  async function walking() {
+    const made = await setup3d();
+    made.vp.setCamera("walk");
+    const picked = made.scene.calls;
+    made.scene.calls = [];
+    return { ...made, picked };
+  }
+
+  it("stands the figure on the tile in the middle of the view, facing the way it looked", async () => {
+    const { picked } = await walking();
+    // The view looked at (1, 2, 3): world (0.5, 1.5), the middle of tile (0, 1); 2 units a tile.
+    expect(picked).toEqual(["stand 1,3 facing 30"]);
+  });
+
+  it("walks the figure with W and S at its own speed, and A and D step sideways", async () => {
+    const { vp, frames, scene } = await walking();
+    frames.step(0);
+    vp.setMotion({ ...STILL, forward: 1 });
+    frames.step(100);
+    vp.setMotion({ ...STILL, forward: -1, right: 1 });
+    frames.step(200);
+    // 8 units a second, for a tenth of a second each: no slide of the ground, no zoom.
+    expect(scene.calls).toEqual([`walk 0.8,0 turn 0`, `walk -0.8,0.8 turn 0`]);
+  });
+
+  it("turns the view round the figure with Q and E", async () => {
+    const { vp, frames, scene } = await walking();
+    frames.step(0);
+    vp.setMotion({ ...STILL, turn: -1 });
+    frames.step(100);
+    expect(scene.calls).toEqual([`walk 0,0 turn -9`]);
+  });
+
+  it("zooms nearer to the figure or farther from it, and never walks it", async () => {
+    const { vp, frames, scene } = await walking();
+    frames.step(0);
+    vp.setMotion({ ...STILL, zoom: 1 });
+    frames.step(100);
+    vp.zoom(1.2, { x: 300, y: 100 });
+    // The stage zooms the walk view on the figure (packages/three: walkZoom), wherever the pointer.
+    expect(scene.calls).toEqual([
+      `zoom ${1 / KEY_ZOOM_PER_S ** 0.1} toward null`,
+      `zoom ${1 / 1.2} at 300,100`,
+    ]);
+    expect(scene.calls.some((c) => c.startsWith("walk"))).toBe(false);
+  });
+
+  it("stands the figure where it is asked, in the middle of that tile, once 3D is ready", async () => {
+    const { vp } = setup();
+    vp.stand({ x: 3.2, y: 7.9, facing: 90, zoom: 2 });
+    expect(vp.figure()).toBeNull();
+    await vp.setView("3d");
+    const scene = FakeScene.made[0];
+    expect(scene.calls).toContain("stand 7,15 facing 90 zoom 2");
+    expect(scene.calls).not.toContain("frame walk");
+    expect(vp.state().camera).toBe("walk");
+    expect(vp.figure()).toEqual({ x: 3.5, y: 7.5, facing: 90, zoom: 2 });
+  });
+
+  it("stands the figure at once when 3D is ready, and Fit takes it to the middle of the map", async () => {
+    const { vp, scene } = await walking();
+    vp.stand({ x: 10, y: 20, facing: 180 });
+    expect(scene.calls).toEqual(["stand 21,41 facing 180"]);
+    scene.calls = [];
+    vp.fit();
+    // The middle of the 40 × 30 map, facing the way the view looks.
+    expect(scene.calls).toEqual(["stand 41,31 facing 30"]);
+  });
+
+  it("starts in the middle of the map, facing north, when 3D first shows in Walk", async () => {
+    const { vp } = setup();
+    vp.setCamera("walk");
+    await vp.setView("3d");
+    expect(FakeScene.made[0].calls).toContain("stand 41,31 facing 0");
+  });
+
+  it("leaves Walk for Iso and the top, and says where the figure is only in Walk", async () => {
+    const { vp, scene } = await walking();
+    expect(vp.figure()).toEqual({ x: 0.5, y: 1.5, facing: 30, zoom: 1 });
+    vp.setCamera("iso");
+    expect(scene.calls).toEqual(["preset iso"]);
+    expect(vp.figure()).toBeNull();
   });
 });

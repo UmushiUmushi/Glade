@@ -1,7 +1,8 @@
 // Moves the viewport's cameras: a drag, a zoom towards a point, north up, and the steady motion of
 // held keys, each done to the 2D plan's camera or the 3D stage's, whichever view shows. The plan's
 // moves are plan-camera's pure functions; the 3D ones are the stage's (packages/three). The plan
-// stays north up: nothing here turns it.
+// stays north up: nothing here turns it. In Walk the keys walk the figure and turn the view round
+// it, and the zoom moves the view nearer to it or farther, never the figure.
 
 import type { Box } from "@glade/core";
 import type { MapScene } from "@glade/three";
@@ -124,7 +125,8 @@ const MAX_STEP_S = 0.1;
 
 /**
  * `dt` seconds of the held keys' motion: sliding, turning and zooming on the middle. Only 3D turns
- * (Iso and Walk: the stage keeps its top view north up); the plan stays north up.
+ * (Iso and Walk: the stage keeps its top view north up); the plan stays north up. In Walk, W S and
+ * A D walk the figure at its own speed, forward and back, left and right of the way the view looks.
  */
 export function moveCamera(host: CameraHost, motion: Motion, dt: number): void {
   const t = Math.min(MAX_STEP_S, Math.max(0, dt));
@@ -132,6 +134,17 @@ export function moveCamera(host: CameraHost, motion: Motion, dt: number): void {
   const px = KEY_PAN_PX_PER_S * t;
   const zoom = KEY_ZOOM_PER_S ** (motion.zoom * t);
   const stage = stageOf(host);
+  if (stage?.walking) {
+    const step = stage.walkSpeed * t;
+    if (motion.forward || motion.right || motion.turn)
+      stage.walkStep(
+        motion.forward * step,
+        motion.right * step,
+        motion.turn * KEY_TURN_DEG_PER_S * t,
+      );
+    if (motion.zoom) stage.zoomAt(1 / zoom, null);
+    return;
+  }
   if (stage) {
     if (motion.right || motion.forward)
       stage.panBy(motion.right * px, -motion.forward * px, host.size.h);
