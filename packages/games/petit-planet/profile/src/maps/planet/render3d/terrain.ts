@@ -1452,8 +1452,16 @@ export function buildCushionChunk(
             const x = xz[0] + nW[0] * out;
             const z = xz[1] + nW[2] * out;
             const y = py + (h2 - 0.5) * L.jitter * L.rowStep + wave + nW[1] * out;
-            const tone =
-              landTone(T, nW, [x, y, z], hh, -(pd + out * nd), 1, groundTone) + L.rand * (h5 - 0.5);
+            const tone = landTone(
+              T,
+              nW,
+              [x, y, z],
+              hh,
+              -(pd + out * nd),
+              1,
+              groundTone,
+              L.rand * (h5 - 0.5),
+            );
             pushLeaf(leaves, x, y, z, (L.size / 2) * (1 + (h3 - 0.5) * L.jitter), tone, h4);
           };
           const uStart = w.a[0] * d[0] + w.a[1] * d[1];
@@ -1532,14 +1540,14 @@ export function buildCushionChunk(
           if (inward < C.radius || inward > L.edgeBand) continue;
           const y = top + C.coreInset + L.push + hashI(i, j, 6) * 0.02;
           const lift = groundLift(land, top, g.heightScale, profile.land.defaultLevel);
-          const tone =
-            landTone(T, [0, 1, 0], [x, y, z], 1, inward, 1, lift) + L.rand * (hashI(i, j, 5) - 0.5);
+          const rnd = L.rand * (hashI(i, j, 5) - 0.5);
+          const tone = landTone(T, [0, 1, 0], [x, y, z], 1, inward, 1, lift, rnd);
           pushLeaf(
             leaves,
             x,
             y,
             z,
-            (L.size / 2) * (1 + (hashI(i, j, 3) - 0.5) * L.jitter),
+            (L.lawnSize / 2) * (1 + (hashI(i, j, 3) - 0.5) * L.jitter),
             tone,
             hashI(i, j, 4),
           );

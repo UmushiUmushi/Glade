@@ -33,13 +33,18 @@ export interface CushionLook {
 }
 
 export interface LeafPlace {
-  /** A stamp's diameter. */
+  /** A stamp's diameter on a cushion. */
   size: number;
+  /**
+   * A lawn leaf's diameter: the lawn's grid, and the rows of the ground's own leaves (at the foot
+   * of faces, along paths, round items).
+   */
+  lawnSize: number;
   /** Between stamps along a row. */
   spacing: number;
   /** Between rows round the cushion's profile. */
   rowStep: number;
-  /** The lawn's grid. */
+  /** The lawn's grid, and the spacing of the ground's own rows of leaves. */
   topSpacing: number;
   /** Random offset of each stamp in place and size (0..1). */
   jitter: number;
@@ -73,22 +78,25 @@ export interface ToneLook {
   rimWarpSize: number;
   detail: number;
   detailSize: number;
+  /** Large light and dark areas across the lawn: how much they move the tone, and their size. */
   patch: number;
   patchSize: number;
-  clumps: number;
-  bands: number;
-  clumpEdge: number;
+  /**
+   * The most the patches and the detail move a tone from its surface's, either way. A leaf's own
+   * random offset (leaves.rand) comes on top, so leaves next to each other mostly share a green and
+   * a light or dark area still has leaves of two greens: a lawn of one level takes at most
+   * (spread * 2 + rand) * steps greens.
+   */
+  spread: number;
   shadePatch: number;
   shadeSize: number;
   /** Added to the tone of grass at the land's default level (the open ground is darker). */
   ground: number;
   /**
-   * The lawn's stamps fade into its soft average toward the middle of a top: by `blend`, from
-   * `blendFrom` to `blendTo` in from the outline, so a flat lawn reads by its edges.
+   * A leaf takes the ramp's color at its tone rounded to one of `steps` steps per unit of tone,
+   * so every leaf is one flat green and leaves next to each other differ by a whole step.
    */
-  blend: number;
-  blendFrom: number;
-  blendTo: number;
+  steps: number;
   /**
    * How much of the rim the open ground gets (grass with the `ground` lift): on raised tops the
    * rim is their darker edge band; on the ground, already darker, it read as a dark ring round
@@ -276,7 +284,9 @@ const sstep = (a: number, b: number, x: number) => {
 /**
  * A grass point's tone: n its normal, p its position, h 0..1
  * up the cushion (1 on the lawn), inward its distance in from the cushion's outline, under how much
- * of the underside's dark it takes. The same as GLSL fieldTone.
+ * of the underside's dark it takes, lift tone.ground on the open ground, own a leaf's own random
+ * offset. The patches and the detail stray at most tone.spread from the surface's tone; own comes
+ * on top. The same as GLSL fieldTone.
  */
 export function landTone(
   T: ToneLook,
@@ -286,6 +296,7 @@ export function landTone(
   inward: number,
   under = 1,
   lift = 0,
+  own = 0,
 ): number {
   const up = Math.sign(n[1]) * Math.pow(Math.abs(n[1]), T.normalPower);
   const patch =
@@ -308,30 +319,62 @@ export function landTone(
     0.5 *
     T.rim *
     (1 - sstep(0, Math.max(T.rimWidth, 1e-3), inward + warp * T.rimWarp));
-  const t =
+  const vary = Math.min(T.spread, Math.max(-T.spread, patch * T.patch + detail * T.detail)) + own;
+  return (
     T.bias +
     T.byHeight * (hh - 0.5) +
     T.byNormal * up * 0.5 -
     under * T.under * (1 - sstep(0, Math.max(T.underWidth, 1e-3), hh)) +
-    patch * T.patch +
-    detail * T.detail -
+    vary -
     T.shadePatch * shade -
     rim +
-    lift;
-  const b = t * T.bands;
-  const f = b - Math.floor(b);
-  const q = (Math.floor(b) + Math.pow(f, T.clumpEdge)) / T.bands;
-  return t + (q - t) * T.clumps;
+    lift
+  );
 }
 
 /** The tone of the lawn at a point (facing up, far from any edge unless told). */
-export const lawnTone = (T: ToneLook, x: number, y: number, z: number, inward = 9, lift = 0) =>
-  landTone(T, [0, 1, 0], [x, y, z], 1, inward, 1, lift);
+export const lawnTone = (
+  T: ToneLook,
+  x: number,
+  y: number,
+  z: number,
+  inward = 9,
+  lift = 0,
+  own = 0,
+) => landTone(T, [0, 1, 0], [x, y, z], 1, inward, 1, lift, own);
 
 /** The tone lift of grass whose top is at world height y: tone.ground at the default level. */
 export function groundLift(land: LandLook, y: number, heightScale: number, baseLevel: number) {
   return Math.round(y / heightScale) <= baseLevel ? land.tone.ground : 0;
 }
+
+// ---- the greens ----
+
+/** An sRGB color as 0..1 channels. */
+export type Rgb = [number, number, number];
+
+const rgb = (hex: string): Rgb =>
+  [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as Rgb;
+
+/** The ramp's color at tone t (sRGB): dark .. mid .. light, a little past light. GLSL gladeGrassColor. */
+export function grassColor(grass: readonly [string, string, string], t: number): Rgb {
+  const [d, m, l] = grass.map(rgb);
+  const u = Math.min(1.3, Math.max(0, t));
+  const [a, b, k] = u < 0.5 ? [d, m, u * 2] : [m, l, u * 2 - 1];
+  return a.map((x, i) => x + (b[i] - x) * k) as Rgb;
+}
+
+/** A leaf's flat green: the ramp at its tone rounded to one of `steps` steps. GLSL gladeLeafColor. */
+export function leafGreen(grass: readonly [string, string, string], steps: number, t: number): Rgb {
+  const n = Math.max(steps, 1);
+  return grassColor(grass, (Math.floor(t * n) + 0.5) / n);
+}
+
+/** Grass wholly in the sun's shadow: its day color times the shade's. GLSL gladeShaded. */
+export const shadedGreen = (c: Rgb, shade: string): Rgb => {
+  const s = rgb(shade);
+  return c.map((x, i) => x * s[i]) as Rgb;
+};
 
 // ---- real leaves ----
 
@@ -359,7 +402,7 @@ export function pushLeaf(
 
 /**
  * Stamps along a ground line from p0 to p1 (x, z) at height y, out toward n, on the world
- * lattice of `spacing` along the line's direction (so two pieces of one line agree), each
+ * lattice of `topSpacing` along the line's direction (so two pieces of one line agree), each
  * jittered and toned as the lawn there. `key` tells rows apart.
  */
 export function pushLine(
@@ -381,8 +424,8 @@ export function pushLine(
   const line =
     Math.round((p0[0] * n[0] + p0[1] * n[1]) * 64) * 31 + Math.round(Math.atan2(t[1], t[0]) * 100);
   const phase = hashI(line, key, 1);
-  for (let k = Math.ceil(u0 / L.spacing - phase); (k + phase) * L.spacing < u0 + len; k++) {
-    const u = (k + phase) * L.spacing - u0;
+  for (let k = Math.ceil(u0 / L.topSpacing - phase); (k + phase) * L.topSpacing < u0 + len; k++) {
+    const u = (k + phase) * L.topSpacing - u0;
     if (u < 0) continue;
     const [h1, h2, h3, h4, h5] = [
       hashI(k, line, key * 8 + 1),
@@ -391,13 +434,13 @@ export function pushLine(
       hashI(k, line, key * 8 + 4),
       hashI(k, line, key * 8 + 5),
     ];
-    const along = u + (h1 - 0.5) * L.jitter * L.spacing;
-    const across = (h2 - 0.5) * L.jitter * L.spacing * 0.5;
+    const along = u + (h1 - 0.5) * L.jitter * L.topSpacing;
+    const across = (h2 - 0.5) * L.jitter * L.topSpacing * 0.5;
     const x = p0[0] + t[0] * along + n[0] * across;
     const z = p0[1] + t[1] * along + n[1] * across;
     if (!keep(x, z)) continue;
-    const r = (L.size / 2) * (1 + (h3 - 0.5) * L.jitter);
-    const tone = lawnTone(land.tone, x, y, z, 9, lift) + L.rand * (h5 - 0.5);
+    const r = (L.lawnSize / 2) * (1 + (h3 - 0.5) * L.jitter);
+    const tone = lawnTone(land.tone, x, y, z, 9, lift, L.rand * (h5 - 0.5));
     pushLeaf(out, x, y + (h2 - 0.5) * L.jitter * 0.04, z, r, tone, h4);
   }
 }
@@ -414,7 +457,7 @@ export function pushRing(
   keep: (x: number, z: number) => boolean,
 ) {
   const L = land.leaves;
-  const count = Math.max(5, Math.round((2 * Math.PI * rad) / L.spacing));
+  const count = Math.max(5, Math.round((2 * Math.PI * rad) / L.topSpacing));
   const key = Math.round(cx * 64) * 4099 + Math.round(cz * 64);
   for (let k = 0; k < count; k++) {
     const [h1, h2, h3, h4, h5] = [
@@ -428,8 +471,8 @@ export function pushRing(
     const rr = rad + (h2 - 0.5) * L.jitter * 0.3;
     const [x, z] = [cx + Math.cos(a) * rr, cz + Math.sin(a) * rr];
     if (!keep(x, z)) continue;
-    const r = (L.size / 2) * (1 + (h3 - 0.5) * L.jitter);
-    pushLeaf(out, x, y, z, r, lawnTone(land.tone, x, y, z, 9, lift) + L.rand * (h5 - 0.5), h4);
+    const r = (L.lawnSize / 2) * (1 + (h3 - 0.5) * L.jitter);
+    pushLeaf(out, x, y, z, r, lawnTone(land.tone, x, y, z, 9, lift, L.rand * (h5 - 0.5)), h4);
   }
 }
 
@@ -438,8 +481,9 @@ export function pushRing(
 /** sRGB <-> linear, and the land's own color pipeline. Needs glade_noise. */
 export const LAND_PARS = /* glsl */ `
 uniform sampler2D uField;
-uniform float uTone[21];
+uniform float uTone[20];
 uniform vec3 uLandGrass[3];
+uniform vec3 uGrassShade;
 uniform vec3 uSunDir, uSunCol, uSky, uGround;
 uniform vec3 uRefSunDir, uRefSunCol, uRefSky, uRefGround;
 uniform vec3 uGradeLift, uGradeGain;
@@ -465,13 +509,14 @@ float hashI(int i, int j, int k) {
 // The field at q (noise cells): lod 0 where a stamp's tone must match the CPU's bake.
 vec4 gladeField(vec2 q) { return texture2D(uField, q / ${FIELD_CELLS.toFixed(1)}); }
 vec4 gladeField0(vec2 q) { return textureLod(uField, q / ${FIELD_CELLS.toFixed(1)}, 0.0); }
-// The sandbox's tone (land.ts landTone); exact selects the lod-0 lookups.
-float fieldTone(vec3 n, vec3 p, float h, float inward, float under, bool exact) {
+// The sandbox's tone (land.ts landTone); exact selects the lod-0 lookups, own is a leaf's own
+// random offset.
+float fieldTone(vec3 n, vec3 p, float h, float inward, float under, bool exact, float own) {
   float bias = uTone[0], byHeight = uTone[1], byNormal = uTone[2], normalPower = uTone[3];
   float tUnder = uTone[4], underWidth = uTone[5], rimK = uTone[6], rimWidth = uTone[7];
   float rimWarp = uTone[8], rimWarpSize = uTone[9], detailK = uTone[10], detailSize = uTone[11];
-  float patchK = uTone[12], patchSize = uTone[13], clumps = uTone[14], bands = uTone[15];
-  float clumpEdge = uTone[16], shadeK = uTone[17], shadeSize = uTone[18];
+  float patchK = uTone[12], patchSize = uTone[13], spread = uTone[14];
+  float shadeK = uTone[15], shadeSize = uTone[16];
   vec2 qp = vec2(p.x + p.y * 0.7, p.z - p.y * 0.4) / patchSize;
   vec2 qd = vec2(p.x - p.y * 0.6, p.z + p.y * 0.8) / detailSize + 17.0;
   vec2 qw = p.xz / rimWarpSize + vec2(3.7, 9.2);
@@ -485,15 +530,15 @@ float fieldTone(vec3 n, vec3 p, float h, float inward, float under, bool exact) 
   float up = sign(n.y) * pow(abs(n.y), normalPower);
   float hh = clamp(h, 0.0, 1.0);
   float shade = smoothstep(0.42, 0.62, shadeN) * smoothstep(0.3, 0.9, n.y);
-  float rim = (gladeLift != 0.0 ? uTone[20] : 1.0) * byNormal * up * 0.5 * rimK
+  float rim = (gladeLift != 0.0 ? uTone[18] : 1.0) * byNormal * up * 0.5 * rimK
     * (1.0 - smoothstep(0.0, max(rimWidth, 1e-3), inward + (warpN * 2.0 - 1.0) * rimWarp));
-  float t = bias + byHeight * (hh - 0.5) + byNormal * up * 0.5
+  float vary = clamp((patchN * 2.0 - 1.0) * patchK + (detailN * 2.0 - 1.0) * detailK, -spread, spread) + own;
+  return bias + byHeight * (hh - 0.5) + byNormal * up * 0.5
     - under * tUnder * (1.0 - smoothstep(0.0, max(underWidth, 1e-3), hh))
-    + (patchN * 2.0 - 1.0) * patchK + (detailN * 2.0 - 1.0) * detailK
-    - shadeK * shade - rim + gladeLift;
-  float b = t * bands;
-  float q = (floor(b) + pow(fract(b), clumpEdge)) / bands;
-  return mix(t, q, clumps);
+    + vary - shadeK * shade - rim + gladeLift;
+}
+float fieldTone(vec3 n, vec3 p, float h, float inward, float under, bool exact) {
+  return fieldTone(n, p, h, inward, under, exact, 0.0);
 }
 // The ramp, in sRGB: dark .. mid .. light, running a little past light for light patches.
 vec3 gladeGrassColor(float t) {
@@ -501,19 +546,30 @@ vec3 gladeGrassColor(float t) {
   vec3 d = gladeToSRGB(uLandGrass[0]), m = gladeToSRGB(uLandGrass[1]), l = gladeToSRGB(uLandGrass[2]);
   return t < 0.5 ? mix(d, m, t * 2.0) : mix(m, l, t * 2.0 - 1.0);
 }
-// A leaf stamp's signed distance (negative inside) at p in stamp units (radius 1).
+// A leaf's flat green: the ramp at its tone, rounded to a step (land.ts leafGreen).
+vec3 gladeLeafColor(float t) {
+  float n = max(uTone[19], 1.0);
+  return gladeGrassColor((floor(t * n) + 0.5) / n);
+}
+// Grass in the sun's shadow (shade 0..1): its day color times the shade's (sRGB), a dark green.
+vec3 gladeShaded(vec3 c, float shade) {
+  return c * mix(vec3(1.0), gladeToSRGB(uGrassShade), clamp(shade, 0.0, 1.0));
+}
+// A leaf stamp's signed distance (negative inside) at p in stamp units (radius 1): a small middle
+// and six to eight rounded fingers. seed 0..1 picks the leaf; the integer hash keeps it cheap.
 float gladeLeafShape(vec2 p, float seed) {
-  float n = 6.0 + floor(gladeHash(vec2(seed, 1.7)) * 4.0);
-  float a0 = gladeHash(vec2(seed, 3.1)) * 6.2831853;
+  int s = int(seed * 1048576.0);
+  float n = 6.0 + floor(hashI(s, 1, 17) * 3.0);
+  float a0 = hashI(s, 2, 17) * 6.2831853;
   float k0 = floor((atan(p.y, p.x) - a0) * n / 6.2831853 + 0.5);
-  float d = length(p) - 0.42;
+  float d = length(p) - 0.28;
   for (int j = -1; j <= 1; j++) {
     float k = k0 + float(j);
-    float kk = mod(k, n);
-    float axis = a0 + k * 6.2831853 / n;
+    int kk = int(mod(k, n));
+    float axis = a0 + (k + (hashI(s, kk, 18) - 0.5) * 0.45) * 6.2831853 / n;
     vec2 dir = vec2(cos(axis), sin(axis));
-    float len = 0.48 + 0.26 * gladeHash(vec2(seed + kk, 5.0));
-    float w = 0.19 + 0.06 * gladeHash(vec2(seed + kk, 9.0));
+    float len = 0.56 + 0.22 * hashI(s, kk, 19);
+    float w = 0.16 + 0.05 * hashI(s, kk, 20);
     float t = clamp(dot(p, dir), 0.0, len);
     d = min(d, length(p - dir * t) - w);
   }
