@@ -57,7 +57,10 @@ export interface LightStyle {
   glow?: GlowStyle;
   /** The final color pass (a game's color grading); none when absent. */
   grade?: GradeStyle;
-  /** Depth of field: the distance goes soft; none when absent or blur 0. */
+  /**
+   * Depth of field: the distance goes soft; none when absent or blur 0. Only in Walk, the game's
+   * own camera: Iso and the view from the top stay sharp all over.
+   */
   focus?: FocusStyle;
 }
 

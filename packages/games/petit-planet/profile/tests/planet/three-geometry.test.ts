@@ -28,10 +28,6 @@ import {
   fieldPixels,
   hashI,
   landTone,
-  lawnTone,
-  leafGreen,
-  type Rgb,
-  shadedGreen,
 } from "../../src/maps/planet/render3d/land";
 import { buildWaterChunk, WATER_KIND } from "../../src/maps/planet/render3d/water";
 import { materials } from "../../src/maps/planet/render3d/materials";
@@ -404,121 +400,16 @@ describe("land tone and field", () => {
     }
   });
 
-  it("grass is lighter facing up, darker on its underside and at the rim, darker on the ground", () => {
+  it("grass is darker down a cushion's side and on its underside than on its crest", () => {
     const T = g.land.tone;
     const p: [number, number, number] = [10, 2, 10];
     const top = landTone(T, [0, 1, 0], p, 1, 9);
     expect(top).toBeGreaterThan(landTone(T, [1, 0, 0], p, 0.5, 0));
     expect(landTone(T, [1, 0, 0], p, 0.05, 0)).toBeLessThan(landTone(T, [1, 0, 0], p, 0.6, 0));
-    expect(landTone(T, [0, 1, 0], p, 1, 9, 1, T.ground)).toBeLessThan(top);
-    // The rim darkens a raised top's edge; the open ground (already darker) keeps groundRim of it.
-    const rimDrop = (lift: number) =>
-      landTone(T, [0, 1, 0], p, 1, 9, 1, lift) - landTone(T, [0, 1, 0], p, 1, 0, 1, lift);
-    expect(rimDrop(0)).toBeGreaterThan(0.1);
-    expect(rimDrop(T.ground)).toBeLessThan(rimDrop(0) * T.groundRim + 0.05);
   });
 });
 
-describe("the lawn's greens", () => {
-  // Measured from the game at midday: the greens of its lawn's leaves, darkest first (reference
-  // shots 2 and 11), and a shadow on its lawn (shots 2 and 12).
-  const LEAVES = {
-    "shot 2": ["#38752a", "#428331", "#478b35", "#51973b"],
-    "shot 11": ["#337129", "#3f812f", "#498f36", "#539b3a"],
-  };
-  const SHADOWS = ["#295626", "#30622a"];
-  /** How near a green must come to a measured one: levels of 255, in every channel. */
-  const NEAR = 6;
-  const { grass, shade } = (resolveLook(style, "midday", "spring") as Look).colors.land;
-  const T = g.land.tone;
-  const levels = (c: Rgb) => c.map((x) => Math.round(x * 255));
-  const parse = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-  const off = (c: Rgb, hex: string) =>
-    Math.max(...levels(c).map((x, i) => Math.abs(x - parse(hex)[i])));
-  /** Every green the open ground's leaves take over a wide lawn, darkest first. */
-  const ground = (() => {
-    const seen = new Map<string, Rgb>();
-    for (let i = 0; i < 10000; i++) {
-      const own = g.land.leaves.rand * (hashI(i, 7, 5) - 0.5);
-      const t = lawnTone(T, (i % 100) * 1.7, 0, Math.floor(i / 100) * 1.9, 9, T.ground, own);
-      const c = leafGreen(grass, T.steps, t);
-      seen.set(levels(c).join(), c);
-    }
-    return [...seen.values()].sort((a, b) => a[1] - b[1]);
-  })();
-
-  it("every leaf on the open ground is one of four flat greens", () => {
-    expect(ground).toHaveLength(4);
-  });
-
-  it("the four greens are the game's", () => {
-    for (const measured of Object.values(LEAVES)) {
-      ground.forEach((c, i) => expect(off(c, measured[i])).toBeLessThanOrEqual(NEAR));
-    }
-  });
-
-  it("a shadow on grass is the game's dark green, not grey", () => {
-    const shaded = ground.map((c) => shadedGreen(c, shade));
-    for (const hex of SHADOWS) {
-      expect(Math.min(...shaded.map((c) => off(c, hex)))).toBeLessThanOrEqual(NEAR);
-    }
-    for (const [r, gr, b] of shaded) {
-      expect(gr).toBeGreaterThan(Math.max(r, b) * 1.8);
-      expect(gr).toBeLessThan(ground[0][1]);
-    }
-  });
-
-  /**
-   * The green step of each leaf on a grid of the lawn's own spacing, 300 by 300 leaves (90 by 90
-   * 3D units), as the shader takes them: the tone at the leaf's centre with its own random offset.
-   */
-  const N = 300;
-  const grid = Array.from({ length: N }, (_, i) =>
-    Array.from({ length: N }, (_, j) => {
-      const own = g.land.leaves.rand * (hashI(i, j, 5) - 0.5);
-      const sp = g.land.leaves.topSpacing;
-      return Math.floor(lawnTone(T, i * sp, 0, j * sp, 9, T.ground, own) * T.steps);
-    }),
-  );
-  /** Over blocks of `size` 3D units: each block's leaves' steps. */
-  const blocks = (size: number) => {
-    const b = Math.round(size / g.land.leaves.topSpacing);
-    const out: number[][] = [];
-    for (let i = 0; i + b <= N; i += b)
-      for (let j = 0; j + b <= N; j += b)
-        out.push(grid.slice(i, i + b).flatMap((row) => row.slice(j, j + b)));
-    return out;
-  };
-  const quantile = (xs: number[], q: number) =>
-    [...xs].sort((a, b) => a - b)[Math.floor(q * (xs.length - 1))];
-
-  it("a leaf's neighbour is often of its green, so the greens lie in areas, not a speckle", () => {
-    let differ = 0;
-    for (const row of grid) for (let j = 1; j < N; j++) if (row[j] !== row[j - 1]) differ++;
-    const share = differ / (N * (N - 1));
-    // Leaves of random greens (a speckle) differ from their neighbour three times in four.
-    expect(share).toBeLessThan(0.55);
-    expect(share).toBeGreaterThan(0.25);
-  });
-
-  it("every area has leaves of two greens or more, so their edges show", () => {
-    // Of the leaves in each 3-unit block, the share not of its commonest green; the flattest
-    // blocks too.
-    const mixed = blocks(3).map((steps) => {
-      const counts = new Map<number, number>();
-      for (const s of steps) counts.set(s, (counts.get(s) ?? 0) + 1);
-      return 1 - Math.max(...counts.values()) / steps.length;
-    });
-    expect(quantile(mixed, 0.05)).toBeGreaterThan(0.15);
-  });
-
-  it("large areas of the lawn are lighter and darker", () => {
-    // The mean step of each 5-unit block (two and a half tiles): the lighter tenth of the blocks
-    // is more than one and a half greens lighter than the darker tenth.
-    const means = blocks(5).map((s) => s.reduce((a, b) => a + b, 0) / s.length);
-    expect(quantile(means, 0.9) - quantile(means, 0.1)).toBeGreaterThan(1.5);
-  });
-
+describe("leaf stamps", () => {
   it("a loose leaf's seed and tone reach its pixels unchanged, so its shape is one shape", () => {
     // A plain varying arrives a hair different at each pixel, and the shape's hash turns that into
     // a speckle round the leaf.

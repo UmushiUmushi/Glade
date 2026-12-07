@@ -6,7 +6,7 @@
 export { MapScene, type CaptureLooks, type LookOptions } from "./map-scene";
 export { DEFAULT_WALK, Stage, type CameraKind } from "./stage";
 export { curved, MaterialSet, shared, texturesReady } from "./materials";
-export { focusing, glowing, grading, needsPost, ungraded, type PostLook } from "./post";
+export { focusing, glowing, grading, needsPost, postFor, ungraded, type PostLook } from "./post";
 export { captureBounds, captureCamera, poseCamera, RENDER_SIZES } from "./capture";
 export {
   boundsCenter,
