@@ -109,23 +109,30 @@ flowchart LR
 | Time of day and snow     | `resolveLookAt(style, hour, season)` → `setLook`                                                                                                                                                                                                                                           |
 | Draw each frame          | The viewport's loop calls `scene.render(dt)` and counts frames for the FPS readout.                                                                                                                                                                                                        |
 | Cameras                  | `scene.stage`: `frame`, `switchPreset("top" \| "iso" \| "walk")`, `panBy`, `dragBy`, `orbitBy`, `northUp`, `zoomAt`, `zoomAtPoint`, and `zoomLimits` (the viewport sets them, the same as the plan's). The viewport turns off the stage's own orbit controls: it drives the camera itself. |
-| Screen point → map point | `scene.pick(x, y)` (on the ground) or `scene.pickPlane(x, y, height)`                                                                                                                                                                                                                      |
+| Screen point → map point | `scene.pick(x, y)` (on the ground) or `scene.pickPlane(x, y, height)`; `scene.pickAt(x, y)` from a point of the canvas                                                                                                                                                                     |
 | Picking a thing          | The Pointer takes what the pointer touches on screen (a thing's body before the ground), not the ground cell behind it. The paint tools look through items and plants to the land, water or path. Hidden layers are skipped ([the Pointer](behaviour.md#the-pointer)).                     |
 | Overlays in 3D           | The viewport adds three.js objects to `scene.overlays`, draped on the ground with `scene.groundAt`. They stay out of captures.                                                                                                                                                             |
 | 2D                       | The viewport's canvas, moved to world units, then `map.views.plan.draw(ctx, doc, map, layers, visible, pxPerUnit)`, then the overlays on top                                                                                                                                               |
 | Grids and hover text     | `map.ui.grids()`, `map.ui.hover(doc, map, point)`                                                                                                                                                                                                                                          |
-| Hover marks in 2D        | `map.views.plan.drawHover(ctx, doc, map, point, pxPerUnit)`, on a layer over the plan, redrawn only when the pointer moves (Petit Planet: an arrow out of a building's front)                                                                                                              |
+| Hover marks in 2D        | `map.views.plan.drawHover(ctx, doc, map, point, pxPerUnit)`, on a layer over the plan, after the grid and area lines, redrawn only when the pointer moves (Petit Planet: an arrow out of a building's front)                                                                               |
+| Grid and area lines      | `<MapViewport lines>` (`viewport.setLines`): the grid whose cell lines show, and every area, the pointer's or none. The planner's `hostLines` picks them from the Grid and Area rows and the mode's `grid`. See the list below.                                                            |
 | After each commit        | `scene.setDoc(newMap)`. `MapScene` rebuilds only the touched chunks (all island items are one chunk today; roadmap task T-2).                                                                                                                                                              |
 | Screenshots              | `scene.capture({ rect, camera, size, time, season }, looks)` for library cards and bug reports (`looks` tells it how to draw another time of day)                                                                                                                                          |
 
-- **Camera input** has three parts in `packages/viewport`. `camera-input.ts` says what each event
+- **Camera input** has four parts in `packages/viewport`. `camera-input.ts` says what each event
   means, as pure functions: which button drags what (a left drag with the Camera and a middle drag
   slide the ground, a right drag turns), when a press is a drag (4 px) and when a click, whether a
   wheel event is a mouse wheel, a pinch or a two-finger move, which keys move the camera.
+  `fingers.ts` does the same for fingers on a touch screen, as plain state with no screen: one
+  finger with the Camera slides after 8 px, and two fingers ask for a slide of their middle, a
+  zoom by their spread and, past 10°, a turn by their twist, each at their middle.
   `camera-drive.ts` does the move to the plan's camera or the 3D stage, whichever shows; the plan
-  never turns. `use-camera-input.ts` wires the map's pointer and wheel events and the window's
-  keys to them for `<MapViewport>`, which takes `handDrag` (a left drag slides the map: the Camera
-  is in hand, `Space` is held, or Preview is on) and `onRightClick` (a right press under 4 px).
+  never turns, and a twist turns the stage round the ground under the fingers (`turnAtPoint`).
+  `use-camera-input.ts` wires the map's pointer and wheel events and the window's keys to them for
+  `<MapViewport>`: a pointer whose `pointerType` is `touch` goes to the fingers, a mouse or a pen
+  to the drag. `<MapViewport>` takes `handDrag` (a left drag or one finger slides the map: the
+  Camera is in hand, `Space` is held, or Preview is on) and `onRightClick` (a right press under 4
+  px). Its box has `touch-action: none`, so the page behind never scrolls or zooms with a touch.
 - **The planner's keys** are `packages/planner/src/keys.ts`, also pure: tool and mode keys, `N`,
   `F`, `Esc` stepping back, and `Space` held for the Camera. `apps/web` listens for them on the window.
   `Space` is heard first (capture), so a button that was only clicked doesn't take it, while one
@@ -137,6 +144,20 @@ flowchart LR
   from straight down to 15° above the ground.
 - In 3D a drag and a zoom hold on to the ground under the pointer. The world may be drawn bent
   (curvature), so the stage finds that ground with `rayCurvedGround`, not a flat plane.
+- **Grid and area lines** (Layers rows Grid and Area, [screen.md](screen.md#layers)).
+  Their geometry is `@glade/render`'s `lines.ts`, the same for 2D and 3D: a grid's lines in a
+  box, the areas, and lines laid on the ground. In 2D, `viewport/map-lines.ts` draws them on the
+  layer over the plan, one pixel wide at every zoom and fainter on small cells, the areas dashed
+  in the theme's selected colour with their labels; a label shows only where there is room for
+  it. In 3D, `three/ground-lines.ts` lays them on the ground (`scene.setLines`), climbing each
+  step beside its face so they lie on cliffs too, bent with the world. Their colours make up for
+  the look's grade, and the labels are drawn over the finished frame, hidden past the horizon
+  and where they have no room. The lines are laid again only when the ground under them changed:
+  before the next frame, while lines show, the ground is compared cell by cell (a few ms for the
+  island; laying its grid takes tens of ms). Unticked, the Area row shows the area under the
+  pointer (in 3D, `scene.pickAt` once a frame while the pointer moves). The grid spotlight (Grid
+  unticked) is still to come. Pictures: [in the Plan](img/lines-plan.png),
+  [in 3D](img/lines-3d.jpg).
 - 3D code loads only when first needed (it is split into its own bundle).
 - The frame loop draws the 3D scene every frame, and the 2D plan only when something changed
   (the map, layers, the camera, the size). It counts frames for the FPS readout either way.

@@ -3,7 +3,9 @@
 // and instanced primitives, and gives its materials as specs; this turns them into three.js
 // objects, rebuilds only the chunks a change touched, and draws them on a stage with the look's
 // sky, light, fog, curvature and post-processing. No UI: apps add their own overlays to
-// `overlays`, and drive the cameras and input themselves.
+// `overlays`, and drive the cameras and input themselves. It lays the host's lines on the ground
+// when asked (a grid's cell lines and areas, setLines), with the overlays; the areas' labels are
+// drawn over the finished frame.
 
 import {
   Color,
@@ -13,6 +15,7 @@ import {
   Mesh,
   Plane,
   Raycaster,
+  Scene,
   Vector2,
   Vector3,
   type BufferGeometry,
@@ -30,6 +33,7 @@ import type {
 } from "@glade/render";
 import { capture, type CaptureHost } from "./capture";
 import { geometryOf, unitGeometry } from "./geometry";
+import { GroundLines, type SceneLines } from "./ground-lines";
 import { MaterialSet, shared, texturesReady } from "./materials";
 import { rayPlaneY, type V3 } from "./pick";
 import { Stage } from "./stage";
@@ -81,13 +85,23 @@ export class MapScene {
   private built: Doc | null = null;
   private readonly ray = new Raycaster();
   private readonly ndc = new Vector2();
+  private readonly lines = new GroundLines();
+  /** The areas' labels, drawn over the finished frame. */
+  private readonly labelScene = new Scene();
 
   constructor(readonly canvas: HTMLCanvasElement) {
     this.stage = new Stage(canvas);
     this.stage.ground = (x, z) => this.groundAt(x, z);
     this.stage.renderer.localClippingEnabled = false;
     this.overlays.add(this.mapOverlays);
+    this.overlays.add(this.lines.group);
     this.stage.scene.add(this.overlays);
+    this.labelScene.add(this.lines.labels);
+  }
+
+  /** The host's lines on the ground: a grid's cell lines, and areas with their labels. */
+  setLines(lines: SceneLines): void {
+    this.lines.set(lines);
   }
 
   /**
@@ -145,8 +159,21 @@ export class MapScene {
 
   /** World point under a screen point (pickable meshes only), with the hit's 3D height. */
   pick(clientX: number, clientY: number): { p: { x: number; y: number }; y: number } | null {
+    return this.hitBy(this.castAt(clientX, clientY));
+  }
+
+  /** World point on the map under a canvas point (CSS px from its top left), or null. */
+  pickAt(x: number, y: number): { x: number; y: number } | null {
+    const size = this.stage.renderer.getSize(new Vector2());
+    this.ndc.set((x / size.x) * 2 - 1, -(y / size.y) * 2 + 1);
+    this.ray.setFromCamera(this.ndc, this.stage.camera);
+    return this.hitBy(this.ray)?.p ?? null;
+  }
+
+  /** What a ray hits first among the pickable meshes, as a world point and a 3D height. */
+  private hitBy(ray: Raycaster): { p: { x: number; y: number }; y: number } | null {
     if (!this.map || !this.r3) return null;
-    const hit = this.castAt(clientX, clientY).intersectObjects([...this.pickables], false)[0];
+    const hit = ray.intersectObjects([...this.pickables], false)[0];
     if (!hit || !hit.face) return null;
     const n = hit.face.normal;
     const w = this.r3.pick(
@@ -185,7 +212,16 @@ export class MapScene {
   /** Advances animations and draws a frame. */
   render(dt: number): void {
     this.stage.tick(dt);
+    const { renderer } = this.stage;
+    const size = renderer.getSize(new Vector2());
+    this.lines.update({ w: size.x, h: size.y });
     this.stage.render();
+    if (!this.lines.labels.children.length || !this.overlays.visible) return;
+    // Over the finished frame, after its grade: the labels keep the theme's colours.
+    const clear = renderer.autoClear;
+    renderer.autoClear = false;
+    renderer.render(this.labelScene, this.stage.camera);
+    renderer.autoClear = clear;
   }
 
   /** Draws the map offscreen as a request asks (a camera, a look, a size) and returns PNG data. */
@@ -339,7 +375,9 @@ export class MapScene {
     if (!doc || !map || !r3 || !look) return [];
     const t0 = performance.now();
     this.stage.world = r3.bounds(doc, map, look);
-    this.ground = r3.ground(doc, map, look);
+    const ground = r3.ground(doc, map, look);
+    this.ground = ground;
+    this.lines.setHost({ space: map.space, fine: map.ui.grids().fine, ground, scale: r3.scale });
     // Materials first: chunks name them, and a document may bring new ones (a room's wallpaper).
     const programs = this.applyMaterials(look, this.options.flat);
     const all = !this.built || programs;
@@ -370,6 +408,7 @@ export class MapScene {
       opts.curvature && this.r3?.capabilities.curvature !== false,
       opts.flat,
     );
+    this.lines.setGrade(this.stage.post.grade);
     return changed;
   }
 

@@ -9,6 +9,8 @@
 // - landTone / LAND_PARS fieldTone: the sandbox's tone, the same formula on both sides.
 // - LAND_PARS also holds the leaf stamp's shape, the color ramp, the day-relative light and the
 //   grade's inverse.
+// - lawnRamp: the ramp's greens made lighter (land.lightness); leafShows: how much the lawn's own
+//   leaves show at a distance, the same as the lawn shader's.
 
 import type { V3 } from "@glade/render";
 
@@ -59,6 +61,14 @@ export interface LeafPlace {
   rand: number;
   /** Outline softness of a stamp, in pixels. */
   soft: number;
+  /**
+   * How much the lawn's own leaves show, by a lawn leaf's width as a share of the picture's height:
+   * not at all below the first, whole above the second. Between, a leaf's green and its outline
+   * fade into the lawn's one even green. Close to the figure in Walk a leaf is 7 % of the picture
+   * (reference shot 1) or more; from Iso it is 2 % or less, so from Iso the lawn is one even green.
+   * The real leaves (on cushions, at the foot of faces, along paths, round items) always show.
+   */
+  show: [number, number];
   /** Rows along the foot of a face with grass below: [out from the face, height]. */
   foot: [number, number][];
   /** Rows along a path's grass sides: [how far over the path, height]. */
@@ -78,19 +88,26 @@ export interface ToneLook {
   rimWarpSize: number;
   detail: number;
   detailSize: number;
-  /** Large light and dark areas across the lawn: how much they move the tone, and their size. */
+  /**
+   * A few large areas of slightly brighter light across the lawn, and no darker ones: how much
+   * brighter (tone) at their middle, their size, and where in the field (0..1, its middle 0.5)
+   * they begin and are whole. A field value above 0.56 is a third of the lawn, above 0.68 a tenth.
+   */
   patch: number;
   patchSize: number;
+  patchFrom: number;
+  patchTo: number;
   /**
    * The most the patches and the detail move a tone from its surface's, either way. A leaf's own
-   * random offset (leaves.rand) comes on top, so leaves next to each other mostly share a green and
-   * a light or dark area still has leaves of two greens: a lawn of one level takes at most
-   * (spread * 2 + rand) * steps greens.
+   * random offset (leaves.rand) comes on top, so leaves next to each other mostly share a green.
    */
   spread: number;
   shadePatch: number;
   shadeSize: number;
-  /** Added to the tone of grass at the land's default level (the open ground is darker). */
+  /**
+   * Added to the tone of grass at the land's default level. 0: the lawn on every level and the top
+   * of every cliff are one green, with no seam between them.
+   */
   ground: number;
   /**
    * A leaf takes the ramp's color at its tone rounded to one of `steps` steps per unit of tone,
@@ -176,6 +193,12 @@ export interface LandLook {
   cushion: CushionLook;
   leaves: LeafPlace;
   tone: ToneLook;
+  /**
+   * How light the lawn is: each green of the grass ramp has its lightness (OKLab L) times 1 + this,
+   * keeping its hue and staying as vivid (lawnRamp). 0 is the greens as written, as light as the
+   * open lawn before Look 2.5; 0.41 is as light as reference 15's lawn.
+   */
+  lightness: number;
   face: FaceLook;
   /** The midday light and grade, the ones the colors were tuned in. */
   daylight: DaylightLook;
@@ -285,8 +308,8 @@ const sstep = (a: number, b: number, x: number) => {
  * A grass point's tone: n its normal, p its position, h 0..1
  * up the cushion (1 on the lawn), inward its distance in from the cushion's outline, under how much
  * of the underside's dark it takes, lift tone.ground on the open ground, own a leaf's own random
- * offset. The patches and the detail stray at most tone.spread from the surface's tone; own comes
- * on top. The same as GLSL fieldTone.
+ * offset. The brighter patches and the detail stray at most tone.spread from the surface's tone;
+ * own comes on top. The same as GLSL fieldTone.
  */
 export function landTone(
   T: ToneLook,
@@ -300,7 +323,12 @@ export function landTone(
 ): number {
   const up = Math.sign(n[1]) * Math.pow(Math.abs(n[1]), T.normalPower);
   const patch =
-    fieldAt((p[0] + p[1] * 0.7) / T.patchSize, (p[2] - p[1] * 0.4) / T.patchSize, 0) * 2 - 1;
+    T.patch *
+    sstep(
+      T.patchFrom,
+      T.patchTo,
+      fieldAt((p[0] + p[1] * 0.7) / T.patchSize, (p[2] - p[1] * 0.4) / T.patchSize, 0),
+    );
   const detail =
     fieldAt((p[0] - p[1] * 0.6) / T.detailSize + 17, (p[2] + p[1] * 0.8) / T.detailSize + 17, 3) *
       2 -
@@ -319,7 +347,7 @@ export function landTone(
     0.5 *
     T.rim *
     (1 - sstep(0, Math.max(T.rimWidth, 1e-3), inward + warp * T.rimWarp));
-  const vary = Math.min(T.spread, Math.max(-T.spread, patch * T.patch + detail * T.detail)) + own;
+  const vary = Math.min(T.spread, Math.max(-T.spread, patch + detail * T.detail)) + own;
   return (
     T.bias +
     T.byHeight * (hh - 0.5) +
@@ -375,6 +403,80 @@ export const shadedGreen = (c: Rgb, shade: string): Rgb => {
   const s = rgb(shade);
   return c.map((x, i) => x * s[i]) as Rgb;
 };
+
+const toLin = (c: number) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+const toSrgb = (c: number) => {
+  const x = Math.min(1, Math.max(0, c));
+  return x <= 0.0031308 ? x * 12.92 : 1.055 * Math.pow(x, 1 / 2.4) - 0.055;
+};
+
+/** sRGB (0..1) to OKLab, and back (clamped to sRGB). */
+export function oklab([r, g, b]: Rgb): Rgb {
+  const [lr, lg, lb] = [toLin(r), toLin(g), toLin(b)];
+  const l = Math.cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb);
+  const m = Math.cbrt(0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb);
+  const s = Math.cbrt(0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb);
+  return [
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  ];
+}
+
+export function fromOklab([L, a, b]: Rgb): Rgb {
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  return [
+    toSrgb(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
+    toSrgb(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
+    toSrgb(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s),
+  ];
+}
+
+const hex = (c: Rgb) =>
+  "#" +
+  c
+    .map((x) =>
+      Math.round(Math.min(1, Math.max(0, x)) * 255)
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("");
+
+/**
+ * The grass ramp's greens made lighter (land.lightness): each one's lightness (OKLab L) times
+ * 1 + `lightness`, so a brighter area stays as much brighter than the lawn round it; its hue kept,
+ * and its chroma grown with the square root of its lightness, so a lighter green stays as vivid.
+ * 0 returns them as written.
+ */
+export function lawnRamp(
+  grass: readonly [string, string, string],
+  lightness: number,
+): [string, string, string] {
+  if (lightness === 0) return [...grass];
+  return grass.map((g) => {
+    const [L, a, b] = oklab(rgb(g));
+    const lighter = Math.min(1, L * (1 + lightness));
+    const k = Math.sqrt(lighter / Math.max(L, 1e-3));
+    return hex(fromOklab([lighter, a * k, b * k]));
+  }) as [string, string, string];
+}
+
+/**
+ * How much the lawn's own leaves show (0..1, leaves.show) when a lawn leaf is `share` of the
+ * picture's height wide. The lawn shader's gladeLawn, the same.
+ */
+export function leafShows(L: LeafPlace, share: number): number {
+  return sstep(L.show[0], L.show[1], share);
+}
+
+/**
+ * The share of the picture's height a lawn leaf takes at `depth` from a camera whose field of
+ * view is `fov` degrees high.
+ */
+export const leafShare = (L: LeafPlace, depth: number, fov: number) =>
+  L.lawnSize / (2 * depth * Math.tan((fov * Math.PI) / 360));
 
 // ---- real leaves ----
 
@@ -481,7 +583,7 @@ export function pushRing(
 /** sRGB <-> linear, and the land's own color pipeline. Needs glade_noise. */
 export const LAND_PARS = /* glsl */ `
 uniform sampler2D uField;
-uniform float uTone[20];
+uniform float uTone[22];
 uniform vec3 uLandGrass[3];
 uniform vec3 uGrassShade;
 uniform vec3 uSunDir, uSunCol, uSky, uGround;
@@ -516,6 +618,7 @@ float fieldTone(vec3 n, vec3 p, float h, float inward, float under, bool exact, 
   float tUnder = uTone[4], underWidth = uTone[5], rimK = uTone[6], rimWidth = uTone[7];
   float rimWarp = uTone[8], rimWarpSize = uTone[9], detailK = uTone[10], detailSize = uTone[11];
   float patchK = uTone[12], patchSize = uTone[13], spread = uTone[14];
+  float patchFrom = uTone[20], patchTo = uTone[21];
   float shadeK = uTone[15], shadeSize = uTone[16];
   vec2 qp = vec2(p.x + p.y * 0.7, p.z - p.y * 0.4) / patchSize;
   vec2 qd = vec2(p.x - p.y * 0.6, p.z + p.y * 0.8) / detailSize + 17.0;
@@ -532,7 +635,8 @@ float fieldTone(vec3 n, vec3 p, float h, float inward, float under, bool exact, 
   float shade = smoothstep(0.42, 0.62, shadeN) * smoothstep(0.3, 0.9, n.y);
   float rim = (gladeLift != 0.0 ? uTone[18] : 1.0) * byNormal * up * 0.5 * rimK
     * (1.0 - smoothstep(0.0, max(rimWidth, 1e-3), inward + (warpN * 2.0 - 1.0) * rimWarp));
-  float vary = clamp((patchN * 2.0 - 1.0) * patchK + (detailN * 2.0 - 1.0) * detailK, -spread, spread) + own;
+  float bright = patchK * smoothstep(patchFrom, patchTo, patchN);
+  float vary = clamp(bright + (detailN * 2.0 - 1.0) * detailK, -spread, spread) + own;
   return bias + byHeight * (hh - 0.5) + byNormal * up * 0.5
     - under * tUnder * (1.0 - smoothstep(0.0, max(underWidth, 1e-3), hh))
     + vary - shadeK * shade - rim + gladeLift;

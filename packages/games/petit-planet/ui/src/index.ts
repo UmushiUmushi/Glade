@@ -4,6 +4,7 @@
 
 export { petitPlanetIcons } from "./icons";
 export {
+  islandAreaLabel,
   islandCoords,
   islandLayers,
   islandModes,

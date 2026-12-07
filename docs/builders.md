@@ -87,12 +87,54 @@ Things the last builder learned that the code does not say. One line each; add y
 - **Pictures of the 3D look from any spot:** the render page (`packages/testkit/render/page`)
   takes a `pose` (`at`, `yaw`, `distance`, `pitch`, `fov`, `aspect`) and an hour in its `capture`
   list; serve it with Vite and open it in Chromium with the graphics card, about 10 seconds for
-  three pictures. Swap one game's profile folder for main's with `git checkout <main> -- <folder>`
-  to take the "before" picture from the same spot, then check out `HEAD` again.
+  three pictures. Swap one game's profile folder for main's with
+  `git restore --source=origin/main --worktree -- <folder>` to take the "before" picture from the
+  same spot. Not `git checkout main -- <folder>`: a builder's local `main` can be weeks old, and
+  checkout stages the files. Copy your own changes aside first: putting them back from `HEAD`
+  throws them away.
 - **What the lawn costs in Walk:** the lawn's leaf trace is paid per pixel, and its cost follows
   the size of a lawn leaf (`leaves.lawnSize`): 0.85 cost Walk about 5% more time on the graphics
   card than main, 0.7 costs the same. Skipping cells the trace had already looked at, or leaves
   behind a whole one, saved nothing measurable. Iso is far cheaper and never moved.
+- **The render goldens on Linux:** the Chromium that Playwright installs stops at once with "No
+  usable sandbox" on Ubuntu 23.10 and later; Playwright adds `--no-sandbox` by itself, the render
+  goldens do not. Point `GLADE_CHROME` at a two-line script that runs
+  `~/.cache/ms-playwright/chromium-*/chrome-linux64/chrome --no-sandbox "$@"`.
+- **How even a lawn is in a picture:** the standard deviation of the luma of its green pixels over
+  their mean, in boxes of open lawn with no things and no shadows in them; one shadow in a box
+  doubles it. Split shadow from lit lawn in a box with Otsu's threshold on luma.
+- **How big a leaf looks** is its size over the picture's height at its depth:
+  `lawnSize * P[1][1] / (2 * depth)`, P the projection; in an orthographic view, without the depth.
+  The lawn shader and `leafShare` in Petit Planet's `render3d/land.ts` agree, so a test can say when
+  leaves show from Walk and from Iso.
+- **A colour made lighter in OKLab** keeps its hue but looks washed out unless its chroma grows
+  too: about the square root of how much lighter it got (`lawnRamp`).
+- **Screen-sized lines and labels in 3D** (the grid and area lines, `three/ground-lines.ts`):
+  three's `LineMaterial` copies a `resolution` given to it, so to share the canvas size hand all
+  of them the same `Vector2` as `uniforms.resolution.value`. Anything drawn with `depthTest` off
+  in a bent world shows through the near ground from past the horizon: hide it where the bent
+  ground faces away from the camera. And the look's grade washes out a theme colour: draw such
+  things after the frame (a second `renderer.render` with `autoClear` off), or give them the
+  colour the grade turns into theirs (`ungraded`).
+- **A pointer leaving the map in a story:** React's `onPointerLeave` comes from `pointerout`, so
+  `fireEvent.pointerLeave` does nothing; send `fireEvent.pointerOut(el, { relatedTarget: body })`.
+- **Ticking a Glade checkbox from Playwright:** the drawn box covers the real input, so
+  `getByRole("checkbox").check()` waits forever ("intercepts pointer events"); use
+  `check({ force: true })`, or click its label. Several jobs may run Storybook at once: read its
+  port from its own log (6006 may be another worktree's).
+- **Made-up fingers in a story:** send touch pointers (`pointerType: "touch"`) with
+  `fireEvent.pointer*`, the first one `isPrimary: true`: the map starts its fingers afresh on a
+  primary touch, so a second finger without it is a second finger. `fingersOn` in
+  `.storybook/stories/viewport-demo.tsx` does this, one finger after another as a screen does.
+- **Real fingers in a test browser:** a Playwright context with `hasTouch` and `isMobile`, then
+  `Input.dispatchTouchEvent` over `context.newCDPSession(page)`. `touchEnd` takes no points and
+  lifts them all. Those touches go through the browser's own scrolling and zooming, so they show
+  what `touch-action` stops; made-up pointer events never scroll anything.
+- **A page wider than a phone** (the planner, until its phone layout): a finger's scroll moves
+  `visualViewport` (`offsetLeft`, `offsetTop`), not `scrollX` / `scrollY`, so check both. And
+  `position: fixed` sticks to the wider page, not to what the phone shows.
+- **The walk figure moves in a frame**, not with the drag: read `figure()` after the next frame
+  (`stats().frames` has grown), or read `sceneCamera()`, which moves at once.
 - **A story at a phone's size:** give the story `parameters.viewport.options` (a name, and
   `styles: { width: "390px", height: "844px" }`) and `globals: { viewport: { value: <name> } }`;
   the Vitest addon then sizes the test browser to it (`page.viewport`), so the app's own size

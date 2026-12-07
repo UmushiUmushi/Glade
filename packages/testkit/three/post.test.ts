@@ -6,7 +6,7 @@ import type { Style } from "@glade/petit-planet-profile";
 import styleJson from "@glade/petit-planet-profile/look/planet.json" with { type: "json" };
 import { mergeStyle, styleProblems as coreProblems } from "@glade/render";
 import { describe, expect, it } from "vitest";
-import { focusing, grading, needsPost, ungraded } from "../../three/src/post";
+import { focusing, grading, needsPost, postFor, ungraded } from "../../three/src/post";
 
 const style = styleJson as unknown as Style;
 
@@ -43,6 +43,16 @@ describe("post-processing", () => {
     expect(coreProblems(badTint as never)).toEqual([
       "presets.night.light.grade.tint needs three numbers >= 0",
     ]);
+  });
+
+  it("only Walk softens the distance: Iso and the top view are sharp all over", async () => {
+    // docs/look/README.md, quality Q4: nothing in reference 15 is blurred, near or far.
+    for (const [name, p] of Object.entries(style.presets)) {
+      const post = { glow: null, grade: p.light.grade ?? null, focus: p.light.focus ?? null };
+      expect(postFor(post, true), name).toEqual(post);
+      expect(postFor(post, false).focus, name).toBeNull();
+      expect(postFor(post, false).grade, name).toEqual(post.grade);
+    }
   });
 
   it("the sky is undone against the grade, so it shows as written", async () => {

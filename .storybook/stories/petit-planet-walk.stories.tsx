@@ -2,13 +2,13 @@
 // lawn (a made-up copy of the lawn the game's reference shots were taken on: docs/look/README.md).
 // The controls stand the figure on a tile, facing a way, at an hour, with the view zoomed in or
 // out. "Shot 1" stands where reference shot 1 was taken; "Shot 2" is the same spot zoomed in, as
-// shot 2 is. In the view, W S walk the figure, A D step sideways, Q E turn round it, and the
+// shot 2 is. "Lines" shows the tiles' or the blocks' lines, lying on the ground and the cliffs. In the view, W S walk the figure, A D step sideways, Q E turn round it, and the
 // wheel moves the view nearer to it or farther.
 
 import { bound, games } from "@glade/testkit/src/games";
 import { LAWN_SHOTS } from "@glade/petit-planet-profile/samples";
 import look from "@glade/petit-planet-profile/look/planet.json";
-import { WHEEL_ZOOM_PER_NOTCH, type Viewport } from "@glade/viewport";
+import { WHEEL_ZOOM_PER_NOTCH, type MapLines, type Viewport } from "@glade/viewport";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useEffect, useMemo, useState } from "react";
 import { expect, fireEvent, waitFor, within } from "storybook/test";
@@ -24,6 +24,8 @@ interface Props {
   zoom: number;
   hour: number;
   season: "spring" | "winter";
+  /** The grid whose lines show: tiles ("major"), terrain blocks, or none. */
+  grid?: "none" | "major" | "terrain";
   onViewport?: (vp: Viewport) => void;
 }
 
@@ -35,8 +37,12 @@ function load() {
   return { map, doc: samples.lawn.map(), title: "Calibration lawn" };
 }
 
-function PetitPlanetWalk({ x, y, facing, zoom, hour, season, onViewport }: Props) {
+function PetitPlanetWalk({ x, y, facing, zoom, hour, season, grid, onViewport }: Props) {
   const loaded = useMemo(() => load(), []);
+  const lines = useMemo<MapLines>(
+    () => ({ grid: !grid || grid === "none" ? null : grid, areas: "none" }),
+    [grid],
+  );
   const [vp, setVp] = useState<Viewport | null>(null);
   useEffect(() => vp?.stand({ x, y, facing, zoom }), [vp, x, y, facing, zoom]);
   return (
@@ -46,6 +52,7 @@ function PetitPlanetWalk({ x, y, facing, zoom, hour, season, onViewport }: Props
       camera="walk"
       hour={hour}
       season={season}
+      lines={lines}
       onViewport={(ready) => {
         setVp(ready);
         onViewport?.(ready);
@@ -69,6 +76,7 @@ const meta = {
     zoom: { control: { type: "range", min: 0.5, max: 2, step: 0.05 } },
     hour: { control: { type: "range", min: 0, max: 24, step: 0.5 } },
     season: { control: "inline-radio", options: ["spring", "winter"] },
+    grid: { control: "inline-radio", options: ["none", "major", "terrain"] },
   },
 } satisfies Meta<typeof PetitPlanetWalk>;
 
@@ -134,3 +142,6 @@ export const Shot2: Story = { name: "Shot 2", args: LAWN_SHOTS[2], tags: ["!test
 
 /** Shot 3: shot 1 zoomed out all the way, the far cliffs in haze and the sky. */
 export const Shot3: Story = { name: "Shot 3", args: LAWN_SHOTS[3], tags: ["!test"] };
+
+/** Shot 1's spot with the blocks' lines on: on the ground, and up and down the raised blocks. */
+export const Lines: Story = { args: { grid: "terrain" }, tags: ["!test"] };

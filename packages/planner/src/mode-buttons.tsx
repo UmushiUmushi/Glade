@@ -18,6 +18,11 @@ export interface ModeDef {
   icon: IconId;
   /** What the mode is for: "Items mode: place and move items". */
   tip: string;
+  /**
+   * The map's grid the mode works on, whose cell lines the Grid row draws (an id in its space's grids);
+   * the map's first snap grid when left out.
+   */
+  grid?: string;
 }
 
 export interface ModeButtonsProps {

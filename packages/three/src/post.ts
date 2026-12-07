@@ -81,6 +81,12 @@ export interface PostLook {
 /** True when a frame needs the composer at all. */
 export const needsPost = (p: PostLook) => glowing(p.glow) || grading(p.grade) || focusing(p.focus);
 
+/**
+ * What a view draws of a look's post: only Walk, the game's own camera, softens the distance. Iso
+ * and the view from the top are for planning and stay sharp all over, near and far.
+ */
+export const postFor = (p: PostLook, walk: boolean): PostLook => (walk ? p : { ...p, focus: null });
+
 // Depth of field as one gather in linear light, before the glow: every pixel looks at a fixed
 // disc of samples (the widest blur), and a sample counts where its own blur reaches this far, so
 // sharp things never smear onto their neighbours and soft land spills over the sky's edge. A

@@ -4,6 +4,7 @@
 import { petitPlanet } from "@glade/petit-planet-profile";
 import { describe, expect, it } from "vitest";
 import {
+  islandAreaLabel,
   islandCoords,
   islandLayers,
   islandModes,
@@ -56,6 +57,20 @@ describe("the island's modes", () => {
   it("are Items, Paths, Cliffs and Water, each with a hand-drawn icon", () => {
     expect(islandModes.map((m) => m.label)).toEqual(["Items", "Paths", "Cliffs", "Water"]);
     for (const m of islandModes) expect(petitPlanetIcons).toHaveProperty(m.icon);
+  });
+
+  it("draw tiles in Items and Paths and terrain blocks in Cliffs and Water, grids of the map", () => {
+    expect(islandModes.map((m) => m.grid)).toEqual(["major", "major", "terrain", "terrain"]);
+    const map = petitPlanet.maps.planet;
+    const snap = map.ui.grids().snap.map((g) => g.grid);
+    for (const m of islandModes) expect(snap).toContain(m.grid);
+  });
+});
+
+describe("the island's areas", () => {
+  it("are named by a letter for the column and a number for the row", () => {
+    expect(islandAreaLabel(0, 0)).toBe("Area A1");
+    expect(islandAreaLabel(2, 2)).toBe("Area C3");
   });
 });
 

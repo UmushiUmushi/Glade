@@ -1,10 +1,13 @@
 // @glade/viewport: shows a map (docs/planner/internals.md, Drawing). The 2D plan on a canvas, the
 // 3D MapScene loaded when first needed, the cameras, the look for a time of day and season, the
-// frame loop and FPS readout. Game-free: each map says what to draw; the viewport draws it.
+// frame loop and FPS readout, and the host's lines (a grid's cell lines and the areas). Game-free:
+// each map says what to draw; the viewport draws it.
 
 export * from "./camera-input";
 export * from "./environment";
+export * from "./fingers";
 export * from "./fps";
+export * from "./map-lines";
 export * from "./map-viewport";
 export * from "./plan-camera";
 export { inPopup, typingIn, watchKeyboardFocus } from "./use-camera-input";

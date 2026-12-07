@@ -98,6 +98,40 @@ export function curved<T extends Material>(m: T, key: string): T {
   return m;
 }
 
+/** Where three's LineMaterial places each end of a piece, and the same bent with the world. */
+const LINE_ENDS: [string, string][] = [
+  [
+    "vec4 start = modelViewMatrix * vec4( instanceStart, 1.0 );",
+    "vec4 start = viewMatrix * gladeCurve( modelMatrix * vec4( instanceStart, 1.0 ) );",
+  ],
+  [
+    "vec4 end = modelViewMatrix * vec4( instanceEnd, 1.0 );",
+    "vec4 end = viewMatrix * gladeCurve( modelMatrix * vec4( instanceEnd, 1.0 ) );",
+  ],
+];
+
+/** Bend a line material's shader (three's LineMaterial) with the world: both ends of each piece. */
+export function bendLine(s: Shader): void {
+  s.uniforms.uCurve = shared.uCurve;
+  s.uniforms.uCurveCenter = shared.uCurveCenter;
+  let vertex = s.vertexShader;
+  for (const [from, to] of LINE_ENDS) {
+    if (!vertex.includes(from)) throw new Error("three's line shader changed: can't bend it");
+    vertex = vertex.replace(from, to);
+  }
+  s.vertexShader = CURVE_PARS + vertex;
+}
+
+/**
+ * Give a line material a number of pixels wide (three's LineMaterial) the curvature chunk: both
+ * ends of each piece bend with the world.
+ */
+export function curvedLine<T extends Material>(m: T, key: string): T {
+  m.onBeforeCompile = bendLine;
+  m.customProgramCacheKey = () => `glade-curved-line-${key}`;
+  return m;
+}
+
 function gradientMap(steps: number): DataTexture {
   const n = Math.max(2, Math.round(steps));
   const data = new Uint8Array(n);

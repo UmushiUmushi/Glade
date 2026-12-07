@@ -112,8 +112,8 @@ shadow edge in Glade's picture of the lawn.
 
 ### Look 2.5: The calm lawn
 
-The five qualities of [quality first](look/README.md#quality-first), on the lawn. Next in line,
-before Look 3.
+Built, but for one choice: how light the lawn is, picked from the sheet by a person who knows the
+game. The five qualities of [quality first](look/README.md#quality-first), on the lawn.
 
 - From Iso the open lawn is one even green, with a few areas of slightly brighter light and no dark
   patches (Q1, lines 1 and 2).
