@@ -1,6 +1,6 @@
 # The planner screen
 
-> **In short:** Left: the side panel (shared by all games). Right: the viewport (the map) with the toolbox under it. The toolbox's top row holds every tool. The panel can shrink to a thin rail that still does everything. On phones, the panel becomes a top bar and the toolbox becomes a bottom sheet.
+> **In short:** Left: the side panel (shared by all games), with the Hand, the Pointer and the select tools. Right: the viewport (the map), with the mode buttons at its top left and the toolbox under it. The toolbox holds what the mode needs: the item drawer, or the paint tools and their palette. The panel can shrink to a thin rail that still does everything. On phones, the panel becomes a top bar and the toolbox becomes a bottom sheet.
 
 The layout and the controls are the same in every game. The look (colours, fonts, icons) and some
 contents (modes, layers, categories) come from the game's `ui` package. The examples on this page
@@ -10,26 +10,27 @@ are Petit Planet's.
 
 ### Desktop
 
-| Part                                                    | Section                                                                |
-| ------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Menu                                                    | [Menu, game picker, settings, guide](#menu-game-picker-settings-guide) |
-| Game picker                                             | [Menu, game picker, settings, guide](#menu-game-picker-settings-guide) |
-| Ruler                                                   | [Ruler](#ruler)                                                        |
-| Environment: time and snow                              | [Environment](#environment)                                            |
-| Layers                                                  | [Layers](#layers)                                                      |
-| Collapse panel                                          | [The rail (collapsed panel)](#the-rail-collapsed-panel)                |
-| Undo and redo                                           | [Undo and redo](#undo-and-redo)                                        |
-| Problems chip and tray                                  | [Problems](#problems)                                                  |
-| Save status and share chip                              | [Save status and sharing](#save-status-and-sharing)                    |
-| Viewport menu                                           | [Viewport menu (top right)](#viewport-menu-top-right)                  |
-| Selection bar                                           | [Selection bar and actions menu](#selection-bar-and-actions-menu)      |
-| Hovered item                                            | [Highlights](#highlights)                                              |
-| FPS and coordinates                                     | [FPS and coordinates (bottom left)](#fps-and-coordinates-bottom-left)  |
-| Tool row: modes, tools, the options of the tool in hand | [The tool row](#the-tool-row)                                          |
-| Mode buttons                                            | [Mode buttons](#mode-buttons)                                          |
-| Drawer tabs and search                                  | [Items mode: the item drawer](#items-mode-the-item-drawer)             |
-| New item (opens the builder)                            | [Items mode: the item drawer](#items-mode-the-item-drawer)             |
-| Item cards                                              | [Items mode: the item drawer](#items-mode-the-item-drawer)             |
+| Part                                        | Section                                                                |
+| ------------------------------------------- | ---------------------------------------------------------------------- |
+| Menu                                        | [Menu, game picker, settings, guide](#menu-game-picker-settings-guide) |
+| Game picker                                 | [Menu, game picker, settings, guide](#menu-game-picker-settings-guide) |
+| Tools: Hand, Pointer                        | [Tools](#tools)                                                        |
+| Select tools, how selections combine, ruler | [Select](#select)                                                      |
+| Environment: time and snow                  | [Environment](#environment)                                            |
+| Layers                                      | [Layers](#layers)                                                      |
+| Collapse panel                              | [The rail (collapsed panel)](#the-rail-collapsed-panel)                |
+| Mode buttons                                | [Mode buttons (top left)](#mode-buttons-top-left)                      |
+| Undo and redo                               | [Undo and redo](#undo-and-redo)                                        |
+| Problems chip and tray                      | [Problems](#problems)                                                  |
+| Save status and share chip                  | [Save status and sharing](#save-status-and-sharing)                    |
+| Viewport menu                               | [Viewport menu (top right)](#viewport-menu-top-right)                  |
+| Selection bar                               | [Selection bar and actions menu](#selection-bar-and-actions-menu)      |
+| Hovered item                                | [Highlights](#highlights)                                              |
+| FPS and coordinates                         | [FPS and coordinates (bottom left)](#fps-and-coordinates-bottom-left)  |
+| Paint tools and their options               | [Toolbox](#toolbox)                                                    |
+| Drawer tabs and search                      | [Items mode: the item drawer](#items-mode-the-item-drawer)             |
+| New item (opens the builder)                | [Items mode: the item drawer](#items-mode-the-item-drawer)             |
+| Item cards                                  | [Items mode: the item drawer](#items-mode-the-item-drawer)             |
 
 ### Screen sizes
 
@@ -43,14 +44,14 @@ The user can force a layout in Settings: **Auto**, **Desktop**, **Phone portrait
 
 ### Phone
 
-| Part           | Where                                                                                                                                                                           |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Top bar        | Along the top. Menu and game picker stay pinned on the left. The rest scrolls sideways: ruler, time, snow, layers, always-on.                                                   |
-| Viewport menu  | On the right. It can still collapse into a slim tag.                                                                                                                            |
-| Undo and redo  | Under the viewport menu.                                                                                                                                                        |
-| Modes          | One button at the left end of the tool row: it shows the current mode and opens the others.                                                                                     |
-| FPS and coords | A small pill just above the toolbox sheet, on the right.                                                                                                                        |
-| Toolbox        | A bottom sheet over the viewport. It can collapse: tap or drag the handle. Its tool row stays visible when it is closed, with the options of the tool in hand on a second line. |
+| Part           | Where                                                                                                                                                                                     |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Top bar        | Along the top. Menu and game picker stay pinned on the left. The rest scrolls sideways, the tools first: tools, select, clear, ruler, time, snow, layers, always-on.                      |
+| Viewport menu  | On the right. It can still collapse into a slim tag.                                                                                                                                      |
+| Undo and redo  | Under the viewport menu.                                                                                                                                                                  |
+| Modes          | A row of buttons riding just above the toolbox sheet, on the left.                                                                                                                        |
+| FPS and coords | A small pill just above the toolbox sheet, on the right.                                                                                                                                  |
+| Toolbox        | A bottom sheet over the viewport. It can collapse: tap or drag the handle. The paint tools sit at its top, with the options of the tool in hand (size, corner type) on a line below them. |
 
 - A tap uses a control. A long press on a control shows its name.
 - A long press on the map, with the Pointer or the Hand, opens the actions menu.
@@ -74,10 +75,65 @@ The user can force a layout in Settings: **Auto**, **Desktop**, **Phone portrait
 | Game picker | Dark pill with the game's title in its title font, ▾ | Lists games, each title in its own font. Games not ready yet show "Soon". Picking one saves the map and opens that game's planner. |
 | Minimize    | Round dark button                                    | Shrinks the panel to the rail ([The rail](#the-rail-collapsed-panel)).                                                             |
 
-### Ruler
+### Tools
 
-A tick box. It shows measure bars on the selection: width above it, height on its left. Tiles in
-Items and Paths, blocks in Cliffs and Water. Key: `U`.
+The two tools that are the same in every mode. The paint tools live in the [toolbox](#toolbox),
+next to what they paint with.
+
+| Control        | Does                                                                                                                                                                                                                                                  | Key     |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| **Hand**       | Left-drag slides the map: the ground under the pointer follows the pointer, in every view.                                                                                                                                                            | `H`     |
+| **Pointer**    | A click selects what the pointer touches; what that is depends on the mode. A double-click selects everything connected. A drag moves what is selected; any other drag slides the map ([the Pointer](behaviour.md#the-pointer)).                      | `V`     |
+| Right-click    | With any tool. On the selection: opens its actions menu. On a thing outside the selection: selects that thing, then opens its menu. On empty ground: a menu with Paste. While something is under way (a drag, a stroke, a carried thing): cancels it. | —       |
+| Right-drag     | In Iso and Walk, turns and tilts the view, with any tool. A right press that moves less than 4 px is a right-click.                                                                                                                                   | —       |
+| Hold **Space** | The Hand while held, from any tool. Let go to go back.                                                                                                                                                                                                | `Space` |
+
+While `Space` is held, the Hand shows highlighted with a small "held" dot.
+
+**One tool at a time.** The Pointer, the Hand, the 4 select tools, the paint tools (Brush, Eraser,
+Raise, Lower, Fill, Corners) and Place (a clicked item card) share one place: the tool in hand.
+Taking one puts the last one down. What a second click on a tool does, what a mode change does and
+what `Esc` does are in [the tool in hand](behaviour.md#the-tool-in-hand). In short: a mode change
+never arms a tool, and `Esc` always ends at the Pointer with nothing selected.
+
+**The tool in hand is highlighted where it lives:** the Hand, the Pointer and the select tools in
+the side panel (on the rail and in the phone's top bar too), a paint tool in the toolbox, a card in
+the item drawer. Tool buttons: idle = icon only; in hand = the icon in a circle of the theme's
+selected colour (Petit Planet: sun yellow). With a paint tool or a card in hand, no tool in the
+panel is highlighted. Example: with the Pointer in hand, click Brush in the toolbox: the Brush gets
+the yellow circle and the Pointer loses it. Click Brush again: the Pointer has it back.
+
+**Cursors** show what a press will do. The hand always means "the view moves"; four arrows always
+mean "this thing moves" ([the full table](behaviour.md#the-tool-in-hand)). The Pointer, the Hand
+and the select tools use the browser's own cursors; Glade draws the small **+** or **−** beside the
+select cursor. Browsers have no cursors for the paint tools, so those are drawn, in the game's `ui`
+package: 32 × 32 px, the hot spot at the tool's tip, a light outline so they show on dark and light
+ground, and `crosshair` as the fallback (`cursor: url(brush.svg) 3 29, crosshair`).
+
+### Select
+
+One row: the 4 select tools on the left, the 3 ways to combine on the right. Under it: the **Clear
+selection** pill and the **Ruler** tick box. The section is always there, whatever tool is in hand;
+the ways to combine count for the Pointer and for the select tools.
+
+| Control                    | Does                                                                                                                           | Key              |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ---------------- |
+| **Lasso**                  | Draw any shape, or click point after point and close it on the first point. Selects what is inside.                            | `L`              |
+| **Rectangle**              | Drag a box, or click one corner and then the opposite one.                                                                     | `M`              |
+| **Circle**                 | Drag a circle from its centre, or click the centre and then the edge.                                                          | `O`              |
+| **Magic**                  | Click to select everything connected (flood). The same as a double-click with the Pointer.                                     | `Y`              |
+| **Set**                    | New selection replaces the old one.                                                                                            | —                |
+| **Add**                    | New selection joins the old one.                                                                                               | hold `Shift`     |
+| **Subtract**               | New selection is removed from the old one.                                                                                     | hold `Alt` / `⌥` |
+| **Clear selection** (pill) | Clears the selection.                                                                                                          | `Esc`            |
+| **Ruler** (tick box)       | Shows measure bars on the selection: width above it, height on its left. Tiles in Items and Paths, blocks in Cliffs and Water. | `U`              |
+
+The section has no Paste button and no Select all. **Paste** is in the
+[actions menu](#selection-bar-and-actions-menu), which a right click, a long press and **•••** on
+the selection bar all open (`Ctrl + V`). There is no Select all: a Rectangle dragged over the map
+selects as much as is wanted.
+
+What each tool selects depends on the mode ([Selecting](behaviour.md#selecting)).
 
 ### Environment
 
@@ -133,23 +189,26 @@ the land moves ([the Pointer](behaviour.md#the-pointer)).
 
 The rail is 76 px wide. **Everything in the panel still works from the rail.**
 
-| Rail item | Shows                                                                | Hover / focus / tap           |
-| --------- | -------------------------------------------------------------------- | ----------------------------- |
-| Menu      | Round dark button                                                    | Opens the Menu.               |
-| Game      | Game's small logo                                                    | Opens the game picker.        |
-| Ruler     | Ruler icon, filled when on                                           | Toggles the ruler.            |
-| Time      | One of 4 icons: sunrise, sun, sunset, moon                           | Flyout shows just the slider. |
-| Snow      | Snowflake, filled when on                                            | Toggles snow.                 |
-| Layers    | One icon per layer: a filled disc when visible, outlined when hidden | Click toggles.                |
-| Always on | Area icon and grid icon, filled when on                              | Click toggles.                |
-| Expand    | The Minimize button, turned around                                   | Opens the full panel.         |
+| Rail item   | Shows                                                                                           | Hover / focus / tap                                                                                      |
+| ----------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Menu        | Round dark button                                                                               | Opens the Menu.                                                                                          |
+| Game        | Game's small logo                                                                               | Opens the game picker.                                                                                   |
+| Tools       | The Hand or the Pointer: the one in hand, or the one last in hand. Changes while Space is held. | Click takes the tool it shows; a click on it while it is in hand takes the other. The flyout shows both. |
+| Select tool | The last select tool used, with a small badge for how selections combine (`=`, `+`, `−`)        | Click takes the select tool it shows. The flyout shows the 4 tools and the 3 ways to combine.            |
+| Clear       | Deselect icon                                                                                   | Clears the selection.                                                                                    |
+| Ruler       | Ruler icon, filled when on                                                                      | Toggles the ruler.                                                                                       |
+| Time        | One of 4 icons: sunrise, sun, sunset, moon                                                      | Flyout shows just the slider.                                                                            |
+| Snow        | Snowflake, filled when on                                                                       | Toggles snow.                                                                                            |
+| Layers      | One icon per layer: a filled disc when visible, outlined when hidden                            | Click toggles.                                                                                           |
+| Always on   | Area icon and grid icon, filled when on                                                         | Click toggles.                                                                                           |
+| Expand      | The Minimize button, turned around                                                              | Opens the full panel.                                                                                    |
 
 Flyouts open on hover after 300 ms, or at once on click, tap or keyboard focus. `Esc` closes them.
 
 ## Phone top bar
 
 - Height 52 px. Same items as the rail, in a row, without Expand.
-- **Menu** and the game picker stay pinned on the left. The rest scrolls sideways. A soft fade on the right edge shows there is more.
+- **Menu** and the game picker stay pinned on the left. The rest scrolls sideways, the tools and the select tool first, so they show without scrolling. A soft fade on the right edge shows there is more.
 - A tap uses an icon, or opens its flyout when it has one (time). A long press shows its name.
 - Flyouts drop down under the bar.
 
@@ -157,9 +216,41 @@ Flyouts open on hover after 300 ms, or at once on click, tap or keyboard focus. 
 
 The viewport shows the map in one of its views: Plan (2D), Iso or Walk (3D). It fills all space right of the panel and above the toolbox. On phones it fills the screen under the top bar.
 
+### Mode buttons (top left)
+
+Each game sets its own modes, per map, in its `ui` package
+([what each game gives Glade](../architecture.md#what-each-game-gives-glade)). The buttons always
+sit at the top left of the map and work the same way. These are Petit Planet's island modes:
+
+| Mode       | Grid used                            | Scope (what tools touch)                     | Other things                                                  |
+| ---------- | ------------------------------------ | -------------------------------------------- | ------------------------------------------------------------- |
+| **Items**  | Base: half-tile snapping, tile lines | Houses, furniture, plants, bridges, inclines | —                                                             |
+| **Paths**  | Base: tiles                          | Paths only                                   | Items and plants turn see-through, so you can see under them. |
+| **Cliffs** | Terrain: blocks                      | Land (heights) and what stands on it         | —                                                             |
+| **Water**  | Terrain: blocks                      | Water and what stands on it                  | —                                                             |
+
+Keys: `1` Items, `2` Paths, `3` Cliffs, `4` Water.
+
+The buttons' icons sit in a pill. Unselected: icon only. Selected: a pill in the theme's selected
+colour (Petit Planet: sun yellow), a bigger
+icon and the mode's name below. On phones they ride in a row just above the toolbox sheet, on the
+left.
+
+The word **mode** means Items, Paths, Cliffs or Water (a home: Floor, Walls, Ceiling, Decor), and
+nothing else.
+
+**Home modes (after 1.0).** A home has its own modes. Same keys, same places.
+
+| Mode        | Key | Grid used                       | Scope (what tools touch)                                                                 |
+| ----------- | --- | ------------------------------- | ---------------------------------------------------------------------------------------- |
+| **Floor**   | `1` | Half tiles on the floor         | Floor items, and things on their tables                                                  |
+| **Walls**   | `2` | Half cells across and up a wall | Wall items. The camera turns to face the wall you work on.                               |
+| **Ceiling** | `3` | Half tiles on the ceiling       | Ceiling items. The view is from below.                                                   |
+| **Decor**   | `4` | Rooms                           | Wallpaper and flooring for each room. The toolbox shows swatches, like the path palette. |
+
 ### Undo and redo
 
-- Desktop: top left of the map.
+- Desktop: top left of the map, next to the mode buttons.
 - Phone: on the right, under the viewport menu.
 - Disabled (greyed) when there is nothing to undo or redo. The tooltip says what will be undone: "Undo: move 3 chairs".
 
@@ -238,7 +329,7 @@ Message text comes from the game's `ruleText` table, in its `ui` package ([Petit
 ### Someone else's map (view only)
 
 Opening a shared link that isn't yours shows the map with its view controls only: the views, selecting
-(to see names and sizes), the ruler, environment and layers. The toolbox shrinks to [the tool row](#the-tool-row) with the mode buttons, the Pointer, the Hand and the select tools; every editing control is gone. A selection there shows its outline, its names and the ruler's sizes; it has no selection bar and no actions menu, a drag always slides the map, and the editing keys do nothing. A **view
+(to see names and sizes), the ruler, environment and layers. The side panel keeps its Tools and Select sections, and the mode buttons stay, because the mode sets what a click selects. The toolbox and every editing control are gone. A selection there shows its outline, its names and the ruler's sizes; it has no selection bar and no actions menu, a drag always slides the map, and the editing keys do nothing. A **view
 bar** along the top has a "View only" tag, **Make a copy** (it goes in your Library as a draft) and
 a `⋯` menu with the version ("Version 4 · shared 2 hours ago") and **Report map**. Your own shared
 version reads "Your shared version · View only", and its main button is **Open my draft**.
@@ -267,7 +358,7 @@ title and a close `X`.
 | Cliff        | **Move** · Duplicate · Copy · Cut · Paste · **Select ground too** (last, only when cliffs are selected)                                                                                                            |
 | Pond (water) | **Move** · Duplicate · Copy · Cut · Paste                                                                                                                                                                          |
 | Path         | **Move** · Duplicate · Copy · Cut · Paste · **Paint with this** (takes the Brush with this path type)                                                                                                              |
-| Empty ground | Paste · Select all                                                                                                                                                                                                 |
+| Empty ground | Paste                                                                                                                                                                                                              |
 
 Under these, the menu lists everything else under the pointer, in this mode and in others, like
 "Table" or "Tree: select in Items mode". Choosing one selects it (and changes mode when needed).
@@ -280,115 +371,6 @@ terraces it needs at once, and is one undo step. When only some blocks can't mov
 and striped. When none can, the arrow is greyed and its tooltip says why
 ([the level stepper](behaviour.md#the-level-stepper-land)).
 
-## The tool row
-
-The top row of the toolbox card holds the modes and every tool, so what is in hand shows in one
-place, next to the map. Left to right it reads: what to work on, with which tool, how.
-
-```
-+--------------------------------+
-|              map               |
-+--------------------------------+
-|modes|Ptr Hand Sel|tools|options|
-|       palette  /  drawer       |
-+--------------------------------+
-```
-
-| Part                        | Holds                                                                                                                                                                        |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Modes                       | The [mode buttons](#mode-buttons)                                                                                                                                            |
-| Tools for every mode        | **Pointer**, **Hand**, the **select** button                                                                                                                                 |
-| The mode's own tools        | Items: none (the item drawer places). Paths: Brush · Eraser · Fill · Corners. Cliffs: Raise · Lower · Corners. Water: Brush · Eraser · Fill · Corners.                       |
-| Place                       | Only while an item card is in hand: its small picture, after the tools. A click on it puts the card down.                                                                    |
-| Options of the tool in hand | Pointer and select tools: Set · Add · Subtract, **Select all**, **Clear selection**, **Paste**. Brush, Eraser, Raise, Lower: Size. Corners: Round or Clip. Hand, Fill: none. |
-
-- Tool buttons: idle = icon only; in hand = the icon in a circle of the theme's selected colour
-  (Petit Planet: sun yellow).
-- The tools are a toolbar: `Tab` enters it, arrow keys move inside it. The options are the next
-  group: `Tab` moves on to them, and the Size slider uses the arrow keys itself.
-- Phone: the mode buttons fold into one button. The row never scrolls sideways: on a screen too
-  narrow for it, the mode's own tools wrap onto the next line. The options sit on a line below.
-  These lines stay visible when the sheet is closed, under the thumb.
-- On someone else's map (view only) the row stays, with the mode buttons, the Pointer, the Hand,
-  the select tools and their options without Paste.
-- The word **mode** means Items, Paths, Cliffs or Water (a home: Floor, Walls, Ceiling, Decor), and
-  nothing else.
-
-### Mode buttons
-
-Each game sets its own modes, per map, in its `ui` package
-([what each game gives Glade](../architecture.md#what-each-game-gives-glade)). The buttons always
-sit at the left end of the tool row and work the same way. These are Petit Planet's island modes:
-
-| Mode       | Grid used                            | Scope (what tools touch)                     | Other things                                                  |
-| ---------- | ------------------------------------ | -------------------------------------------- | ------------------------------------------------------------- |
-| **Items**  | Base: half-tile snapping, tile lines | Houses, furniture, plants, bridges, inclines | —                                                             |
-| **Paths**  | Base: tiles                          | Paths only                                   | Items and plants turn see-through, so you can see under them. |
-| **Cliffs** | Terrain: blocks                      | Land (heights) and what stands on it         | —                                                             |
-| **Water**  | Terrain: blocks                      | Water and what stands on it                  | —                                                             |
-
-Keys: `1` Items, `2` Paths, `3` Cliffs, `4` Water.
-
-The buttons' icons sit in a pill. Unselected: icon only. Selected: a pill in the theme's selected
-colour (Petit Planet: sun yellow), a bigger
-icon and the mode's name below.
-
-**Home modes (after 1.0).** A home has its own modes. Same keys, same places.
-
-| Mode        | Key | Grid used                       | Scope (what tools touch)                                                                 |
-| ----------- | --- | ------------------------------- | ---------------------------------------------------------------------------------------- |
-| **Floor**   | `1` | Half tiles on the floor         | Floor items, and things on their tables                                                  |
-| **Walls**   | `2` | Half cells across and up a wall | Wall items. The camera turns to face the wall you work on.                               |
-| **Ceiling** | `3` | Half tiles on the ceiling       | Ceiling items. The view is from below.                                                   |
-| **Decor**   | `4` | Rooms                           | Wallpaper and flooring for each room. The toolbox shows swatches, like the path palette. |
-
-### Tools
-
-| Control        | Does                                                                                                                                                                                                                                                                 | Key     |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| **Hand**       | Left-drag slides the map: the ground under the pointer follows the pointer, in every view.                                                                                                                                                                           | `H`     |
-| **Pointer**    | A click selects what the pointer touches; what that is depends on the mode. A double-click selects everything connected. A drag moves what is selected; any other drag slides the map ([the Pointer](behaviour.md#the-pointer)).                                     | `V`     |
-| Right-click    | With any tool. On the selection: opens its actions menu. On a thing outside the selection: selects that thing, then opens its menu. On empty ground: a menu with Paste and Select all. While something is under way (a drag, a stroke, a carried thing): cancels it. | —       |
-| Right-drag     | In Iso and Walk, turns and tilts the view, with any tool. A right press that moves less than 4 px is a right-click.                                                                                                                                                  | —       |
-| Hold **Space** | The Hand while held, from any tool. Let go to go back.                                                                                                                                                                                                               | `Space` |
-
-While `Space` is held, the Hand shows highlighted with a small "held" dot.
-
-**One tool at a time.** The Pointer, the Hand, the 4 select tools, the paint tools (Brush, Eraser,
-Raise, Lower, Fill, Corners) and Place (a clicked item card) share one place: the tool in hand.
-Taking one puts the last one down. What a second click on a tool does, what a mode change does and
-what `Esc` does are in [the tool in hand](behaviour.md#the-tool-in-hand). In short: a mode change
-never arms a tool, and `Esc` always ends at the Pointer with nothing selected.
-
-**Cursors** show what a press will do. The hand always means "the view moves"; four arrows always
-mean "this thing moves" ([the full table](behaviour.md#the-tool-in-hand)). The Pointer, the Hand
-and the select tools use the browser's own cursors; Glade draws the small **+** or **−** beside the
-select cursor. Browsers have no cursors for the paint tools, so those are drawn, in the game's `ui`
-package: 32 × 32 px, the hot spot at the tool's tip, a light outline so they show on dark and light
-ground, and `crosshair` as the fallback (`cursor: url(brush.svg) 3 29, crosshair`).
-
-### Select
-
-One button in the tool row, showing the last shape used. A click takes that shape. A click on it
-while a select tool is in hand opens the list of the 4 shapes. While the Pointer or a select tool is
-in hand, the options show the 3 ways to combine (Set, Add, Subtract), **Select all**, **Clear
-selection** and **Paste**.
-
-| Control                    | Does                                                                                                | Key              |
-| -------------------------- | --------------------------------------------------------------------------------------------------- | ---------------- |
-| **Lasso**                  | Draw any shape, or click point after point and close it on the first point. Selects what is inside. | `L`              |
-| **Rectangle**              | Drag a box, or click one corner and then the opposite one.                                          | `M`              |
-| **Circle**                 | Drag a circle from its centre, or click the centre and then the edge.                               | `O`              |
-| **Magic**                  | Click to select everything connected (flood). The same as a double-click with the Pointer.          | `Y`              |
-| **Set**                    | New selection replaces the old one.                                                                 | —                |
-| **Add**                    | New selection joins the old one.                                                                    | hold `Shift`     |
-| **Subtract**               | New selection is removed from the old one.                                                          | hold `Alt` / `⌥` |
-| **Clear selection** (pill) | Clears the selection.                                                                               | `Esc`            |
-| **Select all**             | Selects everything the mode can select that is not hidden.                                          | `Ctrl + A`       |
-| **Paste**                  | Puts the copy on the pointer. Greyed when nothing is copied.                                        | `Ctrl + V`       |
-
-What each tool selects depends on the mode ([Selecting](behaviour.md#selecting)).
-
 ## Toolbox
 
 Desktop: under the viewport. Its height can be dragged (min 140 px, max half the window).
@@ -397,10 +379,18 @@ change the height by 10 px, `Page Up` and `Page Down` by 50 px, `Home` and `End`
 and the highest. Without a drag: a click on the handle steps through three heights (lowest,
 starting, highest). A screen reader hears "Toolbox height" and the height in pixels. Heights are
 interface pixels, like every size here (140 px is 112 screen pixels at the default 80 % interface
-size). Preview hides the card; it comes back at the same height. Its top row is
-[the tool row](#the-tool-row), which starts with the mode buttons.
+size). Preview hides the card; it comes back at the same height. Its top line names the current
+mode ("Items").
 
-Phone: a bottom sheet over the viewport. Tap or drag its handle to open or close it.
+Phone: a bottom sheet over the viewport. Tap or drag its handle to open or close it. Closed, it
+still shows the line of paint tools in Paths, Cliffs and Water, so a tool can be changed without
+opening the sheet; in Items it closes down to its handle. What a closed sheet shows is proposed,
+not decided ([roadmap](../roadmap.md#open-questions), Q-41).
+
+The toolbox holds what the mode needs, and only that: in Items the [item drawer](#items-mode-the-item-drawer);
+in Paths, Cliffs and Water the mode's paint tools, the options of the paint tool in hand (size,
+corner type) and, in Paths, the palette. The Hand, the Pointer and the select tools are not here:
+they are in the [side panel](#tools).
 
 | Starting height (200)                                      | Dragged taller (450)                               |
 | ---------------------------------------------------------- | -------------------------------------------------- |
@@ -410,7 +400,7 @@ The toolbox **changes with the mode**. It remembers the size, the path type, the
 
 ### Items mode: the item drawer
 
-The drawer's first row, under the tool row, left to right: search, category tabs, Sort, Filter, the item count. Under it: the
+The drawer's first row, left to right: search, category tabs, Sort, Filter, the item count. Under it: the
 **New Item** tile, then the item cards.
 
 | Part           | Detail                                                                                                                                                                                                                                                                                                                                             |
@@ -423,7 +413,7 @@ The drawer's first row, under the tool row, left to right: search, category tabs
 | **New Item**   | The first tile. Opens a blank builder.                                                                                                                                                                                                                                                                                                             |
 | Cards          | Thumbnail and name. Items that can go on water have a small sky-blue badge with three wavy lines in the top-left corner. Footprint shown on hover ("1 × 2 tiles").                                                                                                                                                                                 |
 | Drag a card    | With a mouse: drag it into the viewport. A see-through copy follows the pointer and snaps to the grid. It turns red if it can't go there. `R` and `Shift + R` rotate while dragging. Letting go places it and selects it; the Pointer is in hand. Letting go on a red spot places nothing: the card stays in hand.                                 |
-| Click a card   | Puts the card in hand (**Place**): it is highlighted, and its small picture shows in the tool row. A see-through copy follows the pointer. Each click on the map places one. `Esc`, a right click, or a click on the card again stops ([placing](behaviour.md#placing-pasting-and-move)).                                                          |
+| Click a card   | Puts the card in hand (**Place**): it is highlighted in the drawer. A see-through copy follows the pointer. Each click on the map places one. `Esc`, a right click, or a click on the card again stops ([placing](behaviour.md#placing-pasting-and-move)).                                                                                         |
 | On touch       | Tap a card: a see-through item appears in the middle of the view. Tap where it should go, or drag it there. **✓** on its bar places it, **✕** cancels. A drag on the drawer scrolls it.                                                                                                                                                            |
 | Card `•••`     | Shows on the card under the pointer, on the card that has the keyboard, and on the card in hand. **Create new** (open in builder as a copy) · **Search similar**.                                                                                                                                                                                  |
 | Keyboard       | `/` puts the keyboard in the search field. `↓` from the field moves to the first item card; the arrows move between cards (**New Item** is left of the first card). `Enter` takes the card in hand and moves the keyboard to the map, where the keyboard cursor carries the item. `Shift + F10` opens the card's `•••` menu.                       |
@@ -434,7 +424,7 @@ There is no tag filter: tags are free words, so search covers them.
 
 ### Paths mode
 
-Its tools sit in [the tool row](#the-tool-row). The palette of path types fills the card.
+A row of tools on top, the palette of path types below.
 
 | Tool        | Does                                                                                                                                                                                                                                                                                     | Key |
 | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
@@ -443,16 +433,17 @@ Its tools sit in [the tool row](#the-tool-row). The palette of path types fills 
 | **Fill**    | Pick a path type in the palette, then click. On path tiles: the connected tiles of that type change to the chosen type. On empty ground: the connected flat area where paths can go is filled. Inside a selection: the selection is filled. The area shows before the click.             | `G` |
 | **Corners** | Choose **Round** or **Clip**, then click an exposed corner of a piece at least 2 tiles long (a game rule). Allowed corners show small dots on hover; on touch the dots show all the time while the tool is in hand. Clicking a corner that already has that shape makes it square again. | `C` |
 
-- **Size:** a slider from 1 to 5 among the tool's options, while Brush or Eraser is in hand. Keys: `[` smaller, `]` bigger.
+- **Size:** a slider from 1 to 5, right of the tools, while Brush or Eraser is in hand. Keys: `[` smaller, `]` bigger.
 - **Corner type** (Round / Clip) shows there while Corners is in hand.
-- On phones, the options sit on a line below the tools.
+- On phones, size and corner type sit on a line below the tools.
 - Hold `Alt` to flip Brush and Eraser for one stroke, `Shift` to keep the stroke straight ([paint tools](behaviour.md#paint-tools)).
 
 The palette shows each path type as a swatch with its pattern (cobble or plain) and name.
 
 ### Cliffs and Water modes
 
-No drawer and no palette. Before a press, where a pointer can hover, each tool outlines the blocks
+No drawer and no palette: the toolbox holds the row of tools, with the size or the corner type
+right of them. Before a press, where a pointer can hover, each tool outlines the blocks
 it would change. Blocks a
 stroke can't change get red stripes and a message in the problems chip
 ([one-layer tools](behaviour.md#one-layer-tools-raise-lower-brush-eraser)).
