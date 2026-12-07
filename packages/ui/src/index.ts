@@ -3,6 +3,7 @@
 // icon drawings (docs/ui/README.md).
 
 export * from "./button";
+export * from "./card-choice";
 export * from "./checkbox";
 export * from "./dialog";
 export * from "./game-picker";

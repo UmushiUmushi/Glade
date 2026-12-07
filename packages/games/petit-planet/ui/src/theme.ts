@@ -1,6 +1,7 @@
 // Petit Planet's look in Glade, as shared design tokens (docs/ui/README.md): warm cream cards on a
-// tan tray, cocoa as the one dark fill, sun yellow for "selected", Baloo 2 and Nunito. Things
-// that float on the map (cream, cocoa, sun) keep their colours in light and dark.
+// tan tray, cocoa as the one dark fill, sun yellow for "selected", lagoon blue for someone logged
+// in, honey for a warm ask, Baloo 2 and Nunito. Things that float on the map (cream, cocoa, sun)
+// and the lagoon and honey fills keep their colours in light and dark.
 
 import type { Theme, ThemeColors } from "@glade/ui";
 
@@ -15,6 +16,10 @@ const FIXED = {
   floatPress: "#e2dcc4",
   danger: "#a8372a",
   onDanger: "#f5f0d1",
+  accent: "#89b5b2",
+  onAccent: "#3d3632",
+  warm: "#efc05a",
+  onWarm: "#3d3632",
   scrim: "rgba(36,30,26,0.38)",
 } satisfies Partial<ThemeColors>;
 

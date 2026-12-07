@@ -1,18 +1,26 @@
 // A game's planner at /<game>/planner, in the game's own look: the planner's three cards on the
 // tray. The side panel (or its rail) and the controls over the map drive the planner's own state;
 // the layer rows hide map layers and the time and snow set the look in the viewport. In Preview
-// only the map shows. The Menu's Settings opens the Settings window here, over the planner. The
-// toolbox under the map names the current mode and its top edge drags it taller or shorter; what
-// each mode puts in it arrives in Phase 2.
+// only the map shows. The Menu's Settings opens the Settings window here, over the planner, on the
+// tab it was left on; View Profile opens it on Account. The toolbox under the map names the current
+// mode and its top edge drags it taller or shorter; what each mode puts in it arrives in Phase 2.
 
-import { PlannerLayout, Toolbox, type LayoutSetting } from "@glade/planner";
+import { PlannerLayout, Toolbox, type Account, type LayoutSetting } from "@glade/planner";
+import { gladeTheme } from "@glade/ui";
 import type { Viewport } from "@glade/viewport";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { GamePlanner, GladeGame } from "./games";
 import { PlannerMap } from "./planner/planner-map";
 import { PlannerPanel } from "./planner/planner-panel";
 import { usePlanner } from "./planner/use-planner";
-import { SettingsWindow, type Build, type ChangeSettings, type Settings } from "./settings";
+import {
+  SettingsWindow,
+  type BrowserLog,
+  type Build,
+  type ChangeSettings,
+  type Settings,
+  type SettingsTab,
+} from "./settings";
 
 export { gameChoices } from "./planner/planner-panel";
 
@@ -24,17 +32,58 @@ export interface PlannerPageProps {
   layout?: LayoutSetting;
   settings: Settings;
   onSettings: ChangeSettings;
-  /** Which Glade this is, for Settings → About. */
+  /** Which Glade this is, for Settings → Debugging and About. */
   build: Build;
+  /** Who is logged in; null while nobody is. */
+  account: Account | null;
+  /** This browser's log, for Settings → Debugging. */
+  log: BrowserLog;
 }
 
 /** Selections arrive in Phase 3; until then nothing is selected and there is nothing to clear. */
 const clearSelection = () => {};
 const hasSelection = () => false;
 
+/**
+ * Whether the Settings window is open, and on which tab. The tab stays chosen while the page is
+ * open, so Settings opens where it was left; `open` can choose another.
+ */
+function useSettingsWindow() {
+  const [isOpen, onOpenChange] = useState(false);
+  const [tab, onTab] = useState<SettingsTab>("account");
+  const open = (on?: SettingsTab) => {
+    if (on) onTab(on);
+    onOpenChange(true);
+  };
+  return { open, window: { isOpen, onOpenChange, tab, onTab } };
+}
+
+/** The Settings window over the planner, in the game's look; closing it gives focus to the Menu. */
+function PageSettings(
+  props: PlannerPageProps & {
+    state: ReturnType<typeof useSettingsWindow>["window"];
+    menuAnchor: RefObject<HTMLSpanElement | null>;
+  },
+) {
+  const { game, menuAnchor } = props;
+  return (
+    <SettingsWindow
+      {...props.state}
+      settings={props.settings}
+      onChange={props.onSettings}
+      build={props.build}
+      theme={game.theme ?? gladeTheme}
+      account={props.account}
+      log={props.log}
+      gameTitle={game.title}
+      returnFocus={() => menuAnchor.current?.querySelector("button") ?? null}
+    />
+  );
+}
+
 export function PlannerPage(props: PlannerPageProps) {
   const { game, planner, games, layout, settings } = props;
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsWindow = useSettingsWindow();
   // The element round the Menu button (the panel's or the rail's, whichever shows).
   const menuAnchor = useRef<HTMLSpanElement>(null);
   const viewport = useRef<Viewport | null>(null);
@@ -59,8 +108,10 @@ export function PlannerPage(props: PlannerPageProps) {
             planner={planner}
             plan={plan}
             mapName={doc.name}
+            account={props.account}
             menuAnchor={menuAnchor}
-            onSettings={() => setSettingsOpen(true)}
+            onSettings={() => settingsWindow.open()}
+            onProfile={() => settingsWindow.open("account")}
             onClearSelection={clearSelection}
           />
         }
@@ -81,14 +132,7 @@ export function PlannerPage(props: PlannerPageProps) {
         toolboxHeight={plan.state.toolboxHeight}
         onToolboxHeight={(height) => plan.dispatch({ type: "toolbox-height", height })}
       />
-      <SettingsWindow
-        isOpen={settingsOpen}
-        onOpenChange={setSettingsOpen}
-        settings={settings}
-        onChange={props.onSettings}
-        build={props.build}
-        returnFocus={() => menuAnchor.current?.querySelector("button") ?? null}
-      />
+      <PageSettings {...props} state={settingsWindow.window} menuAnchor={menuAnchor} />
     </main>
   );
 }

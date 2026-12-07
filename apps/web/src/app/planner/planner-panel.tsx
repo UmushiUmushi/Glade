@@ -2,7 +2,7 @@
 // page, Settings opens the Settings window) and the game picker to suit: the pill in the panel,
 // the game's logo on the rail.
 
-import { EnvironmentSection, MainMenu, Rail, SidePanel } from "@glade/planner";
+import { EnvironmentSection, MainMenu, Rail, SidePanel, type Account } from "@glade/planner";
 import { GamePicker, type GameChoice } from "@glade/ui";
 import type { RefObject } from "react";
 import type { GamePlanner, GladeGame } from "../games";
@@ -33,23 +33,31 @@ export interface PlannerPanelProps {
   plan: Plan;
   /** The open map's name, for the Menu. */
   mapName: string;
+  /** Who is logged in, for the Menu; null while nobody is. */
+  account: Account | null;
   /** Set to the element round the Menu button, to give focus back after Settings. */
   menuAnchor: RefObject<HTMLSpanElement | null>;
   onSettings: () => void;
+  /** View Profile: Settings on its Account tab. */
+  onProfile: () => void;
   onClearSelection: () => void;
 }
 
 /** The Menu: under its button in the panel, beside it on the rail. */
 function PanelMenu({
   mapName,
+  account,
   menuAnchor,
   onSettings,
+  onProfile,
   rail,
 }: PlannerPanelProps & { rail: boolean }) {
   const history = useHistory();
   return (
     <MainMenu
       mapName={mapName}
+      account={account}
+      onProfile={onProfile}
       placement={rail ? "end top" : "bottom start"}
       anchor={menuAnchor}
       onHome={() => history.push(routePath({ page: "home" }))}

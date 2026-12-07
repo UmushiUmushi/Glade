@@ -61,3 +61,12 @@ Things the last builder learned that the code does not say. One line each; add y
   map's box can sit at a fractional x, so a wheel "at the middle" is up to half a pixel off and a
   zoom to the limit there drifts sideways. To compare zoom limits, check that one input goes no
   further at the other's limit (`SheetZoomButtons` in `.storybook/stories/test-game-planner.stories.tsx`).
+- **Pictures from a story:** open `iframe.html?viewMode=story&id=<story id>` and wait until
+  `window.__STORYBOOK_PREVIEW__.currentRender.phase` is `"finished"`: the play steps are done. Add
+  `&globals=theme:petit-planet;mode:dark` for a game's look. Storybook frames every story with
+  24 px, so clip it off. This is how the Menu and Settings pictures were taken, logged in too.
+- **React Aria's `Switch` drops `data-*` props** it doesn't know, so style a variant by its
+  `className` (`glade-switch-lg`).
+- **`textContent` joins spans without spaces:** "Library" and "Maps · Packs" read
+  "LibraryMaps · Packs". Join the text nodes yourself (`textOf` in
+  `packages/planner/src/main-menu.stories.tsx`).
