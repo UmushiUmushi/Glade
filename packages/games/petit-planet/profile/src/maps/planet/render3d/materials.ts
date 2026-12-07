@@ -10,7 +10,7 @@
 import type { MaterialSpec } from "@glade/render";
 import type { Look } from "../style";
 import { STAMPS_ACROSS, stampTexture } from "./stamps";
-import { fieldTexture, LAND_PARS } from "./land";
+import { fieldTexture, LAND_PARS, lawnRamp } from "./land";
 
 interface Opts {
   flat: boolean;
@@ -67,8 +67,10 @@ function landUniforms(look: Look, opts: Opts) {
       T.ground,
       T.groundRim,
       T.steps,
+      T.patchFrom,
+      T.patchTo,
     ],
-    uLandGrass: look.colors.land.grass,
+    uLandGrass: lawnRamp(look.colors.land.grass, land.lightness),
     uGrassShade: look.colors.land.shade,
     uLandFace: look.colors.land.face,
     uLandUpper: look.colors.land.upper,
@@ -119,7 +121,11 @@ function landUniforms(look: Look, opts: Opts) {
       L.rand,
       L.soft,
       C.coreShade,
+      L.show[0],
+      L.show[1],
     ],
+    // The soft rim of a shadow on the lawn from afar: as wide as the sun's shadows' blur.
+    uShadowSoft: sun.shadowBlur ?? 0.25,
     uCoreUnder: C.coreUnder,
     // The pink haze sits just below the cushion's lowest leaves and its backing.
     uHazeDepth: C.depth - C.coreInset + Math.max(L.size * 0.5 + L.layer + L.push, C.coreDrop),
@@ -376,16 +382,53 @@ const LAWN_VERTEX = TERRAIN_VERTEX;
 // pixel: what to use when there is no such shadow map.
 const LEAF_SHADOW = /* glsl */ `
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0 && defined( SHADOWMAP_TYPE_PCF )
-float gladeShadowAt(vec4 c, float pixel) {
-  if (!receiveShadow) return 0.0;
+float gladeShadowRaw(vec4 c) {
   c.xyz /= c.w;
   c.z += directionalLightShadows[ 0 ].shadowBias;
   if (c.x < 0.0 || c.x > 1.0 || c.y < 0.0 || c.y > 1.0 || c.z > 1.0) return 0.0;
-  float lit = texture(directionalShadowMap[ 0 ], c.xyz);
-  return smoothstep(0.35, 0.65, 1.0 - lit) * smoothstep(0.05, 0.3, uSunDir.y);
+  return 1.0 - texture(directionalShadowMap[ 0 ], c.xyz);
+}
+float gladeShadowAt(vec4 c, float pixel) {
+  if (!receiveShadow) return 0.0;
+  return smoothstep(0.35, 0.65, gladeShadowRaw(c)) * smoothstep(0.05, 0.3, uSunDir.y);
 }
 #else
 float gladeShadowAt(vec4 c, float pixel) { return pixel; }
+#endif
+`;
+
+/**
+ * Where the lawn's soft shadow looks, round a point on the ground, radius 1: a fixed spiral (the
+ * golden angle), so the rim is soft with no speckle.
+ */
+export const SOFT_SHADOW_TAPS: [number, number][] = Array.from({ length: 12 }, (_, i) => {
+  const d = Math.sqrt((i + 0.5) / 12);
+  return [Math.cos(i * 2.39996) * d, Math.sin(i * 2.39996) * d];
+});
+
+/** How the soft shadow turns the share of its lookups in shadow into its strength (GLSL too). */
+export const softShadow = (share: number) => share * share * (3 - 2 * share);
+
+// The sun's shadow on the ground at p, 0 (lit) to 1, soft at its rim: the lookups SOFT_SHADOW_TAPS
+// times r round p, on the ground, so the rim fades over about 2 r. For the lawn seen from afar,
+// where a shadow is a small soft patch under each thing. Needs LEAF_SHADOW and SHADOW_COORD; with
+// no shadow map, pixel.
+const SOFT_SHADOW = /* glsl */ `
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0 && defined( SHADOWMAP_TYPE_PCF )
+const vec2 gladeSoftTaps[${SOFT_SHADOW_TAPS.length}] = vec2[](
+  ${SOFT_SHADOW_TAPS.map(([x, z]) => `vec2(${x.toFixed(6)}, ${z.toFixed(6)})`).join(",\n  ")}
+);
+float gladeSoftShadowAt(vec3 p, float r, float pixel) {
+  if (!receiveShadow) return 0.0;
+  float sum = 0.0;
+  for (int i = 0; i < ${SOFT_SHADOW_TAPS.length}; i++) {
+    vec2 t = gladeSoftTaps[i] * r;
+    sum += gladeShadowRaw(GLADE_SHADOW_COORD(p + vec3(t.x, 0.0, t.y)));
+  }
+  return smoothstep(0.0, 1.0, sum / ${SOFT_SHADOW_TAPS.length}.0) * smoothstep(0.05, 0.3, uSunDir.y);
+}
+#else
+float gladeSoftShadowAt(vec3 p, float r, float pixel) { return pixel; }
 #endif
 `;
 
@@ -420,8 +463,8 @@ const LAWN_FRAGMENT: [string, string][] = [
 #include <glade_curve_pars>
 ${LAND_PARS}
 uniform mat4 projectionMatrix;
-uniform float uLawn[8];
-uniform float uCoreUnder, uFlat, uPlain, uBaseLevel;
+uniform float uLawn[10];
+uniform float uCoreUnder, uFlat, uPlain, uBaseLevel, uShadowSoft;
 varying float vLevel;
 varying float vFace;
 varying float vShore;
@@ -451,12 +494,19 @@ uniform mat4 directionalShadowMatrix[ NUM_DIR_LIGHT_SHADOWS ];
 #endif
 ${SHADOW_COORD}
 ${LEAF_SHADOW}
+${SOFT_SHADOW}
 ${ONE_SHADOW("GLADE_SHADOW_COORD(vWorld)")}
+// How much the lawn's own leaves show (land.ts leafShows), and the lawn's even green and the sun's
+// shadow here, which a leaf fades into as it shows less.
+float gladeShow = 1.0;
+vec3 gladeEven = vec3(0.0);
+float gladeEvenShade = 0.0;
 // A lawn leaf: its flat green, by its tone at its centre p.xyz (p.w in from the outline) and its
 // own random rnd, as the CPU bakes the real ones (terrain.ts), in the sun's shadow there or not.
 vec3 gladeLawnLeafColor(vec4 p, float rnd, float pixel) {
   float t = fieldTone(vec3(0.0, 1.0, 0.0), p.xyz, 1.0, p.w, 1.0, true, uLawn[5] * (rnd - 0.5));
-  return gladeShaded(gladeLeafColor(t), gladeShadowAt(GLADE_SHADOW_COORD(p.xyz), pixel));
+  vec3 c = mix(gladeEven, gladeLeafColor(t), gladeShow);
+  return gladeShaded(c, mix(gladeEvenShade, gladeShadowAt(GLADE_SHADOW_COORD(p.xyz), pixel), gladeShow));
 }
 // The lawn as the sandbox drew it: the view ray against the
 // stamps standing on the grid, from the camera's end back to here, stopping a step after the first
@@ -465,20 +515,30 @@ vec3 gladeLawnLeafColor(vec4 p, float rnd, float pixel) {
 // is not a leaf). Only the leaves that show are colored: the nearest solid one, the one behind it
 // and a partial one over both. It writes no depth of its own, so whatever lies flat on the ground
 // (paths, landmarks, the viewer's outlines) draws over it.
+// The leaves show by their size in the picture (leaves.show): from afar the lawn is one even green
+// with a soft shadow, and no leaves are traced at all.
 vec3 gladeLawn(vec3 vV, float shade) {
   float g = uLawn[0], coreOut = uLawn[3], soft = uLawn[6], coreShade = uLawn[7];
   vec3 up = vec3(0.0, 1.0, 0.0);
+  bool ortho = projectionMatrix[3][3] > 0.5;
   // On a top (h 1) the underside's dark is nil, so the gaps and the leaves share one tone here.
   vec3 here = gladeGrassColor(fieldTone(up, vWorld + up * coreOut, 1.0, vEdge.x, 1.0, false));
-  vec3 gap = here * coreShade;
+  // A lawn leaf's width as a share of the picture's height.
+  float share = uLawn[2] * projectionMatrix[1][1] * 0.5 / (ortho ? 1.0 : max(-vV.z, 1e-3));
+  gladeShow = smoothstep(uLawn[8], uLawn[9], share);
+  gladeEven = here;
+  gladeEvenShade = gladeShow >= 1.0 ? shade : gladeSoftShadowAt(vWorld, uShadowSoft, shade);
+  vec3 even = gladeShaded(here, gladeEvenShade);
+  if (gladeShow <= 0.0) return even;
+  float gapShade = mix(gladeEvenShade, shade, gladeShow);
+  vec3 gap = here * mix(1.0, coreShade, gladeShow);
   float fw = length(fwidth(vV.xy));
   float stampPx = uLawn[2] * 0.5 / max(fw, 1e-5);
-  vec3 avg = gladeShaded(mix(gap, here, 0.85), shade);
-  gap = gladeShaded(gap, shade);
+  vec3 avg = gladeShaded(mix(gap, here, 0.85), gapShade);
+  gap = gladeShaded(gap, gapShade);
   float far = smoothstep(3.0, 1.2, stampPx) * 0.8;
   if (stampPx < 0.7) return avg;
   // Toward the camera along the ground: to its position, or (orthographic) back along the view.
-  bool ortho = projectionMatrix[3][3] > 0.5;
   vec3 back = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
   vec2 toCam = ortho ? back.xz : cameraPosition.xz - vWorld.xz;
   float run = max(length(toCam), 1e-4);
@@ -580,7 +640,7 @@ const CORE_FRAGMENT: [string, string][] = [
     `#include <common>
 #include <glade_noise>
 ${LAND_PARS}
-uniform float uLawn[8];
+uniform float uLawn[10];
 uniform float uCoreUnder, uFlat, uPlain;
 varying vec3 vLip;
 varying vec3 vLipN;
@@ -655,7 +715,7 @@ const LEAVES_FRAGMENT: [string, string][] = [
     `#include <common>
 #include <glade_noise>
 ${LAND_PARS}
-uniform float uLawn[8];
+uniform float uLawn[10];
 uniform float uFlat, uPlain;
 varying vec2 vLeafUv;
 flat varying float vLeafTone;

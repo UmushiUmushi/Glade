@@ -57,7 +57,7 @@ import {
   type ZoomLimits,
 } from "./pick";
 import { applySky, curved, shared, skyMaterial } from "./materials";
-import { needsPost, Post, ungraded, type PostLook } from "./post";
+import { needsPost, Post, postFor, ungraded, type PostLook } from "./post";
 
 export type CameraKind = "top" | "iso" | "walk";
 
@@ -736,7 +736,8 @@ export class Stage {
 
   render(camera: Camera = this.camera): void {
     // With post a frame is several renders; count them all for the fps line.
-    const post = needsPost(this.post);
+    const look = postFor(this.post, this.walking);
+    const post = needsPost(look);
     this.renderer.info.autoReset = !post;
     if (!post) {
       this.renderer.render(this.scene, camera);
@@ -752,7 +753,7 @@ export class Stage {
     this.postPass.render(
       this.scene,
       camera,
-      this.post,
+      look,
       camera.position.distanceTo(this.controls.target),
     );
     this.opaque();
