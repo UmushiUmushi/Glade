@@ -42,6 +42,7 @@ export interface PlannerState {
   /** The viewport mode: one of the map's modes (the game's ui), "" for a map with none. */
   mode: string;
   view: ViewKind;
+  /** The 3D camera (Iso or Walk). Kept in the Plan: `Z` goes back to it. */
   camera: CameraKind;
   /** Preview: every panel and control hidden but a way back. */
   preview: boolean;

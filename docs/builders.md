@@ -43,3 +43,7 @@ Things the last builder learned that the code does not say. One line each; add y
   (`focusin`), not in the key's handler (`watchKeyboardFocus` in `packages/viewport`).
 - **A Menu is named after the button that opens it**, not its `label`: find the View control's
   menu with `findByRole("menu", { name: /Change view$/ })`.
+- **A made-up wheel event lands on whole pixels.** Chrome rounds its `clientX`/`clientY`, and the
+  map's box can sit at a fractional x, so a wheel "at the middle" is up to half a pixel off and a
+  zoom to the limit there drifts sideways. To compare zoom limits, check that one input goes no
+  further at the other's limit (`SheetZoomButtons` in `.storybook/stories/test-game-planner.stories.tsx`).

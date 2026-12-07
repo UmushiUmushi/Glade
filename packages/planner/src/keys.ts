@@ -1,11 +1,18 @@
 // The planner's keys (docs/planner/behaviour.md, Full key map): one key per tool, mode and view
 // command, as plain functions from a key press to what it does, so the table is tested without a
-// screen. Keys pressed while typing in a field, or with Ctrl, Cmd or Alt, are left alone (those are
+// screen. Z goes from the Plan to the last 3D view used (Iso or Walk) and back, on a map that has
+// both. Keys pressed while typing in a field, or with Ctrl, Cmd or Alt, are left alone (those are
 // the browser's, or undo and redo's, later). Tab is never taken: it moves the keyboard between
 // controls. Holding Space gives the Hand, and Esc steps back one thing at a time. The camera's own
 // held keys (W A S D, the arrows, Q, E, + and -) are the viewport's.
 
-import type { PlannerAction, PlannerState, ToolId } from "./state";
+import type { PlannerAction, PlannerState, ToolId, ViewKind } from "./state";
+
+/** What the keys need to know of the map: its modes in order (keys 1, 2, 3…) and its views. */
+export interface MapKeys {
+  modes: readonly string[];
+  views: readonly ViewKind[];
+}
 
 /** What a key does: a change to the planner's state, or a command for the page. */
 export type PlannerKey =
@@ -59,26 +66,36 @@ function stepBack(state: PlannerState, selected: boolean): PlannerKey | null {
 }
 
 /**
- * The key's action, given the planner's state, the map's modes in order (keys 1, 2, 3…) and
- * whether anything is selected.
+ * Z: from the Plan to the 3D view used last (the camera the state keeps: Iso the first time, or
+ * Walk), and from 3D back to the Plan. Nothing on a map with only one view.
+ */
+function switchView(state: PlannerState, views: readonly ViewKind[]): PlannerAction | null {
+  if (!views.includes("2d") || !views.includes("3d")) return null;
+  return { type: "view", view: state.view === "2d" ? "3d" : "2d" };
+}
+
+/**
+ * The key's action, given the planner's state, the map's modes and views, and whether anything is
+ * selected.
  */
 export function keyAction(
   press: KeyPress,
   state: PlannerState,
-  modes: readonly string[],
+  map: MapKeys,
   selected = false,
 ): PlannerKey | null {
   if (press.typing || press.ctrlKey || press.metaKey || press.altKey) return null;
   const key = press.key.length === 1 ? press.key.toLowerCase() : press.key;
   if (key === "Escape") return stepBack(state, selected);
-  // The view moves in Preview too: Fit and north up work there.
+  // The view moves in Preview too: Fit, north up and Z work there.
   if (key === "f") return { type: "fit" };
   if (key === "n") return { type: "north" };
+  if (key === "z") return switchView(state, map.views);
   if (state.preview) return key === "p" ? { type: "preview", on: false } : null;
   const tool = TOOL_KEYS[key];
   if (tool) return { type: "tool", tool };
   if (/^[1-9]$/.test(key)) {
-    const mode = modes[Number(key) - 1];
+    const mode = map.modes[Number(key) - 1];
     return mode ? { type: "mode", mode } : null;
   }
   switch (key) {

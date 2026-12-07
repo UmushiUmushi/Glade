@@ -1,11 +1,12 @@
 // The controls over the map (docs/planner/screen.md, Viewport): the mode buttons, undo and redo
 // and the save status at the top left; the viewport menu at the top right (Preview, the View
-// control with Plan, Iso and Walk, Fit, and Collapse to a slim tag); FPS and coordinates at the
-// bottom left. In Preview only a closed-eye button stays, to come back. The modes come from the
-// game; the views from the map, and a map with only one shows no View control.
+// control with Plan, Iso and Walk, the zoom buttons, the compass, Fit, and Collapse to a slim tag);
+// FPS and coordinates at the bottom left. In Preview only a closed-eye button stays, to come back.
+// The modes come from the game; the views from the map, and a map with only one shows no View
+// control. Every control in the menu has a name, and its key in the tooltip.
 
 import { Icon, IconButton, Menu, MenuItem, Pill, Tooltip, type IconId } from "@glade/ui";
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { Button as AriaButton } from "react-aria-components";
 import type { CameraKind, PlannerAction, PlannerState, ViewKind } from "./state";
 import "./viewport-hud.css";
@@ -26,6 +27,14 @@ export interface ViewportHudProps {
   /** The views the map has: both, or only one (then no View control when that one is the plan). */
   views: readonly ViewKind[];
   onFit: () => void;
+  /** One zoom step on the middle of the view: in (1) or out (-1). */
+  onZoom: (direction: 1 | -1) => void;
+  /** Turn the view one step: left (1) or right (-1). Only in 3D. */
+  onTurn: (direction: 1 | -1) => void;
+  /** Turn north up again. */
+  onNorthUp: () => void;
+  /** Where north is on screen, in degrees clockwise from straight up: 0 in the Plan. */
+  heading: number;
   /** Frames a second, once known. */
   fps: number | null;
   /** Where the pointer is, in the mode's words: "Tile 34.5, 40 · Area C3". */
@@ -115,12 +124,14 @@ function ViewPicker(props: Pick<ViewportHudProps, "state" | "dispatch" | "views"
       selected={current}
       onSelectedChange={(id) => pick(id as ViewChoice)}
       trigger={
-        <AriaButton
-          className="glade-view-pick"
-          aria-label={`View: ${VIEW_NAMES[current]}. Change view`}
-        >
-          {VIEW_NAMES[current]}
-        </AriaButton>
+        <Tooltip text="Change view" shortcut="Z" placement="start">
+          <AriaButton
+            className="glade-view-pick"
+            aria-label={`View: ${VIEW_NAMES[current]}. Change view`}
+          >
+            {VIEW_NAMES[current]}
+          </AriaButton>
+        </Tooltip>
       }
     >
       {viewChoices(props.views).map((c) => (
@@ -132,7 +143,116 @@ function ViewPicker(props: Pick<ViewportHudProps, "state" | "dispatch" | "views"
   );
 }
 
-function ViewportMenu({ state, dispatch, views, onFit }: ViewportHudProps) {
+/** A small button in the viewport menu: a name, its key in the tooltip, and an icon. */
+function MenuButton(props: {
+  label: string;
+  shortcut: string;
+  icon: IconId;
+  className: string;
+  onPress: () => void;
+  isDisabled?: boolean;
+}) {
+  return (
+    <Tooltip text={props.label} shortcut={props.shortcut} placement="start">
+      <AriaButton
+        className={props.className}
+        aria-label={props.label}
+        isDisabled={props.isDisabled}
+        onPress={props.onPress}
+      >
+        <Icon id={props.icon} size={18} strokeWidth={2.8} />
+      </AriaButton>
+    </Tooltip>
+  );
+}
+
+/** Zoom in and out, one step each, in one capsule: + over −. */
+function ZoomButtons({ onZoom }: Pick<ViewportHudProps, "onZoom">) {
+  return (
+    <div role="group" aria-label="Zoom" className="glade-zoom">
+      <MenuButton
+        label="Zoom in"
+        shortcut="+"
+        icon="plus"
+        className="glade-zoom-step"
+        onPress={() => onZoom(1)}
+      />
+      <div className="glade-zoom-line" aria-hidden="true" />
+      <MenuButton
+        label="Zoom out"
+        shortcut="-"
+        icon="minus"
+        className="glade-zoom-step"
+        onPress={() => onZoom(-1)}
+      />
+    </div>
+  );
+}
+
+/** Where north is, in words: "North is up", "North is 45° to the right". */
+function northWords(heading: number): string {
+  const deg = Math.round(heading);
+  if (deg === 0) return "North is up";
+  if (Math.abs(deg) >= 180) return "North is down";
+  return `North is ${Math.abs(deg)}° to the ${deg > 0 ? "right" : "left"}`;
+}
+
+/**
+ * The compass: its needle points where north is, and a click on it turns north up (N). Under it,
+ * ◀ and ▶ turn the view one step; greyed in the Plan, which stays north up.
+ */
+function Compass(props: Pick<ViewportHudProps, "state" | "heading" | "onTurn" | "onNorthUp">) {
+  const words = useId();
+  const plan = props.state.view === "2d";
+  const heading = plan ? 0 : props.heading;
+  return (
+    <div role="group" aria-label="Compass" className="glade-compass">
+      <Tooltip text="North up" shortcut="N" placement="start">
+        <AriaButton
+          className="glade-compass-dial"
+          aria-label="North up"
+          aria-describedby={words}
+          onPress={props.onNorthUp}
+        >
+          <span
+            className="glade-compass-needle"
+            data-heading={Math.round(heading)}
+            style={{ transform: `rotate(${heading}deg)` }}
+          >
+            <span className="glade-compass-n" aria-hidden="true">
+              N
+            </span>
+            <Icon id="north" size={18} strokeWidth={2.2} />
+          </span>
+        </AriaButton>
+      </Tooltip>
+      <span id={words} hidden>
+        {northWords(heading)}
+      </span>
+      <div className="glade-compass-turns">
+        <MenuButton
+          label="Turn left"
+          shortcut="Q"
+          icon="chevron-left"
+          className="glade-compass-turn"
+          isDisabled={plan}
+          onPress={() => props.onTurn(1)}
+        />
+        <MenuButton
+          label="Turn right"
+          shortcut="E"
+          icon="chevron-right"
+          className="glade-compass-turn"
+          isDisabled={plan}
+          onPress={() => props.onTurn(-1)}
+        />
+      </div>
+    </div>
+  );
+}
+
+function ViewportMenu(props: ViewportHudProps) {
+  const { state, dispatch, views, onFit } = props;
   if (state.viewMenu === "closed") return <ViewMenuTag dispatch={dispatch} />;
   return (
     <div
@@ -152,6 +272,8 @@ function ViewportMenu({ state, dispatch, views, onFit }: ViewportHudProps) {
       {viewChoices(views).length > 1 && (
         <ViewPicker state={state} dispatch={dispatch} views={views} />
       )}
+      <ZoomButtons onZoom={props.onZoom} />
+      <Compass {...props} />
       <IconButton
         label="Fit: back to the default view"
         icon="fit"

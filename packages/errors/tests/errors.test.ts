@@ -69,6 +69,8 @@ describe("messageOf", () => {
   });
 
   it("includes the next step when the text has one", () => {
-    expect(messageOf(gladeError("GLD-STAGE-001")).next).toBe("Try again, or keep working in 2D.");
+    expect(messageOf(gladeError("GLD-STAGE-001")).next).toBe(
+      "Try again, or keep working in the Plan.",
+    );
   });
 });

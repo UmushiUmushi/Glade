@@ -1,13 +1,13 @@
 // The planner's map: the viewport and the controls over it (modes, undo and redo, the viewport
-// menu, FPS and coordinates). The view, camera, look and layers come from the planner's state, and
+// menu with its zoom buttons and compass, FPS and coordinates). The view, camera, look and layers come from the planner's state, and
 // so does what a left drag does (with the Hand in hand it slides the map); the coordinates are
 // the game's words for the point under the pointer. Settings can hide the FPS counter and the
 // coordinates.
 
 import { activeTool, ViewportHud } from "@glade/planner";
 import type { Doc } from "@glade/core";
-import { MapViewport, viewsOf, type Viewport } from "@glade/viewport";
-import { useMemo, useState } from "react";
+import { MapViewport, TURN_STEP_DEG, viewsOf, type Viewport } from "@glade/viewport";
+import { useMemo, useRef, useState } from "react";
 import type { GamePlanner } from "../games";
 import type { Plan } from "./use-planner";
 
@@ -19,12 +19,16 @@ export function PlannerMap(props: {
   /** Settings → Appearance: Show FPS counter, Show coordinates. */
   showFps: boolean;
   showCoords: boolean;
-  /** The viewport, once made, for Fit. */
+  /** The viewport, once made, for Fit and N. */
   onViewport: (viewport: Viewport) => void;
   onFit: () => void;
+  onNorthUp: () => void;
 }) {
   const { planner, plan, doc } = props;
   const [fps, setFps] = useState<number | null>(null);
+  // The viewport, for the zoom buttons and the compass's arrows.
+  const viewport = useRef<Viewport | null>(null);
+  const [heading, setHeading] = useState(0);
   const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
   const views = useMemo(() => viewsOf(planner.map), [planner]);
   const coords = pointer ? (planner.coords?.(plan.state.mode, doc, pointer) ?? null) : null;
@@ -42,7 +46,11 @@ export function PlannerMap(props: {
         onFps={setFps}
         onPointer={setPointer}
         onView={(view) => plan.dispatch({ type: "view", view })}
-        onReady={props.onViewport}
+        onHeading={setHeading}
+        onReady={(vp) => {
+          viewport.current = vp;
+          props.onViewport(vp);
+        }}
       />
       <ViewportHud
         state={plan.state}
@@ -50,6 +58,10 @@ export function PlannerMap(props: {
         modes={planner.modes}
         views={views}
         onFit={props.onFit}
+        onZoom={(direction) => viewport.current?.zoomStep(direction)}
+        onTurn={(direction) => viewport.current?.turn(direction * TURN_STEP_DEG)}
+        onNorthUp={props.onNorthUp}
+        heading={heading}
         fps={props.showFps ? fps : null}
         coords={props.showCoords ? coords : null}
       />

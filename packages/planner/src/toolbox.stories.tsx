@@ -22,11 +22,10 @@ function Planner() {
   const [state, dispatch] = useReducer(plannerReducer, { mode: "build" }, initialPlanner);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const action = keyAction(
-        { key: e.key },
-        state,
-        MODES.map((m) => m.id),
-      );
+      const action = keyAction({ key: e.key }, state, {
+        modes: MODES.map((m) => m.id),
+        views: ["2d"],
+      });
       if (!action || action.type === "fit" || action.type === "north") return;
       if (action.type !== "clear-selection") dispatch(action);
     };
