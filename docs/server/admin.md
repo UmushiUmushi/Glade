@@ -109,14 +109,13 @@ sequenceDiagram
    reporters.
 4. One user can report one share once. At most 20 reports per user per day.
 
-| Part of the dialog | What it shows                                                                                                                                                                                                                 |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Title              | "Report Map". Under the title: the map's name, and the author's name, when names exist (Q-28).                                                                                                                                |
-| **What's wrong?**  | Five reasons (the table below). The reporter picks one.                                                                                                                                                                       |
-| **Notes**          | A text box for up to 500 characters. The box says "Anything that helps us find it (optional)". With the reason Something else, the box says "What's wrong with this map?" and a note is required.                             |
-| **Files**          | A box, **Add screenshots or files**. The reporter drops files on the box, or clicks the box. Images or video, up to 10 MB. The attached files are listed under the box, each with its name, its size and a **Remove** button. |
-| Tick box           | **Include the map link and version**. The box is ticked at first.                                                                                                                                                             |
-| Buttons            | **Cancel** · Send Report                                                                                                                                                                                                      |
+| Part of the dialog | What it shows                                                                                                                                                                                                                                                                             |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Title              | "Report Map". Under the title: the map's name, and the author's name, when names exist (Q-28).                                                                                                                                                                                            |
+| **What's wrong?**  | Five reasons (the table below). The reporter picks one.                                                                                                                                                                                                                                   |
+| **Notes**          | A text box for up to 500 characters. The box says "Anything that helps us find it (optional)". With the reason Something else, the box says "What's wrong with this map?" and a note is required.                                                                                         |
+| **Files**          | A box, **Add screenshots or files**. The reporter drops files on the box, or clicks the box. Up to 3 files, images or video, 10 MB each. Glade has no map files, so none can be added. The attached files are listed under the box, each with its name, its size and a **Remove** button. |
+| Buttons            | **Cancel** · Send Report                                                                                                                                                                                                                                                                  |
 
 | Reason                    | Text under the reason               |
 | ------------------------- | ----------------------------------- |
@@ -125,6 +124,10 @@ sequenceDiagram
 | **Copied without credit** | "Someone else's work as their own"  |
 | **Broken**                | "Won't load or pieces are missing"  |
 | **Something else**        | "Tell us in the notes"              |
+
+A report always carries the map's link and version; the dialog has no box to leave them out. The
+files are kept with the report and deleted with it. A report about someone's personal information
+goes under **Inappropriate**.
 
 Send Report checks the form first:
 
@@ -160,6 +163,7 @@ their draft.
 When **3 different users** report the same share within 24 hours, the server sets the case to
 **Under review** at once and sends a high-priority alert. Abuse doesn't stay up while you sleep.
 
+- Reports with the reason **Broken** never count: a map that won't load harms nobody.
 - Only reporters whose account is at least 1 day old count, so someone can't make 3 fresh
   accounts and take a map down.
 - You review it later: `glade-admin hide` to keep it down, or `glade-admin dismiss` to put it

@@ -75,8 +75,8 @@ saved" tries again at once. Maps opened recently are cached in IndexedDB, so the
 
 **Two devices at once:** see [accounts](accounts.md#two-devices-editing-the-same-map).
 
-**Save points:** **Menu → Save map** makes a named save point of the current draft (Q-18). Save points
-live in IndexedDB on this device.
+**Save points** are left out of the first version. The Menu has New, Save As and Share, and no Save
+entry: **Save As** makes a copy to go back to, and Undo covers the rest (Q-50).
 
 ## The Library
 
@@ -93,7 +93,7 @@ shared maps you have opened.
 | Footer | The count ("9 maps"), and the **Select** button. When a filter or a search hides cards, the count reads "Showing 3 of 9 maps".                                                             |
 
 In the Library, the word **Draft** means "not shared yet". A map that you share leaves the Drafts
-filter and shows under Shared. Example: Ana has 5 maps and shares 2 of them. Drafts counts 3 and
+filter and shows under Shared. A map that you make Private again is a draft again. Example: Ana has 5 maps and shares 2 of them. Drafts counts 3 and
 Shared counts 2. (Elsewhere on this page, "draft" is the server's word for the copy that you edit,
 shared or not.)
 
@@ -168,8 +168,9 @@ make, or open from someone else, show up here."
 
 ### Deleting and making private
 
-**Deleting a shared map** deletes the draft and keeps the map public. The link keeps working, with
-no owner draft behind it.
+**Deleting a shared map** deletes the draft and its shared versions. The toast with **Undo** stays
+10 seconds, and Undo brings everything back. After that the link shows the
+[private-map page](#draft-urls), as a link to any map that doesn't exist does.
 
 **Making a map private never deletes your draft**, and keeps its shared version for when you make it
 public again. A draft that was never shared is never deleted (except by the
@@ -204,16 +205,17 @@ see new changes", and a tap on the save status shows the detail line.
 
 The Share dialog opens from **Menu → Share**, or from the pill beside the map's name.
 
-| Part, top to bottom | What it shows                                                                                                                                                                                                                                                                                             |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Title               | **Share Map**, with the map's name under it, and a ✕ that closes the dialog.                                                                                                                                                                                                                              |
-| **What's shared**   | A preview card: a small picture of the map, the map's name, the game ("Petit Planet map") and the size in tiles ("26 × 16 tiles").                                                                                                                                                                        |
-| Up to date          | On a public map with no newer changes, the preview card adds "Shared map is up to date" and when the map was shared ("2 hours ago").                                                                                                                                                                      |
-| Changes             | On a public map with changes, two pictures stand side by side in place of the preview card: **Shared version** with its time, and **Your version** with a yellow dot and "Not shared yet". Under the pictures: "Your changes are only visible to you until you update." and the button Update shared map. |
-| **Catalog packs**   | Every pack the map uses, and how many ("3 packs"). Each pack shows its name and its count of custom items ("5 custom items"). A long list scrolls. A map that uses no pack has no Catalog packs list.                                                                                                     |
-| Who can see the map | Two cards, with one of them picked: Private, "Only you", and Public, "Anyone with the link".                                                                                                                                                                                                              |
-| **Link**            | The share link, and the button Copy Link (on the phone: **Copy**). After a click, the button reads "Copied!". The field and the button are greyed while the map is Private.                                                                                                                               |
-| Note                | One sentence about the link (the table below).                                                                                                                                                                                                                                                            |
+| Part, top to bottom | What it shows                                                                                                                                                                                                                                                                                                                                                    |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Title               | **Share Map**, with the map's name under it, and a ✕ that closes the dialog.                                                                                                                                                                                                                                                                                     |
+| **What's shared**   | A preview card: a small picture of the map, the map's name, the game ("Petit Planet map") and the size in tiles ("26 × 16 tiles").                                                                                                                                                                                                                               |
+| Up to date          | On a public map with no newer changes, the preview card adds "Shared map is up to date" and when the map was shared ("2 hours ago").                                                                                                                                                                                                                             |
+| Changes             | On a public map with changes, two pictures stand side by side in place of the preview card: **Shared version** with its time, and **Your version** with a yellow dot and "Not shared yet". Under the pictures: "Your changes are only visible to you until you update." and the button Update shared map.                                                        |
+| **Version note**    | A text field under the pictures or the preview card, with the placeholder "What changed? (optional)", up to 200 characters. The note goes with the next version: the one made by **Update shared map**, or by picking Public the first time. Visitors read the note under "Version note" on the shared map. A note can't be changed after its version is shared. |
+| **Catalog packs**   | Every pack the map uses, and how many ("3 packs"). Each pack shows its name and its count of custom items ("5 custom items"). A long list scrolls. A map that uses no pack has no Catalog packs list.                                                                                                                                                            |
+| Who can see the map | Two cards, with one of them picked: Private, "Only you", and Public, "Anyone with the link".                                                                                                                                                                                                                                                                     |
+| **Link**            | The share link, and the button Copy Link (on the phone: **Copy**). After a click, the button reads "Copied!". The field and the button are greyed while the map is Private.                                                                                                                                                                                      |
+| Note                | One sentence about the link (the table below).                                                                                                                                                                                                                                                                                                                   |
 
 The Share dialog has no Done button and no Cancel button. A click on the Private card or the Public
 card applies at once. The ✕, or a click outside the dialog, closes the dialog.

@@ -119,6 +119,9 @@ right. The panel holds, top to bottom:
 | **Wall item**      | Hangs on walls       | **Inside only** (off)              |
 | **Ceiling item**   | Hangs from above     | **On a chain** (on)                |
 
+Where a template's rule fixes an option, the pill shows the rule and can't be switched.
+Example: **Needs a door** on a Building is always on, because a Building needs a door.
+
 An option pill is a small on/off pill next to the footprint steppers
 ([the footprint](#the-footprint)). A pill that is on is yellow with a dark dot. A pill that is off
 is cream with a ring. Each pill has a tooltip with its long name and one line:
@@ -279,10 +282,9 @@ On touch a drag moves a part only when the part is selected, as in the planner; 
 one-finger drag turns the view.
 
 Nothing needs a drag. A click on a shelf tile adds the part to the selected part. Every handle's
-value is also a slider on the part panel's Shape tab, and a slider works by keyboard. The part
-panel has no position fields. Sliding a part on its face must still work without a drag. How is
-not decided ([roadmap](../roadmap.md#open-questions), Q-52). The proposal: two more sliders at the
-top of the Shape tab, **Across** and **Along**, which slide the part on its face.
+value is also a slider on the part panel's Shape tab, and a slider works by keyboard. Sliding a
+part on its face works without a drag too: the Shape tab starts with the part's position as two
+fields ([the part panel](#the-part-panel)).
 
 ### Four moves
 
@@ -368,22 +370,22 @@ matches the search, the shelf shows one line. Example: a search for "zzz" shows:
 to add points, click a point to make it round or sharp. Points snap to a fine grid, and the outline
 can mirror itself (for arches).
 
-| Part     | Draw                                    | It makes                                                                                                                                      | Examples                                                                    |
-| -------- | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| **Spin** | Half an outline, next to an axis        | A round shape: the outline spun around the axis. The **Smoothness** slider sets how round it is. The Style chip **Faceted** gives flat faces. | Lamp base and column, a faceted lamp shade, a tower, a bottle, a pot        |
-| **Push** | An outline, from the side or from above | The outline pushed out to a thickness                                                                                                         | Bookshelf sides, arched legs, an arched door, a 5-sided corner cabinet body |
+| Part     | Draw                                    | It makes                                                                                                                                                                      | Examples                                                                    |
+| -------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| **Spin** | Half an outline, next to an axis        | A round shape: the outline spun around the axis. The **Smoothness** slider sets its number of sides, from 6 to 48 in steps of 2. The Style chip **Faceted** gives flat faces. | Lamp base and column, a faceted lamp shade, a tower, a bottle, a pot        |
+| **Push** | An outline, from the side or from above | The outline pushed out to a thickness                                                                                                                                         | Bookshelf sides, arched legs, an arched door, a 5-sided corner cabinet body |
 
 The outline editor opens from the button **Edit outline** on the part's Shape tab. The button is
 hidden while the editor is open. The editor is a card with these pieces:
 
-| Piece       | Detail                                                                                                        |
-| ----------- | ------------------------------------------------------------------------------------------------------------- |
-| Title       | **Spin outline**, for a Spin                                                                                  |
-| Mirror chip | A chip that reads "Mirror". While it is on, the other half of the outline shows as a dashed line.             |
-| **Done**    | A yellow button. Closes the editor.                                                                           |
-| The grid    | The outline as a dark line. A round point is a circle. A sharp point is a square. The picked point is yellow. |
-| The axis    | A yellow dashed line down the middle of the grid                                                              |
-| The caption | "Click to add a point. Click a point for round ● or sharp ■. Yellow line: spin axis."                         |
+| Piece       | Detail                                                                                                                             |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Title       | **Spin outline** for a Spin, **Push outline** for a Push                                                                           |
+| Mirror chip | A chip that reads "Mirror". While it is on, the other half of the outline shows as a dashed line.                                  |
+| **Done**    | A yellow button. Closes the editor.                                                                                                |
+| The grid    | The outline as a dark line. A round point is a circle. A sharp point is a square. The picked point is yellow.                      |
+| The axis    | For a Spin only: a yellow dashed line down the middle of the grid                                                                  |
+| The caption | "Click to add a point. Click a point for round ● or sharp ■. Yellow line: spin axis." For a Push the caption ends after "sharp ■." |
 
 **Smart parts.** You set a few numbers; rules work out the rest.
 
@@ -429,8 +431,15 @@ Under the header is one row of four tabs. The open tab is yellow.
 | **Paint**  | Material, colour, pattern and Glow ([paint](#paint-materials-and-patterns)) |
 | **Mark**   | The Surface and Door switches ([markings](#markings-surface-and-door))      |
 
-**The Shape tab.** Every setting is one row: the setting's name, a slider, and the value as a
-number at the right ("1.3"). The Shape tab has no text fields and no steppers. Under the sliders
+**The Shape tab.** The first row is **Position**: two number fields, **Left / right** and
+**Front / back**, each with a **−** and a **+** button. They say where the part stands on its
+face, in tiles from the middle of the face. One press moves the part one snap step, and a typed
+number moves the part there.
+Example: a lamp in the middle of a table reads 0 and 0. Press **+** on Left / right twice: the
+lamp stands two steps to the right.
+
+Under Position, every setting is one row: the setting's name, a slider, and the value as a
+number at the right ("1.3"). The settings have no text fields and no steppers. Under the sliders
 is the label **Style** with a row of chips. One chip is picked, and the picked chip is yellow.
 
 | Selected part        | Sliders                                                              | Style chips                         |
@@ -439,7 +448,8 @@ is the label **Style** with a row of chips. One chip is picked, and the picked c
 | A Spin               | Height, Smoothness. Under them the button Edit outline.              | **Smooth**, **Faceted**             |
 | A Box used as a door | Width, Height                                                        | **Plank**, **Panel**, **Round top** |
 
-Every part's Shape tab has Style chips. A part with no styles of its own has Smooth and Faceted.
+Every part's Shape tab has Style chips. A smart part lists its own styles as chips (Legs:
+straight, arched). A part with no styles of its own has Smooth and Faceted.
 
 The turn buttons **⟲** **⟳** are in the part panel too.
 
@@ -468,13 +478,13 @@ them are made by rules from a few colours (procedural): no pictures, no game ass
 
 The Paint tab holds, top to bottom:
 
-| Row                 | Detail                                                                                             |
-| ------------------- | -------------------------------------------------------------------------------------------------- |
-| Material            | Nine tiles, five across. Each tile is a swatch and the material's name. The picked tile is yellow. |
-| **Colour**          | One row of round colour swatches. The picked swatch has a yellow ring. A part has one colour.      |
-| Pattern             | Chips: **None** first, then the patterns. The picked chip is yellow.                               |
-| **Pattern colours** | Shows only while a pattern is on: two square swatches. The first swatch is the part's colour.      |
-| **Glow**            | A switch, with the line "Shines softly at night"                                                   |
+| Row                 | Detail                                                                                                                                                                                  |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Material            | Nine tiles, five across. Each tile is a swatch and the material's name. The picked tile is yellow.                                                                                      |
+| **Colour**          | One row of ten round colour swatches. The picked swatch has a yellow ring. A part has one colour. There is no wider colour picker.                                                      |
+| Pattern             | Chips: **None** first, then the patterns. The picked chip is yellow.                                                                                                                    |
+| **Pattern colours** | Shows only while a pattern is on: two square swatches. The first swatch is the part's colour. A tap on the second swatch opens the same ten colours to pick the pattern's other colour. |
+| **Glow**            | A switch, with the line "Shines softly at night"                                                                                                                                        |
 
 | Material | Look                 |
 | -------- | -------------------- |
@@ -644,6 +654,9 @@ two things replace the Save button. Example: a Building with no marked door.
 - Under the button, the line **Mark a door before saving.** and the link **Back to Build**. The
   link opens the Build step.
 
+An item with no parts locks Save the same way. The Save step's tooltip and the button's tooltip
+read "Add a part first", and the line reads **Add a part before saving.**
+
 In the window and on a phone the Save fields are in the bottom sheet
 ([the bottom sheet](#the-bottom-sheet)). The sheet has no heading and no preview card. The Save
 button, or the locked button with its line, is at the bottom of the sheet.
@@ -792,16 +805,25 @@ the same sheet.
 
 In Build, the sheet's three tabs are one row at the top of the sheet. The open tab is yellow.
 
-| Tab      | Holds                                                                                                                        |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Parts    | The shelf's groups, four tiles across. No search field.                                                                      |
-| Edit     | The part panel: its header and its four tabs. With no part selected, the Edit tab shows one line: **Tap a part to edit it.** |
-| Problems | The part count with its progress bar, the problem chips and the check chips. The chips wrap onto several lines.              |
+| Tab      | Holds                                                                                                                         |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Parts    | A search field ("Search parts") at the top, so that `/` has a field to go to. Under it the shelf's groups, four tiles across. |
+| Edit     | The part panel: its header and its four tabs. With no part selected, the Edit tab shows one line: **Tap a part to edit it.**  |
+| Problems | The part count with its progress bar, the problem chips and the check chips. The chips wrap onto several lines.               |
 
 The sheet opens on Edit when a part is selected. With no part selected the sheet opens on Parts.
 
 In Build, a small dark pill at the top right of the view shows the part count ("14 of 256
 parts").
+
+What the page shows beside the view has these places in the window and on a phone:
+
+| On the page                       | In the window and on a phone                                                                    |
+| --------------------------------- | ----------------------------------------------------------------------------------------------- |
+| The view buttons                  | At the top left of the view, as on the page. The phone has Undo and Redo in its header instead. |
+| The outline editor                | Opens over the view, as wide as the view                                                        |
+| The card of an item with no parts | In the middle of the view                                                                       |
+| The hint and the fence card       | Not shown: they are on the page only                                                            |
 
 ## The builder on a phone
 

@@ -109,7 +109,7 @@ a paint tool in the [toolbox](screen.md#toolbox), a card in the item drawer.
 
 - A map opens with the Pointer in hand.
 - **A mode change never arms a tool.** The tool in hand stays if the new mode has that tool too
-  (Brush, Eraser and Cut are in Paths, Cliffs and Water; Fill is in Paths only); otherwise the
+  (Brush, Eraser and Cut are in Paths, Cliffs and Water; Fill is in Paths and Water); otherwise the
   Pointer takes over.
   Sizes, the path type, the cut type, and in Items mode the drawer's tab and search, are remembered for each
   mode; the tool is not. Example: with the Pointer in Items mode, press `3`. The Pointer is still in
@@ -194,7 +194,7 @@ moves it at once.
 
 Brush, Eraser, Fill and Cut ([Paths](screen.md#paths-mode),
 [Cliffs and Water](screen.md#cliffs-and-water-modes), [terrain](#shaping-terrain)) share these
-rules. Fill is in Paths only.
+rules. Fill is in Paths and in Water.
 
 1. **Preview:** before the press, the tool outlines the cells it would change there, at its size.
    Fill outlines the whole area a click would fill. In Cliffs, Brush and Eraser also name the
@@ -210,7 +210,7 @@ rules. Fill is in Paths only.
 6. `Esc`, a right click, or a second finger during a stroke cancels it.
 7. A paint tool's left drag never moves the view and never moves a thing.
 8. Paint tools ignore the selection, with one exception: Fill, clicked inside the selection, fills
-   the selection. Clicked outside it, Fill fills the connected area there.
+   the selection (in Water: its dry blocks at the clicked level). Clicked outside it, Fill fills the connected area there.
 9. A paint tool does nothing on a hidden layer; a note says "Paths are hidden".
 
 ### Placing, pasting and Move
@@ -268,7 +268,7 @@ twin.
 | Dragging a thing                    | **Move** in the actions menu: click, then click (or tap) where it goes                  |
 | Dragging a rectangle or a circle    | Click one corner (or the centre), then click the other                                  |
 | Drawing a lasso                     | Click point after point; a click on the first point closes the shape                    |
-| Painting by dragging                | Click cell by cell, or select an area and use Fill (Paths) or Raise / Lower             |
+| Painting by dragging                | Click cell by cell, or select an area and use Fill or Raise / Lower                     |
 | Holding `Shift` for a straight line | Click cell by cell, or select a row with Rectangle and use Fill                         |
 | Pinch · wheel                       | The zoom buttons · `+` `-`                                                              |
 | Twist · right drag                  | The compass · `Q` `E` · the View control for the tilt                                   |
@@ -312,11 +312,9 @@ button, `Page Up` on a laptop without that key), the twin still works.
 | What a person sees follows the design                                                | The design was drawn as one whole. Changing the look piece by piece gave surprises. The keys and gestures on this page were changed on purpose and stay. The look is looked at again once Glade is built ([the design is the reference](../ui/design-reference.md)).                                                                                                                                                                                                                        |
 
 **Left out:** one row that holds every tool (above); level arrows on the selection bar
-(**Raise / Lower** is in the actions menu); Fill in Cliffs and Water; Duplicate, Cut, "Place more"
+(**Raise / Lower** is in the actions menu); Fill in Cliffs; Duplicate, Cut, "Place more"
 and "Paint with this" as rows of the actions menu (Duplicate and Cut are keys); a list of the things
-under the pointer in the actions menu; a "Show me" button on a problem; on a phone: Lasso, Circle
-select, Magic select and the Set / Add / Subtract buttons (the phone's bar has Rectangle select, and
-a double tap selects everything connected); Select all (a Rectangle dragged over the map
+under the pointer in the actions menu; a "Show me" button on a problem; Select all (a Rectangle dragged over the map
 does the same, and on a full island "everything" is rarely what is wanted); a Paste button in the
 panel (Paste is in the actions menu); double-click to zoom (a double-click selects everything connected); keys for tilt, and
 tilt on touch (the Plan, Iso and Walk views cover it); a second top view in 3D (the Plan shows the
@@ -486,14 +484,15 @@ A (level 1) and E (level 3) are not the stroke's level, so they stay as they are
 5. The shared paint rules hold too: the outline before the press, `Shift` for a straight stroke,
    `Alt` to flip, the size keys ([paint tools](#paint-tools)).
 
-| Tool   | Mode   | Does                                                                                                     |
-| ------ | ------ | -------------------------------------------------------------------------------------------------------- |
-| Brush  | Cliffs | Raises land at the stroke's level by 1. Water blocks are borders too.                                    |
-| Eraser | Cliffs | Lowers land at the stroke's level by 1. Press on level 3: only level 3 blocks go to 2.                   |
-| Brush  | Water  | Adds water on dry blocks at the stroke's level. One stroke across the bottom of a dug hole makes a pond. |
-| Eraser | Water  | Removes water from water blocks at the stroke's level.                                                   |
+| Tool   | Mode   | Does                                                                                                                                                                                                           |
+| ------ | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Brush  | Cliffs | Raises land at the stroke's level by 1. Water blocks are borders too.                                                                                                                                          |
+| Eraser | Cliffs | Lowers land at the stroke's level by 1. Press on level 3: only level 3 blocks go to 2.                                                                                                                         |
+| Brush  | Water  | Adds water on dry blocks at the stroke's level.                                                                                                                                                                |
+| Eraser | Water  | Removes water from water blocks at the stroke's level.                                                                                                                                                         |
+| Fill   | Water  | Click a dry block: water fills the connected dry blocks at that level, stopping at every edge. Clicked inside a selection, it fills the selection's dry blocks at that level. The area shows before you click. |
 
-There is no Fill in Cliffs and Water.
+Cliffs has no Fill.
 
 ### Raise / Lower (land)
 
@@ -531,7 +530,7 @@ There is no Fill in Cliffs and Water.
 ### Raise / Lower (water)
 
 Water is always one block deep, on top of land. But a pond can sit low: dig a hole 3 levels deep
-with the Eraser in Cliffs mode, then paint its bottom with the Brush in Water mode.
+with the Eraser in Cliffs mode, then fill its bottom with Fill in Water mode.
 
 1. Select water (Water mode). Magic select takes a whole water body.
 2. Open the [actions menu](screen.md#selection-bar-and-actions-menu), choose **Raise / Lower** and
@@ -717,7 +716,7 @@ it uses (`Ctrl + D`, `/`, `F6`). Every key goes by the letter printed on it. On 
 | `Y`             | Magic select                                                           |
 | `B`             | Brush (Paths, Cliffs, Water)                                           |
 | `X`             | Eraser (Paths, Cliffs, Water)                                          |
-| `G`             | Fill (Paths)                                                           |
+| `G`             | Fill (Paths, Water)                                                    |
 | `C`             | Cut (Paths, Cliffs, Water)                                             |
 | `[` / `]`       | Brush size smaller / bigger                                            |
 | `U`             | Ruler on/off                                                           |
@@ -852,7 +851,7 @@ under it, it steps on the table's own small grid.
 
 1. Press `3` (Cliffs mode). Choose **Eraser** (`X`).
 2. Press on the grass (level 5) and paint a 4 × 4 area. It drops to 4. Paint it twice more: 3, then 2.
-3. Press `4` (Water mode). Choose **Brush** (`B`). Press on the hole's bottom (level 2) and paint across it. It fills with water.
+3. Press `4` (Water mode). Choose **Fill** (`G`). Click the hole's bottom (level 2). It fills with water.
 4. Press `V` (Pointer). Click the pond. Press `Page Up` twice (or choose **Raise / Lower** in the actions menu and slide up 2). The pond rises to 4.
 5. Press `Page Up` once more: the pond reaches 5, level with the grass. Another press moves nothing, and a note says the water can't rise above the land around it.
 

@@ -46,14 +46,14 @@ The user can force a layout in Settings: **Auto**, **Desktop**, **Phone portrait
 
 ### Phone
 
-| Part           | Where                                                                                                                                                                                                                       |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Top bar        | Along the top. Menu and game picker stay pinned on the left. The rest scrolls sideways, the tools first: tools, Rectangle select, clear, ruler, time, snow, layers, always-on.                                              |
-| Viewport menu  | On the right. It can still collapse into a slim tag.                                                                                                                                                                        |
-| Undo and redo  | Under the viewport menu, with the save status under them.                                                                                                                                                                   |
-| Modes          | A row of buttons riding just above the toolbox sheet, on the left.                                                                                                                                                          |
-| FPS and coords | A small pill just above the toolbox sheet, on the right.                                                                                                                                                                    |
-| Toolbox        | A bottom sheet over the viewport. It can collapse: tap or drag its top line. Open, in Paths, Cliffs and Water: the paint tools at its top, then the palette (Paths), then the options of the tool in hand (size, cut type). |
+| Part           | Where                                                                                                                                                                                                                          |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Top bar        | Along the top. Menu and game picker stay pinned on the left. The rest scrolls sideways, the tools first: tools, select, clear, ruler, time, snow, layers, always-on. The bar works like the [rail](#the-rail-collapsed-panel). |
+| Viewport menu  | On the right. It can still collapse into a slim tag.                                                                                                                                                                           |
+| Undo and redo  | Under the viewport menu, with the save status under them.                                                                                                                                                                      |
+| Modes          | A row of buttons riding just above the toolbox sheet, on the left.                                                                                                                                                             |
+| FPS and coords | A small pill just above the toolbox sheet, on the right.                                                                                                                                                                       |
+| Toolbox        | A bottom sheet over the viewport. It can collapse: tap or drag its top line. Open, in Paths, Cliffs and Water: the paint tools at its top, then the palette (Paths), then the options of the tool in hand (size, cut type).    |
 
 - A tap uses a control. A long press on a control shows its name.
 - A long press on the map, with the Pointer or the Camera, opens the actions menu.
@@ -217,12 +217,15 @@ Flyouts open on hover after 300 ms, or at once on click, tap or keyboard focus. 
 
 ## Phone top bar
 
-- Height 52 px. In a row: Menu, the game picker, the tools button, **Rectangle select**, Clear selection, Ruler, time, Snow, one button per layer, the two "Always on" buttons.
-- **Menu** and the game picker stay pinned on the left. The rest scrolls sideways, the tools button and Rectangle select first, so they show without scrolling. A soft fade on the right edge shows there is more.
-- The tools button is the rail's: it shows the Camera or the Pointer, and a tap swaps them ("Camera: tap to swap").
-- The phone has one select tool in its bar: **Rectangle select**. A tap takes it; a tap on the tools button gives the Pointer back. Lasso, Circle select, Magic select and the Set / Add / Subtract buttons are not in the phone's bar ([left out](behaviour.md#why-these-controls)). A double tap with the Pointer still selects everything connected, as Magic select does.
-- A tap uses an icon, or opens its flyout when it has one (time). A long press shows its name.
-- Flyouts drop down under the bar.
+The phone's top bar is the rail laid on its side: the same items, in a row, without Expand. Each
+item works as it does on the rail.
+
+- Height 52 px.
+- **Menu** and the game picker stay pinned on the left. The rest scrolls sideways, the tools button and the select button first, so they show without scrolling. A soft fade on the right edge shows there is more.
+- The tools button shows the Camera or the Pointer, and a tap swaps them ("Camera: tap to swap").
+- The select button shows the last select tool used; on a new map that is **Rectangle select**. A tap takes that tool and opens its flyout: the 4 select tools and the 3 ways to combine (Set, Add, Subtract), as on the rail. A tap on a tool in the flyout takes it and closes the flyout.
+- A tap uses an icon, or opens its flyout when it has one (select, time). A long press shows its name.
+- Flyouts drop down under the bar. A tap outside closes them.
 
 ## Viewport
 
@@ -513,12 +516,12 @@ tools, in this order:
 | **Cut type** | Cut is in hand             | Two small pills, each with a corner drawn on it: **Round** and **Clip**. One is selected. |
 | Hint         | Always                     | One line of quiet text that says what the tool in hand does. Empty when no line is given. |
 
-| Tool in hand | Hint in Paths                                                                 | In Cliffs            | In Water      |
-| ------------ | ----------------------------------------------------------------------------- | -------------------- | ------------- |
-| Brush        | "Paint paths"                                                                 | "Paint cliff blocks" | "Paint water" |
-| Eraser       | "Erase paths"                                                                 | "Erase cliff blocks" | "Erase water" |
-| Fill         | "Pick a pattern, then click a selection or connected path tiles to fill them" | —                    | —             |
-| Cut          | No hint                                                                       | No hint              | No hint       |
+| Tool in hand | Hint in Paths                                                                 | In Cliffs            | In Water                                 |
+| ------------ | ----------------------------------------------------------------------------- | -------------------- | ---------------------------------------- |
+| Brush        | "Paint paths"                                                                 | "Paint cliff blocks" | "Paint water"                            |
+| Eraser       | "Erase paths"                                                                 | "Erase cliff blocks" | "Erase water"                            |
+| Fill         | "Pick a pattern, then click a selection or connected path tiles to fill them" | —                    | "Click dry ground to fill it with water" |
+| Cut          | No hint                                                                       | No hint              | No hint                                  |
 
 - On phones the sheet's order is: the tools, the palette, then size or cut type. The phone shows no hint.
 - Hold `Alt` to flip Brush and Eraser for one stroke, `Shift` to keep the stroke straight ([paint tools](behaviour.md#paint-tools)).
@@ -528,23 +531,24 @@ swatch is selected.
 
 ### Cliffs and Water modes
 
-No drawer and no palette: the toolbox holds the same row as in Paths, without Fill: **Brush**,
-**Eraser**, **Cut**, then the size or the cut type, then the hint. Before a press, where a pointer
+No drawer and no palette: the toolbox holds the same row as in Paths: **Brush**, **Eraser**,
+**Fill** (Water only) and **Cut**, then the size or the cut type, then the hint. Before a press, where a pointer
 can hover, each tool outlines the blocks it would change. Blocks a stroke can't change get red
 stripes and a message in the problems chip
 ([one-layer tools](behaviour.md#one-layer-tools-brush-and-eraser)).
 
-| Mode   | Tool   | Does                                                                                                                      | Key |
-| ------ | ------ | ------------------------------------------------------------------------------------------------------------------------- | --- |
-| Cliffs | Brush  | Adds one layer of land at the stroke's level: only blocks at the level where you pressed go up. Other levels are borders. | `B` |
-| Cliffs | Eraser | Takes one layer of land off at the stroke's level, the same way.                                                          | `X` |
-| Cliffs | Cut    | Choose Round or Clip, then click an exposed cliff corner (half a block).                                                  | `C` |
-| Water  | Brush  | Adds water on dry blocks at the stroke's level.                                                                           | `B` |
-| Water  | Eraser | Removes water at the stroke's level.                                                                                      | `X` |
-| Water  | Cut    | The same as in Cliffs, for water corners.                                                                                 | `C` |
+| Mode   | Tool   | Does                                                                                                                                                                   | Key |
+| ------ | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
+| Cliffs | Brush  | Adds one layer of land at the stroke's level: only blocks at the level where you pressed go up. Other levels are borders.                                              | `B` |
+| Cliffs | Eraser | Takes one layer of land off at the stroke's level, the same way.                                                                                                       | `X` |
+| Cliffs | Cut    | Choose Round or Clip, then click an exposed cliff corner (half a block).                                                                                               | `C` |
+| Water  | Brush  | Adds water on dry blocks at the stroke's level.                                                                                                                        | `B` |
+| Water  | Eraser | Removes water at the stroke's level.                                                                                                                                   | `X` |
+| Water  | Fill   | Click a dry block: water fills the connected dry blocks at that level. One click fills a dug hole. Inside a selection: fills the selection's dry blocks at that level. | `G` |
+| Water  | Cut    | The same as in Cliffs, for water corners.                                                                                                                              | `C` |
 
 Brush and Eraser have a size from 1 to 5, as in Paths. Hold `Alt` to flip Brush and Eraser for one
-stroke. There is no Fill in Cliffs and Water. To move a whole selection up or down, use
+stroke. Cliffs has no Fill. To move a whole selection up or down, use
 **Raise / Lower** in the [actions menu](#selection-bar-and-actions-menu).
 
 ## Menu, game picker, settings, guide
@@ -553,11 +557,11 @@ stroke. There is no Fill in Cliffs and Water. To move a whole selection up or do
 
 The round Menu button opens a panel in three parts, split by thin lines.
 
-| Part    | Holds                                                                                                                                                                                                                                                                           |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| App row | Four buttons, each an icon with its name under it: **Home** (goes to `/`), **Settings**, **Guide**, **Report Issue** (the issue form, [bug reports](../logging/README.md#sending-a-bug-report); not the same as **Report map** on someone's shared map).                        |
-| Account | Logged in, three rows: who you are (a round picture, your username and "View Profile" under it), **Library** with "Maps · Packs" at its right, and **Log Out**. Logged out: a dark **Log In** button, under it "Log in to save, share and keep your Library.", and **Library**. |
-| Map     | The small label "Map", then the map's name with the share pill right of it, then three tiles.                                                                                                                                                                                   |
+| Part    | Holds                                                                                                                                                                                                                                                                                                                                       |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| App row | Four buttons, each an icon with its name under it: **Home** (goes to `/`), **Settings**, **Guide**, **Report Issue** (the issue form, [bug reports](../logging/README.md#sending-a-bug-report); not the same as **Report map** on someone's shared map).                                                                                    |
+| Account | Logged in, three rows: who you are (a round picture, your username and "View Profile" under it; a click opens Settings → Account, until there are profiles), **Library** with "Maps · Packs" at its right, and **Log Out**. Logged out: a dark **Log In** button, under it "Log in to save, share and keep your Library.", and **Library**. |
+| Map     | The small label "Map", then the map's name with the share pill right of it, then three tiles.                                                                                                                                                                                                                                               |
 
 **The Map part, on a map you can edit**
 

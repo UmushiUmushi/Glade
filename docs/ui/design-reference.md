@@ -34,9 +34,9 @@ names and texts word for word, and from the pictures on the project's reference 
    server allows and what a game rule says were decided after the design, on purpose
    ([why these controls](../planner/behaviour.md#why-these-controls)). Where a text in the design
    names a key, Glade's text names Glade's key.
-3. **Where the docs say nothing, the design holds.** Nobody fills a gap with a new control, a new
-   name or a new place. When the design can't be seen and the pages don't say, the question goes to
-   the owner before anything is built.
+3. **Where the design says nothing, the docs fill the gap**, in the design's own style, and the
+   gap is listed [below](#gaps-filled). Nobody fills a gap while building: when a page and the
+   design both say nothing, the question goes to the owner first.
 4. **A new difference needs a decision.** It gets a row in the table below, with its reason, in the
    same change that writes it into the other pages.
 5. **The look is looked at again once Glade is built**, with the real thing in hand. Until then the
@@ -50,17 +50,19 @@ useful the button.
 
 ### Planner
 
-| Where                     | The design                                                                     | Glade                                                                                                    | Why                                                                                                    |
-| ------------------------- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Viewport menu (top right) | Preview, a 2D / 3D switch, a View button in 3D (Iso, Top, Walk), Fit, Collapse | Preview, one View control (Plan, Iso, Walk), zoom **+** **−**, a compass with turn arrows, Fit, Collapse | Zooming and turning need a way without a wheel, a pinch or a twist. One control for the view, not two. |
-| Actions menu              | No Move row                                                                    | **Move** is the first row for an item, a cliff, a pond and a path                                        | Moving a thing needs a way without a drag.                                                             |
-| Selection bar, on touch   | Four buttons                                                                   | While a thing is carried: Rotate left, Rotate right, **✓**, **✕**                                        | Nothing follows a finger, so putting a thing down needs a button.                                      |
-| The Camera tool           | A drag turns the view around its middle                                        | A drag slides the map. A right drag turns the view.                                                      | A gesture, decided with the other controls. The name and the icon are the design's.                    |
-| A click on an item card   | Shows the card's **•••**                                                       | Takes the card in hand (Place); the **•••** shows on the card in hand                                    | A gesture: placing by clicks, without a drag.                                                          |
-| Texts that name a key     | "Hold Shift to swap", "Rotate left ([)", "Redo (Ctrl+Y)" and others            | The same texts with Glade's keys: "Hold Space for the Camera", `Shift + R`                               | The keys were changed on purpose.                                                                      |
-| Problems tray             | One kind of message                                                            | Two kinds: problems (red alert disc) and notes (blue info disc). A repeat counts up ("×3").              | "12 blocks skipped" is not a broken rule. Repeats of one rule would fill the tray.                     |
-| Hover in Cliffs           | Nothing drawn                                                                  | Brush and Eraser name the change by the pointer: "Level 2 → 3"                                           | Heights are hard to read from above.                                                                   |
-| Phone                     | No view-only screen and no Report Map window drawn                             | The desktop's, laid out for the phone                                                                    | The design left them out; they are needed.                                                             |
+| Where                     | The design                                                                     | Glade                                                                                                                                      | Why                                                                                                        |
+| ------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| Viewport menu (top right) | Preview, a 2D / 3D switch, a View button in 3D (Iso, Top, Walk), Fit, Collapse | Preview, one View control (Plan, Iso, Walk), zoom **+** **−**, a compass with turn arrows, Fit, Collapse                                   | Zooming and turning need a way without a wheel, a pinch or a twist. One control for the view, not two.     |
+| Actions menu              | No Move row                                                                    | **Move** is the first row for an item, a cliff, a pond and a path                                                                          | Moving a thing needs a way without a drag.                                                                 |
+| Selection bar, on touch   | Four buttons                                                                   | While a thing is carried: Rotate left, Rotate right, **✓**, **✕**                                                                          | Nothing follows a finger, so putting a thing down needs a button.                                          |
+| The Camera tool           | A drag turns the view around its middle                                        | A drag slides the map. A right drag turns the view.                                                                                        | A gesture, decided with the other controls. The name and the icon are the design's.                        |
+| A click on an item card   | Shows the card's **•••**                                                       | Takes the card in hand (Place); the **•••** shows on the card in hand                                                                      | A gesture: placing by clicks, without a drag.                                                              |
+| Texts that name a key     | "Hold Shift to swap", "Rotate left ([)", "Redo (Ctrl+Y)" and others            | The same texts with Glade's keys: "Hold Space for the Camera", `Shift + R`                                                                 | The keys were changed on purpose.                                                                          |
+| Problems tray             | One kind of message                                                            | Two kinds: problems (red alert disc) and notes (blue info disc). A repeat counts up ("×3").                                                | "12 blocks skipped" is not a broken rule. Repeats of one rule would fill the tray.                         |
+| Hover in Cliffs           | Nothing drawn                                                                  | Brush and Eraser name the change by the pointer: "Level 2 → 3"                                                                             | Heights are hard to read from above.                                                                       |
+| Phone, the select button  | One button, Rectangle select                                                   | The rail's select button: it shows the last select tool used, and a tap opens the flyout with the 4 select tools and the 3 ways to combine | The phone's top bar is the rail laid on its side. Without the flyout a phone could not add to a selection. |
+| Toolbox, Water            | Brush, Eraser, Cut                                                             | Brush, Eraser, **Fill**, Cut                                                                                                               | One click fills a dug hole with water.                                                                     |
+| Phone                     | No view-only screen and no Report Map window drawn                             | The desktop's, laid out for the phone                                                                                                      | The design left them out; they are needed.                                                                 |
 
 ### Menu and Settings
 
@@ -93,12 +95,34 @@ These are rules, not look. They are here because the design's texts say somethin
 | The view's corner | Undo, Redo, **Fit view** | The same, and zoom **+** **−**, turn **◀** **▶**, tilt **▲** **▼** and the Camera button | The same reason as the planner's viewport menu: no wheel, pinch or twist needed. |
 | Turning a part    | Not drawn                | A turn handle on the part, and **⟲** **⟳** in the part panel                             | A part must be turned somehow, with and without a drag.                          |
 
-| Sliding a part | By a drag only | Also without a drag; how is open (Q-52) | Nothing in Glade needs a drag. |
-| Sample footprints and options | Sample values that break a rule | The rules hold (open: Q-53) | A rule comes from the game, not from the drawing. |
+| Sliding a part | By a drag only; the part panel has sliders and no position | **Position** fields at the top of the Shape tab (Q-52) | Nothing in Glade needs a drag. |
+| Parts tab in the window and on a phone | No search field | A search field at the top of the tab | The `/` key needs a field to go to. |
+| Spin | Smoothness, Smooth or Faceted | The same; the flutes of earlier pages are left out | The design has no control for them. |
+| Sample footprints and options | Sample values that break a rule | The rules hold (Q-53) | A rule comes from the game, not from the drawing. |
+
+## Gaps filled
+
+Places where the design shows a thing and does not say how it works, or needs a thing it does not
+draw. Each was decided in the docs.
+
+| Where                     | The gap                                                                                 | Filled with                                                                              |
+| ------------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Share dialog              | Visitors read a "Version note"; no screen has a place to write one                      | A field "Version note" in the Share dialog (Q-43)                                        |
+| Menu                      | "View Profile" has no screen to open                                                    | Opens Settings → Account (Q-44)                                                          |
+| Report Map dialog         | Files can be added; no number, no place to keep them                                    | Up to 3 files, images or video, 10 MB each, kept with the report (Q-45)                  |
+| Report Map dialog         | "Include the map link and version" can be unticked                                      | The box is left out: a report always carries both (Q-46)                                 |
+| Report reasons            | Which reasons can hide a map                                                            | "Broken" never does (Q-47)                                                               |
+| Library, Delete           | No question is asked; what happens to the link                                          | Undo for 10 seconds, then the link shows the private-map page (Q-48)                     |
+| Library, Drafts           | A map shared once and made Private again                                                | A draft again (Q-49)                                                                     |
+| Menu                      | No Save entry, so no way to make a save point                                           | Save points are left out of the first version (Q-50)                                     |
+| Settings → Debugging      | What **Clear** clears                                                                   | The log stored in this browser (Q-51)                                                    |
+| Toolbox, Water            | No hint for Fill in Water                                                               | "Click dry ground to fill it with water"                                                 |
+| Builder, Spin             | What Smoothness counts                                                                  | The number of sides, 6 to 48 (Q-54)                                                      |
+| Builder, window and phone | The outline editor, the empty-item card and the view buttons are drawn on the page only | Their places in [the bottom sheet](../builder/README.md#the-bottom-sheet) section (Q-55) |
+| Builder, Paint            | The second pattern colour can't be picked                                               | A tap on its swatch picks from the same ten colours (Q-56)                               |
+| Builder, small texts      | The outline card's title for a Push; Save with no parts; styles of smart parts          | "Push outline"; "Add a part first"; each smart part's own styles as chips (Q-57)         |
 
 ## Open
 
 - Pictures of each screen of the design are not on the reference shelf yet. Until they are, a
   builder who can't open the canvas has only the words on these pages.
-- Where the design and a rule or a missing piece meet, the question is in the
-  [roadmap](../roadmap.md#open-questions): Q-43 to Q-57.
