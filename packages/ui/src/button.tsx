@@ -1,13 +1,14 @@
 // Button: a round-ended button with a word on it, and an optional icon before the word.
 // primary: the selected colour (Log in, Show items). secondary: the floating colour (Cancel).
-// strong: the dark fill. danger: Delete. quiet: no fill (menu-like rows).
+// strong: the dark fill. danger: Delete. quiet: no fill (menu-like rows). soft: the inset colour,
+// no shadow, for a button inside a window's rows (Copy, Download).
 
 import type { ReactNode } from "react";
 import { Button as AriaButton, type ButtonProps as AriaButtonProps } from "react-aria-components";
 import { Icon, type IconId } from "./icons";
 import "./button.css";
 
-export type ButtonVariant = "primary" | "secondary" | "strong" | "danger" | "quiet";
+export type ButtonVariant = "primary" | "secondary" | "strong" | "danger" | "quiet" | "soft";
 
 export interface ButtonProps extends Omit<AriaButtonProps, "children" | "className" | "style"> {
   variant?: ButtonVariant;

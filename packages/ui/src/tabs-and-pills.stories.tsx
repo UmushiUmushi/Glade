@@ -79,7 +79,11 @@ export const All: Story = {
   },
 };
 
-const SECTIONS = ["Sound", "Controls", "Language"];
+const SECTIONS = [
+  { id: "Sound", icon: "sun" },
+  { id: "Controls", icon: "keyboard" },
+  { id: "Language", icon: "globe" },
+];
 
 function SideTabs() {
   return (
@@ -87,14 +91,14 @@ function SideTabs() {
       <Tabs orientation="vertical">
         <TabList aria-label="Sections">
           {SECTIONS.map((s) => (
-            <Tab key={s} id={s}>
-              {s}
+            <Tab key={s.id} id={s.id} icon={s.icon}>
+              {s.id}
             </Tab>
           ))}
         </TabList>
         {SECTIONS.map((s) => (
-          <TabPanel key={s} id={s}>
-            {s} options
+          <TabPanel key={s.id} id={s.id}>
+            {s.id} options
           </TabPanel>
         ))}
       </Tabs>
@@ -102,13 +106,15 @@ function SideTabs() {
   );
 }
 
-/** Tabs in a column on the left, the chosen view on their right. */
+/** Tabs in a column on the left, each with an icon before its name, the chosen view on their right. */
 export const DownTheLeft: Story = {
   render: () => <SideTabs />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole("tablist")).toHaveAttribute("aria-orientation", "vertical");
     const sound = canvas.getByRole("tab", { name: "Sound" });
+    // The icon is decoration: the tab's name is its word alone.
+    await expect(sound.querySelector("svg[aria-hidden='true']")).not.toBeNull();
     const controls = canvas.getByRole("tab", { name: "Controls" });
     // A column: each tab under the one before, the view to the right of them.
     await expect(controls.getBoundingClientRect().top).toBeGreaterThan(

@@ -40,6 +40,12 @@ export interface ThemeColors {
   /** Destroying things: Delete. */
   danger: string;
   onDanger: string;
+  /** The calm second colour: the Menu button and picture of someone logged in, INFO in the log. */
+  accent: string;
+  onAccent: string;
+  /** A warm fill: a friendly ask (Buy me a Ko-fi), WARN in the log. */
+  warm: string;
+  onWarm: string;
   /** The keyboard focus ring. Always high contrast. */
   focus: string;
   /** Behind a dialog. */

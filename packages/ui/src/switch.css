@@ -1,5 +1,6 @@
 /* Switch (switch.tsx). From the design: track 40 × 24, a 2.5 px inner ring, a 14 px knob that
-   slides from 5 px to 21 px in 160 ms. */
+   slides from 5 px to 21 px in 160 ms. A window's setting (lg): track 52 × 30, a 20 px knob from
+   5 px to 27 px, the name at 16 px and its quiet line at 13 px under it. */
 
 .glade-switch {
   display: inline-flex;
@@ -12,6 +13,18 @@
   line-height: calc(20 * var(--u));
   font-weight: var(--weight-ui);
   color: var(--ink);
+}
+
+.glade-switch-label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.glade-switch-note {
+  font-size: calc(13 * var(--u));
+  line-height: calc(18 * var(--u));
+  color: var(--ink-muted);
 }
 
 .glade-switch-track {
@@ -43,6 +56,34 @@
 .glade-switch[data-selected] .glade-switch-knob {
   left: calc(21 * var(--u));
   background: var(--on-selected);
+}
+
+/* A window's setting: the bigger switch, a bold name. */
+.glade-switch-lg {
+  gap: calc(16 * var(--u));
+}
+
+.glade-switch-lg .glade-switch-label > :first-child {
+  font-weight: var(--weight-strong);
+  line-height: calc(22 * var(--u));
+}
+
+.glade-switch-lg .glade-switch-track {
+  width: calc(52 * var(--u));
+  height: calc(30 * var(--u));
+}
+
+.glade-switch-lg:not([data-selected]) .glade-switch-track {
+  background: var(--inset);
+}
+
+.glade-switch-lg .glade-switch-knob {
+  width: calc(20 * var(--u));
+  height: calc(20 * var(--u));
+}
+
+.glade-switch-lg[data-selected] .glade-switch-knob {
+  left: calc(27 * var(--u));
 }
 
 .glade-switch[data-focus-visible] .glade-switch-track {

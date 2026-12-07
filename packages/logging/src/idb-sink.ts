@@ -1,6 +1,7 @@
 // Log storage in the browser (IndexedDB): the last 5 sessions, up to 2 MB each, so logs survive a
 // crash and can be sent with a bug report. Lines wait in memory and are saved in chunks, every
 // 2 seconds and when the page is hidden; the oldest chunks go first when a session is full.
+// Settings → Debugging → Clear deletes all of it; this session goes on saving afterwards.
 
 import { gladeError, ok, tryCatchAsync, type GladeError, type Result } from "@glade/errors";
 import type { GladelogHeader } from "./gladelog";
@@ -41,6 +42,11 @@ export interface IdbSink extends Sink {
   read(
     session: string,
   ): Promise<Result<{ header: GladelogHeader; lines: LogLine[] } | null, GladeError>>;
+  /**
+   * Delete the log stored in this browser: every line of every session, and the lines waiting to
+   * be saved. This session stays recorded, so the lines after it are saved as before.
+   */
+  clear(): Promise<Result<void, GladeError>>;
 }
 
 export interface IdbSinkOptions {
@@ -133,6 +139,19 @@ async function saveChunk(
   await done(tx);
 }
 
+/** Delete every chunk and every other session; this session starts again from nothing. */
+async function clearAll(db: IDBDatabase, session: string): Promise<void> {
+  const tx = db.transaction(["sessions", "chunks"], "readwrite");
+  const sessions = tx.objectStore("sessions");
+  tx.objectStore("chunks").clear();
+  const all = (await request(sessions.getAll())) as SessionRecord[];
+  for (const record of all) {
+    if (record.session === session) sessions.put({ ...record, bytes: 0 });
+    else sessions.delete(record.session);
+  }
+  await done(tx);
+}
+
 async function readSession(db: IDBDatabase, session: string) {
   const tx = db.transaction(["sessions", "chunks"]);
   const record = (await request(tx.objectStore("sessions").get(session))) as
@@ -189,6 +208,10 @@ export async function openIdbSink(options: IdbSinkOptions): Promise<Result<IdbSi
     },
     read(id) {
       return tryCatchAsync(() => readSession(db, id), storeError);
+    },
+    clear() {
+      waiting = [];
+      return tryCatchAsync(() => clearAll(db, session), storeError);
     },
   });
 }

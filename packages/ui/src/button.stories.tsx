@@ -44,13 +44,16 @@ export const AllVariants: Story = {
       <Button {...args} variant="quiet">
         Quiet
       </Button>
+      <Button {...args} variant="soft" icon="copy">
+        Copy
+      </Button>
       <Button {...args} variant="primary" size="sm">
         Undo
       </Button>
     </div>
   ),
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getAllByRole("button")).toHaveLength(6);
+    await expect(within(canvasElement).getAllByRole("button")).toHaveLength(7);
   },
 };
 

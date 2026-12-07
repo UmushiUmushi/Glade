@@ -34,6 +34,13 @@
   outline: none;
 }
 
+/* A bare window lays itself out, edge to edge. */
+.glade-dialog[data-bare] {
+  height: 100%;
+  padding: 0;
+  gap: 0;
+}
+
 .glade-dialog-head {
   display: flex;
   align-items: center;

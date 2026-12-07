@@ -1,5 +1,6 @@
 // The user's settings (docs/planner/screen.md, Settings window): what the Appearance tab changes,
-// and where the choices are kept so a reload brings them back. They live in this browser only
+// whether a report carries the log (Debugging), and where the choices are kept so a reload brings
+// them back. They live in this browser only
 // (localStorage). The store is passed in, so tests and stories run with one in memory.
 
 /** Light, dark, or whatever the system asks for. */
@@ -13,6 +14,8 @@ export interface Settings {
   showCoords: boolean;
   /** Turn off moving extras, on top of the system's own setting. */
   reduceMotion: boolean;
+  /** Send this browser's log with an issue report (Settings → Debugging). */
+  attachLogs: boolean;
 }
 
 export const INTERFACE_SIZE_MIN = 70;
@@ -25,6 +28,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showFps: true,
   showCoords: true,
   reduceMotion: false,
+  attachLogs: true,
 };
 
 /** The key the settings are saved under in localStorage. */
@@ -66,6 +70,7 @@ export function parseSettings(text: string | null): Settings {
     showFps: flagOf(s.showFps, DEFAULT_SETTINGS.showFps),
     showCoords: flagOf(s.showCoords, DEFAULT_SETTINGS.showCoords),
     reduceMotion: flagOf(s.reduceMotion, DEFAULT_SETTINGS.reduceMotion),
+    attachLogs: flagOf(s.attachLogs, DEFAULT_SETTINGS.attachLogs),
   };
 }
 

@@ -1,7 +1,8 @@
 // Starts logging for the page (docs/logging/README.md): a logger writing to the memory ring at once
 // and to browser storage once it opens (the page doesn't wait for it), a session.started line with
 // the device class, global catchers for errors that escape everything, and saves every 2 seconds
-// and when the page is hidden.
+// and when the page is hidden. `pageLog` hands the log to Settings → Debugging: its lines, Copy
+// (the clipboard), Download (a .gladelog file) and Clear (memory and browser storage).
 
 import { toGladeError } from "@glade/errors";
 import {
@@ -22,7 +23,9 @@ import {
   type Ring,
   type Sink,
   type Timers,
+  writeGladelog,
 } from "@glade/logging";
+import { browserName, type BrowserLog } from "../app/settings/browser-log";
 
 /** What logging needs from the page, so tests can pass fakes. */
 export interface LoggingDeps {
@@ -44,8 +47,12 @@ export interface Logging {
   session: string;
   logger: Logger<typeof appEvents>;
   ring: Ring;
+  /** The first line of this session's .gladelog file. */
+  header: GladelogHeader;
   /** Save to browser storage now. */
   flush(): Promise<void>;
+  /** Empty the memory ring and delete the log stored in this browser. Logging goes on. */
+  clear(): Promise<void>;
   /** Remove the page listeners and timers. */
   stop(): void;
 }
@@ -127,6 +134,12 @@ export function startLogging(deps: LoggingDeps): Logging {
     await opening;
     await storage?.flush();
   };
+  const clear = async () => {
+    ring.clear();
+    await opening;
+    const cleared = await storage?.clear();
+    if (cleared && !cleared.ok) logger.error(cleared.error);
+  };
   const onHidden = () => {
     if (deps.window.document.visibilityState === "hidden") void flush();
   };
@@ -138,12 +151,60 @@ export function startLogging(deps: LoggingDeps): Logging {
     session,
     logger,
     ring,
+    header: head,
     flush,
+    clear,
     stop() {
       stopCatching();
       stopFlushing();
       deps.window.removeEventListener("visibilitychange", onHidden);
       deps.window.removeEventListener("pagehide", onHidden);
     },
+  };
+}
+
+/** What the page gives `pageLog`: the clipboard, and a way to save a file. */
+export interface PageFiles {
+  navigator: { clipboard?: Pick<Clipboard, "writeText"> };
+  /** Saves text as a file in the browser's downloads. */
+  save(name: string, text: string): void;
+}
+
+/** Saves a file the way a page can: a link to the text, clicked. */
+export function saveFile(
+  doc: Document,
+  url: Pick<typeof URL, "createObjectURL" | "revokeObjectURL">,
+) {
+  return (name: string, text: string) => {
+    const href = url.createObjectURL(new Blob([text], { type: "application/x-ndjson" }));
+    const link = doc.createElement("a");
+    link.href = href;
+    link.download = name;
+    link.click();
+    // Let the link go a moment later: some browsers cancel a download whose link goes at once.
+    setTimeout(() => url.revokeObjectURL(href), 1000);
+  };
+}
+
+/** The page's log, for Settings → Debugging. */
+export function pageLog(logging: Logging, page: PageFiles): BrowserLog {
+  const { device } = logging.header;
+  return {
+    browser: browserName(device.browser, device.browserVersion),
+    lines: () => logging.ring.lines(),
+    async copy(text) {
+      try {
+        if (!page.navigator.clipboard) return false;
+        await page.navigator.clipboard.writeText(text);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    download() {
+      const text = writeGladelog(logging.header, logging.ring.lines());
+      page.save(`glade-${logging.session}.gladelog`, text);
+    },
+    clear: () => logging.clear(),
   };
 }

@@ -25,6 +25,10 @@ const light: ThemeColors = {
   floatPress: "#e8ebef",
   danger: "#b42318",
   onDanger: "#ffffff",
+  accent: "#c6e6e2",
+  onAccent: "#0f3d39",
+  warm: "#fde3a7",
+  onWarm: "#4a3200",
   focus: "#1f6feb",
   scrim: "rgba(15,20,25,0.38)",
 };
@@ -51,6 +55,10 @@ const dark: ThemeColors = {
   floatPress: "#30363d",
   danger: "#d1352b",
   onDanger: "#ffffff",
+  accent: "#1d4f4a",
+  onAccent: "#d8f3ef",
+  warm: "#5c4310",
+  onWarm: "#fff1cf",
   focus: "#58a6ff",
   scrim: "rgba(0,0,0,0.5)",
 };

@@ -578,13 +578,14 @@ The round Menu button opens a panel in three parts, split by thin lines.
 | Someone else's          | A "View only" tag | **New** · **Copy** (opens the Make a Copy dialog) · **Report** (opens Report Map) |
 | Your own shared version | A "View only" tag | **New** · **My Draft** (opens your draft to edit) · **Library**                   |
 
-| Light                                                  | Dark                                   |
-| ------------------------------------------------------ | -------------------------------------- |
-| ![The Menu, open under its button](img/menu-light.png) | ![The Menu in dark](img/menu-dark.png) |
+The Menu button: logged out, dark with three dots; logged in, lagoon blue with a person. While the
+Menu is open, the button is filled with the selected colour.
 
-The two pictures are older than this page. They do not show the logged-in Menu button, the
-"View Profile" row, the share pill or the names "Report Issue", "Log In" and "Log Out". Where a
-picture and this page differ, this page is right.
+| Light                                                                          | Dark                                                       |
+| ------------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| ![The Menu button, logged out and logged in](img/menu-buttons-light.png)       | ![The two Menu buttons in dark](img/menu-buttons-dark.png) |
+| ![The Menu, logged out, open under its button](img/menu-light.png)             | ![The Menu, logged out, in dark](img/menu-dark.png)        |
+| ![The Menu, logged in: you, Library and Log Out](img/menu-logged-in-light.png) |                                                            |
 
 The panel opens under the button, or beside it on the rail. `Enter` on the button opens it with the
 keyboard on **Home**; the arrow keys move along the app row; `Esc` closes it. What can't be used yet
@@ -607,15 +608,23 @@ browser, so a reload keeps them.
 | Appearance  | **Theme**: three cards, each a small picture of the look with its name under it: Light, Dark, Match system (half light, half dark). The chosen card is filled with the selected colour. · **Interface size** (70 % to 130 %): a slider with a small "A" at its left, a big "A" at its right and the value in a pill. · Four switches, each with a line of quiet text under its name: **Show FPS counter** ("The frame rate pill at the bottom of the map."), **Show coordinates** ("Where your cursor is, next to the FPS counter."), **Peek new problems** ("The problems chip shows the newest one for a moment."), **Reduce motion** ("Fewer animations, like the sun sliding and chips growing.").                                                        |
 | Keybindings | The line "Click a shortcut, then press the new key. Esc cancels." Then every shortcut, by group, each with its key on a chip. A chip that waits for a key reads "Press a key…" and is filled with the selected colour; a changed key has a ring. **Reset to defaults** sits in the heading's line. The keys are the ones in the [full key map](behaviour.md#full-key-map).                                                                                                                                                                                                                                                                                                                                                                                    |
 | Debugging   | A filter (**All**, **Info**, **Warnings**, **Errors**), then **Copy** (reads "Copied" for a moment), **Download** and **Clear**. Under them the log itself, in a box 300 px tall that scrolls: one line per entry with its time, its level on a small coloured chip, and its text. Empty: "Nothing logged yet." Under the box: the switch **Attach logs when I report an issue** ("Helps us see what went wrong."), and the line "Glade", the version, the build and the browser ([logging](../logging/README.md)).                                                                                                                                                                                                                                           |
-| About       | The Glade mark, the name and "Version" with the version number. Then five links, each a row with an icon, a name, a line of quiet text and an "opens outside" arrow: **GitHub** ("Source code and releases"), **License** ("free and open source"), **Privacy policy** ("What Glade keeps and why"), **Report an issue** ("Something broken? Tell us"), **Buy me a Ko-fi** ("Help keep Glade running", in a warm fill). Last: "Glade is a fan-made tool. It isn't made by or affiliated with the makers of Petit Planet." The build number is in Debugging, not here.                                                                                                                                                                                         |
+| About       | The Glade mark, the name, and under it "Version", the version number and "· planners for cosy building games". Then five links, each a row with an icon, a name, a line of quiet text and an "opens outside" arrow: **GitHub** ("Source code and releases · github.com/UmushiUmushi/Glade"), **License** ("MIT · free and open source"), **Privacy policy** ("What Glade keeps and why"), **Report an issue** ("Something broken? Tell us"), **Buy me a Ko-fi** ("Help keep Glade running", in a warm fill). Last: "Glade is a fan-made tool. It isn't made by or affiliated with the makers of Petit Planet." The build number is in Debugging, not here.                                                                                                    |
 
-| Light                                                              | Dark                                                            |
-| ------------------------------------------------------------------ | --------------------------------------------------------------- |
-| ![Settings, the Appearance tab](img/settings-appearance-light.png) | ![The Appearance tab in dark](img/settings-appearance-dark.png) |
+| Tab                   | Picture                                                                                    |
+| --------------------- | ------------------------------------------------------------------------------------------ |
+| Account, logged out   | ![Settings, the Account tab, logged out](img/settings-account-light.png)                   |
+| Account, logged in    | ![The Account tab, logged in](img/settings-account-logged-in-light.png)                    |
+| Appearance            | ![Settings, the Appearance tab](img/settings-appearance-light.png)                         |
+| Appearance, dark      | ![The Appearance tab in dark](img/settings-appearance-dark.png)                            |
+| Keybindings (for now) | ![The Keybindings tab, until keys can be changed](img/settings-keybindings-light.png)      |
+| Debugging             | ![The Debugging tab with three log lines](img/settings-debugging-light.png)                |
+| About                 | ![The About tab: the mark, five links and the fan-made line](img/settings-about-light.png) |
 
-The two pictures are older than this page. They show the tabs without icons, Theme as one row of
-three buttons, no quiet text under the options, and the close `X` at the window's corner. Where a
-picture and this page differ, this page is right.
+Until accounts exist, Log in, Log out, Request download and the delete buttons are greyed, and the
+card shows "Signed in with Google" without the email. Until changing keys arrives, Keybindings
+holds one line: "Changing keys comes later. Until then, every control shows its key in its
+tooltip." **Peek new problems** waits for the problems chip. Privacy policy, Report an issue and
+Buy me a Ko-fi are greyed until their pages exist; GitHub and License open in a new tab.
 
 **Interface size** is a slider in steps of 10 %. The window is drawn in that size too, so the new
 size applies when the slider is let go (or on each arrow key), not while it is dragged. The design

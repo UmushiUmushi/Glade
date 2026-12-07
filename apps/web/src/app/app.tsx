@@ -5,7 +5,7 @@
 // round each page, so a crash shows a calm message, not a blank screen.
 
 import type { GladeError } from "@glade/errors";
-import type { LayoutSetting } from "@glade/planner";
+import type { Account, LayoutSetting } from "@glade/planner";
 import { gladeTheme, ThemeRoot, type GameIcons, type Theme } from "@glade/ui";
 import { useMemo, type ReactNode } from "react";
 import type { ApiClient } from "../platform/api-client";
@@ -18,8 +18,10 @@ import { PlannerPage } from "./planner-page";
 import type { AppHistory, Route } from "./routes";
 import { RegionBoundary } from "./region-boundary";
 import {
+  memoryLog,
   memorySettings,
   useSettings,
+  type BrowserLog,
   type Build,
   type ChangeSettings,
   type Settings,
@@ -36,8 +38,12 @@ export interface AppProps {
   layout?: LayoutSetting;
   /** Where the user's settings are kept; in memory (gone on reload) unless one is passed in. */
   settings?: SettingsStore;
-  /** Which Glade this is, for Settings → About. */
+  /** Which Glade this is, for Settings → Debugging and About. */
   build?: Build;
+  /** This browser's log, for Settings → Debugging; an empty one in memory unless one is passed in. */
+  log?: BrowserLog;
+  /** Who is logged in. Nobody until accounts arrive; stories pass someone. */
+  account?: Account | null;
 }
 
 const DEV_BUILD: Build = { version: "0.0.0-dev", commit: "dev" };
@@ -50,6 +56,8 @@ interface Shared {
   settings: Settings;
   onSettings: ChangeSettings;
   build: Build;
+  log: BrowserLog;
+  account: Account | null;
 }
 
 /** A page and the look it wears. */
@@ -80,6 +88,8 @@ function show(route: Route, shared: Shared): Shown {
           settings={shared.settings}
           onSettings={shared.onSettings}
           build={shared.build}
+          account={shared.account}
+          log={shared.log}
         />
       ),
       theme: game.theme ?? gladeTheme,
@@ -96,8 +106,10 @@ export function App(props: AppProps) {
   const { api, history, onError, games = registry, layout = "auto", build = DEV_BUILD } = props;
   const store = useMemo(() => props.settings ?? memorySettings(), [props.settings]);
   const [settings, onSettings] = useSettings(store);
+  const log = useMemo(() => props.log ?? memoryLog(), [props.log]);
   const route = useRoute(history);
-  const shared = { api, games, layout, settings, onSettings, build };
+  const account = props.account ?? null;
+  const shared = { api, games, layout, settings, onSettings, build, log, account };
   const { page, theme, icons } = show(route, shared);
   return (
     <HistoryProvider value={history}>

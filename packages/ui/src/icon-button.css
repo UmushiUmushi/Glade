@@ -1,6 +1,6 @@
 /* IconButton (icon-button.tsx). From the design: round, 44 or 36 px. float: the cream map button
    with the chunky shadow, turning to the selected colour when pressed. strong: the dark round
-   button. plain: paper, no shadow. */
+   button. plain: paper, no shadow. accent: the second colour inside a 2.5 px ring of its ink. */
 
 .glade-icon-button {
   width: calc(44 * var(--u));
@@ -33,6 +33,12 @@
 .glade-icon-button[data-variant="plain"] {
   background: var(--paper);
   color: var(--ink);
+}
+
+.glade-icon-button[data-variant="accent"] {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: inset 0 0 0 calc(2.5 * var(--u)) var(--on-accent);
 }
 
 .glade-icon-button[data-variant="plain"][data-hovered] {

@@ -1,6 +1,7 @@
 /* Tabs (tabs.tsx). From the design: tabs 40 px tall with round ends, 6 px apart, in the inset
    colour; the chosen one in the selected colour with the chunky shadow. The row scrolls sideways
-   and fades over its last 40 px. */
+   and fades over its last 40 px. Down the left (Settings): 46 px tabs, 4 px apart, an icon and
+   12 px before the name, no fill until chosen. */
 
 .glade-tab-list {
   display: flex;
@@ -22,10 +23,26 @@
 .glade-tab-list[data-orientation="vertical"] {
   flex: none;
   flex-direction: column;
+  gap: calc(4 * var(--u));
   overflow: visible;
   padding: calc(2 * var(--u));
   -webkit-mask-image: none;
   mask-image: none;
+}
+
+.glade-tab-list[data-orientation="vertical"] > .glade-tab {
+  height: calc(46 * var(--u));
+  gap: calc(12 * var(--u));
+  padding: 0 calc(16 * var(--u)) 0 calc(14 * var(--u));
+  background: transparent;
+}
+
+.glade-tab-list[data-orientation="vertical"] > .glade-tab[data-hovered] {
+  background: var(--inset);
+}
+
+.glade-tab-list[data-orientation="vertical"] > .glade-tab[data-selected] {
+  background: var(--selected);
 }
 
 .glade-tabs[data-orientation="vertical"] > .glade-tab-panel {
@@ -40,6 +57,7 @@
   padding: 0 calc(16 * var(--u));
   display: inline-flex;
   align-items: center;
+  gap: calc(8 * var(--u));
   cursor: pointer;
   font-family: var(--font-ui);
   font-size: calc(16 * var(--u));
