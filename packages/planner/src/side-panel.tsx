@@ -105,8 +105,11 @@ export function PanelSection(props: {
 
 /**
  * A group of round tool buttons, one of them chosen: a toolbar of toggles. One button is in the
- * Tab order: the chosen one, else the one last focused, else the first. So Tab enters the group
- * there and the next Tab leaves it; the arrow keys move inside.
+ * Tab order: the one last focused, else the chosen one, else the first. So the button with the
+ * focus is always the one in the Tab order, and one Tab or Shift+Tab from any button leaves the
+ * group. The first Tab into it lands on the chosen one; after that, on the button the keyboard left
+ * it from, which is where React Aria's group brings the focus back anyway. The arrow keys move
+ * inside.
  */
 export function ToolGroup(props: {
   label: string;
@@ -123,7 +126,9 @@ export function ToolGroup(props: {
   const vertical = props.orientation === "vertical";
   const [last, setLast] = useState<string | null>(null);
   const has = (id: string | null) => id !== null && props.tools.some((t) => t.id === id);
-  const tabStop = has(props.chosen) ? props.chosen : has(last) ? last : props.tools[0]?.id;
+  // Not the chosen one first: Tab from a button that isn't in the Tab order goes to the next one
+  // that is, which could be the chosen one, in the same group (Camera, Tab: the Pointer again).
+  const tabStop = has(last) ? last : has(props.chosen) ? props.chosen : props.tools[0]?.id;
   return (
     // Tab is the browser's: from the one button in the Tab order it goes on to the next control.
     // React Aria's group would first move the focus to its last button.

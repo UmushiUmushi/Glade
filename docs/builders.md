@@ -70,3 +70,7 @@ Things the last builder learned that the code does not say. One line each; add y
 - **`textContent` joins spans without spaces:** "Library" and "Maps · Packs" read
   "LibraryMaps · Packs". Join the text nodes yourself (`textOf` in
   `packages/planner/src/main-menu.stories.tsx`).
+- **A group with one button in the Tab order:** keep the focused button the one in the Tab order.
+  Tab from a button that isn't goes to the next one that is, which can be in the same group. And
+  React Aria's `ToggleButtonGroup` brings the focus back to the button it was left from, whatever
+  the Tab order says (`ToolGroup` in `packages/planner/src/side-panel.tsx`).

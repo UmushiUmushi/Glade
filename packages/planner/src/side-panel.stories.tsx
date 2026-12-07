@@ -145,7 +145,8 @@ export const Tools: Story = {
 
 /**
  * The panel by keyboard: Tab enters each group of buttons once (Tools, the select tools, the ways
- * to combine), the arrows move inside it, Space picks; Tab goes on to Clear Selection.
+ * to combine), the arrows move inside it, Space picks; Tab goes on to Clear Selection. One Tab or
+ * Shift+Tab leaves a group from any button in it, also one the arrows reached and Space didn't pick.
  */
 export const GroupsByKeyboard: Story = {
   play: async ({ canvasElement }) => {
@@ -173,6 +174,17 @@ export const GroupsByKeyboard: Story = {
         key: "H",
       }),
     );
+    // One Tab leaves Tools from any button, also from one that is not picked: from the Camera
+    // straight to the select tools, not back to the Pointer. Nothing is picked on the way.
+    const selectTools = canvas.getByRole("radiogroup", { name: "Selection tool" });
+    await user.tab();
+    await expect(selectTools).toContainElement(document.activeElement as HTMLElement);
+    await expect(canvas.getByRole("radio", { name: "Lasso" })).toHaveFocus();
+    await expect(canvas.getByRole("radio", { name: "Pointer" })).toBeChecked();
+    await expect(canvas.getByRole("radio", { name: "Camera" })).not.toBeChecked();
+    // One Shift+Tab goes back to Tools, where the keyboard left it.
+    await user.tab({ shift: true });
+    await expect(canvas.getByRole("radio", { name: "Camera" })).toHaveFocus();
     await user.keyboard(" ");
     await expect(canvas.getByRole("radio", { name: "Camera" })).toBeChecked();
     await user.keyboard("{ArrowRight}");
@@ -180,14 +192,29 @@ export const GroupsByKeyboard: Story = {
     await expect(tools).toContainElement(document.activeElement as HTMLElement);
     // The next Tab leaves Tools for the select tools; the arrows move inside them.
     await user.tab();
-    const selectTools = canvas.getByRole("radiogroup", { name: "Selection tool" });
     await expect(selectTools).toContainElement(document.activeElement as HTMLElement);
     await user.keyboard("{ArrowRight}");
     await expect(selectTools).toContainElement(document.activeElement as HTMLElement);
-    // Then the ways to combine, then Clear Selection.
+    await expect(canvas.getByRole("radio", { name: "Rectangle select" })).toHaveFocus();
+    // Then the ways to combine: Tab enters at Set, the one picked.
     await user.tab();
     const modes = canvas.getByRole("radiogroup", { name: "Selection mode" });
-    await expect(modes).toContainElement(document.activeElement as HTMLElement);
+    const set = canvas.getByRole("radio", { name: "Set: replace the selection" });
+    const add = canvas.getByRole("radio", { name: "Add to the selection" });
+    await expect(set).toHaveFocus();
+    // One Shift+Tab leaves them from any button, also from one right of the picked one: from Add
+    // straight back to the select tools, not to Set. Nothing is picked on the way.
+    await user.keyboard("{ArrowRight}");
+    await expect(add).toHaveFocus();
+    await user.tab({ shift: true });
+    await expect(selectTools).toContainElement(document.activeElement as HTMLElement);
+    await expect(canvas.getByRole("radio", { name: "Rectangle select" })).toHaveFocus();
+    await expect(set).toBeChecked();
+    await expect(add).not.toBeChecked();
+    // Tab comes back where the keyboard left the ways to combine; the next Tab goes on to Clear
+    // Selection.
+    await user.tab();
+    await expect(add).toHaveFocus();
     await user.tab();
     await expect(canvas.getByRole("button", { name: "Clear Selection" })).toHaveFocus();
     // Shift+Tab goes back one group at a time.
