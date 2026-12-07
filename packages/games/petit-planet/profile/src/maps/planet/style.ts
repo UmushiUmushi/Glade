@@ -15,6 +15,11 @@ export interface ColorStyle {
    */
   land: {
     grass: [string, string, string];
+    /**
+     * Grass in the sun's shadow: its day color times this (sRGB, per channel), so a shadow on
+     * grass is a dark green, not grey. Measured from the game's shadows on its lawn.
+     */
+    shade: string;
     face: [string, string, string, string, string];
     /**
      * Levels above the base: light salmon, salmon, seam, lavender, lower
@@ -155,6 +160,7 @@ const shared = z.object({
       }),
       leaves: z.object({
         size: num.positive(),
+        lawnSize: num.positive(),
         spacing: num.positive(),
         rowStep: num.positive(),
         topSpacing: num.min(0.05),
@@ -183,15 +189,11 @@ const shared = z.object({
         detailSize: num.positive(),
         patch: num.min(0),
         patchSize: num.positive(),
-        clumps: num.min(0).max(1),
-        bands: num.positive(),
-        clumpEdge: num.positive(),
+        spread: num.min(0),
         shadePatch: num.min(0),
         shadeSize: num.positive(),
         ground: num,
-        blend: num.min(0).max(1),
-        blendFrom: num.min(0),
-        blendTo: num.min(0),
+        steps: num.positive(),
         groundRim: num.min(0).max(1),
       }),
       face: z.object({
@@ -285,6 +287,7 @@ const shared = z.object({
 const colors = z.object({
   land: z.object({
     grass: z.tuple([color, color, color]),
+    shade: color,
     face: z.tuple([color, color, color, color, color]),
     upper: z.tuple([color, color, color, color, color]),
     faceGain: num.positive(),

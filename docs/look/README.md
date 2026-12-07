@@ -48,21 +48,26 @@ page and the roadmap name a shot by its number.
 Each line is what the game shows, with the reference shots that show it. Glade's picture of the same
 spot passes a line when a person can see the same thing in it.
 
-| #   | Part            | The game shows                                                                                                        | Shots     | Glade today                                         |
-| --- | --------------- | --------------------------------------------------------------------------------------------------------------------- | --------- | --------------------------------------------------- |
-| 1   | Lawn            | Overlapping leaf shapes with clear edges, each one flat green, in three or four greens. No soft blur between them.    | 2, 11, 12 | Soft cloudy blotches. No leaf shapes.               |
-| 2   | Light patches   | Large lighter and darker areas across the lawn, made of the same leaf shapes.                                         | 3, 4      | Faint.                                              |
-| 3   | Top of a cliff  | A thick, rounded cap of grass, like a trimmed hedge. Big round leaves hang over the face. The cap is dark underneath. | 6, 10, 13 | A thin edge with a fine fringe.                     |
-| 4   | Foot of a cliff | Leaves of the lawn stand in front of the foot of the face.                                                            | 1, 10     | Not compared yet.                                   |
-| 5   | Shadows         | Dark green, not grey. A clear edge, cut in leaf shapes where it falls on grass.                                       | 2, 8, 12  | Grey-green, soft, round.                            |
-| 6   | Face of a cliff | A low cliff: light salmon with soft bands. A tall cliff: stripes of pink, lavender and purple.                        | 3, 10     | A low cliff: dark red-brown with hard dark lines.   |
-| 7   | Distance        | Near and middle ground are sharp. Only far cliffs soften, into blue haze.                                             | 1, 3      | The blur starts close: things in mid view are soft. |
+| #   | Part            | The game shows                                                                                                        | Shots     | Glade today                                                                     |
+| --- | --------------- | --------------------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------- |
+| 1   | Lawn            | Overlapping leaf shapes with clear edges, each one flat green, in three or four greens. No soft blur between them.    | 2, 11, 12 | Leaf shapes with clear edges, four flat greens; neighbours often share a green. |
+| 2   | Light patches   | Large lighter and darker areas across the lawn, made of the same leaf shapes.                                         | 3, 4      | Large lighter and darker areas of the same leaves.                              |
+| 3   | Top of a cliff  | A thick, rounded cap of grass, like a trimmed hedge. Big round leaves hang over the face. The cap is dark underneath. | 6, 10, 13 | A thin edge with a fine fringe.                                                 |
+| 4   | Foot of a cliff | Leaves of the lawn stand in front of the foot of the face.                                                            | 1, 10     | Not compared yet.                                                               |
+| 5   | Shadows         | Dark green, not grey. A clear edge, cut in leaf shapes where it falls on grass.                                       | 2, 8, 12  | On grass: dark green, its edge cut in leaf shapes. Elsewhere: grey-green, soft. |
+| 6   | Face of a cliff | A low cliff: light salmon with soft bands. A tall cliff: stripes of pink, lavender and purple.                        | 3, 10     | A low cliff: dark red-brown with hard dark lines.                               |
+| 7   | Distance        | Near and middle ground are sharp. Only far cliffs soften, into blue haze.                                             | 1, 3      | The blur starts close: things in mid view are soft.                             |
 
 | 8 | Sky | A few small gold stars with four points. A glowing sun in the shape of a paw. Small flat clouds. | 3, 10 | Many grey stars with five points. No sun. One large blurred cloud. |
 | 9 | Water | Green and see-through, with soft round lighter patches. In a pit, the cliff's face shows above the water. | 4, 8 | The colour is close. A net of sharp light lines instead of soft patches. |
 | 10 | Night | The lawn turns blue-green and keeps its leaf shapes. Cliff faces turn purple. Shadows stay. | 14 | The colours are close. Cliff faces turn dark blue, not purple. |
 
-Glade's side of these comparisons was drawn in Iso, before Walk was the game's camera.
+Lines 1, 2 and 5 were compared near the spots of their shots, before and after Look 2: shot 2
+([picture](media/look-2-shot-02.png), the "Shot 2" story, at noon), shot 4
+([picture](media/look-2-shot-04.png), from high up behind the figure, at noon), shot 11
+([picture](media/look-2-shot-11.png), the lawn from very close, at noon) and shot 12
+([picture](media/look-2-shot-12.png), a post of the row of three and its shadow, at 15:00). The
+rest were drawn in Iso, before Walk was the game's camera.
 Not compared yet: paths and roads, items.
 
 ## Walk is the game's camera

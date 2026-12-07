@@ -74,3 +74,22 @@ Things the last builder learned that the code does not say. One line each; add y
   Tab from a button that isn't goes to the next one that is, which can be in the same group. And
   React Aria's `ToggleButtonGroup` brings the focus back to the button it was left from, whatever
   the Tab order says (`ToolGroup` in `packages/planner/src/side-panel.tsx`).
+- **Comparing frame rates:** uncapped, the FPS pill swings by a third from one run to the next.
+  Time the graphics card's work per frame instead (`EXT_disjoint_timer_query_webgl2` round each
+  `requestAnimationFrame`, put in with Playwright's `addInitScript`): steady to a few percent. Run
+  main and the branch in turn, several times, and check that no other job's tests are drawing in
+  software on the machine at the same time: they slow both.
+- **A hash of a plain `varying` is noise.** A per-instance number handed to the fragment shader
+  as a plain `varying` arrives a hair different at each pixel, and a hash of it (the leaf
+  shape's, `gladeLeafShape`) turns that hair into a different leaf shape per pixel: a speckle
+  round the leaves that looks like a shadow's dither. Pass such numbers as `flat varying`
+  (`LEAVES_VERTEX` in Petit Planet's `render3d/materials.ts`).
+- **Pictures of the 3D look from any spot:** the render page (`packages/testkit/render/page`)
+  takes a `pose` (`at`, `yaw`, `distance`, `pitch`, `fov`, `aspect`) and an hour in its `capture`
+  list; serve it with Vite and open it in Chromium with the graphics card, about 10 seconds for
+  three pictures. Swap one game's profile folder for main's with `git checkout <main> -- <folder>`
+  to take the "before" picture from the same spot, then check out `HEAD` again.
+- **What the lawn costs in Walk:** the lawn's leaf trace is paid per pixel, and its cost follows
+  the size of a lawn leaf (`leaves.lawnSize`): 0.85 cost Walk about 5% more time on the graphics
+  card than main, 0.7 costs the same. Skipping cells the trace had already looked at, or leaves
+  behind a whole one, saved nothing measurable. Iso is far cheaper and never moved.
