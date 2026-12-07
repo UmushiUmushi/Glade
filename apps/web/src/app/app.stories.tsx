@@ -231,6 +231,27 @@ export const CameraAndSpace: Story = {
   },
 };
 
+/**
+ * Shows the plan (2D), with the keyboard back on the page: the test browser draws 3D in software,
+ * which holds the page up for seconds at a time.
+ */
+async function showPlan(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  const view = await canvas.findByRole(
+    "button",
+    { name: /^View: .*\. Change view$/ },
+    { timeout: 30_000 },
+  );
+  await userEvent.click(view);
+  const views = await within(canvasElement.ownerDocument.body).findByRole("menu", {
+    name: /Change view$/,
+  });
+  await userEvent.click(within(views).getByRole("menuitemradio", { name: "Plan" }));
+  const shown = await canvas.findByRole("button", { name: "View: Plan. Change view" });
+  await waitFor(() => expect(shown).toHaveFocus());
+  shown.blur();
+}
+
 /** What a person reads and hears on the page: its text, and each control's name and tooltip. */
 function wordsOn(root: HTMLElement): string {
   const named = [...root.querySelectorAll("[aria-label], [title], [aria-valuetext]")].map((el) =>
@@ -308,6 +329,7 @@ async function modeShows(canvasElement: HTMLElement, name: string) {
 export const ControlsWhereTheDesignHasThem: Story = {
   args: { history: memoryHistory("/petit-planet/planner") },
   play: async ({ canvasElement }) => {
+    await showPlan(canvasElement);
     const { modes } = await controlPlaces(canvasElement);
     await modeShows(canvasElement, "Items");
     for (const [key, name] of [
@@ -334,6 +356,7 @@ export const RailTools: Story = {
   args: { history: memoryHistory("/petit-planet/planner") },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await showPlan(canvasElement);
     await userEvent.click(canvas.getByRole("button", { name: "Minimize panel" }));
     const rail = within(
       await canvas.findByRole("navigation", { name: "Planner controls, minimized" }),
