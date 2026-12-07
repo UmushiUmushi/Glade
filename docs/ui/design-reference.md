@@ -22,9 +22,11 @@ One design canvas, drawn before Glade was built. It holds these screens:
 | Settings                                | The Settings window and its five tabs                                                        | [Settings](../planner/screen.md#settings-window-tabs)         |
 | Builder, and one screen per state of it | The item builder: as a page, as a window, on a phone, each step, the dialogs, the small chip | [the builder](../builder/README.md)                           |
 
-The canvas is the owner's own file: <https://claude.ai/artifact/HgSTbViXDVBYWj2fPPyNaK>. Only the
-owner can open that link. Whoever can't open it works from these pages, which carry the design's
-names and texts word for word, and from the pictures on the project's reference shelf.
+The canvas is here: <https://claude.ai/artifact/HgSTbViXDVBYWj2fPPyNaK>. The link is private: a
+builder opens the canvas with the artifact reader, and a visitor of this repository can't. Before
+building or changing anything a person sees, open the screen it belongs to and compare. These
+pages carry the design's names and texts word for word, so the two should agree; where they don't,
+and the [table below](#differences-on-purpose) has no row for it, ask before building.
 
 ## The rule
 
@@ -121,8 +123,3 @@ draw. Each was decided in the docs.
 | Builder, window and phone | The outline editor, the empty-item card and the view buttons are drawn on the page only | Their places in [the bottom sheet](../builder/README.md#the-bottom-sheet) section (Q-55) |
 | Builder, Paint            | The second pattern colour can't be picked                                               | A tap on its swatch picks from the same ten colours (Q-56)                               |
 | Builder, small texts      | The outline card's title for a Push; Save with no parts; styles of smart parts          | "Push outline"; "Add a part first"; each smart part's own styles as chips (Q-57)         |
-
-## Open
-
-- Pictures of each screen of the design are not on the reference shelf yet. Until they are, a
-  builder who can't open the canvas has only the words on these pages.
