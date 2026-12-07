@@ -1,5 +1,6 @@
-// The side panel with made-up layer rows, driven by the planner's reducer. Play steps pick tools
-// by mouse and by arrow keys, switch the selection mode, tick the ruler, hide a row (the count
+// The side panel with made-up layer rows, driven by the planner's reducer. Play steps check there
+// is no Tools section (the Pointer and the Hand are in the toolbox), pick select tools by mouse and
+// by arrow keys, switch the selection mode, tick the ruler, hide a row (the count
 // follows), check the area row stays locked until "Always on: Area" is ticked, and minimize it.
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
@@ -54,21 +55,16 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Tools: Story = {
+/** No Tools section: the Pointer and the Hand are in the toolbox's tool row. Select tools. */
+export const Select: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole("heading", { level: 2, name: "Tools" })).toBeVisible();
-    const pointer = canvas.getByRole("radio", { name: /^Pointer/ });
-    await expect(pointer).toBeChecked();
-    await expect(canvas.getByText("Hold Space for the Hand")).toBeVisible();
-    const hand = canvas.getByRole("radio", { name: "Hand: drag to slide the map" });
-    await userEvent.click(hand);
-    await expect(hand).toBeChecked();
-    await expect(pointer).not.toBeChecked();
-    // A select tool puts the Hand down: one tool at a time.
+    const headings = canvas.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    await expect(headings).not.toContain("Tools");
+    await expect(canvas.queryByRole("radio", { name: /^Pointer/ })).toBeNull();
+    await expect(canvas.queryByRole("radio", { name: /^Hand/ })).toBeNull();
     await userEvent.click(canvas.getByRole("radio", { name: "Lasso" }));
     await expect(canvas.getByRole("radio", { name: "Lasso" })).toBeChecked();
-    await expect(hand).not.toBeChecked();
     // Arrow keys move inside a toolbar; Space picks.
     await userEvent.keyboard("{ArrowRight} ");
     await expect(canvas.getByRole("radio", { name: "Rectangle select" })).toBeChecked();

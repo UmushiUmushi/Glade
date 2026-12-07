@@ -1,8 +1,8 @@
 // The toolbox card under the map (docs/planner/screen.md, Toolbox): a handle on its top edge that
-// drags it taller or shorter, or does the same by keys, and the current mode's name. What each
-// mode puts in the card (the item drawer, palettes, paint tools) arrives later.
+// drags it taller or shorter, or does the same by keys, and the tool row on top: the mode buttons,
+// the tools and the options of the tool in hand. What each mode puts under the row (the item
+// drawer, palettes) arrives later.
 
-import { Icon } from "@glade/ui";
 import {
   useCallback,
   useLayoutEffect,
@@ -19,7 +19,8 @@ import {
   toolboxMaxHeight,
   toolboxResizeKey,
 } from "./toolbox-size";
-import type { ModeDef } from "./viewport-hud";
+import type { PlannerAction, PlannerState } from "./state";
+import { ToolRow, type ModeDef } from "./tool-row";
 import "./toolbox.css";
 
 /** One interface pixel at `el` (the theme root's --u), in CSS pixels. */
@@ -116,24 +117,21 @@ export function ToolboxResizeHandle({ height, max, onHeight }: ToolboxResizeHand
 }
 
 export interface ToolboxProps {
-  /** The viewport's mode now; none for a map without modes. */
-  mode?: ModeDef;
-  /** What the mode puts in the card (later: the item drawer, palettes, paint tools). */
+  state: PlannerState;
+  dispatch: (action: PlannerAction) => void;
+  /** The map's modes, from its game; none for a map without modes. */
+  modes: readonly ModeDef[];
+  /** The options of the tool in hand, at the end of the tool row. */
+  options?: ReactNode;
+  /** What the mode puts under the row (later: the item drawer, palettes). */
   children?: ReactNode;
 }
 
-/** The toolbox's contents: the current mode's icon and name, then what the mode puts there. */
-export function Toolbox({ mode, children }: ToolboxProps) {
+/** The toolbox's contents: the tool row, then what the mode puts there. */
+export function Toolbox({ state, dispatch, modes, options, children }: ToolboxProps) {
   return (
     <div className="glade-toolbox">
-      <div className="glade-toolbox-head">
-        {mode && (
-          <span className="glade-toolbox-mode-icon">
-            <Icon id={mode.icon} size={22} />
-          </span>
-        )}
-        <h2 className="glade-toolbox-title">{mode ? mode.label : "Toolbox"}</h2>
-      </div>
+      <ToolRow state={state} dispatch={dispatch} modes={modes} options={options} />
       {children}
     </div>
   );

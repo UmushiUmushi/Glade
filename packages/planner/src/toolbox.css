@@ -1,6 +1,6 @@
 /* The toolbox card (toolbox.tsx). Its top edge is a handle: a wide strip over the card's border,
-   with a small rounded grip in the middle, that drags the card taller or shorter. The mode's name
-   sits at the top left, in the theme's title type. */
+   with a small rounded grip in the middle, that drags the card taller or shorter. The tool row
+   (tool-row.css) is the card's top row. */
 
 .glade-toolbox-handle {
   position: absolute;
@@ -44,24 +44,4 @@
   flex-direction: column;
   gap: calc(12 * var(--u));
   min-height: 0;
-}
-
-.glade-toolbox-head {
-  display: flex;
-  align-items: center;
-  gap: calc(10 * var(--u));
-}
-
-.glade-toolbox-mode-icon {
-  display: inline-flex;
-  color: var(--ink-muted);
-}
-
-.glade-toolbox-title {
-  margin: 0;
-  font-family: var(--font-title);
-  font-weight: var(--weight-title);
-  font-size: calc(20 * var(--u));
-  line-height: calc(26 * var(--u));
-  color: var(--ink-title);
 }
