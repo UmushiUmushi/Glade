@@ -1,8 +1,9 @@
 // The planner's own state (not the map's): the active tool (and the Camera while Space is held, or
 // in Preview; the tool id stays "hand"), how a new selection combines with the old, the ruler, which layer rows are hidden,
 // the "Always on" ticks, the time of day and snow, the viewport's mode, view and camera, Preview,
-// whether the side panel and the viewport menu are open, and the toolbox's height. A pure reducer,
-// so the rules in docs/planner/screen.md are tested without a screen.
+// whether the side panel and the viewport menu are open, and the toolbox's height; and the lines the
+// Grid and Area rows draw on the map. A pure reducer, so the rules in docs/planner/screen.md are
+// tested without a screen.
 
 import { TOOLBOX_MIN_HEIGHT, TOOLBOX_START_HEIGHT } from "./toolbox-size";
 
@@ -217,6 +218,38 @@ export interface LayerRow {
   /** The map's layer toggles this row hides (RenderableMap ui.layerNames ids). */
   layers: readonly string[];
   host?: HostLayer;
+}
+
+/** Which of the host's lines show on the map, from the Grid and Area rows and the mode. */
+export interface HostLines {
+  /** The grid whose cell lines show (the mode's), or null for none. */
+  grid: string | null;
+  /** Area lines and labels: every area, only the one under the pointer, or none. */
+  areas: "all" | "pointer" | "none";
+}
+
+/**
+ * What the Grid and Area rows draw (docs/planner/screen.md, How "Always on" works). The Grid row
+ * shows the lines of the mode's grid (`grid` in the mode, else `mainGrid`, the map's first) while
+ * its "Always on" is ticked and its eye open; unticked, the grid spotlight takes over (it needs the
+ * Pointer, so for now no grid). The Area row shows every area while its "Always on" is ticked and its
+ * eye open, none with its eye closed, and unticked, only the area under the pointer. A map without
+ * the row shows none of its lines.
+ */
+export function hostLines(
+  state: PlannerState,
+  rows: readonly LayerRow[],
+  mode: { grid?: string } | undefined,
+  mainGrid: string | null,
+): HostLines {
+  const has = (host: HostLayer) => rows.some((r) => r.host === host);
+  const grid = has("grid") && isVisible(state, "grid") ? (mode?.grid ?? mainGrid) : null;
+  let areas: HostLines["areas"] = "none";
+  if (has("area")) {
+    if (!state.alwaysOn.area) areas = "pointer";
+    else if (isVisible(state, "area")) areas = "all";
+  }
+  return { grid, areas };
 }
 
 /**

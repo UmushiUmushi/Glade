@@ -1,7 +1,8 @@
 // Petit Planet in the viewport: the real-size island (and the small demo island) in 2D and 3D.
-// The controls pick the view, camera, time of day, season and tool. The map moves with the mouse,
-// the trackpad and the keys; play steps drag (the Hand's left drag slides the ground, a right drag
-// turns and tilts), wheel and press keys and check the view moved, and stopped at its limits.
+// The controls pick the view, camera, time of day, season and tool, and the grid and area lines.
+// The map moves with the mouse, the trackpad and the keys; play steps drag (the Hand's left drag
+// slides the ground, a right drag turns and tilts), wheel and press keys and check the view moved,
+// and stopped at its limits; and check the lines are drawn where the grid and the areas are.
 
 import { bound, games } from "@glade/testkit/src/games";
 import {
@@ -13,6 +14,7 @@ import {
   type Item,
   type MapDoc,
 } from "@glade/petit-planet-profile";
+import { islandAreaLabel } from "@glade/petit-planet-ui";
 import {
   fitPlan,
   planToScreen,
@@ -22,6 +24,7 @@ import {
   WHEEL_ZOOM_PER_NOTCH,
   ZOOM_IN_TILES,
   type CameraKind,
+  type MapLines,
   type PlanCamera,
   type ViewKind,
   type Viewport,
@@ -29,7 +32,7 @@ import {
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useMemo } from "react";
 import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
-import { framesReported, planDrawn, ViewportDemo } from "./viewport-demo";
+import { framesReported, overlayAlpha, planDrawn, ViewportDemo } from "./viewport-demo";
 
 interface Props {
   sample: "island" | "demo";
@@ -38,6 +41,9 @@ interface Props {
   hour: number;
   season: "spring" | "winter";
   tool: "hand" | "pointer";
+  /** The grid whose lines show: tiles ("major"), terrain blocks, or none. */
+  grid: "none" | "major" | "terrain";
+  areas: MapLines["areas"];
   onViewport?: (vp: Viewport) => void;
   onRightClick?: (at: { x: number; y: number }) => void;
 }
@@ -54,9 +60,13 @@ function load(sample: Props["sample"]) {
   return { map, doc: samples.demo(map), title: "Demo island" };
 }
 
-function PetitPlanetViewport({ sample, ...rest }: Props) {
+function PetitPlanetViewport({ sample, grid, areas, ...rest }: Props) {
   const loaded = useMemo(() => load(sample), [sample]);
-  return <ViewportDemo {...loaded} {...rest} />;
+  const lines = useMemo(
+    () => ({ grid: grid === "none" ? null : grid, areas, areaLabel: islandAreaLabel }),
+    [grid, areas],
+  );
+  return <ViewportDemo {...loaded} {...rest} lines={lines} />;
 }
 
 const meta = {
@@ -69,6 +79,8 @@ const meta = {
     hour: 12,
     season: "spring",
     tool: "hand",
+    grid: "none",
+    areas: "none",
     onRightClick: fn(),
   },
   argTypes: {
@@ -78,6 +90,8 @@ const meta = {
     hour: { control: { type: "range", min: 0, max: 24, step: 0.5 } },
     season: { control: "inline-radio", options: ["spring", "winter"] },
     tool: { control: "inline-radio", options: ["hand", "pointer"] },
+    grid: { control: "inline-radio", options: ["none", "major", "terrain"] },
+    areas: { control: "inline-radio", options: ["none", "all", "pointer"] },
   },
 } satisfies Meta<typeof PetitPlanetViewport>;
 
@@ -170,6 +184,130 @@ export const Island2DFrontOnHover: Story = {
       return expect(px?.[3]).toBeGreaterThan(0);
     });
   },
+};
+
+/** The cliffs close-up's camera: 20 px a tile round the terraced hill west of the town center. */
+const HILL = { cx: 50, cy: 66, pxPerUnit: 20 };
+
+/** Where a point of the island is on the 2D map in CSS px, with the camera at the hill. */
+function onHill(canvasElement: HTMLElement, p: { x: number; y: number }) {
+  const rect = within(canvasElement).getByRole("img").getBoundingClientRect();
+  return planToScreen(HILL, { w: rect.width, h: rect.height }, p);
+}
+
+/** How opaque the layer over the plan is at a point of the island, with the camera at the hill. */
+const alphaAt = (canvasElement: HTMLElement, x: number, y: number) =>
+  overlayAlpha(canvasElement, onHill(canvasElement, { x, y }));
+
+/**
+ * The camera at the hill, then waits until the layer over the plan is drawn at `drawn` and clear
+ * at `clear` (points of the island): the lines of the new view, not the whole island's.
+ */
+async function lookAtHill(
+  canvasElement: HTMLElement,
+  drawn: [number, number][],
+  clear: [number, number][],
+) {
+  await framesReported(canvasElement);
+  shown.viewport?.setPlanCamera(HILL);
+  await waitFor(() => {
+    const wrong = [
+      ...drawn.filter(([x, y]) => alphaAt(canvasElement, x, y) === 0),
+      ...clear.filter(([x, y]) => alphaAt(canvasElement, x, y) > 0),
+    ];
+    return expect(wrong).toEqual([]);
+  });
+}
+
+/**
+ * The terrain grid's lines on the hill in 2D: on the blocks' edges, half a tile off the tiles, and
+ * not inside a block. They stay one pixel wide at any zoom.
+ */
+export const Island2DTerrainGrid: Story = {
+  name: "Island 2D terrain grid",
+  args: { view: "2d", grid: "terrain", onViewport: (vp) => (shown.viewport = vp) },
+  play: async ({ canvasElement }) => {
+    await lookAtHill(
+      canvasElement,
+      [
+        [49.5, 66],
+        [50, 66.5],
+      ],
+      [
+        [50, 66],
+        [50.1, 66.1],
+      ],
+    );
+  },
+};
+
+/** The tiles' lines on the hill in 2D: on whole tiles, where the blocks have none. */
+export const Island2DTileGrid: Story = {
+  name: "Island 2D tile grid",
+  args: { view: "2d", grid: "major", onViewport: (vp) => (shown.viewport = vp) },
+  play: async ({ canvasElement }) => {
+    await lookAtHill(
+      canvasElement,
+      [
+        [50, 66.5],
+        [49.5, 66],
+      ],
+      [
+        [49.5, 66.5],
+        [50.6, 66.6],
+      ],
+    );
+  },
+};
+
+/** Every area in 2D, each with its dashed line, faint fill and label ("Area D5"). */
+export const Island2DAreas: Story = {
+  name: "Island 2D areas",
+  args: { view: "2d", areas: "all", onViewport: (vp) => (shown.viewport = vp) },
+  play: async ({ canvasElement }) => {
+    // The faint fill, inside two areas side by side.
+    await lookAtHill(
+      canvasElement,
+      [
+        [50, 70],
+        [46, 70],
+      ],
+      [],
+    );
+  },
+};
+
+/**
+ * Only the area under the pointer in 2D: it shows where the pointer is, the one beside it doesn't,
+ * and none once the pointer leaves.
+ */
+export const Island2DAreaUnderPointer: Story = {
+  name: "Island 2D area under the pointer",
+  args: { view: "2d", areas: "pointer", onViewport: (vp) => (shown.viewport = vp) },
+  play: async ({ canvasElement }) => {
+    await lookAtHill(canvasElement, [], [[50, 70]]);
+    const box = within(canvasElement).getByRole("img");
+    const rect = box.getBoundingClientRect();
+    const inside = onHill(canvasElement, { x: 50, y: 70 });
+    await fireEvent.pointerMove(box, {
+      clientX: rect.left + inside.x,
+      clientY: rect.top + inside.y,
+    });
+    await waitFor(() => expect(alphaAt(canvasElement, 50, 70)).toBeGreaterThan(0));
+    await expect(alphaAt(canvasElement, 46, 70)).toBe(0);
+    await fireEvent.pointerOut(box, { relatedTarget: canvasElement.ownerDocument.body });
+    await waitFor(() => expect(alphaAt(canvasElement, 50, 70)).toBe(0));
+  },
+};
+
+/**
+ * Tiles and every area in 3D, lying on the ground and up and down the hill's cliffs. Not run as a
+ * test (3D in software is slow): for looking at.
+ */
+export const Island3DLines: Story = {
+  name: "Island 3D lines",
+  args: { grid: "major", areas: "all" },
+  tags: ["!test"],
 };
 
 export const IslandEveningWinter: Story = {

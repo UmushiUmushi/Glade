@@ -93,3 +93,12 @@ Things the last builder learned that the code does not say. One line each; add y
   the size of a lawn leaf (`leaves.lawnSize`): 0.85 cost Walk about 5% more time on the graphics
   card than main, 0.7 costs the same. Skipping cells the trace had already looked at, or leaves
   behind a whole one, saved nothing measurable. Iso is far cheaper and never moved.
+- **Screen-sized lines and labels in 3D** (the grid and area lines, `three/ground-lines.ts`):
+  three's `LineMaterial` copies a `resolution` given to it, so to share the canvas size hand all
+  of them the same `Vector2` as `uniforms.resolution.value`. Anything drawn with `depthTest` off
+  in a bent world shows through the near ground from past the horizon: hide it where the bent
+  ground faces away from the camera. And the look's grade washes out a theme colour: draw such
+  things after the frame (a second `renderer.render` with `autoClear` off), or give them the
+  colour the grade turns into theirs (`ungraded`).
+- **A pointer leaving the map in a story:** React's `onPointerLeave` comes from `pointerout`, so
+  `fireEvent.pointerLeave` does nothing; send `fireEvent.pointerOut(el, { relatedTarget: body })`.

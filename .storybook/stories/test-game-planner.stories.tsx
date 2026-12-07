@@ -5,7 +5,8 @@
 // 3D; the sheet has only a plan, so it has no View control and Z does nothing. Both have the zoom
 // buttons, which stop where the wheel stops, and the compass, which follows a turn. Its look is
 // fixed and its maps have no modes, so neither the panel nor the rail shows an Environment section,
-// the map has no mode buttons and the toolbox's top line reads "Toolbox".
+// the map has no mode buttons and the toolbox's top line reads "Toolbox". Both draw their cells'
+// lines, as the island draws its grids, and the Grid row's eye and the rail hide and show them.
 
 import { App } from "@glade/web/src/app/app";
 import { memoryHistory } from "@glade/web/src/app/routes";
@@ -282,5 +283,70 @@ export const BoardCompassAndZ: Story = {
       await menu.findByRole("button", { name: "View: Iso. Change view" }, SLOW),
     ).toBeVisible();
     await expect(menu.getByRole("button", { name: "Turn left" })).toBeEnabled();
+  },
+};
+
+/** How many pixels of the layer over the map are drawn on, once the next frames are drawn. */
+async function linesInked(map: HTMLElement): Promise<number> {
+  for (let i = 0; i < 3; i++) await new Promise((done) => requestAnimationFrame(done));
+  const layer = map.querySelector<HTMLCanvasElement>('canvas[data-layer="hover"]');
+  const data = layer?.getContext("2d")?.getImageData(0, 0, layer.width, layer.height).data ?? [];
+  let inked = 0;
+  for (let i = 3; i < data.length; i += 4) if (data[i] > 0) inked++;
+  return inked;
+}
+
+/**
+ * A map's cell lines, the map's one grid (it has no modes): shown at the start, hidden and shown by
+ * the Grid row's eye, its "Always on" and the rail's icons.
+ */
+async function gridLinesToggle(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  const map = canvas.getByRole("img", { name: "Test game map, new and empty" });
+  await waitFor(async () => expect(await linesInked(map)).toBeGreaterThan(0), SLOW);
+  const layers = within(canvas.getByRole("toolbar", { name: "Layers" }));
+  await userEvent.click(layers.getByRole("button", { name: "Grid" }));
+  await expect(await linesInked(map)).toBe(0);
+  await userEvent.click(layers.getByRole("button", { name: "Grid" }));
+  await expect(await linesInked(map)).toBeGreaterThan(0);
+  await userEvent.click(canvas.getByRole("checkbox", { name: "Always on: Grid" }));
+  await expect(await linesInked(map)).toBe(0);
+  await userEvent.click(canvas.getByRole("checkbox", { name: "Always on: Grid" }));
+  await userEvent.click(canvas.getByRole("button", { name: "Minimize panel" }));
+  const rail = within(
+    await canvas.findByRole("navigation", { name: "Planner controls, minimized" }),
+  );
+  await expect(await linesInked(map)).toBeGreaterThan(0);
+  await userEvent.click(rail.getByRole("button", { name: "Grid" }));
+  await expect(await linesInked(map)).toBe(0);
+  await userEvent.click(rail.getByRole("button", { name: "Grid" }));
+  await expect(await linesInked(map)).toBeGreaterThan(0);
+  await userEvent.click(rail.getByRole("button", { name: "Always on: Grid" }));
+  await expect(await linesInked(map)).toBe(0);
+}
+
+/** The sheet's cell lines in its plan, and the controls that hide and show them. */
+export const SheetGridLines: Story = {
+  name: "Sheet grid lines",
+  args: { map: "sheet" },
+  play: async ({ canvasElement }) => gridLinesToggle(canvasElement),
+};
+
+/** The board's cell lines in its Plan, the same. */
+export const BoardGridLines: Story = {
+  name: "Board grid lines",
+  args: { map: "board" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const menu = within(canvas.getByRole("toolbar", { name: "Viewport menu" }));
+    await userEvent.click(await menu.findByRole("button", { name: "View: Iso. Change view" }));
+    const views = await within(canvasElement.ownerDocument.body).findByRole(
+      "menu",
+      { name: /Change view$/ },
+      SLOW,
+    );
+    await userEvent.click(within(views).getByRole("menuitemradio", { name: "Plan" }));
+    await menu.findByRole("button", { name: "View: Plan. Change view" }, SLOW);
+    await gridLinesToggle(canvasElement);
   },
 };

@@ -1,11 +1,13 @@
 // The frame the viewport pages share: a map in <MapViewport> at a fixed size, with the FPS and the
-// 3D build time in pills. Each game's viewport page picks its own maps.
+// 3D build time in pills, and the host's grid and area lines when a page asks. Each game's viewport
+// page picks its own maps.
 
 import type { Doc } from "@glade/core";
 import { Pill } from "@glade/ui";
 import {
   MapViewport,
   type CameraKind,
+  type MapLines,
   type ShownMap,
   type ViewKind,
   type Viewport,
@@ -27,6 +29,8 @@ export interface ViewportDemoProps {
   onViewport?: (vp: Viewport) => void;
   /** A right click on the map (a right press that moved less than a drag). */
   onRightClick?: (at: { x: number; y: number }) => void;
+  /** The host's lines: a grid's cell lines, and areas. None when left out. */
+  lines?: MapLines;
 }
 
 export function ViewportDemo(props: ViewportDemoProps) {
@@ -56,6 +60,7 @@ export function ViewportDemo(props: ViewportDemoProps) {
         environment={environment}
         handDrag={props.tool !== "pointer"}
         onRightClick={props.onRightClick}
+        lines={props.lines}
         label={`${props.title}, ${props.view === "3d" ? "3D" : "2D"} view`}
         onFps={setFps}
         onReady={(ready) => {
@@ -76,6 +81,18 @@ export async function framesReported(canvasElement: HTMLElement): Promise<void> 
   await waitFor(() => expect(within(canvasElement).getByText(/^\d+ FPS$/)).toBeVisible(), {
     timeout: 15000,
   });
+}
+
+/**
+ * How opaque the layer over the plan is at a point of the map, from 0 to 255: where the host's
+ * lines and the hover marks are drawn. `at` is in CSS px from the map's top left.
+ */
+export function overlayAlpha(canvasElement: HTMLElement, at: { x: number; y: number }): number {
+  const layer = canvasElement.querySelector<HTMLCanvasElement>('canvas[data-layer="hover"]');
+  if (!layer) throw new Error("the viewport has a layer over the plan");
+  const k = layer.width / layer.getBoundingClientRect().width;
+  const px = layer.getContext("2d")?.getImageData(Math.floor(at.x * k), Math.floor(at.y * k), 1, 1);
+  return px?.data[3] ?? 0;
 }
 
 /** Whether the plan canvas has something drawn in its middle. */

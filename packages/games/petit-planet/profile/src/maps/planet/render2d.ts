@@ -499,9 +499,10 @@ export const ui: MapUI = {
 
   grids: () => ({
     // Base cells start at even minor lines; terrain blocks at odd ones (block t spans 2t-1..2t).
+    // Their lines are the game's ink, the blocks' a little stronger (the design's).
     snap: [
-      { grid: "major", label: "Base", color: "20,20,20", alpha: 0.35 },
-      { grid: "terrain", label: "Terrain", color: "236,220,255", alpha: 0.6 },
+      { grid: "major", label: "Base", color: "61,54,50", alpha: 0.24 },
+      { grid: "terrain", label: "Terrain", color: "61,54,50", alpha: 0.3 },
     ],
     fine: "minor",
     areas: "area",

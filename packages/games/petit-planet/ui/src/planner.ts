@@ -2,7 +2,8 @@
 // section, each with the map's layer toggles it hides, and the time of day's stops (a name and a
 // sky colour for each preset of the look; the hours come from the look). Buildings and Furniture
 // both hide all items until the profile splits houses from furniture (task T-1). Also the modes,
-// and the coordinates readout in each mode's words.
+// each with the grid it works on (tiles, or terrain blocks), the coordinates readout in each mode's
+// words, and an area's name.
 
 import type { Doc } from "@glade/core";
 import {
@@ -35,28 +36,46 @@ export const islandSnowSeason = "winter";
 
 /** The island's viewport modes, in key order (1 to 4), with their hand-drawn icons. */
 export const islandModes = [
-  { id: "items", label: "Items", icon: "mode-items", tip: "Items mode: place and move items" },
-  { id: "paths", label: "Paths", icon: "mode-paths", tip: "Paths mode: items turn see-through" },
+  {
+    id: "items",
+    label: "Items",
+    icon: "mode-items",
+    tip: "Items mode: place and move items",
+    grid: "major",
+  },
+  {
+    id: "paths",
+    label: "Paths",
+    icon: "mode-paths",
+    tip: "Paths mode: items turn see-through",
+    grid: "major",
+  },
   {
     id: "cliffs",
     label: "Cliffs",
     icon: "mode-cliffs",
     tip: "Cliffs mode: shape the land (terrain grid)",
+    grid: "terrain",
   },
   {
     id: "water",
     label: "Water",
     icon: "mode-water",
     tip: "Water mode: ponds and waterfalls (terrain grid)",
+    grid: "terrain",
   },
 ] as const;
 
 const spec = gridSpec(profile);
 
-/** An area's short name: columns are letters, rows numbers, "Area C3". */
+/** An area's name from its column and row (from 0): columns are letters, rows numbers, "Area C3". */
+export function islandAreaLabel(column: number, row: number): string {
+  return `Area ${String.fromCharCode(65 + column)}${row + 1}`;
+}
+
+/** The name of the area a point is in. */
 function areaName(x: number, y: number): string {
-  const column = String.fromCharCode(65 + Math.floor(x / spec.areaSize));
-  return `Area ${column}${Math.floor(y / spec.areaSize) + 1}`;
+  return islandAreaLabel(Math.floor(x / spec.areaSize), Math.floor(y / spec.areaSize));
 }
 
 /**

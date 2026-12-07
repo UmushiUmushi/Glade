@@ -1,11 +1,12 @@
 // The app with a fake API and a history in memory: the home page (the server answering, partly
 // down, or out of reach), a game's planner opened from the home page in the game's own look, the
-// game picker (neither lists the test game), and the pages for an unknown address, an unknown map
-// and a game that isn't ready. The test game's own maps open in "Test game/Planner".
+// game picker (neither lists the test game), the grid and area lines the Layers rows draw, and the
+// pages for an unknown address, an unknown map and a game that isn't ready. The test game's own maps
+// open in "Test game/Planner".
 
 import { err, gladeError, ok } from "@glade/errors";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
 import type { ApiClient } from "../platform/api-client";
 import { App } from "./app";
 import { memoryHistory } from "./routes";
@@ -386,6 +387,130 @@ export const RailTools: Story = {
     await expect(wordsOn(canvasElement)).not.toMatch(/\bhand\b/i);
   },
 };
+
+/**
+ * The layer over the map, as drawn once the next frames are: its picture, and how many of its
+ * pixels are drawn on (the grid and area lines, and the hover marks).
+ */
+async function linesLayer(canvasElement: HTMLElement) {
+  for (let i = 0; i < 3; i++) await new Promise((done) => requestAnimationFrame(done));
+  const layer = canvasElement.querySelector<HTMLCanvasElement>('canvas[data-layer="hover"]');
+  if (!layer) throw new Error("the map has a layer over the plan");
+  const { data } = layer.getContext("2d")?.getImageData(0, 0, layer.width, layer.height) ?? {
+    data: [],
+  };
+  let inked = 0;
+  for (let i = 3; i < data.length; i += 4) if (data[i] > 0) inked++;
+  return { picture: layer.toDataURL(), inked };
+}
+
+/**
+ * The Grid and Area rows draw on the island's plan. With Grid shown, the mode's grid: tiles in
+ * Items and Paths, blocks in Cliffs and Water, so a mode change swaps them. Its eye and its
+ * "Always on" hide them. "Always on: Area" ticked shows every area; its eye hides them; unticked,
+ * only the area under the pointer shows. On the rail, the same icons do the same.
+ */
+export const GridAndAreaLines: Story = {
+  args: { history: memoryHistory("/petit-planet/planner") },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await showPlan(canvasElement);
+    // Near enough for the tiles' lines to show at full strength.
+    const zoomIn = canvas.getByRole("button", { name: "Zoom in" });
+    for (let i = 0; i < 4; i++) await userEvent.click(zoomIn);
+    const tiles = await gridFollowsTheMode(canvasElement);
+    const areas = await areasShowAndHide(canvasElement, tiles.picture);
+    await areaUnderThePointer(canvasElement, tiles, areas);
+    await railShowsAndHidesLines(canvasElement);
+  },
+};
+
+/** The Grid row's lines: the mode's grid, swapped by a mode change; its eye and "Always on". */
+async function gridFollowsTheMode(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  const layers = within(canvas.getByRole("toolbar", { name: "Layers" }));
+  const mode = async (key: string) => {
+    (canvasElement.ownerDocument.activeElement as HTMLElement | null)?.blur();
+    await userEvent.keyboard(key);
+    return linesLayer(canvasElement);
+  };
+  const tiles = await mode("1");
+  await expect(tiles.inked).toBeGreaterThan(0);
+  await expect((await mode("2")).picture).toBe(tiles.picture);
+  const blocks = await mode("3");
+  await expect(blocks.inked).toBeGreaterThan(0);
+  await expect(blocks.picture).not.toBe(tiles.picture);
+  await expect((await mode("4")).picture).toBe(blocks.picture);
+  await mode("1");
+  await userEvent.click(layers.getByRole("button", { name: "Grid" }));
+  await expect((await linesLayer(canvasElement)).inked).toBe(0);
+  await userEvent.click(layers.getByRole("button", { name: "Grid" }));
+  await expect((await linesLayer(canvasElement)).picture).toBe(tiles.picture);
+  const always = canvas.getByRole("checkbox", { name: "Always on: Grid" });
+  await userEvent.click(always);
+  await expect(layers.getByRole("button", { name: "Grid (tick Always on to use)" })).toBeDisabled();
+  await expect((await linesLayer(canvasElement)).inked).toBe(0);
+  await userEvent.click(always);
+  return tiles;
+}
+
+/** "Always on: Area" ticked shows every area, over the grid; the Area row's eye hides them. */
+async function areasShowAndHide(canvasElement: HTMLElement, tiles: string) {
+  const canvas = within(canvasElement);
+  const layers = within(canvas.getByRole("toolbar", { name: "Layers" }));
+  await userEvent.click(canvas.getByRole("checkbox", { name: "Always on: Area" }));
+  const areas = await linesLayer(canvasElement);
+  await userEvent.click(layers.getByRole("button", { name: "Area" }));
+  await expect((await linesLayer(canvasElement)).picture).toBe(tiles);
+  await userEvent.click(layers.getByRole("button", { name: "Area" }));
+  await expect((await linesLayer(canvasElement)).picture).toBe(areas.picture);
+  return areas;
+}
+
+/** Unticked, only the area under the pointer shows, and none once it leaves the map. */
+async function areaUnderThePointer(
+  canvasElement: HTMLElement,
+  tiles: { picture: string; inked: number },
+  areas: { inked: number },
+) {
+  const canvas = within(canvasElement);
+  await expect(areas.inked).toBeGreaterThan(tiles.inked);
+  await userEvent.click(canvas.getByRole("checkbox", { name: "Always on: Area" }));
+  await expect((await linesLayer(canvasElement)).picture).toBe(tiles.picture);
+  const map = canvas.getByRole("img", { name: /map/ });
+  const box = map.getBoundingClientRect();
+  await fireEvent.pointerMove(map, {
+    clientX: box.left + box.width / 2,
+    clientY: box.top + box.height / 2,
+  });
+  const one = await linesLayer(canvasElement);
+  await expect(one.inked).toBeGreaterThan(tiles.inked);
+  await expect(one.inked).toBeLessThan(areas.inked);
+  await fireEvent.pointerOut(map, { relatedTarget: canvasElement.ownerDocument.body });
+  await expect((await linesLayer(canvasElement)).picture).toBe(tiles.picture);
+}
+
+/** On the rail, the Grid and Area icons and their "Always on" do the same. */
+async function railShowsAndHidesLines(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  await userEvent.click(canvas.getByRole("button", { name: "Minimize panel" }));
+  const rail = within(
+    await canvas.findByRole("navigation", { name: "Planner controls, minimized" }),
+  );
+  // The map is wider now: its tiles' lines again, to compare with.
+  const tiles = await linesLayer(canvasElement);
+  await expect(tiles.inked).toBeGreaterThan(0);
+  await userEvent.click(rail.getByRole("button", { name: "Grid" }));
+  await expect((await linesLayer(canvasElement)).inked).toBe(0);
+  await userEvent.click(rail.getByRole("button", { name: "Grid" }));
+  await expect((await linesLayer(canvasElement)).picture).toBe(tiles.picture);
+  await userEvent.click(rail.getByRole("button", { name: "Always on: Area" }));
+  await expect((await linesLayer(canvasElement)).inked).toBeGreaterThan(tiles.inked);
+  await userEvent.click(rail.getByRole("button", { name: "Area" }));
+  await expect((await linesLayer(canvasElement)).picture).toBe(tiles.picture);
+  await userEvent.click(rail.getByRole("button", { name: "Always on: Grid" }));
+  await expect((await linesLayer(canvasElement)).inked).toBe(0);
+}
 
 /** Its top edge resizes it by keys, the map giving up the room; Preview keeps its height. */
 export const ToolboxResizeAndPreview: Story = {

@@ -1,9 +1,11 @@
 // The planner's own state: one active tool, the select mode and ruler, hiding layer rows, the
-// "Always on" ticks locking the grid and area rows, the panel, and the map layers that follow.
+// "Always on" ticks locking the grid and area rows, the panel, and the map layers and host lines
+// that follow.
 
 import { describe, expect, it } from "vitest";
 import {
   activeTool,
+  hostLines,
   initialPlanner,
   isHandHeld,
   isLocked,
@@ -271,5 +273,60 @@ describe("mapLayers", () => {
       edges: false,
       sky: true,
     });
+  });
+});
+
+describe("hostLines", () => {
+  const rows: LayerRow[] = [
+    { id: "things", label: "Things", icon: "x", layers: ["things"] },
+    { id: "grid", label: "Grid", icon: "x", layers: [], host: "grid" },
+    { id: "area", label: "Area", icon: "x", layers: [], host: "area" },
+  ];
+  const blocks = { grid: "block" };
+
+  it("shows the mode's grid, else the map's first, and only the area under the pointer", () => {
+    expect(hostLines(initialPlanner(), rows, blocks, "tile")).toEqual({
+      grid: "block",
+      areas: "pointer",
+    });
+    expect(hostLines(initialPlanner(), rows, undefined, "tile")).toEqual({
+      grid: "tile",
+      areas: "pointer",
+    });
+    expect(hostLines(initialPlanner(), rows, {}, "tile").grid).toBe("tile");
+  });
+
+  it("hides the grid with the Grid row's eye, and shows it again", () => {
+    const off = run({ type: "toggle-layer", id: "grid" });
+    expect(hostLines(off, rows, blocks, "tile").grid).toBeNull();
+    const on = plannerReducer(off, { type: "toggle-layer", id: "grid" });
+    expect(hostLines(on, rows, blocks, "tile").grid).toBe("block");
+  });
+
+  it("shows no grid while Always on: Grid is unticked (the spotlight comes later)", () => {
+    const s = run({ type: "always-on", layer: "grid", on: false });
+    expect(hostLines(s, rows, blocks, "tile").grid).toBeNull();
+  });
+
+  it("shows every area once Always on: Area is ticked, and none with the Area row's eye closed", () => {
+    const all = run({ type: "always-on", layer: "area", on: true });
+    expect(hostLines(all, rows, blocks, "tile").areas).toBe("all");
+    const closed = plannerReducer(all, { type: "toggle-layer", id: "area" });
+    expect(hostLines(closed, rows, blocks, "tile").areas).toBe("none");
+    const unticked = plannerReducer(closed, { type: "always-on", layer: "area", on: false });
+    expect(hostLines(unticked, rows, blocks, "tile").areas).toBe("pointer");
+  });
+
+  it("shows none of a row's lines on a map without the row", () => {
+    const s = run({ type: "always-on", layer: "area", on: true });
+    expect(hostLines(s, rows.slice(0, 2), undefined, "cell")).toEqual({
+      grid: "cell",
+      areas: "none",
+    });
+    expect(hostLines(s, rows.slice(0, 1), undefined, "cell").grid).toBeNull();
+  });
+
+  it("shows no grid on a map that has none", () => {
+    expect(hostLines(initialPlanner(), rows, undefined, null).grid).toBeNull();
   });
 });
