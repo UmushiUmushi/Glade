@@ -3,6 +3,11 @@
 // soft glow, then a color grade in display space (lift, gain, contrast, saturation), the way a
 // game's final color pass settles its palette. A look with none of them renders straight to the
 // canvas as before; nothing here runs for it.
+//
+// A look lit by the light chain (light.chain; docs/look/README.md, The chain) ends differently: the
+// scene in light values, its glow added, then the tone curve and nothing after it. Such a look has
+// no grade and no focus: nothing changes colour after the tone curve, and nothing is blurred by
+// distance (postOf).
 
 import {
   Color,
@@ -14,6 +19,7 @@ import {
   ShaderMaterial,
   Vector2,
   Vector3,
+  Vector4,
   WebGLRenderTarget,
   type Camera,
   type Scene,
@@ -25,7 +31,8 @@ import { FullScreenQuad, Pass } from "three/addons/postprocessing/Pass.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
-import type { FocusStyle, GlowStyle, GradeStyle } from "@glade/render";
+import type { FocusStyle, GlowStyle, GradeStyle, LightStyle, ToneCurve } from "@glade/render";
+import { untoned } from "./light";
 
 /** True when a look's glow does anything. */
 export const glowing = (g: GlowStyle | undefined | null): g is GlowStyle => !!g && g.strength > 0;
@@ -76,10 +83,41 @@ export interface PostLook {
   glow: GlowStyle | null;
   grade: GradeStyle | null;
   focus?: FocusStyle | null;
+  /** The light chain's tone curve: the last step, in place of the grade. */
+  tone?: ToneCurve | null;
 }
 
 /** True when a frame needs the composer at all. */
-export const needsPost = (p: PostLook) => glowing(p.glow) || grading(p.grade) || focusing(p.focus);
+export const needsPost = (p: PostLook) =>
+  !!p.tone || glowing(p.glow) || grading(p.grade) || focusing(p.focus);
+
+/**
+ * A look's post. Lit by the light chain: the chain's glow and its tone curve, and nothing else,
+ * whatever the preset says: no grade (nothing changes colour after the tone curve) and no focus
+ * (nothing is blurred by distance). Otherwise the preset's own glow, grade and focus. A flat view
+ * has none.
+ */
+export function postOf(light: LightStyle, flat = false): PostLook {
+  if (flat) return { glow: null, grade: null, focus: null, tone: null };
+  if (light.chain) {
+    return { glow: light.chain.glow ?? null, grade: null, focus: null, tone: light.chain.tone };
+  }
+  return {
+    glow: light.glow ?? null,
+    grade: light.grade ?? null,
+    focus: light.focus ?? null,
+    tone: null,
+  };
+}
+
+/**
+ * The color that a look's post turns into `hex`: for colors written as they are to show (the sky,
+ * the host's lines on the ground). The grade undone (ungraded), then the tone curve.
+ */
+export function shown(hex: string, post: PostLook | null | undefined): Color {
+  const c = ungraded(hex, post?.grade);
+  return post?.tone ? untoned(c, post.tone) : c;
+}
 
 /**
  * What a view draws of a look's post: only Walk, the game's own camera, softens the distance. Iso
@@ -228,12 +266,39 @@ void main() {
 }`,
 };
 
+// The light chain's last step: the tone curve on each of red, green and blue (light values), then
+// the screen value. Nothing comes after it.
+const TONE = {
+  uniforms: {
+    tDiffuse: { value: null },
+    uTone: { value: new Vector4(1.3, 0.05, 0.5, 0.15) },
+  },
+  vertexShader: /* glsl */ `
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`,
+  fragmentShader: /* glsl */ `
+uniform sampler2D tDiffuse;
+uniform vec4 uTone;
+varying vec2 vUv;
+void main() {
+  vec4 t = texture2D(tDiffuse, vUv);
+  vec3 x = max(t.rgb, 0.0);
+  vec3 c = clamp((uTone.x * x * x + uTone.y * x) / (x * x + uTone.z * x + uTone.w), 0.0, 1.0);
+  gl_FragColor = sRGBTransferOETF(vec4(c, t.a));
+}`,
+};
+
 /** Render, bloom, output and grade for one size: the canvas, or an offscreen w x h target. */
 export class Post {
   private composer: EffectComposer;
   private pass: RenderPass;
   private focus: FocusPass;
   private bloom: UnrealBloomPass;
+  private output: OutputPass;
+  private tone: ShaderPass;
   private grade: ShaderPass;
   private size = new Vector2();
 
@@ -254,10 +319,14 @@ export class Post {
     this.focus = new FocusPass();
     this.bloom = new UnrealBloomPass(new Vector2(1, 1), 0, 0, 1);
     this.grade = new ShaderPass(GRADE);
+    this.output = new OutputPass();
+    this.tone = new ShaderPass(TONE);
     this.composer.addPass(this.pass);
     this.composer.addPass(this.focus);
     this.composer.addPass(this.bloom);
-    this.composer.addPass(new OutputPass());
+    // One of the two ends a frame: the tone curve for a look lit by the chain, else the output.
+    this.composer.addPass(this.output);
+    this.composer.addPass(this.tone);
     this.composer.addPass(this.grade);
     this.composer.renderToScreen = !offscreen;
     if (offscreen) this.composer.setPixelRatio(1);
@@ -284,8 +353,15 @@ export class Post {
       this.bloom.strength = g.strength;
       this.bloom.radius = g.radius;
       this.bloom.threshold = g.threshold;
+      // How far above the threshold a part glows whole (three's own is 0.01, a hard start).
+      const high = this.bloom.highPassUniforms as Record<string, { value: number }>;
+      high.smoothWidth.value = g.rise ?? 0.01;
     }
-    const gr = look.grade;
+    const tone = look.tone;
+    this.tone.enabled = !!tone;
+    this.output.enabled = !tone;
+    if (tone) (this.tone.uniforms.uTone.value as Vector4).set(...tone);
+    const gr = tone ? null : look.grade;
     this.grade.enabled = grading(gr);
     if (gr) {
       const u = this.grade.uniforms;

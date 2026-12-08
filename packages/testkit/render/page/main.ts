@@ -2,7 +2,8 @@
 // MapScene with the map's default look, as a planner's 3D view starts. No UI. For each view in
 // ?capture=[{ name, request }, ...] it posts { name, png } (or { name, error }) to /api/capture.
 // ?map=<game>/<map> picks the map (the game's default map when left out); ?sample=large draws the
-// map's real-size sample instead of its demo, ?sample=lawn its calibration lawn.
+// map's real-size sample instead of its demo, ?sample=lawn its calibration lawn, and with
+// ?test=<degrees> the lawn as the flat test lawn, the noon sun that high (docs/look, Check values).
 
 import { resolveLook, resolveLookAt, type RenderRequest } from "@glade/render";
 import { MapScene } from "@glade/three";
@@ -18,7 +19,11 @@ const samples = entry.maps[def.id];
 const sample = query.get("sample");
 const large = sample === "large" ? samples.large : sample === "lawn" ? samples.lawn : undefined;
 const map = large ? bound(def, { ...samples, items: large.items }) : bound(def, samples);
-const style = map.style.defaults;
+const test = query.get("test");
+const style =
+  sample === "lawn" && test && samples.lawn?.test
+    ? samples.lawn.test(map.style.defaults, Number(test))
+    : map.style.defaults;
 
 const canvas = document.querySelector("canvas")!;
 canvas.width = canvas.clientWidth;

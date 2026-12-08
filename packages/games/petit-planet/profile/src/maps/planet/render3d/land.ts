@@ -7,8 +7,9 @@
 //   the CPU samples (bilinear, as the GPU does at mip 0) to bake real leaves' tones, and the
 //   shaders sample for the core and the lawn.
 // - landTone / LAND_PARS fieldTone: the sandbox's tone, the same formula on both sides.
-// - LAND_PARS also holds the leaf stamp's shape, the color ramp, the day-relative light and the
-//   grade's inverse.
+// - LAND_PARS also holds the leaf stamp's shape, the color ramp, and the land's colours lit by the
+//   light chain (the host's glade_light_pars): written as they look in the noon sun, worked back to
+//   base colours and lit by the hour's sun and fill.
 // - lawnRamp: the ramp's greens made lighter (land.lightness).
 // - The lawn's tufts and its near tint by the distance from the camera along the ground (tuftSize,
 //   tuftColor, nearTint; GLSL TUFT_PARS), the same in TS and GLSL: tests check the TS.
@@ -91,8 +92,9 @@ export interface TuftLook {
   /** A tuft is the lawn's colour where it stands, at most this much lighter or darker, by chance. */
   colour: number;
   /**
-   * The lawn between the tufts, where they all stand: its colour times this, a little darker than
-   * their tops, which gives the lawn its depth close up (shot 2). Where fewer stand, less darker.
+   * The lawn between the tufts is a crease: where they all stand its fill light is times this, so
+   * it is a little darker than their tops in the sun and more so in shade, which gives the lawn
+   * its depth close up (shot 2). Where fewer stand, less dimmed.
    */
   gap: number;
 }
@@ -122,17 +124,10 @@ export interface ToneLook {
   detail: number;
   detailSize: number;
   /**
-   * A few large areas of slightly brighter light across the lawn, and no darker ones: how much
-   * brighter (tone) at their middle, their size, and where in the field (0..1, its middle 0.5)
-   * they begin and are whole. A field value above 0.56 is a third of the lawn, above 0.68 a tenth.
-   */
-  patch: number;
-  patchSize: number;
-  patchFrom: number;
-  patchTo: number;
-  /**
-   * The most the patches and the detail move a tone from its surface's, either way. A leaf's own
-   * random offset (leaves.rand) comes on top, so leaves next to each other mostly share a green.
+   * The most the detail moves a tone from its surface's, either way. A leaf's own random offset
+   * (leaves.rand) comes on top, so leaves next to each other mostly share a green. The lawn has no
+   * lighter or darker areas of its own: the brighter areas on it are the gaps between the drifting
+   * cloud shadows (the light chain), which fall on everything.
    */
   spread: number;
   shadePatch: number;
@@ -215,13 +210,6 @@ export interface FaceLook {
   seamWidth: number;
 }
 
-export interface DaylightLook {
-  sun: { color: string; intensity: number; azimuth: number; elevation: number };
-  ambient: { sky: string; ground: string; intensity: number };
-  /** The grade the colors were sampled under; the land undoes it (absent: the look's own). */
-  grade?: { saturation?: number; contrast?: number; lift?: string; gain?: string };
-}
-
 export interface LandLook {
   cushion: CushionLook;
   leaves: LeafPlace;
@@ -235,8 +223,6 @@ export interface LandLook {
   /** The lawn deeper near the camera. */
   near: NearLook;
   face: FaceLook;
-  /** The midday light and grade, the ones the colors were tuned in. */
-  daylight: DaylightLook;
 }
 
 // ---- the integer hash ----
@@ -343,8 +329,8 @@ const sstep = (a: number, b: number, x: number) => {
  * A grass point's tone: n its normal, p its position, h 0..1
  * up the cushion (1 on the lawn), inward its distance in from the cushion's outline, under how much
  * of the underside's dark it takes, lift tone.ground on the open ground, own a leaf's own random
- * offset. The brighter patches and the detail stray at most tone.spread from the surface's tone;
- * own comes on top. The same as GLSL fieldTone.
+ * offset. The detail strays at most tone.spread from the surface's tone; own comes on top. The
+ * same as GLSL fieldTone.
  */
 export function landTone(
   T: ToneLook,
@@ -357,13 +343,6 @@ export function landTone(
   own = 0,
 ): number {
   const up = Math.sign(n[1]) * Math.pow(Math.abs(n[1]), T.normalPower);
-  const patch =
-    T.patch *
-    sstep(
-      T.patchFrom,
-      T.patchTo,
-      fieldAt((p[0] + p[1] * 0.7) / T.patchSize, (p[2] - p[1] * 0.4) / T.patchSize, 0),
-    );
   const detail =
     fieldAt((p[0] - p[1] * 0.6) / T.detailSize + 17, (p[2] + p[1] * 0.8) / T.detailSize + 17, 3) *
       2 -
@@ -382,7 +361,7 @@ export function landTone(
     0.5 *
     T.rim *
     (1 - sstep(0, Math.max(T.rimWidth, 1e-3), inward + warp * T.rimWarp));
-  const vary = Math.min(T.spread, Math.max(-T.spread, patch + detail * T.detail)) + own;
+  const vary = Math.min(T.spread, Math.max(-T.spread, detail * T.detail)) + own;
   return (
     T.bias +
     T.byHeight * (hh - 0.5) +
@@ -432,12 +411,6 @@ export function leafGreen(grass: readonly [string, string, string], steps: numbe
   const n = Math.max(steps, 1);
   return grassColor(grass, (Math.floor(t * n) + 0.5) / n);
 }
-
-/** Grass wholly in the sun's shadow: its day color times the shade's. GLSL gladeShaded. */
-export const shadedGreen = (c: Rgb, shade: string): Rgb => {
-  const s = rgb(shade);
-  return c.map((x, i) => x * s[i]) as Rgb;
-};
 
 const toLin = (c: number) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
 const toSrgb = (c: number) => {
@@ -556,7 +529,10 @@ export function tuftCover(T: TuftLook, d: number): number {
   return cover + above;
 }
 
-/** What the lawn between the tufts is multiplied by where they cover `cover` of it. GLSL gladeTuftGap. */
+/**
+ * What the fill light on the lawn between the tufts is multiplied by where they cover `cover` of
+ * it: the gaps are creases. GLSL gladeTuftGap.
+ */
 export const tuftGap = (T: TuftLook, cover: number) => 1 + (T.gap - 1) * cover;
 
 /**
@@ -626,7 +602,7 @@ float gladeTuftCover(float d) {
   }
   return cover + above;
 }
-// The lawn between the tufts where they cover cover of it: a little darker (land.ts tuftGap).
+// The fill on the lawn between the tufts where they cover cover of it: a crease (land.ts tuftGap).
 float gladeTuftGap(float cover) {
   return mix(1.0, uTufts[${2 * TUFT_STEPS + 2}], cover);
 }
@@ -756,21 +732,17 @@ float hashI(int i, int j, int k) {
   return float(h & 0xFFFFFFu) / 16777216.0;
 }`;
 
-/** sRGB <-> linear, and the land's own color pipeline. Needs glade_noise. */
+/**
+ * sRGB <-> linear, and the land's own color pipeline. Needs glade_noise and the host's light chain
+ * (glade_light_pars, which a lit material has before this).
+ */
 export const LAND_PARS = /* glsl */ `
 uniform sampler2D uField;
-uniform float uTone[22];
+uniform float uTone[18];
 uniform vec3 uLandGrass[3];
-uniform vec3 uGrassShade;
-uniform vec3 uSunDir, uSunCol, uSky, uGround;
-uniform vec3 uRefSunDir, uRefSunCol, uRefSky, uRefGround;
-uniform vec3 uGradeLift, uGradeGain;
-uniform vec2 uGrade;
-uniform vec3 uShadowTint;
-float gladeSunShadow = 1.0;
+uniform vec3 uRefSunDir, uRefSun, uRefSky, uRefSide, uRefBelow;
 // tone.ground on grass at the land's default level, set before the tone is read.
 float gladeLift = 0.0;
-float gladeShade = 0.0;
 vec3 gladeToLinear(vec3 c) {
   return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
 }
@@ -788,26 +760,23 @@ float fieldTone(vec3 n, vec3 p, float h, float inward, float under, bool exact, 
   float bias = uTone[0], byHeight = uTone[1], byNormal = uTone[2], normalPower = uTone[3];
   float tUnder = uTone[4], underWidth = uTone[5], rimK = uTone[6], rimWidth = uTone[7];
   float rimWarp = uTone[8], rimWarpSize = uTone[9], detailK = uTone[10], detailSize = uTone[11];
-  float patchK = uTone[12], patchSize = uTone[13], spread = uTone[14];
-  float patchFrom = uTone[20], patchTo = uTone[21];
-  float shadeK = uTone[15], shadeSize = uTone[16];
-  vec2 qp = vec2(p.x + p.y * 0.7, p.z - p.y * 0.4) / patchSize;
+  float spread = uTone[12];
+  float shadeK = uTone[13], shadeSize = uTone[14];
   vec2 qd = vec2(p.x - p.y * 0.6, p.z + p.y * 0.8) / detailSize + 17.0;
   vec2 qw = p.xz / rimWarpSize + vec2(3.7, 9.2);
   vec2 qs = p.xz / shadeSize + vec2(11.3, 4.7);
-  float patchN, detailN, warpN, shadeN;
+  float detailN, warpN, shadeN;
   if (exact) {
-    patchN = gladeField0(qp).r; detailN = gladeField0(qd).a; warpN = gladeField0(qw).g; shadeN = gladeField0(qs).b;
+    detailN = gladeField0(qd).a; warpN = gladeField0(qw).g; shadeN = gladeField0(qs).b;
   } else {
-    patchN = gladeField(qp).r; detailN = gladeField(qd).a; warpN = gladeField(qw).g; shadeN = gladeField(qs).b;
+    detailN = gladeField(qd).a; warpN = gladeField(qw).g; shadeN = gladeField(qs).b;
   }
   float up = sign(n.y) * pow(abs(n.y), normalPower);
   float hh = clamp(h, 0.0, 1.0);
   float shade = smoothstep(0.42, 0.62, shadeN) * smoothstep(0.3, 0.9, n.y);
-  float rim = (gladeLift != 0.0 ? uTone[18] : 1.0) * byNormal * up * 0.5 * rimK
+  float rim = (gladeLift != 0.0 ? uTone[16] : 1.0) * byNormal * up * 0.5 * rimK
     * (1.0 - smoothstep(0.0, max(rimWidth, 1e-3), inward + (warpN * 2.0 - 1.0) * rimWarp));
-  float bright = patchK * smoothstep(patchFrom, patchTo, patchN);
-  float vary = clamp(bright + (detailN * 2.0 - 1.0) * detailK, -spread, spread) + own;
+  float vary = clamp((detailN * 2.0 - 1.0) * detailK, -spread, spread) + own;
   return bias + byHeight * (hh - 0.5) + byNormal * up * 0.5
     - under * tUnder * (1.0 - smoothstep(0.0, max(underWidth, 1e-3), hh))
     + vary - shadeK * shade - rim + gladeLift;
@@ -815,7 +784,7 @@ float fieldTone(vec3 n, vec3 p, float h, float inward, float under, bool exact, 
 float fieldTone(vec3 n, vec3 p, float h, float inward, float under, bool exact) {
   return fieldTone(n, p, h, inward, under, exact, 0.0);
 }
-// The ramp, in sRGB: dark .. mid .. light, running a little past light for light patches.
+// The ramp, in sRGB: dark .. mid .. light, running a little past light.
 vec3 gladeGrassColor(float t) {
   t = clamp(t, 0.0, 1.3);
   vec3 d = gladeToSRGB(uLandGrass[0]), m = gladeToSRGB(uLandGrass[1]), l = gladeToSRGB(uLandGrass[2]);
@@ -823,12 +792,8 @@ vec3 gladeGrassColor(float t) {
 }
 // A leaf's flat green: the ramp at its tone, rounded to a step (land.ts leafGreen).
 vec3 gladeLeafColor(float t) {
-  float n = max(uTone[19], 1.0);
+  float n = max(uTone[17], 1.0);
   return gladeGrassColor((floor(t * n) + 0.5) / n);
-}
-// Grass in the sun's shadow (shade 0..1): its day color times the shade's (sRGB), a dark green.
-vec3 gladeShaded(vec3 c, float shade) {
-  return c * mix(vec3(1.0), gladeToSRGB(uGrassShade), clamp(shade, 0.0, 1.0));
 }
 // A leaf stamp's signed distance (negative inside) at p in stamp units (radius 1): a small middle
 // and six to eight rounded fingers. seed 0..1 picks the leaf; the integer hash keeps it cheap.
@@ -850,28 +815,29 @@ float gladeLeafShape(vec2 p, float seed) {
   }
   return d;
 }
-vec3 gladeIrradiance(vec3 n, vec3 L, vec3 sun, vec3 sky, vec3 gnd, float shadow) {
-  return mix(gnd, sky, 0.5 + 0.5 * n.y) + sun * max(dot(n, L), 0.0) * shadow;
+// The light the land's colours are written in (the style's chain.asLit) on a surface with normal
+// n: the noon sun from its own direction, and the noon fill.
+vec3 gladeRefLight(vec3 n) {
+  float up = max(n.y, 0.0), down = max(-n.y, 0.0);
+  up *= up; down *= down;
+  return uRefSun * max(dot(n, uRefSunDir), 0.0)
+    + uRefSky * up + uRefSide * (1.0 - up - down) + uRefBelow * down;
 }
-// The color shown: the day color (sRGB) times this light over the day's at normal n (with the
-// sun's shadow and the shade's tint), then the grade undone, so the grade pass lands on it.
-// Returns linear light for three's output. L is the direction this light's sun is taken from
-// (its own, or the day's for faces that keep the day's pattern, ).
-vec3 gladeLand(vec3 dayColor, vec3 n, vec3 L) {
-  vec3 now = gladeIrradiance(n, L, uSunCol, uSky, uGround, gladeSunShadow);
-  vec3 ref = gladeIrradiance(n, uRefSunDir, uRefSunCol, uRefSky, uRefGround, 1.0);
-  vec3 lin = gladeToLinear(dayColor) * now / max(ref, vec3(1e-4));
-  lin *= mix(vec3(1.0), uShadowTint, gladeShade);
-  vec3 t = clamp(gladeToSRGB(lin), 0.0, 1.0);
-  float l = dot(t, vec3(0.2126, 0.7152, 0.0722));
-  vec3 c = l + (t - l) / max(uGrade.y, 1e-3);
-  c = (c - 0.5) / max(uGrade.x, 1e-3) + 0.5;
-  vec3 lift = gladeToSRGB(uGradeLift), gain = gladeToSRGB(uGradeGain);
-  c = (c - lift) / max(gain - lift, vec3(1e-3));
-  return gladeToLinear(clamp(c, 0.0, 1.0));
+// A land colour's base colour (light values): the colour is written (sRGB) as it looks in the
+// noon light on a surface with normal n; where the look's colours are base colours, itself.
+vec3 gladeLandBase(vec3 written, vec3 n) {
+  vec3 lin = gladeToLinear(written);
+  return uAsLit.x > 0.0 ? gladeUntone(lin) / max(gladeRefLight(n), vec3(1e-4)) : lin;
 }
-vec3 gladeLand(vec3 dayColor, vec3 n) {
-  return gladeLand(dayColor, n, uSunDir);
+// The land's colour by the light chain, as light values, without the haze: its base colour times
+// the hour's sun from L (its own direction, or the day's for faces that keep the day's pattern),
+// less the shadow (shade 0..1) and what the clouds hold back (cloud, gladeCloud there), and the
+// fill, dimmed in a crease (below 1). A look without a chain shows the colour as written.
+vec3 gladeLandLit(vec3 written, vec3 n, vec3 L, float cloud, float shade, float crease) {
+  if (uChain < 0.5) return gladeToLinear(written);
+  vec3 light = uSunLight * max(dot(n, L), 0.0) * (1.0 - clamp(shade, 0.0, 1.0)) * cloud
+    + gladeFill(n) * crease;
+  return gladeLandBase(written, n) * light;
 }`;
 
 // ---- the cushion's shape ----

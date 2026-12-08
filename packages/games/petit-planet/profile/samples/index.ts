@@ -11,7 +11,7 @@ export { demoCatalog } from "./catalogs/demo";
 export { homeCatalog } from "./catalogs/home";
 export { modelsCatalog } from "./catalogs/models";
 export { testCatalog } from "./catalogs/test";
-export { LAWN_SHOTS, LAWN_SPOT, lawnCatalog, lawnMap } from "./lawn";
+export { LAWN_SHOTS, LAWN_SPOT, lawnCatalog, lawnMap, TEST_GREEN, testLawnStyle } from "./lawn";
 export { showroomMap } from "./showroom";
 export {
   ISLAND_CATEGORIES,
