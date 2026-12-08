@@ -20,10 +20,11 @@ import {
   lawnCatalog,
   lawnMap,
   maps,
+  testLawnStyle,
   modelsCatalog,
   showroomMap,
 } from "@glade/petit-planet-profile/samples";
-import type { RenderableMap } from "@glade/render";
+import type { RenderableMap, Style } from "@glade/render";
 import { petitPlanetIcons, petitPlanetTheme } from "@glade/petit-planet-ui";
 import type { GameIcons, Theme } from "@glade/ui";
 
@@ -45,8 +46,14 @@ export interface MapSamples {
   /**
    * The game's calibration lawn, with its own made-up items: where the reference shots of the 3D
    * look were taken (docs/look/README.md), to stand the walk view's figure there and compare.
+   * `test`: the map's style as the flat test lawn's, one green all over, the noon sun `elevation`
+   * degrees up: what the check values of docs/look/README.md are measured on.
    */
-  lawn?: { items: CatalogItem[]; map: () => Doc };
+  lawn?: {
+    items: CatalogItem[];
+    map: () => Doc;
+    test?: (style: Style, elevation?: number) => Style;
+  };
 }
 
 export interface GameSamples {
@@ -71,7 +78,11 @@ export const games: Record<string, GameSamples> = {
           map: (map) => showroomMap(map.catalog as Catalog),
         },
         large: { items: islandCatalog.entries, map: () => loadMap(maps.island, petitPlanet) },
-        lawn: { items: lawnCatalog.entries, map: () => lawnMap(LAWN_DATE) },
+        lawn: {
+          items: lawnCatalog.entries,
+          map: () => lawnMap(LAWN_DATE),
+          test: (style, elevation) => testLawnStyle(style as never, elevation) as Style,
+        },
       },
       interior_home_1_10: {
         items: homeCatalog.entries,

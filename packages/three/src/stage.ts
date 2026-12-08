@@ -56,8 +56,9 @@ import {
   type V3,
   type ZoomLimits,
 } from "./pick";
-import { applySky, curved, shared, skyMaterial } from "./materials";
-import { needsPost, Post, postFor, ungraded, type PostLook } from "./post";
+import { driftClouds, setChain, setHazeSlide } from "./light";
+import { applySky, lit, shared, skyMaterial } from "./materials";
+import { needsPost, Post, postFor, postOf, shown, type PostLook } from "./post";
 
 export type CameraKind = "top" | "iso" | "walk";
 
@@ -114,6 +115,8 @@ export class Stage {
   private lookCurve = 0;
   curveOn = false;
   private fogBase = { near: 200, far: 600 };
+  /** The look is lit by the light chain: its haze stands in for the fog. */
+  private chain = false;
   private sunDir = new Vector3(0, 1, 0);
   /** Shadow blur in 3D units, or null to use the style's texel radius as is. */
   private shadowBlur: number | null = null;
@@ -180,14 +183,13 @@ export class Stage {
     this.ortho.updateProjectionMatrix();
   }
 
-  applyLook(look: Look, curvature: boolean, flat = false): void {
-    this.post = flat
-      ? { glow: null, grade: null, focus: null }
-      : {
-          glow: look.light.glow ?? null,
-          grade: look.light.grade ?? null,
-          focus: look.light.focus ?? null,
-        };
+  /** `scale`: 3D units per world unit, for the light chain's distances (haze, cloud shadows). */
+  applyLook(look: Look, curvature: boolean, flat = false, scale = 1): void {
+    this.post = postOf(look.light, flat);
+    // Lit by the light chain (light.ts) when the look has one: three's lights then only cast the
+    // sun's shadows, and light the flat view.
+    setChain(look.light, flat, scale);
+    this.chain = !!look.light.chain && !flat;
     const { sun, ambient } = look.light;
     const az = (sun.azimuth * Math.PI) / 180;
     const el = (sun.elevation * Math.PI) / 180;
@@ -196,7 +198,8 @@ export class Stage {
     this.sun.color.set(sun.color);
     this.sun.intensity = sun.intensity * Math.PI;
     this.sun.castShadow = !!sun.shadows;
-    this.sun.shadow.intensity = sun.shadowOpacity ?? 0.3;
+    // In the chain a shadow takes away the sun, all of it, and nothing else.
+    this.sun.shadow.intensity = this.chain ? 1 : (sun.shadowOpacity ?? 0.3);
     this.shadowTexels = sun.shadowSoftness ?? 3;
     this.shadowBlur = sun.shadowBlur ?? null;
     this.shadowKey = "";
@@ -213,12 +216,11 @@ export class Stage {
     this.hemi.color.set(ambient.sky);
     this.hemi.groundColor.set(ambient.ground);
     this.hemi.intensity = ambient.intensity * Math.PI;
-    // The sky and the fog that fades into it were sampled with the grade on: undo it for them.
-    const grade = this.post.grade;
-    (this.scene.fog as Fog).color.copy(ungraded(look.sky.fog.color, grade));
+    // The sky and the fog that fades into it are written as they show: undo the post for them.
+    (this.scene.fog as Fog).color.copy(shown(look.sky.fog.color, this.post));
     this.fogBase = { near: look.sky.fog.near, far: look.sky.fog.far };
-    this.scene.background = ungraded(look.sky.horizon, grade);
-    applySky(this.skyMat, look, grade);
+    this.scene.background = shown(look.sky.horizon, this.post);
+    applySky(this.skyMat, look, this.post);
     this.lookCurve = look.world.curvature.enabled ? look.world.curvature.radius : 0;
     this.curveOn = curvature;
     this.renderer.shadowMap.needsUpdate = true;
@@ -317,15 +319,15 @@ export class Stage {
     const head = 0.45 * (f.height - shoulders);
     const body = new Mesh(
       new CapsuleGeometry(r, shoulders - 2 * r, 4, 12).translate(0, shoulders / 2, 0),
-      curved(new MeshToonMaterial({ color: f.color }), "figure-body"),
+      lit(new MeshToonMaterial({ color: f.color }), "figure-body"),
     );
     const top = new Mesh(
       new SphereGeometry(head, 16, 12).translate(0, f.height - head, 0),
-      curved(new MeshToonMaterial({ color: "#f0d2b4" }), "figure-head"),
+      lit(new MeshToonMaterial({ color: "#f0d2b4" }), "figure-head"),
     );
     const pack = new Mesh(
       new BoxGeometry(1.5 * r, 0.4 * shoulders, 0.7 * r).translate(0, 0.62 * shoulders, 0.85 * r),
-      curved(new MeshToonMaterial({ color: "#5b4636" }), "figure-pack"),
+      lit(new MeshToonMaterial({ color: "#5b4636" }), "figure-pack"),
     );
     for (const m of [body, top, pack]) {
       m.castShadow = true;
@@ -721,11 +723,15 @@ export class Stage {
 
   /**
    * Fog for a camera `distance` from what it looks at. The style's near/far suit the game's close
-   * camera; farther out they slide back so the focus stays clear and only the horizon fades.
+   * camera; farther out they slide back so the focus stays clear and only the horizon fades. A look
+   * lit by the light chain has haze for fog (light.ts), which slides back the same way.
    */
   fitFog(distance: number): void {
     const fog = this.scene.fog as Fog;
-    if (!Number.isFinite(distance)) {
+    // The chain's haze holds for the game's own camera (the walk view's); a camera farther from
+    // what it looks at slides it back by as much, so only the distance behind the focus fades.
+    setHazeSlide(Number.isFinite(distance) ? distance - this.walkCam.distance : 0);
+    if (!Number.isFinite(distance) || this.chain) {
       fog.near = fog.far = 1e6;
       return;
     }
@@ -739,6 +745,7 @@ export class Stage {
     this.controls.update(dt);
     if (this.walking) this.followGround(dt);
     shared.uTime.value += dt;
+    driftClouds(dt);
     const t = this.controls.target;
     shared.uCurveCenter.value.set(t.x, t.z);
     shared.uCurveGround.value = this.walking ? t.y - this.walkCam.eye : t.y;

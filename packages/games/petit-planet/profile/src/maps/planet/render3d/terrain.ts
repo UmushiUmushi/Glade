@@ -1583,9 +1583,10 @@ export function buildCushionChunk(
 }
 
 /**
- * Contact shading: a strip on the lower ground along the foot of every cliff face, `contactWidth`
- * wide, that the shader fades from dark at the wall (`fade` 0) to nothing (`fade` 1). None where
- * the lower side is water or off the map. A cheap substitute for ambient occlusion.
+ * The crease at a cliff's foot: a strip on the lower ground along the foot of every cliff face,
+ * where the shader dims the fill light, most at the wall (`fade` 0) and not at all `contactWidth`
+ * from it (`fade` 1). The strip itself stops short of the next tile (1.9 units), where little of
+ * the crease is left. None where the lower side is water or off the map.
  */
 export function buildContactChunk(
   map: MapDoc,
@@ -1616,7 +1617,7 @@ export function buildContactChunk(
             [ax + ox * w, y, az + oz * w],
           ],
           [0, 1, 0],
-          { fade: [0, 0, 1, 1] },
+          { fade: [0, 0, w / g.contactWidth, w / g.contactWidth] },
         );
         strips++;
       }

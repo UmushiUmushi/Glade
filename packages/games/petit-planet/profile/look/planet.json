@@ -36,6 +36,152 @@
   },
   "defaultPreset": "midday",
   "defaultSeason": "spring",
+  "chain": {
+    "sun": 2.23,
+    "fill": 1.2,
+    "tone": [1.3, 0.05, 0.5, 0.15],
+    "asLit": {
+      "hour": 12,
+      "azimuth": 200,
+      "elevation": 60
+    },
+    "hours": [
+      {
+        "hour": 5,
+        "sun": "#8f9bb2",
+        "sky": "#7d8fb2",
+        "side": "#7d8fb2",
+        "below": "#293d66"
+      },
+      {
+        "hour": 6,
+        "sun": "#b2a66b",
+        "sky": "#8ea6b2",
+        "side": "#8fa6b2",
+        "below": "#335566"
+      },
+      {
+        "hour": 7,
+        "sun": "#e6ca73",
+        "sky": "#b8cfe6",
+        "side": "#a3becc",
+        "below": "#66583d"
+      },
+      {
+        "hour": 10,
+        "sun": "#e6dab8",
+        "sky": "#a1bee6",
+        "side": "#a3b7cc",
+        "below": "#525f66"
+      },
+      {
+        "hour": 14,
+        "sun": "#e6dab8",
+        "sky": "#a1bee6",
+        "side": "#a3b7cc",
+        "below": "#525f66"
+      },
+      {
+        "hour": 17,
+        "sun": "#e6c9a1",
+        "sky": "#e6ad73",
+        "side": "#ccad8f",
+        "below": "#66553d"
+      },
+      {
+        "hour": 18,
+        "sun": "#e6b08a",
+        "sky": "#e6a15c",
+        "side": "#cca37a",
+        "below": "#664833"
+      },
+      {
+        "hour": 19,
+        "sun": "#8f9bb2",
+        "sky": "#7d8fb2",
+        "side": "#7d8fb2",
+        "below": "#293d66"
+      }
+    ],
+    "glow": {
+      "strength": 0.06,
+      "radius": 0.35,
+      "threshold": 0.8,
+      "rise": 0.9
+    },
+    "clouds": {
+      "size": 83,
+      "speed": 0.667,
+      "heading": 70,
+      "strength": 0.48,
+      "hours": [
+        {
+          "hour": 5,
+          "share": 0.4
+        },
+        {
+          "hour": 6,
+          "share": 0.4
+        },
+        {
+          "hour": 9,
+          "share": 1
+        },
+        {
+          "hour": 15,
+          "share": 1
+        },
+        {
+          "hour": 18,
+          "share": 0.4
+        },
+        {
+          "hour": 19,
+          "share": 0.4
+        }
+      ]
+    },
+    "haze": {
+      "from": 42,
+      "thickens": 49,
+      "stops": [50, 67, 100],
+      "firstCover": 0.5,
+      "high": {
+        "height": 8,
+        "share": 0.5
+      },
+      "hours": [
+        {
+          "hour": 5,
+          "colors": ["#003366", "#001933", "#003366"]
+        },
+        {
+          "hour": 7,
+          "colors": ["#00331a", "#003322", "#1e986f"]
+        },
+        {
+          "hour": 10,
+          "colors": ["#00274c", "#004080", "#1a8cff"]
+        },
+        {
+          "hour": 14,
+          "colors": ["#00274c", "#004080", "#1a8cff"]
+        },
+        {
+          "hour": 17,
+          "colors": ["#7f2000", "#7f2000", "#ff4000"]
+        },
+        {
+          "hour": 18,
+          "colors": ["#7f2000", "#7f2000", "#ff4000"]
+        },
+        {
+          "hour": 19,
+          "colors": ["#003366", "#001933", "#003366"]
+        }
+      ]
+    }
+  },
   "shared": {
     "toon": {
       "steps": 3,
@@ -81,7 +227,7 @@
             ],
             "shrink": 2,
             "colour": 0.035,
-            "gap": 0.8
+            "gap": 0.55
           },
           "foot": [
             [0.1, 0.0],
@@ -105,10 +251,6 @@
           "rimWarpSize": 2,
           "detail": 0.03,
           "detailSize": 1.5,
-          "patch": 0.14,
-          "patchSize": 16,
-          "patchFrom": 0.56,
-          "patchTo": 0.7,
           "spread": 0.125,
           "shadePatch": 0,
           "shadeSize": 2.5,
@@ -160,25 +302,6 @@
           "seam": 0.8,
           "seamAt": 0.27,
           "seamWidth": 0.07
-        },
-        "daylight": {
-          "sun": {
-            "color": "#fff8f0",
-            "intensity": 0.75,
-            "azimuth": 200,
-            "elevation": 60
-          },
-          "ambient": {
-            "sky": "#9fd0f0",
-            "ground": "#7a6a80",
-            "intensity": 0.55
-          },
-          "grade": {
-            "saturation": 1.15,
-            "contrast": 1.05,
-            "gain": "#ece6da",
-            "lift": "#141828"
-          }
         }
       },
       "sand": {
@@ -186,8 +309,8 @@
         "grassBorder": true
       },
       "contact": {
-        "width": 1.3,
-        "strength": 0.16
+        "width": 2.6,
+        "strength": 0.3
       }
     },
     "water": {
@@ -262,25 +385,12 @@
           "sky": "#b8dcf0",
           "ground": "#7a6a80",
           "intensity": 0.5
-        },
-        "grade": {
-          "saturation": 1.08,
-          "contrast": 1.03,
-          "gain": "#ffffff",
-          "lift": "#141828",
-          "tint": [1, 1, 1]
-        },
-        "focus": {
-          "blur": 6,
-          "start": 1.5,
-          "end": 4
         }
       },
       "colors": {
         "glow": "#333333",
         "grassTop": ["#86cc5c", "#4f8844", "#84c85a"],
         "grassShade": "#448b3e",
-        "shadowTint": "#dce4f0",
         "strata": ["#f0b0a2", "#e2bcc8", "#cf968c", "#eaa99e", "#dcb6c2", "#c98f86"],
         "strataUp": [
           "#98605a",
@@ -301,10 +411,8 @@
         "foam": "#ddecda",
         "sea": "#4fb8d0",
         "snow": "#f6f3ea",
-        "occlusion": "#1e1a2a",
         "land": {
           "grass": ["#276024", "#57a13a", "#74b858"],
-          "shade": "#a8bec2",
           "face": ["#d6b6bd", "#ae796e", "#926a6c", "#986f6c", "#775655"],
           "upper": ["#e5b1ae", "#c98f83", "#916562", "#cfb3c1", "#b88779"],
           "faceGain": 1.08
@@ -345,25 +453,12 @@
           "sky": "#9fd0f0",
           "ground": "#7a6a80",
           "intensity": 0.55
-        },
-        "grade": {
-          "saturation": 1.15,
-          "contrast": 1.05,
-          "gain": "#ece6da",
-          "lift": "#141828",
-          "tint": [1, 1, 1]
-        },
-        "focus": {
-          "blur": 6,
-          "start": 1.5,
-          "end": 4
         }
       },
       "colors": {
         "glow": "#262626",
         "grassTop": ["#86cc5c", "#4f8844", "#84c85a"],
         "grassShade": "#448b3e",
-        "shadowTint": "#e4ecf0",
         "strata": ["#f0b0a2", "#e2bcc8", "#cf968c", "#eaa99e", "#dcb6c2", "#c98f86"],
         "strataUp": [
           "#98605a",
@@ -384,10 +479,8 @@
         "foam": "#ddecda",
         "sea": "#4fb8d0",
         "snow": "#f6f3ea",
-        "occlusion": "#10281c",
         "land": {
           "grass": ["#276024", "#57a13a", "#74b858"],
-          "shade": "#a8bec2",
           "face": ["#c3908c", "#9e6051", "#855450", "#8a5850", "#6c443f"],
           "upper": ["#fbc0b7", "#de9a8a", "#b07870", "#e0c1c7", "#cc917f"],
           "faceGain": 1
@@ -428,25 +521,12 @@
           "sky": "#9fd0f0",
           "ground": "#7a6a80",
           "intensity": 0.55
-        },
-        "grade": {
-          "saturation": 1.2,
-          "contrast": 1.05,
-          "gain": "#ece6da",
-          "lift": "#141828",
-          "tint": [1.03, 0.89, 0.84]
-        },
-        "focus": {
-          "blur": 6,
-          "start": 1.5,
-          "end": 4
         }
       },
       "colors": {
         "glow": "#333333",
         "grassTop": ["#86cc5c", "#4f8844", "#84c85a"],
         "grassShade": "#448b3e",
-        "shadowTint": "#e4ecf0",
         "strata": ["#f0b0a2", "#e2bcc8", "#cf968c", "#eaa99e", "#dcb6c2", "#c98f86"],
         "strataUp": [
           "#98605a",
@@ -467,10 +547,8 @@
         "foam": "#ddecda",
         "sea": "#4fb8d0",
         "snow": "#f6f3ea",
-        "occlusion": "#10281c",
         "land": {
           "grass": ["#276024", "#57a13a", "#74b858"],
-          "shade": "#a8bec2",
           "face": ["#c3908c", "#9e6051", "#855450", "#8a5850", "#6c443f"],
           "upper": ["#fbc0b7", "#de9a8a", "#b07870", "#e0c1c7", "#cc917f"],
           "faceGain": 1
@@ -511,25 +589,12 @@
           "sky": "#9fd0f0",
           "ground": "#7a6a80",
           "intensity": 0.55
-        },
-        "grade": {
-          "saturation": 0.701,
-          "contrast": 1.05,
-          "gain": "#ece6da",
-          "lift": "#141828",
-          "tint": [0.38, 0.84, 1.47]
-        },
-        "focus": {
-          "blur": 6,
-          "start": 1.5,
-          "end": 4
         }
       },
       "colors": {
         "glow": "#ffffff",
         "grassTop": ["#86cc5c", "#4f8844", "#84c85a"],
         "grassShade": "#448b3e",
-        "shadowTint": "#e4ecf0",
         "strata": ["#f0b0a2", "#e2bcc8", "#cf968c", "#eaa99e", "#dcb6c2", "#c98f86"],
         "strataUp": [
           "#98605a",
@@ -550,10 +615,8 @@
         "foam": "#ddecda",
         "sea": "#4fb8d0",
         "snow": "#f6f3ea",
-        "occlusion": "#10281c",
         "land": {
           "grass": ["#276024", "#57a13a", "#74b858"],
-          "shade": "#a8bec2",
           "face": ["#c3908c", "#9e6051", "#855450", "#8a5850", "#6c443f"],
           "upper": ["#fbc0b7", "#de9a8a", "#b07870", "#e0c1c7", "#cc917f"],
           "faceGain": 1
@@ -582,11 +645,8 @@
           "colors": {
             "grassTop": ["#f4eaf0", "#f5ecf2", "#f6eef4"],
             "grassShade": "#d8d0e0",
-            "shadowTint": "#c8c8f0",
-            "occlusion": "#2a2040",
             "land": {
-              "grass": ["#bab3c1", "#f4eaf0", "#f6eef4"],
-              "shade": "#a5b8db"
+              "grass": ["#bab3c1", "#f4eaf0", "#f6eef4"]
             }
           }
         },
@@ -596,11 +656,8 @@
             "bed": "#34584a",
             "grassTop": ["#efece2", "#f3f0e6", "#f6f3ea"],
             "grassShade": "#d9dcd6",
-            "shadowTint": "#c4d2f2",
-            "occlusion": "#1c2c5a",
             "land": {
-              "grass": ["#bbbdb8", "#efece2", "#f6f3ea"],
-              "shade": "#a5b8db"
+              "grass": ["#bbbdb8", "#efece2", "#f6f3ea"]
             }
           }
         },
@@ -610,11 +667,8 @@
             "bed": "#34584a",
             "grassTop": ["#efece2", "#f3f0e6", "#f6f3ea"],
             "grassShade": "#d9dcd6",
-            "shadowTint": "#c4d2f2",
-            "occlusion": "#1c2c5a",
             "land": {
-              "grass": ["#bbbdb8", "#efece2", "#f6f3ea"],
-              "shade": "#a5b8db"
+              "grass": ["#bbbdb8", "#efece2", "#f6f3ea"]
             }
           }
         },
@@ -624,11 +678,8 @@
             "bed": "#34584a",
             "grassTop": ["#efece2", "#f3f0e6", "#f6f3ea"],
             "grassShade": "#d9dcd6",
-            "shadowTint": "#c4d2f2",
-            "occlusion": "#1c2c5a",
             "land": {
-              "grass": ["#bbbdb8", "#efece2", "#f6f3ea"],
-              "shade": "#a5b8db"
+              "grass": ["#bbbdb8", "#efece2", "#f6f3ea"]
             }
           }
         }

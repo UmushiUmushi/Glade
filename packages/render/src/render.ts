@@ -171,6 +171,8 @@ export interface MaterialSpec {
   transparent?: boolean;
   depthWrite?: boolean;
   opacity?: number;
+  /** "multiply": what is drawn behind it is multiplied by its colour (a shade laid over the ground). */
+  blend?: "multiply";
   /** [factor, units] */
   polygonOffset?: [number, number];
   fog?: boolean;

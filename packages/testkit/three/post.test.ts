@@ -1,20 +1,34 @@
-// Post-processing decisions for a look (grading, focus, the sky undone against the grade), checked
-// against Petit Planet's style.
+// Post-processing decisions for a look (grading, focus, the sky undone against the grade), and
+// what a look lit by the light chain gets instead: its glow, its tone curve and nothing after it.
+// Checked against Petit Planet's style, which has the chain, and the fixture's, which has none.
 
 import { board } from "@glade/fixture-profile";
 import type { Style } from "@glade/petit-planet-profile";
 import styleJson from "@glade/petit-planet-profile/look/planet.json" with { type: "json" };
-import { mergeStyle, styleProblems as coreProblems } from "@glade/render";
+import {
+  hexLight,
+  mergeStyle,
+  resolveLook,
+  resolveLookAt,
+  styleProblems as coreProblems,
+  toneCurve,
+  type LightStyle,
+} from "@glade/render";
 import { describe, expect, it } from "vitest";
-import { focusing, grading, needsPost, postFor, ungraded } from "../../three/src/post";
+import {
+  focusing,
+  grading,
+  needsPost,
+  postFor,
+  postOf,
+  shown,
+  ungraded,
+} from "../../three/src/post";
 
 const style = styleJson as unknown as Style;
 
 describe("post-processing", () => {
-  it("every stop of the day is graded, so one grade pass runs all day and stops blend", async () => {
-    for (const [name, p] of Object.entries(style.presets)) {
-      expect(grading(p.light.grade), name).toBe(true);
-    }
+  it("a grade that changes nothing is no grade", async () => {
     expect(grading(undefined)).toBe(false);
     expect(grading({ gain: "#FFFFFF", lift: "#000000", tint: [1, 1, 1] })).toBe(false);
     expect(grading({ tint: [0.4, 0.8, 1.4] })).toBe(true);
@@ -22,10 +36,7 @@ describe("post-processing", () => {
     expect(needsPost({ glow: null, grade: { saturation: 1.1 } })).toBe(true);
   });
 
-  it("every preset softens the distance; the fixture asks for no focus", async () => {
-    for (const [name, p] of Object.entries(style.presets)) {
-      expect(focusing(p.light.focus), name).toBe(true);
-    }
+  it("a focus is checked; the fixture asks for none", async () => {
     expect(focusing({ blur: 0, start: 1, end: 2 })).toBe(false);
     expect(needsPost({ glow: null, grade: null, focus: { blur: 4, start: 1, end: 2 } })).toBe(true);
     for (const p of Object.values(board.style.defaults.presets)) {
@@ -45,14 +56,70 @@ describe("post-processing", () => {
     ]);
   });
 
-  it("only Walk softens the distance: Iso and the top view are sharp all over", async () => {
-    // docs/look/README.md, quality Q4: nothing in reference 15 is blurred, near or far.
-    for (const [name, p] of Object.entries(style.presets)) {
-      const post = { glow: null, grade: p.light.grade ?? null, focus: p.light.focus ?? null };
-      expect(postFor(post, true), name).toEqual(post);
-      expect(postFor(post, false).focus, name).toBeNull();
-      expect(postFor(post, false).grade, name).toEqual(post.grade);
+  it("a look with a focus softens the distance in Walk only", async () => {
+    const post = {
+      glow: null,
+      grade: { saturation: 1.1 },
+      focus: { blur: 6, start: 1.5, end: 4 },
+    };
+    expect(postFor(post, true)).toEqual(post);
+    expect(postFor(post, false).focus).toBeNull();
+    expect(postFor(post, false).grade).toEqual(post.grade);
+  });
+
+  it("a look lit by the chain ends with its glow and its tone curve, at every hour", async () => {
+    // docs/look/README.md, The chain: nothing changes colour after the tone curve, and nothing is
+    // blurred by distance, in Iso or in Walk.
+    for (const season of ["spring", "winter"]) {
+      for (const hour of [0, 6, 7, 9.5, 12, 16.5, 18, 21]) {
+        const look = resolveLookAt(style, hour, season);
+        const post = postOf(look.light);
+        expect(post.tone, `${season} ${hour}`).toEqual([1.3, 0.05, 0.5, 0.15]);
+        expect(post.grade, `${season} ${hour}`).toBeNull();
+        expect(post.focus, `${season} ${hour}`).toBeNull();
+        expect(post.glow, `${season} ${hour}`).toEqual(look.light.chain?.glow);
+        expect(needsPost(post)).toBe(true);
+        // Walk or not, the same: there is no focus to keep.
+        expect(postFor(post, true)).toEqual(post);
+        expect(postFor(post, false)).toEqual(post);
+      }
     }
+  });
+
+  it("whatever its stops say: a grade or a focus written beside a chain is not used", async () => {
+    const light: LightStyle = {
+      ...resolveLook(style, "midday").light,
+      grade: { saturation: 1.3, tint: [0.4, 0.8, 1.4] },
+      focus: { blur: 6, start: 1.5, end: 4 },
+      glow: { strength: 2, radius: 1, threshold: 0 },
+    };
+    const post = postOf(light);
+    expect(post.grade).toBeNull();
+    expect(post.focus).toBeNull();
+    expect(post.glow).toEqual(light.chain?.glow);
+  });
+
+  it("a look without a chain keeps its own post, and a flat view has none", async () => {
+    const light = resolveLook(board.style.defaults).light;
+    expect(light.chain).toBeUndefined();
+    expect(postOf(light).tone).toBeNull();
+    const graded: LightStyle = { ...light, grade: { saturation: 1.1 } };
+    expect(postOf(graded).grade).toEqual({ saturation: 1.1 });
+    expect(needsPost(postOf(resolveLook(style, "midday").light, true))).toBe(false);
+  });
+
+  it("the sky is undone against the tone curve, so it shows as written", async () => {
+    const post = postOf(resolveLook(style, "midday").light);
+    for (const hex of ["#1a6cae", "#b0d6d8", "#ffffff", "#000000", "#ffe080"]) {
+      const c = shown(hex, post);
+      const back = [c.r, c.g, c.b].map((x) => toneCurve(post.tone!, x));
+      hexLight(hex).forEach((x, i) => expect(back[i], hex).toBeCloseTo(x, 5));
+    }
+    // With no post a colour is itself.
+    expect(shown("#1a6cae", null).getHexString()).toBe("1a6cae");
+    expect(shown("#404080", { glow: null, grade: { tint: [0.5, 1, 1] } }).getHexString()).toBe(
+      "804080",
+    );
   });
 
   it("the sky is undone against the grade, so it shows as written", async () => {
