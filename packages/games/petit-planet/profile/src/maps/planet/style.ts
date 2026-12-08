@@ -9,12 +9,16 @@ import { TUFT_STEPS, type LandLook } from "./render3d/land";
 
 export interface ColorStyle {
   /**
-   * The land in this preset, as it looks lit by the day's light:
-   * `grass` the leaves' ramp (dark, mid, light), `face` the cliff faces (top line and haze, upper,
-   * band, lower, seam).
+   * The land in this preset, as it looks lit by the day's light: `face` the cliff faces (top line
+   * and haze, upper, band, lower, seam). The lawn's greens are the land's (shared.terrain.land.lawn),
+   * by season and hour.
    */
   land: {
-    grass: [string, string, string];
+    /**
+     * Under snow: the lawn's two colours, light and deep, as they look in this preset, in place of
+     * its greens (snow keeps its white lawn).
+     */
+    snow?: [string, string];
     /**
      * Grass in the sun's shadow: its day color times this (sRGB, per channel), so a shadow on
      * grass is a dark green, not grey. Measured from the game's shadows on its lawn.
@@ -140,6 +144,29 @@ export type Look = CoreLook<SharedStyle, ColorStyle> & { world: WorldExtras };
 
 const num = z.number();
 const color = z.string();
+/** The lawn's greens by season and hour (greens.ts) and the pattern that mixes them (land.ts). */
+const lawn = z
+  .object({
+    hours: z
+      .array(z.tuple([num.min(0).max(24), z.string()]))
+      .min(2)
+      .refine((h) => h[0][0] === 0 && h[h.length - 1][0] === 24, "go from 0 to 24")
+      .refine((h) => h.every(([t], i) => i === 0 || t >= h[i - 1][0]), "go in order"),
+    greens: z.record(z.string(), z.record(z.string(), z.tuple([color, color]))),
+    pattern: z
+      .object({
+        size: num.positive(),
+        wisps: num.positive(),
+        share: num.min(0).max(1),
+        from: num.min(0).max(1),
+        to: num.min(0).max(1),
+      })
+      .refine((p) => p.to > p.from, "blends from `from` up to `to`"),
+  })
+  .refine(
+    (l) => Object.values(l.greens).every((row) => l.hours.every(([, column]) => column in row)),
+    "has every column of the hours in every season",
+  );
 const shared = z.object({
   toon: z.object({
     steps: num,
@@ -202,18 +229,15 @@ const shared = z.object({
         rimWarpSize: num.positive(),
         detail: num.min(0),
         detailSize: num.positive(),
-        patch: num.min(0),
-        patchSize: num.positive(),
-        patchFrom: num.min(0).max(1),
-        patchTo: num.min(0).max(1),
         spread: num.min(0),
         shadePatch: num.min(0),
         shadeSize: num.positive(),
         ground: num,
         steps: num.positive(),
         groundRim: num.min(0).max(1),
+        gain: num.min(0),
       }),
-      lightness: num.min(0).max(1),
+      lawn: lawn,
       near: z
         .object({ tint: color, full: num.min(0), gone: num.min(0) })
         .refine((n) => n.gone > n.full, "fades out farther than it is full"),
@@ -307,7 +331,7 @@ const shared = z.object({
 });
 const colors = z.object({
   land: z.object({
-    grass: z.tuple([color, color, color]),
+    snow: z.tuple([color, color]).optional(),
     shade: color,
     face: z.tuple([color, color, color, color, color]),
     upper: z.tuple([color, color, color, color, color]),

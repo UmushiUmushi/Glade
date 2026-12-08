@@ -176,6 +176,9 @@ looks grey or flat.
 
 ### Look 2.8: The lawn's two greens
 
+Built, on the light of Look 2.6: the greens go in as they look in the noon sun until Look 2.7's
+light takes them. The sheets for the tint and the pattern's size wait for a person to pick.
+
 [The lawn's two greens](look/README.md#the-lawns-two-greens).
 
 - The lawn takes its light green and its deep green from the table, by season and by hour.

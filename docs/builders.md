@@ -189,3 +189,10 @@ Things the last builder learned that the code does not say. One line each; add y
 - **An edit on the real-size island costs its rules, not its ops:** the op and the draft take
   0.4 ms, one check of the changed area about 7 ms, because every local rule still walks all 460
   items and 600 plants. Faster edits need the rules to find things by area.
+- **Every named export of a stories file is a story** to Storybook (CSF): a constant exported for
+  a sheet's options shows up as a broken story. Keep such constants unexported. And Storybook's
+  dev server does not add the stories of a file it already knows: restart it after adding one.
+- **The land's colours are written as they look in the noon sun**, not as base colours: today's
+  light shows them as written at noon, and Look 2.7's chain works them back with the noon light.
+  The lawn's greens are base colours (the table), so `greens.ts` hands them over through the chain
+  at noon (`litInSun`); a new base colour on the land goes in the same way.

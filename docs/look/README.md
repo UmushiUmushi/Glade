@@ -110,11 +110,21 @@ to 06:00, from 18:00 to 19:00, and from 19:00 to midnight.
   with smaller wisps inside them. It has no straight line, no repeat that the eye can find, and no
   hard step between the two greens.
 
-Not yet measured: how large the pattern's areas are (proposed: about 8 tiles across, with wisps of
-about 2 tiles, from shot 4).
+Not yet settled: how large the pattern's areas are. Drawn now: about 8 tiles across, with wisps
+of about 2 tiles, from shot 4; the [pattern sheet](media/look-2.8-pattern.png) shows 4, 8 and 12
+tiles to pick from.
+
+- **Snow keeps its white lawn.** Under snow the lawn's two colours are the snow's two whites, not
+  the table's greens.
+- **Until the land takes the chain's light (Look 2.7).** The land's colours are written as they
+  look in the noon sun. The lawn's two greens are handed over that way: each is worked through the
+  chain for a flat lawn in the noon sun, so `#88b943` goes in as `#bfe756`. The chain works such a
+  colour back to its base colour with the same noon light, so it lights the table's greens.
 
 The tint, measured on shot 3: the lawn up to 10 tiles from the camera is about 0.7 as bright as 20
-tiles off, and greener; between 12 and 20 tiles it turns light; by 22 tiles the tint is gone.
+tiles off, and greener; between 12 and 20 tiles it turns light; by 22 tiles the tint is gone. Its
+colour is not settled: the [tint sheet](media/look-2.8-tint.png) shows a fainter tint, today's
+`#adc29e` and a deeper one from the spot of shot 3.
 
 ### Grass detail by distance
 
@@ -279,13 +289,15 @@ rule.
 What a machine can check, as a guide; the eye decides:
 
 - **Q1.** On open lawn in sun, seen from Iso, the brightness varies by about 6 % in reference 15.
-  In Glade it varied by 9 to 10 %; since Look 2.5, by 3.5 to 5 %.
+  In Glade it varied by 9 to 10 %; since Look 2.5, by 3.5 to 5 %; since Look 2.8, by about 4.5 %
+  in spring, the lighter and deeper areas being its two greens.
 - **Q3.** A shadow on grass is 20 to 33 % darker than the lit lawn beside it in reference 15. In
   Glade it was up to 43 % darker; since Look 2.5, about 26 %. The check values above give 34 to
   37 %, a little more than the reference; see [Open](#open).
 - **Q4.** No part of the picture is softened by distance. Since Look 2.5 that holds in Iso.
 
-Petit Planet's tests for these: `tests/planet/lawn-look.test.ts` in its profile, and "only Walk
+Petit Planet's tests for these: `tests/planet/lawn-look.test.ts` and, for the two greens and the
+pattern, `tests/planet/lawn-greens.test.ts` in its profile, and "only Walk
 softens the distance" in `packages/testkit/three/post.test.ts`. Brightness there is the luma of the
 colour, the spread its standard deviation over its mean.
 
@@ -294,18 +306,18 @@ colour, the spread its standard deviation over its mean.
 Each line is what the game shows, with the reference pictures that show it. Glade's picture of the
 same spot passes a line when a person can see the same thing in it.
 
-| #   | Part            | The game shows                                                                                                                                                                                   | Pictures      | Glade today                                                                                                                         |
-| --- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Lawn            | Two greens by season and hour, mixed in soft areas. Deeper near the camera, light and even far away. Leaf tufts near the camera only, in the lawn's own colour.                                  | 2, 3, 11, 15  | One blue-ish green at a chosen lightness. Tufts by distance from the camera: all to 15 tiles, none past 42. Deeper near the camera. |
-| 2   | Light patches   | Soft cloud shadows drift over everything; between them the ground is slightly brighter. No dark patches.                                                                                         | 15            | A few fixed brighter areas, on the lawn only.                                                                                       |
-| 3   | Top of a cliff  | A thick, rounded cap of grass, like a trimmed hedge. Big round leaves hang over the face. The cap is dark underneath. From far its edge is a sharp, small leaf line. Cap and lawn are one green. | 6, 10, 13, 15 | A thin edge with a fine fringe, soft from far. Cap and lawn are one green.                                                          |
-| 4   | Foot of a cliff | Leaves of the lawn stand in front of the foot of the face.                                                                                                                                       | 1, 10         | Not compared yet.                                                                                                                   |
-| 5   | Shadows         | The lit colour without the sun: on grass a deeper, cooler green, never grey and never near black. Small, at the foot of the thing. Soft at the rim.                                              | 2, 8, 12, 15  | On grass: a deeper green from a fixed tint, soft at the rim from far. Elsewhere: grey-green.                                        |
-| 6   | Face of a cliff | A low cliff: light salmon with soft bands. A tall cliff: stripes of pink, lavender and purple. The bands have clean edges.                                                                       | 3, 10, 15     | A low cliff: dark red-brown with hard dark lines.                                                                                   |
-| 7   | Distance        | Sharp all over, in Iso and in Walk. Far cliffs fade into haze: blue by day, orange at dusk.                                                                                                      | 1, 3, 15      | Iso: sharp all over. Walk: a blur that starts close, things in mid view are soft.                                                   |
-| 8   | Sky             | A few small gold stars with four points. A glowing sun in the shape of a paw. Small flat clouds.                                                                                                 | 3, 10         | Many grey stars with five points. No sun. One large blurred cloud.                                                                  |
-| 9   | Water           | Green and see-through, with soft round lighter patches. In a pit, the cliff's face shows above the water.                                                                                        | 4, 8          | The colour is close. A net of sharp light lines instead of soft patches.                                                            |
-| 10  | Night           | Moonlight is blue-grey and about half as bright as the sun. The lawn turns blue-green. Cliff faces turn purple. Shadows stay.                                                                    | 14            | The colours are close. Cliff faces turn dark blue, not purple.                                                                      |
+| #   | Part            | The game shows                                                                                                                                                                                   | Pictures      | Glade today                                                                                                                                                        |
+| --- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | Lawn            | Two greens by season and hour, mixed in soft areas. Deeper near the camera, light and even far away. Leaf tufts near the camera only, in the lawn's own colour.                                  | 2, 3, 11, 15  | Two greens by season and hour, mixed in soft areas about 8 tiles across. Tufts by distance from the camera: all to 15 tiles, none past 42. Deeper near the camera. |
+| 2   | Light patches   | Soft cloud shadows drift over everything; between them the ground is slightly brighter. No dark patches.                                                                                         | 15            | A few fixed brighter areas, on the lawn only.                                                                                                                      |
+| 3   | Top of a cliff  | A thick, rounded cap of grass, like a trimmed hedge. Big round leaves hang over the face. The cap is dark underneath. From far its edge is a sharp, small leaf line. Cap and lawn are one green. | 6, 10, 13, 15 | A thin edge with a fine fringe, soft from far. Cap and lawn are one green.                                                                                         |
+| 4   | Foot of a cliff | Leaves of the lawn stand in front of the foot of the face.                                                                                                                                       | 1, 10         | Not compared yet.                                                                                                                                                  |
+| 5   | Shadows         | The lit colour without the sun: on grass a deeper, cooler green, never grey and never near black. Small, at the foot of the thing. Soft at the rim.                                              | 2, 8, 12, 15  | On grass: a deeper green from a fixed tint, soft at the rim from far. Elsewhere: grey-green.                                                                       |
+| 6   | Face of a cliff | A low cliff: light salmon with soft bands. A tall cliff: stripes of pink, lavender and purple. The bands have clean edges.                                                                       | 3, 10, 15     | A low cliff: dark red-brown with hard dark lines.                                                                                                                  |
+| 7   | Distance        | Sharp all over, in Iso and in Walk. Far cliffs fade into haze: blue by day, orange at dusk.                                                                                                      | 1, 3, 15      | Iso: sharp all over. Walk: a blur that starts close, things in mid view are soft.                                                                                  |
+| 8   | Sky             | A few small gold stars with four points. A glowing sun in the shape of a paw. Small flat clouds.                                                                                                 | 3, 10         | Many grey stars with five points. No sun. One large blurred cloud.                                                                                                 |
+| 9   | Water           | Green and see-through, with soft round lighter patches. In a pit, the cliff's face shows above the water.                                                                                        | 4, 8          | The colour is close. A net of sharp light lines instead of soft patches.                                                                                           |
+| 10  | Night           | Moonlight is blue-grey and about half as bright as the sun. The lawn turns blue-green. Cliff faces turn purple. Shadows stay.                                                                    | 14            | The colours are close. Cliff faces turn dark blue, not purple.                                                                                                     |
 
 How the lawn got here. Lines 1, 2 and 5 were first built to shots 2, 4, 11 and 12 alone (Look 2),
 and compared near the spots of those shots: shot 2 ([picture](media/look-2-shot-02.png), the "Shot
@@ -323,7 +335,14 @@ take the place of the lightness level. Look 2.6 made the lawn's tufts stand by t
 the camera, and the lawn deeper near it. It was compared from Iso ([picture](media/look-2.6-iso.png),
 the Petit Planet / Lawn story) and from Iso zoomed out ([picture](media/look-2.6-iso-out.png)),
 and from the spots of shot 3 ([picture](media/look-2.6-shot-03.png)) and shot 2
-([picture](media/look-2.6-shot-02.png)), the "Shot 3" and "Shot 2" stories.
+([picture](media/look-2.6-shot-02.png)), the "Shot 3" and "Shot 2" stories. Look 2.8 gave the lawn
+its two greens by season and hour, mixed by a pattern on the ground, one colour for the ground, its
+tufts and a cliff's cap, and took the lightness level out. It was compared from Iso in spring at
+noon ([picture](media/look-2.8-iso.png)) and at 19:00 ([picture](media/look-2.8-iso-19.png)), the
+Petit Planet / Lawn story, and from the spot of shot 3 ([picture](media/look-2.8-shot-03.png)).
+Two sheets, the "Tint" and "Pattern" stories of Petit Planet / Lawn, are there to settle the near
+tint ([sheet](media/look-2.8-tint.png)) and the pattern's size
+([sheet](media/look-2.8-pattern.png)).
 
 Not compared yet: paths and roads, items.
 
@@ -410,7 +429,8 @@ steps; the names of the steps in Settings (Auto, High, Medium, Low, Lowest).
   colour, where the tint fades, and how many tufts stand on a tile. Proposed values are in
   [the lawn's two greens](#the-lawns-two-greens) and
   [grass detail by distance](#grass-detail-by-distance). Each is settled on a pair picture: shot 3
-  for the tint, shot 4 for the pattern, shots 2 and 11 for the tufts.
+  for the tint, shot 4 for the pattern, shots 2 and 11 for the tufts. The sheets for the tint and
+  the pattern are drawn (Look 2.8); a person picks on them.
 - **Haze strength and cloud-shadow strength.** Proposed values are in [haze](#haze) and
   [shadows](#shadows-cloud-shadows-and-creases). Settled on pair pictures with shot 3 and
   reference 15.
