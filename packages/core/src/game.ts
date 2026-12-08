@@ -56,6 +56,12 @@ export interface MapDefinition {
   entryProblems?(entry: unknown, catalog: Catalog): string[];
   /** Entries this map does not take (kinds, or entries by a field); see excludesRule. */
   excludes?: KindPattern[];
+  /**
+   * The entity layers that hold things placed on the map, by layer id, as the shared edits see
+   * them (@glade/edit's objects). A new thing goes in the first layer that takes its entry. Left
+   * out: the shared edits place nothing on this map.
+   */
+  objects?: Record<string, ObjectLayer>;
   rules: Rule[];
   /**
    * Values the map's rules read (a height limit, a span range), so apps can change them with
@@ -73,4 +79,24 @@ export interface MapDefinition {
   locate(game: Bound, doc: Doc, layer: string, at: [number, number] | Entity): Rect[];
   /** Rect input (which may use shorthand grids) to a rect of the map's space. */
   rect(input: { grid: string; x: number; y: number; w?: number; h?: number }): Rect;
+}
+
+/**
+ * A layer of things placed on a map: the grid they sit on, the fields that hold a thing's cell and
+ * turn, and the entries it takes. A thing's footprint is where `locate` says it sits, so the
+ * shared edits read sizes from the map and the catalog, never from fields of their own.
+ */
+export interface ObjectLayer {
+  /** The grid its things sit on. A thing's cell is the top-left cell of its turned footprint. */
+  grid: string;
+  /** The fields that hold a thing's cell: its column and its row in `grid`. */
+  at: { x: string; y: string };
+  /**
+   * How its things turn: the field that holds a thing's turn, and the values it takes, each step
+   * the next one clockwise (`[0, 90, 180, 270]`). A thing without the field is at the first step.
+   * Left out, its things don't turn.
+   */
+  turn?: { field: string; steps: readonly (number | string)[] };
+  /** The entries it takes: any that matches one of these (a kind and its sub-kinds, or a field). */
+  takes: KindPattern[];
 }

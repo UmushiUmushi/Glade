@@ -8,11 +8,23 @@ import {
   deepEqual,
   deserializeMap,
   encodeDoc,
+  gridDef,
   serializeMap,
   validate,
+  type Doc,
   type Entity,
+  type EntityLayer,
 } from "@glade/core";
-import { createDraft, diffDocs, freezeDoc } from "@glade/edit";
+import {
+  createDraft,
+  createEditor,
+  diffDocs,
+  freezeDoc,
+  objectLayerFor,
+  objectOps,
+  type Op,
+  type TxMode,
+} from "@glade/edit";
 import { readMapFile, writeMapFile } from "@glade/formats";
 import { contrastProblems } from "@glade/ui";
 import {
@@ -27,8 +39,9 @@ import {
   type InstancesSpec,
   type MeshSpec,
 } from "@glade/render";
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { allMaps, bound, games } from "../src/games";
+import { allMaps, bound, games, type Shown } from "../src/games";
 
 /** Every map of every game (testkit/src/games.ts), bound to its sample items, with its demo. */
 const MAPS = allMaps().map(({ game, map, samples }) => {
@@ -37,6 +50,35 @@ const MAPS = allMaps().map(({ game, map, samples }) => {
 });
 
 const NOW = new Date("2026-09-29T00:00:00.000Z");
+
+/**
+ * Any of the shared object ops on a map's demo, with input that may or may not fit: a sample type
+ * at any cell of the largest object grid, and moves, turns and removals of things the demo holds
+ * (and of one it doesn't).
+ */
+function objectOpsOn(map: Shown, doc: Doc): fc.Arbitrary<Op> {
+  const layers = Object.keys(map.objects ?? {});
+  const ids = layers.flatMap((l) => Object.keys((doc.layers[l] as EntityLayer).items));
+  const types = map.catalog.entries.map((e) => e.type).filter((t) => objectLayerFor(map, t));
+  const size = Math.max(
+    ...layers.map((l) => Math.max(...gridDef(map.space, map.objects![l].grid).size)),
+  );
+  const cell = fc.integer({ min: -1, max: size });
+  const step = fc.integer({ min: -3, max: 3 });
+  const id = fc.constantFrom(...ids, "not-on-the-map");
+  return fc.oneof(
+    fc.record({
+      op: fc.constant("place"),
+      type: fc.constantFrom(...types),
+      x: cell,
+      y: cell,
+      turn: step,
+    }),
+    fc.record({ op: fc.constant("move"), id, dx: step, dy: step }),
+    fc.record({ op: fc.constant("rotate"), id, turns: step }),
+    fc.record({ op: fc.constant("remove"), id }),
+  );
+}
 
 describe("game looks", () => {
   for (const { game, ui } of Object.values(games)) {
@@ -132,6 +174,56 @@ for (const { game, map, demo, samples } of MAPS) {
       expect(patch).toEqual(diffDocs(base, doc));
       expect(Object.isFrozen(doc)).toBe(true);
     });
+
+    it.runIf(map.objects)(
+      "its object layers: entity layers on its grids, taking known kinds",
+      () => {
+        for (const [layer, spec] of Object.entries(map.objects ?? {})) {
+          expect(map.layers[layer]?.kind, layer).toBe("entities");
+          expect(map.space.grids[spec.grid], `${layer}: grid ${spec.grid}`).toBeDefined();
+          expect(spec.takes.length, layer).toBeGreaterThan(0);
+          for (const p of spec.takes) {
+            if (p.kind)
+              expect(
+                map.kinds.map((k) => k.kind),
+                layer,
+              ).toContain(p.kind);
+          }
+          const steps = spec.turn?.steps ?? [0, 1];
+          expect(new Set(steps).size, `${layer}: different turns`).toBe(steps.length);
+          expect(steps.length, `${layer}: turns`).toBeGreaterThan(1);
+        }
+        // Its sample items have a layer each, so its demo shows every layer working.
+        expect(map.catalog.entries.some((e) => objectLayerFor(map, e.type))).toBe(true);
+      },
+    );
+
+    it.runIf(map.objects)(
+      "place, move, rotate or remove, then undo, gives back its demo map (property)",
+      () => {
+        const base = freezeDoc(demo());
+        let changed = 0;
+        fc.assert(
+          fc.property(
+            objectOpsOn(map, base),
+            fc.constantFrom<TxMode>("strict", "lenient"),
+            (op, mode) => {
+              const editor = createEditor({ game: map, ops: objectOps, doc: base });
+              const result = editor.transact([op], op.op, mode);
+              if (result.ok && result.value.status === "committed") {
+                changed++;
+                expect(deepEqual(editor.doc(), base)).toBe(false);
+                editor.undo();
+              }
+              expect(deepEqual(editor.doc(), base)).toBe(true);
+            },
+          ),
+          { numRuns: 60 },
+        );
+        // Not a test of refusals only: many of the edits changed the map before the undo.
+        expect(changed).toBeGreaterThan(5);
+      },
+    );
 
     it("files saved under a former game id, or before maps had ids, load as this map", () => {
       const text = serializeMap(map.newDoc("old", {}, NOW), map);

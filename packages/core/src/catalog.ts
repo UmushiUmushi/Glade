@@ -155,21 +155,30 @@ export function catalogProblems(game: MapDefinition, catalog: Catalog): string[]
   return out;
 }
 
-/** The pattern of a map's `excludes` that keeps the entry named `type` off it, if any. */
-export function excludedBy(
-  map: KindSource & { excludes?: KindPattern[] },
+/** The first of `patterns` the entry named `type` matches, if any (none for a type not listed). */
+export function matchingPattern(
+  game: KindSource,
   type: string,
+  patterns: readonly KindPattern[] | undefined,
 ): KindPattern | undefined {
-  const e = entryOf(map, type) as (CatalogItem & Record<string, unknown>) | undefined;
+  const e = entryOf(game, type) as (CatalogItem & Record<string, unknown>) | undefined;
   if (!e) return undefined;
-  return map.excludes?.find(
+  return patterns?.find(
     (p) =>
-      (p.kind === undefined || kindIs(map, e.kind, p.kind)) &&
+      (p.kind === undefined || kindIs(game, e.kind, p.kind)) &&
       (p.field === undefined ||
         (p.value === undefined
           ? e[p.field] !== undefined && e[p.field] !== false
           : e[p.field] === p.value)),
   );
+}
+
+/** The pattern of a map's `excludes` that keeps the entry named `type` off it, if any. */
+export function excludedBy(
+  map: KindSource & { excludes?: KindPattern[] },
+  type: string,
+): KindPattern | undefined {
+  return matchingPattern(map, type, map.excludes);
 }
 
 /** A pattern in words: "vehicle", "lamp with hangs true". */

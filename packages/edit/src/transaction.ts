@@ -83,10 +83,16 @@ export function runTransaction(
   }
   // 4. Where it changed.
   const region = changedRegion(ctx.game, base, doc, patch);
-  // 5. The profile's rules, around the change, before and after.
+  // 5. The profile's rules, around the change: after it, then before it for the rules that found
+  // a problem (a problem the map already had there is not added). Most changes find none, so most
+  // skip the second pass.
   const scope = region ? { region } : {};
-  const before = new Set(validate(base, ctx.game, scope).map(problemKey));
-  const violations = validate(doc, ctx.game, scope);
+  const after = ctx.game.rules.map((rule) => validate(doc, ctx.game, { ...scope, rules: [rule] }));
+  const violations = after.flat();
+  const recheck = ctx.game.rules.filter((_, i) => after[i].length > 0);
+  const before = new Set(
+    recheck.length ? validate(base, ctx.game, { ...scope, rules: recheck }).map(problemKey) : [],
+  );
   const added = violations.filter((v) => !before.has(problemKey(v)));
   // 6. Commit or reject.
   const rejected = (ctx.mode ?? "strict") === "strict" && added.length > 0;
