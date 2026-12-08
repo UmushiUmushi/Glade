@@ -10,7 +10,15 @@
 import type { MaterialSpec } from "@glade/render";
 import type { Look } from "../style";
 import { STAMPS_ACROSS, stampTexture } from "./stamps";
-import { fieldTexture, LAND_PARS, lawnRamp } from "./land";
+import {
+  fieldTexture,
+  HASH_PARS,
+  LAND_PARS,
+  lawnRamp,
+  nearUniform,
+  TUFT_PARS,
+  tuftUniform,
+} from "./land";
 
 interface Opts {
   flat: boolean;
@@ -121,9 +129,9 @@ function landUniforms(look: Look, opts: Opts) {
       L.rand,
       L.soft,
       C.coreShade,
-      L.show[0],
-      L.show[1],
     ],
+    uTufts: tuftUniform(L.tufts),
+    ...nearUniform(land.near),
     // The soft rim of a shadow on the lawn from afar: as wide as the sun's shadows' blur.
     uShadowSoft: sun.shadowBlur ?? 0.25,
     uCoreUnder: C.coreUnder,
@@ -462,8 +470,9 @@ const LAWN_FRAGMENT: [string, string][] = [
 #include <glade_noise>
 #include <glade_curve_pars>
 ${LAND_PARS}
+${TUFT_PARS}
 uniform mat4 projectionMatrix;
-uniform float uLawn[10];
+uniform float uLawn[8];
 uniform float uCoreUnder, uFlat, uPlain, uBaseLevel, uShadowSoft;
 varying float vLevel;
 varying float vFace;
@@ -472,17 +481,22 @@ varying vec3 vEdge;
 varying vec3 vWorld;
 varying vec3 vWorldN;
 ${SHADOW_PARS}
-// Is the lawn grid's cell c the lawn's to draw (in past the top rounding), and its stamp: xyz
-// centre, w radius. The stamp sits as the CPU places the real ones (terrain.ts).
+// Is the lawn grid's cell c the lawn's to draw (in past the top rounding), and its tuft: xyz
+// centre, w radius, at its size by its distance from the camera (gladeTuftSize; none when it has
+// shrunk away). The tuft sits as the CPU places the real ones (terrain.ts), with their chance
+// numbers: its rank by its place, rnd its colour's.
 bool gladeLawnLeaf(ivec2 c, out vec4 L, out float seed, out float rnd, out float inward) {
   float g = uLawn[0], jit = uLawn[1];
   vec2 xz = (vec2(c) + (vec2(hashI(c.x, c.y, 1), hashI(c.x, c.y, 2)) - 0.5) * jit) * g;
   inward = vEdge.x + dot(xz - vWorld.xz, vEdge.yz);
   if (inward < uLawn[4]) return false;
-  float r = uLawn[2] * 0.5 * (1.0 + (hashI(c.x, c.y, 3) - 0.5) * jit);
+  vec3 at = vec3(xz.x, vWorld.y, xz.y);
+  float size = gladeTuftSize(gladeGroundTiles(at), gladeTuftChance(xz, 7));
+  if (size <= 0.0) return false;
+  float r = uLawn[2] * 0.5 * (1.0 + (hashI(c.x, c.y, 3) - 0.5) * jit) * size;
   L = vec4(xz.x, vWorld.y + uLawn[3] + hashI(c.x, c.y, 6) * 0.02, xz.y, r);
   seed = hashI(c.x, c.y, 4);
-  rnd = hashI(c.x, c.y, 5);
+  rnd = gladeTuftChance(xz, 8);
   return true;
 }`,
   ],
@@ -496,17 +510,13 @@ ${SHADOW_COORD}
 ${LEAF_SHADOW}
 ${SOFT_SHADOW}
 ${ONE_SHADOW("GLADE_SHADOW_COORD(vWorld)")}
-// How much the lawn's own leaves show (land.ts leafShows), and the lawn's even green and the sun's
-// shadow here, which a leaf fades into as it shows less.
-float gladeShow = 1.0;
-vec3 gladeEven = vec3(0.0);
-float gladeEvenShade = 0.0;
-// A lawn leaf: its flat green, by its tone at its centre p.xyz (p.w in from the outline) and its
-// own random rnd, as the CPU bakes the real ones (terrain.ts), in the sun's shadow there or not.
+// A tuft: the lawn's colour at its centre p.xyz (p.w in from the outline), lighter or darker by
+// its chance number rnd (gladeTuftColor), as the CPU bakes the real ones; in the sun's shadow there
+// or not, whole, so a shadow's edge on the lawn is cut in leaf shapes.
 vec3 gladeLawnLeafColor(vec4 p, float rnd, float pixel) {
-  float t = fieldTone(vec3(0.0, 1.0, 0.0), p.xyz, 1.0, p.w, 1.0, true, uLawn[5] * (rnd - 0.5));
-  vec3 c = mix(gladeEven, gladeLeafColor(t), gladeShow);
-  return gladeShaded(c, mix(gladeEvenShade, gladeShadowAt(GLADE_SHADOW_COORD(p.xyz), pixel), gladeShow));
+  float t = fieldTone(vec3(0.0, 1.0, 0.0), p.xyz, 1.0, p.w, 1.0, true);
+  vec3 c = gladeTuftColor(gladeGrassColor(t), rnd);
+  return gladeShaded(c, gladeShadowAt(GLADE_SHADOW_COORD(p.xyz), pixel));
 }
 // The lawn as the sandbox drew it: the view ray against the
 // stamps standing on the grid, from the camera's end back to here, stopping a step after the first
@@ -515,23 +525,22 @@ vec3 gladeLawnLeafColor(vec4 p, float rnd, float pixel) {
 // is not a leaf). Only the leaves that show are colored: the nearest solid one, the one behind it
 // and a partial one over both. It writes no depth of its own, so whatever lies flat on the ground
 // (paths, landmarks, the viewer's outlines) draws over it.
-// The leaves show by their size in the picture (leaves.show): from afar the lawn is one even green
-// with a soft shadow, and no leaves are traced at all.
+// Tufts stand by their distance from the camera along the ground (gladeTuftSize), and by nothing
+// else: past the last step the lawn is one even green with a soft shadow, and no tufts are traced
+// at all. cover: how much of the lawn the tufts cover here; the gaps' shade and the shadow's
+// leaf-cut edge come with them.
 vec3 gladeLawn(vec3 vV, float shade) {
-  float g = uLawn[0], coreOut = uLawn[3], soft = uLawn[6], coreShade = uLawn[7];
+  float g = uLawn[0], coreOut = uLawn[3], soft = uLawn[6];
   vec3 up = vec3(0.0, 1.0, 0.0);
   bool ortho = projectionMatrix[3][3] > 0.5;
   // On a top (h 1) the underside's dark is nil, so the gaps and the leaves share one tone here.
   vec3 here = gladeGrassColor(fieldTone(up, vWorld + up * coreOut, 1.0, vEdge.x, 1.0, false));
-  // A lawn leaf's width as a share of the picture's height.
-  float share = uLawn[2] * projectionMatrix[1][1] * 0.5 / (ortho ? 1.0 : max(-vV.z, 1e-3));
-  gladeShow = smoothstep(uLawn[8], uLawn[9], share);
-  gladeEven = here;
-  gladeEvenShade = gladeShow >= 1.0 ? shade : gladeSoftShadowAt(vWorld, uShadowSoft, shade);
-  vec3 even = gladeShaded(here, gladeEvenShade);
-  if (gladeShow <= 0.0) return even;
-  float gapShade = mix(gladeEvenShade, shade, gladeShow);
-  vec3 gap = here * mix(1.0, coreShade, gladeShow);
+  float cover = gladeTuftCover(gladeGroundTiles(vWorld));
+  float evenShade = cover >= 1.0 ? shade : gladeSoftShadowAt(vWorld, uShadowSoft, shade);
+  vec3 even = gladeShaded(here, evenShade);
+  if (cover <= 0.0) return even;
+  float gapShade = mix(evenShade, shade, cover);
+  vec3 gap = here * gladeTuftGap(cover);
   float fw = length(fwidth(vV.xy));
   float stampPx = uLawn[2] * 0.5 / max(fw, 1e-5);
   vec3 avg = gladeShaded(mix(gap, here, 0.85), gapShade);
@@ -608,11 +617,13 @@ vec4 diffuseColor = vec4( gladeBase, opacity );`,
     // leaves' own colors, so the land's light leaves it out.
     `if (gladeOwn) {
   float gladePixel = gladeShade;
-  // Under a path (shore 0): plain grass, no stamps, so the flat path shows over it.
+  // Under a path (shore 0): plain grass, no tufts, so the flat path shows over it.
   if (vShore < 0.5) {
     vec3 up = vec3(0.0, 1.0, 0.0);
     gladeDay = gladeShaded(gladeGrassColor(fieldTone(up, vWorld + up * uLawn[3], 1.0, vEdge.x, 1.0, false)), gladePixel);
   } else gladeDay = gladeLawn(-vViewPosition, gladePixel);
+  // Deeper near the camera.
+  gladeDay *= gladeNear(gladeGroundTiles(vWorld));
   gladeSunShadow = 1.0;
   gladeShade = 0.0;
   outgoingLight = gladeLand(gladeDay, gladeN);
@@ -640,7 +651,8 @@ const CORE_FRAGMENT: [string, string][] = [
     `#include <common>
 #include <glade_noise>
 ${LAND_PARS}
-uniform float uLawn[10];
+${TUFT_PARS}
+uniform float uLawn[8];
 uniform float uCoreUnder, uFlat, uPlain;
 varying vec3 vLip;
 varying vec3 vLipN;
@@ -661,6 +673,7 @@ else if (uFlat < 0.5) {
   gladeLift = vLip.z;
   // The tone where the leaves sit (the core is inset behind them), so the gaps match them.
   gladeDay = gladeGrassColor(fieldTone(n, vWorld + n * uLawn[3], vLip.x, vLip.y, uCoreUnder, false)) * uLawn[7];
+  gladeDay *= gladeNear(gladeGroundTiles(vWorld));
 }
 vec4 diffuseColor = vec4( gladeBase, opacity );`,
   ],
@@ -672,11 +685,23 @@ vec4 diffuseColor = vec4( gladeBase, opacity );`,
 // Each instance's quad is turned to the camera round its position, the diagonal of its matrix
 // (radius, 1 + tone, 1 + seed) undone so instanceMatrix * position lands there. Its seed moves it
 // a hair toward the camera: leaves of a row straight across the view are all at one depth, and
-// overlapping there they would fight over which shows.
-const LEAVES_VERTEX: [string, string][] = [
+// overlapping there they would fight over which shows. Grass is deeper near the camera
+// (gladeNear, vLeafNear). The lawn's tufts (GLADE_TUFTS) also stand by their distance from the
+// camera (gladeTuftSize: shrunk to nothing, a quad has no area) and take its colour's chance
+// number (vLeafRnd); a cliff cap's leaves always stand.
+const leavesVertex = (tufts: boolean): [string, string][] => [
   [
     "#include <common>",
-    "#include <common>\nvarying vec2 vLeafUv;\nflat varying float vLeafTone;\nflat varying float vLeafSeed;\nflat varying vec4 vLeafShadow;",
+    `#include <common>
+${tufts ? "#define GLADE_TUFTS" : ""}
+${HASH_PARS}
+${TUFT_PARS}
+varying vec2 vLeafUv;
+flat varying float vLeafTone;
+flat varying float vLeafSeed;
+flat varying vec4 vLeafShadow;
+flat varying vec3 vLeafNear;
+flat varying float vLeafRnd;`,
   ],
   [
     "#include <beginnormal_vertex>",
@@ -690,9 +715,22 @@ vec3 gladeDiag = vec3(instanceMatrix[0][0], instanceMatrix[1][1], instanceMatrix
 vec3 gladeRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
 vec3 gladeUp = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
 vec3 gladeBack = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
+vec3 gladeAt = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
+float gladeTiles = gladeGroundTiles(gladeAt);
+float gladeSize = 1.0;
+#ifdef GLADE_TUFTS
+gladeSize = gladeTuftSize(gladeTiles, gladeTuftChance(gladeAt.xz, 7));
+vLeafRnd = gladeTuftChance(gladeAt.xz, 8);
+#else
+vLeafRnd = 0.5;
+#endif
+vLeafNear = gladeNear(gladeTiles);
 vLeafTone = gladeDiag.y - 1.0;
 vLeafSeed = gladeDiag.z - 1.0;
-transformed = ((gladeRight * position.x + gladeUp * position.y) * gladeDiag.x + gladeBack * vLeafSeed * 0.03) / gladeDiag;
+transformed = ((gladeRight * position.x + gladeUp * position.y) * gladeDiag.x * gladeSize + gladeBack * vLeafSeed * 0.03) / gladeDiag;
+#else
+vLeafNear = vec3(1.0);
+vLeafRnd = 0.5;
 #endif
 vLeafUv = position.xy;`,
   ],
@@ -709,18 +747,21 @@ vLeafShadow = GLADE_SHADOW_COORD((modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz);
   ],
 ];
 
-const LEAVES_FRAGMENT: [string, string][] = [
+const leavesFragment = (tufts: boolean): [string, string][] => [
   [
     "#include <common>",
     `#include <common>
 #include <glade_noise>
 ${LAND_PARS}
-uniform float uLawn[10];
+${TUFT_PARS}
+uniform float uLawn[8];
 uniform float uFlat, uPlain;
 varying vec2 vLeafUv;
 flat varying float vLeafTone;
 flat varying float vLeafSeed;
 flat varying vec4 vLeafShadow;
+flat varying vec3 vLeafNear;
+flat varying float vLeafRnd;
 ${SHADOW_PARS}`,
   ],
   [SHADOW_PATCH[0], `${SHADOW_PATCH[0]}\n${LEAF_SHADOW}\n${ONE_SHADOW("vLeafShadow")}`],
@@ -731,7 +772,7 @@ float gladeAa = max(fwidth(gladeD), 1e-4) * max(uLawn[6], 0.5);
 float gladeA = smoothstep(gladeAa, -gladeAa, gladeD);
 if (gladeA < 0.02) discard;
 bool gladeOwn = uFlat < 0.5 && uPlain < 0.5;
-vec3 gladeDay = gladeLeafColor(vLeafTone);
+vec3 gladeDay = ${tufts ? "gladeTuftColor(gladeGrassColor(vLeafTone), vLeafRnd)" : "gladeLeafColor(vLeafTone)"} * vLeafNear;
 vec3 gladeN = vec3(0.0, 1.0, 0.0);
 vec3 gladeBase = uPlain > 0.5 ? vec3(0.78, 0.84, 0.72) : uLandGrass[1];
 vec4 diffuseColor = vec4( gladeBase, gladeA );`,
@@ -1066,8 +1107,15 @@ export function materials(look: Look, opts: Opts, baseLevel: number): Record<str
       side: "double",
       alphaToCoverage: true,
       uniforms: land,
-      vertexPatches: LEAVES_VERTEX,
-      fragmentPatches: LEAVES_FRAGMENT,
+      vertexPatches: leavesVertex(false),
+      fragmentPatches: leavesFragment(false),
+    }),
+    tufts: toon("pp-tufts", {
+      side: "double",
+      alphaToCoverage: true,
+      uniforms: land,
+      vertexPatches: leavesVertex(true),
+      fragmentPatches: leavesFragment(true),
     }),
     paths: {
       key: "pp-paths",

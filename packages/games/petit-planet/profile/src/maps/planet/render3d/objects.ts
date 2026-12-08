@@ -12,8 +12,9 @@
 // turned in true proportions: a block is heightScale / 2 tiles. Rotation follows the item's `rot`
 // (clockwise seen from above, as footprintTurn() in @glade/render).
 //
-// Every part standing on grass gets a ring of leaf stamps round its foot, toned as the lawn there,
-// so the grass overlaps it as in the game; none on paths or water.
+// Every part standing on grass gets a ring of the lawn's tufts round its foot, toned as the lawn
+// there, so the grass overlaps it as in the game; none on paths or water, and none inside anything
+// standing on the ground (footings), its own parts or another's.
 
 import { terrainOfMinor, type Rect } from "../space";
 import {
@@ -47,7 +48,8 @@ import {
 } from "../../../items/instances";
 import { onSurfaceBox, onSurfaces } from "../../../surfaces";
 import { armBacks, fenceArms, type Arm } from "../fences";
-import type { TerrainSampler } from "./terrain";
+import { chunkKey, chunkOfBlock, type TerrainSampler } from "./terrain";
+import type { GridSpec } from "../space";
 import { groundLift, pushLine, pushRing, type LandLook, type LeafList } from "./land";
 
 /** Leaf stamps for objects' feet, and what the ground's tone lift needs. */
@@ -71,12 +73,155 @@ function miter(pts: [number, number][], i: number, d: number): [number, number] 
   return [a[0] + (n1[0] + n2[0]) * k, a[1] + (n1[1] + n2[1]) * k];
 }
 
-/** Stamps round the foot of each part standing on the ground, where the ground is grass. */
+// ---- where things stand ----
+
+/** Whether a point on the ground (3D units x, z) is under something standing there. */
+export type Footings = (x: number, z: number) => boolean;
+
+interface Footing {
+  box: [number, number, number, number];
+  inside: (x: number, z: number) => boolean;
+}
+
+/** Whether (x, z) is inside a polygon of [x, z] points (even-odd). */
+function inPolygon(pts: [number, number][], x: number, z: number): boolean {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [[xi, zi], [xj, zj]] = [pts[i], pts[j]];
+    if (zi > z !== zj > z && x < xi + ((z - zi) * (xj - xi)) / (zj - zi)) inside = !inside;
+  }
+  return inside;
+}
+
+const boxOf = (pts: [number, number][]): Footing["box"] => [
+  Math.min(...pts.map((p) => p[0])),
+  Math.min(...pts.map((p) => p[1])),
+  Math.max(...pts.map((p) => p[0])),
+  Math.max(...pts.map((p) => p[1])),
+];
+
+/** The parts of a model placed at `r` that stand on the ground, seen from above (3D units). */
+function groundParts(model: Model, w: number, d: number, rot: Turn, r: Rect, heightScale: number) {
+  const out: Footing[] = [];
+  for (const sil of silhouettes(model, w, d, rot, { blockSize: heightScale / 2 })) {
+    if (sil.bottom > 0.05) continue;
+    const o = sil.outline;
+    if (o.kind === "ellipse") {
+      const [cx, cz, rx, rz] = [r.x + 2 * o.cx, r.y + 2 * o.cz, 2 * o.rx, 2 * o.rz];
+      if (rx <= 0 || rz <= 0) continue;
+      out.push({
+        box: [cx - rx, cz - rz, cx + rx, cz + rz],
+        inside: (x, z) => ((x - cx) / rx) ** 2 + ((z - cz) / rz) ** 2 < 1,
+      });
+      continue;
+    }
+    const at = (x: number, z: number): [number, number] => [r.x + 2 * x, r.y + 2 * z];
+    const shapes: [number, number][][] =
+      o.kind === "polygon"
+        ? [o.points.map(([x, z]) => at(x, z))]
+        : Array.from({ length: Math.floor(o.points.length / 6) }, (_, t) =>
+            [0, 1, 2].map((v) => at(o.points[6 * t + 2 * v], o.points[6 * t + 2 * v + 1])),
+          );
+    for (const pts of shapes) {
+      if (pts.length >= 3) out.push({ box: boxOf(pts), inside: (x, z) => inPolygon(pts, x, z) });
+    }
+  }
+  return out;
+}
+
+/**
+ * Where things stand on the ground, seen from above: inside the outline of every part of a plant
+ * or item that stands on the ground (its foot, a post, a trunk), and all of an incline's footprint.
+ * No tuft stands there (docs/look/README.md, Grass detail by distance); round it, the grass grows
+ * up to its foot. Things on surfaces stand on their host, not on the ground.
+ */
+export function footings(
+  map: MapDoc,
+  catalog: Catalog,
+  heightScale: number,
+  modelOf: (thing: Entity) => Model | undefined = () => undefined,
+): Footings {
+  const all: Footing[] = [];
+  for (const p of plantsOf(map)) {
+    const model = itemModel(catalog, p.type, { model: modelOf(p) });
+    all.push(...groundParts(model, 1, 1, 0, plantRect(p), heightScale));
+  }
+  for (const i of itemsOf(map)) {
+    const e = catalogEntry(catalog, i.type);
+    const r = itemRect(catalog, i);
+    if (baseOf(catalog, i.type) === "incline" && e) {
+      all.push({ box: [r.x, r.y, r.x + r.w, r.y + r.h], inside: () => true });
+      continue;
+    }
+    const { w, d } = itemSize(e);
+    const model = itemModel(catalog, i.type, { model: modelOf(i) });
+    all.push(...groundParts(model, w, d, i.rot, r, heightScale));
+  }
+  // By the 3D unit squares each one's box covers, to look up only those near a point.
+  const cells = new Map<number, Footing[]>();
+  const key = (i: number, j: number) => i * 100_003 + j;
+  for (const f of all)
+    for (let j = Math.floor(f.box[1]); j <= Math.floor(f.box[3]); j++)
+      for (let i = Math.floor(f.box[0]); i <= Math.floor(f.box[2]); i++) {
+        const list = cells.get(key(i, j));
+        if (list) list.push(f);
+        else cells.set(key(i, j), [f]);
+      }
+  return (x, z) =>
+    !!cells
+      .get(key(Math.floor(x), Math.floor(z)))
+      ?.some(
+        (f) => x >= f.box[0] && x <= f.box[2] && z >= f.box[1] && z <= f.box[3] && f.inside(x, z),
+      );
+}
+
+/**
+ * The terrain chunks whose tufts a change of plants and items reaches: round every thing added,
+ * removed or changed, where it stood and where it stands (its footings keep the tufts out).
+ */
+export function footingChunks(
+  spec: GridSpec,
+  catalog: Catalog,
+  prev: MapDoc,
+  next: MapDoc,
+): Set<string> {
+  const out = new Set<string>();
+  const rects = (map: MapDoc) => {
+    const m = new Map<string, { thing: Entity; rect: Rect }>();
+    for (const p of plantsOf(map)) m.set(`p:${p.id}`, { thing: p, rect: plantRect(p) });
+    for (const i of itemsOf(map)) m.set(`i:${i.id}`, { thing: i, rect: itemRect(catalog, i) });
+    return m;
+  };
+  const [a, b] = [rects(prev), rects(next)];
+  const mark = (r: Rect) => {
+    // Blocks under the rect (3D units; block t covers 2t - 1 .. 2t + 1), one more all round.
+    const [x0, x1] = [Math.floor(r.x / 2 + 0.5) - 1, Math.floor((r.x + r.w) / 2 + 0.5) + 1];
+    const [y0, y1] = [Math.floor(r.y / 2 + 0.5) - 1, Math.floor((r.y + r.h) / 2 + 0.5) + 1];
+    for (let ty = Math.max(0, y0); ty <= Math.min(spec.majorH, y1); ty++)
+      for (let tx = Math.max(0, x0); tx <= Math.min(spec.majorW, x1); tx++) {
+        const c = chunkOfBlock(spec, tx, ty);
+        out.add(chunkKey(c.cx, c.cy));
+      }
+  };
+  for (const id of new Set([...a.keys(), ...b.keys()])) {
+    const [p, q] = [a.get(id), b.get(id)];
+    if (p && q && (p.thing === q.thing || JSON.stringify(p.thing) === JSON.stringify(q.thing)))
+      continue;
+    if (p) mark(p.rect);
+    if (q) mark(q.rect);
+  }
+  return out;
+}
+
+// ---- grass round their feet ----
+
+/** Tufts round the foot of each part standing on the ground, where the ground is lawn. */
 function footRing(
   out: LeafList,
   f: FootLeaves,
   map: MapDoc,
   s: TerrainSampler,
+  under: Footings,
   model: Model,
   w: number,
   d: number,
@@ -84,12 +229,12 @@ function footRing(
   r: Rect,
   ground: number,
 ): void {
-  // Grass here: dry land at the object's own height, no path.
+  // Lawn here: dry land at the object's own height, no path, nothing standing.
   const keep = (x: number, z: number) => {
     const [tx, ty] = [Math.floor(x / 2 + 0.5), Math.floor(z / 2 + 0.5)];
     if (!s.isLand(tx, ty) || s.isWater(tx, ty)) return false;
     if (Math.abs(s.ground(tx, ty) - ground) > 0.05) return false;
-    return !pathAt(map, Math.floor(x / 2), Math.floor(z / 2));
+    return !pathAt(map, Math.floor(x / 2), Math.floor(z / 2)) && !under(x, z);
   };
   // As high as the lawn's own stamps stand.
   const y = ground + f.land.cushion.coreInset + f.land.leaves.push;
@@ -219,6 +364,7 @@ export function buildInstances(
   heightScale: number,
   feet: FootLeaves | null = null,
   modelOf: (thing: Entity) => Model | undefined = () => undefined,
+  under: Footings = feet ? footings(map, catalog, heightScale, modelOf) : () => false,
 ): {
   plants: LayerInstances;
   items: LayerInstances;
@@ -235,7 +381,7 @@ export function buildInstances(
     const g = groundUnder(s, r);
     const model = itemModel(catalog, p.type, { model: modelOf(p) });
     inst.model(plants, model, placement(r.x, g, r.y, 0, 1, 1));
-    if (feet) footRing(plantLeaves, feet, map, s, model, 1, 1, 0, r, g);
+    if (feet) footRing(plantLeaves, feet, map, s, under, model, 1, 1, 0, r, g);
   }
   const arms = fenceArms(map, catalog);
   const posts = new Set<string>();
@@ -259,7 +405,7 @@ export function buildInstances(
       continue;
     }
     inst.model(items, full, placement(r.x, g, r.y, i.rot, w, d));
-    if (feet) footRing(itemLeaves, feet, map, s, full, w, d, i.rot, r, g);
+    if (feet) footRing(itemLeaves, feet, map, s, under, full, w, d, i.rot, r, g);
   }
   // Things on surfaces stand on the top of their item's model, at their own size, centered on
   // their place in the surface's grid.

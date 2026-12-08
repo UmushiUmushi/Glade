@@ -9,8 +9,9 @@
 // - landTone / LAND_PARS fieldTone: the sandbox's tone, the same formula on both sides.
 // - LAND_PARS also holds the leaf stamp's shape, the color ramp, the day-relative light and the
 //   grade's inverse.
-// - lawnRamp: the ramp's greens made lighter (land.lightness); leafShows: how much the lawn's own
-//   leaves show at a distance, the same as the lawn shader's.
+// - lawnRamp: the ramp's greens made lighter (land.lightness).
+// - The lawn's tufts and its near tint by the distance from the camera along the ground (tuftSize,
+//   tuftColor, nearTint; GLSL TUFT_PARS), the same in TS and GLSL: tests check the TS.
 
 import type { V3 } from "@glade/render";
 
@@ -61,18 +62,50 @@ export interface LeafPlace {
   rand: number;
   /** Outline softness of a stamp, in pixels. */
   soft: number;
-  /**
-   * How much the lawn's own leaves show, by a lawn leaf's width as a share of the picture's height:
-   * not at all below the first, whole above the second. Between, a leaf's green and its outline
-   * fade into the lawn's one even green. Close to the figure in Walk a leaf is 7 % of the picture
-   * (reference shot 1) or more; from Iso it is 2 % or less, so from Iso the lawn is one even green.
-   * The real leaves (on cushions, at the foot of faces, along paths, round items) always show.
-   */
-  show: [number, number];
+  /** The lawn's tufts by their distance from the camera (TuftLook). */
+  tufts: TuftLook;
   /** Rows along the foot of a face with grass below: [out from the face, height]. */
   foot: [number, number][];
-  /** Rows along a path's grass sides: [how far over the path, height]. */
+  /**
+   * Rows along a path's grass sides: [how far over the path, height]. Below 0, so every tuft
+   * stands on the grass and only its leaf reaches over the path's edge.
+   */
   pathRows: [number, number][];
+}
+
+/**
+ * The lawn's tufts: its own leaves, the ones the lawn shader draws and the real ones on the ground
+ * (round the lawn's edges, at the foot of faces, along paths, round items). Where they stand
+ * depends on their distance from the camera along the ground, in tiles, and on nothing else: not
+ * on their size in the picture, so the zoom of Walk's lens changes nothing (docs/look/README.md,
+ * Grass detail by distance). The leaves of a cliff's cap are the cap's own and always stand.
+ */
+export interface TuftLook {
+  /**
+   * [from, share], nearest first, shares falling to 0: past `from` tiles only `share` of the tufts
+   * stand; before the first, all of them. At most TUFT_STEPS steps.
+   */
+  steps: [number, number][];
+  /** A tuft a step takes away shrinks to nothing over this many tiles past the step: none pops. */
+  shrink: number;
+  /** A tuft is the lawn's colour where it stands, at most this much lighter or darker, by chance. */
+  colour: number;
+  /**
+   * The lawn between the tufts, where they all stand: its colour times this, a little darker than
+   * their tops, which gives the lawn its depth close up (shot 2). Where fewer stand, less darker.
+   */
+  gap: number;
+}
+
+/**
+ * Near the camera the lawn is deeper: the colour of grass (the lawn, its tufts, a cliff's cap) times
+ * `tint` (sRGB, per channel) up to `full` tiles from the camera along the ground, fading to none
+ * by `gone`.
+ */
+export interface NearLook {
+  tint: string;
+  full: number;
+  gone: number;
 }
 
 export interface ToneLook {
@@ -199,6 +232,8 @@ export interface LandLook {
    * open lawn before Look 2.5; 0.41 is as light as reference 15's lawn.
    */
   lightness: number;
+  /** The lawn deeper near the camera. */
+  near: NearLook;
   face: FaceLook;
   /** The midday light and grade, the ones the colors were tuned in. */
   daylight: DaylightLook;
@@ -463,20 +498,146 @@ export function lawnRamp(
   }) as [string, string, string];
 }
 
+// ---- by the distance from the camera ----
+
+/** 3D units in a tile (a world unit; render3d's scale). */
+export const TILE = 2;
+
+/** The most steps a TuftLook has (the shaders' arrays). */
+export const TUFT_STEPS = 5;
+
 /**
- * How much the lawn's own leaves show (0..1, leaves.show) when a lawn leaf is `share` of the
- * picture's height wide. The lawn shader's gladeLawn, the same.
+ * How far a point on the ground is from the camera along the ground, in tiles: from the camera's
+ * place (x, z), 3D units. GLSL gladeGroundTiles; an orthographic view (the 3D view from straight
+ * above) is far from everything.
  */
-export function leafShows(L: LeafPlace, share: number): number {
-  return sstep(L.show[0], L.show[1], share);
+export const groundTiles = (camera: [number, number], x: number, z: number) =>
+  Math.hypot(x - camera[0], z - camera[1]) / TILE;
+
+/**
+ * A tuft's size, 0..1 of its whole size, `d` tiles from the camera; `rank` 0..1 is its own chance
+ * number, which says at which step it goes. Whole while its step keeps it; then it shrinks to
+ * nothing over `shrink` tiles. GLSL gladeTuftSize.
+ */
+export function tuftSize(T: TuftLook, d: number, rank: number): number {
+  const step = T.steps.find(([, share]) => rank >= share);
+  if (!step) return 1;
+  const k = (d - step[0]) / Math.max(T.shrink, 1e-6);
+  return 1 - sstep(0, 1, k);
 }
 
 /**
- * The share of the picture's height a lawn leaf takes at `depth` from a camera whose field of
- * view is `fov` degrees high.
+ * A tuft's own chance numbers, 0..1, by its place on the ground (3D units, to a twentieth): `k` 7
+ * its rank (tuftSize), 8 its colour (tuftColor). A real tuft and the lawn shader's at one place
+ * agree. GLSL gladeTuftChance.
  */
-export const leafShare = (L: LeafPlace, depth: number, fov: number) =>
-  L.lawnSize / (2 * depth * Math.tan((fov * Math.PI) / 360));
+export const tuftChance = (x: number, z: number, k: number) =>
+  hashI(Math.floor(x * 20), Math.floor(z * 20), k);
+
+/** The share of the tufts that stand `d` tiles from the camera, the shrinking ones too. */
+export function tuftShare(T: TuftLook, d: number): number {
+  let share = 1;
+  for (const [from, s] of T.steps) if (d > from) share = s;
+  return share;
+}
+
+/**
+ * How much of the lawn the tufts cover `d` tiles from the camera, 0..1 of where they all stand
+ * whole: each step's tufts by their size. GLSL gladeTuftCover: the gaps' shade and a far tuft's
+ * average follow it.
+ */
+export function tuftCover(T: TuftLook, d: number): number {
+  let above = 1;
+  let cover = 0;
+  for (const [from, share] of T.steps) {
+    cover += (above - share) * (1 - sstep(0, 1, (d - from) / Math.max(T.shrink, 1e-6)));
+    above = share;
+  }
+  return cover + above;
+}
+
+/** What the lawn between the tufts is multiplied by where they cover `cover` of it. GLSL gladeTuftGap. */
+export const tuftGap = (T: TuftLook, cover: number) => 1 + (T.gap - 1) * cover;
+
+/**
+ * A tuft's colour: the lawn's colour where it stands (sRGB), lighter or darker by its own chance
+ * number `rnd` 0..1, by at most `colour`. GLSL gladeTuftColor.
+ */
+export const tuftColor = (T: TuftLook, lawn: Rgb, rnd: number): Rgb =>
+  lawn.map((x) => x * (1 + (2 * rnd - 1) * T.colour)) as Rgb;
+
+/**
+ * What grass's colour is multiplied by `d` tiles from the camera (sRGB, per channel): the near
+ * tint up to `full`, fading to none by `gone`. GLSL gladeNear.
+ */
+export function nearTint(N: NearLook, d: number): Rgb {
+  const k = sstep(N.full, N.gone, d);
+  return rgb(N.tint).map((t) => t + (1 - t) * k) as Rgb;
+}
+
+/**
+ * The tufts for the shaders: TUFT_STEPS distances, then their shares (unused ones far), shrink,
+ * colour, gap.
+ */
+export function tuftUniform(T: TuftLook): number[] {
+  if (T.steps.length > TUFT_STEPS) throw new Error(`at most ${TUFT_STEPS} tuft steps`);
+  const pad = Array.from({ length: TUFT_STEPS - T.steps.length }, () => [1e9, 0]);
+  const steps = [...T.steps, ...pad];
+  return [...steps.map(([from]) => from), ...steps.map(([, s]) => s), T.shrink, T.colour, T.gap];
+}
+
+/** The near tint for the shaders: the tint (sRGB numbers, not a colour three would make linear), full, gone. */
+export const nearUniform = (N: NearLook) => ({ uNearTint: rgb(N.tint), uNear: [N.full, N.gone] });
+
+/**
+ * The tufts and the near tint in GLSL, for vertex and fragment shaders alike: uTufts
+ * (tuftUniform), uNearTint and uNear (nearUniform). Needs HASH_PARS.
+ */
+export const TUFT_PARS = /* glsl */ `
+uniform float uTufts[${2 * TUFT_STEPS + 3}];
+uniform vec3 uNearTint;
+uniform vec2 uNear;
+// A tuft's chance numbers by its place (land.ts tuftChance).
+float gladeTuftChance(vec2 xz, int k) {
+  return hashI(int(floor(xz.x * 20.0)), int(floor(xz.y * 20.0)), k);
+}
+// Tiles from the camera along the ground (land.ts groundTiles); an orthographic view is far.
+float gladeGroundTiles(vec3 p) {
+  if (isOrthographic) return 1e6;
+  return length(p.xz - cameraPosition.xz) / ${TILE.toFixed(1)};
+}
+// A tuft's size at d tiles, rank its own chance number (land.ts tuftSize).
+float gladeTuftSize(float d, float rank) {
+  for (int i = 0; i < ${TUFT_STEPS}; i++) {
+    if (rank >= uTufts[${TUFT_STEPS} + i]) {
+      return 1.0 - smoothstep(0.0, 1.0, (d - uTufts[i]) / max(uTufts[${2 * TUFT_STEPS}], 1e-6));
+    }
+  }
+  return 1.0;
+}
+// How much of the lawn the tufts cover at d tiles (land.ts tuftCover).
+float gladeTuftCover(float d) {
+  float above = 1.0, cover = 0.0;
+  for (int i = 0; i < ${TUFT_STEPS}; i++) {
+    float share = uTufts[${TUFT_STEPS} + i];
+    cover += (above - share)
+      * (1.0 - smoothstep(0.0, 1.0, (d - uTufts[i]) / max(uTufts[${2 * TUFT_STEPS}], 1e-6)));
+    above = share;
+  }
+  return cover + above;
+}
+// The lawn between the tufts where they cover cover of it: a little darker (land.ts tuftGap).
+float gladeTuftGap(float cover) {
+  return mix(1.0, uTufts[${2 * TUFT_STEPS + 2}], cover);
+}
+// A tuft's colour: the lawn's there, lighter or darker by its chance number (land.ts tuftColor).
+vec3 gladeTuftColor(vec3 lawn, float rnd) {
+  return lawn * (1.0 + (2.0 * rnd - 1.0) * uTufts[${2 * TUFT_STEPS + 1}]);
+}
+// What grass's colour is multiplied by at d tiles (land.ts nearTint).
+vec3 gladeNear(float d) {
+  return mix(uNearTint, vec3(1.0), smoothstep(uNear.x, uNear.y, d));
+}`;
 
 // ---- real leaves ----
 
@@ -503,9 +664,10 @@ export function pushLeaf(
 }
 
 /**
- * Stamps along a ground line from p0 to p1 (x, z) at height y, out toward n, on the world
+ * Tufts along a ground line from p0 to p1 (x, z) at height y, out toward n, on the world
  * lattice of `topSpacing` along the line's direction (so two pieces of one line agree), each
- * jittered and toned as the lawn there. `key` tells rows apart.
+ * jittered and toned as the lawn there (its own chance colour is the shader's). `key` tells rows
+ * apart; `keep` says where the ground is lawn.
  */
 export function pushLine(
   out: LeafList,
@@ -529,12 +691,11 @@ export function pushLine(
   for (let k = Math.ceil(u0 / L.topSpacing - phase); (k + phase) * L.topSpacing < u0 + len; k++) {
     const u = (k + phase) * L.topSpacing - u0;
     if (u < 0) continue;
-    const [h1, h2, h3, h4, h5] = [
+    const [h1, h2, h3, h4] = [
       hashI(k, line, key * 8 + 1),
       hashI(k, line, key * 8 + 2),
       hashI(k, line, key * 8 + 3),
       hashI(k, line, key * 8 + 4),
-      hashI(k, line, key * 8 + 5),
     ];
     const along = u + (h1 - 0.5) * L.jitter * L.topSpacing;
     const across = (h2 - 0.5) * L.jitter * L.topSpacing * 0.5;
@@ -542,12 +703,19 @@ export function pushLine(
     const z = p0[1] + t[1] * along + n[1] * across;
     if (!keep(x, z)) continue;
     const r = (L.lawnSize / 2) * (1 + (h3 - 0.5) * L.jitter);
-    const tone = lawnTone(land.tone, x, y, z, 9, lift, L.rand * (h5 - 0.5));
-    pushLeaf(out, x, y + (h2 - 0.5) * L.jitter * 0.04, z, r, tone, h4);
+    pushLeaf(
+      out,
+      x,
+      y + (h2 - 0.5) * L.jitter * 0.04,
+      z,
+      r,
+      lawnTone(land.tone, x, y, z, 9, lift),
+      h4,
+    );
   }
 }
 
-/** A ring of stamps round (cx, cz), radius `rad`, at height y, toned as the lawn there. */
+/** A ring of tufts round (cx, cz), radius `rad`, at height y, toned as the lawn there. */
 export function pushRing(
   out: LeafList,
   land: LandLook,
@@ -562,23 +730,31 @@ export function pushRing(
   const count = Math.max(5, Math.round((2 * Math.PI * rad) / L.topSpacing));
   const key = Math.round(cx * 64) * 4099 + Math.round(cz * 64);
   for (let k = 0; k < count; k++) {
-    const [h1, h2, h3, h4, h5] = [
+    const [h1, h2, h3, h4] = [
       hashI(key, k, 1),
       hashI(key, k, 2),
       hashI(key, k, 3),
       hashI(key, k, 4),
-      hashI(key, k, 5),
     ];
     const a = (k / count) * 2 * Math.PI + h1 * 0.3;
     const rr = rad + (h2 - 0.5) * L.jitter * 0.3;
     const [x, z] = [cx + Math.cos(a) * rr, cz + Math.sin(a) * rr];
     if (!keep(x, z)) continue;
     const r = (L.lawnSize / 2) * (1 + (h3 - 0.5) * L.jitter);
-    pushLeaf(out, x, y, z, r, lawnTone(land.tone, x, y, z, 9, lift, L.rand * (h5 - 0.5)), h4);
+    pushLeaf(out, x, y, z, r, lawnTone(land.tone, x, y, z, 9, lift), h4);
   }
 }
 
 // ---- GLSL ----
+
+/** hashI in GLSL (land.ts hashI), bit for bit. */
+export const HASH_PARS = /* glsl */ `
+float hashI(int i, int j, int k) {
+  uint h = (uint(i) * 0x27d4eb2du) ^ (uint(j) * 0x165667b1u) ^ (uint(k) * 0x9e3779b1u);
+  h = (h ^ (h >> 15u)) * 0x85ebca6bu;
+  h ^= h >> 13u;
+  return float(h & 0xFFFFFFu) / 16777216.0;
+}`;
 
 /** sRGB <-> linear, and the land's own color pipeline. Needs glade_noise. */
 export const LAND_PARS = /* glsl */ `
@@ -602,12 +778,7 @@ vec3 gladeToSRGB(vec3 c) {
   c = max(c, 0.0);
   return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
 }
-float hashI(int i, int j, int k) {
-  uint h = (uint(i) * 0x27d4eb2du) ^ (uint(j) * 0x165667b1u) ^ (uint(k) * 0x9e3779b1u);
-  h = (h ^ (h >> 15u)) * 0x85ebca6bu;
-  h ^= h >> 13u;
-  return float(h & 0xFFFFFFu) / 16777216.0;
-}
+${HASH_PARS}
 // The field at q (noise cells): lod 0 where a stamp's tone must match the CPU's bake.
 vec4 gladeField(vec2 q) { return texture2D(uField, q / ${FIELD_CELLS.toFixed(1)}); }
 vec4 gladeField0(vec2 q) { return textureLod(uField, q / ${FIELD_CELLS.toFixed(1)}, 0.0); }

@@ -36,6 +36,9 @@ export interface Plant extends Entity {
 
 export type Rotation = 0 | 90 | 180 | 270;
 
+/** An item's turns, in order, each a quarter turn clockwise from the one before. */
+export const ROTATIONS: readonly Rotation[] = [0, 90, 180, 270];
+
 export interface Item extends Entity {
   id: string;
   type: string;

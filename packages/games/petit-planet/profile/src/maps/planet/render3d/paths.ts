@@ -3,8 +3,9 @@
 // (the game never merges two types; `pathGap`). `pcolor` (linear RGB) and `pattern` (1 cobble, 0
 // plain) come from the path's catalog entry; a path not in the catalog is a plain grey stub. The
 // light and grade make day and night, so switching them needs no rebuild. `open` flags a square cell's sides (north, east, south, west) that border grass at the
-// same height: there the shader lets the grass's lobes overlap the path, as in the game; a row of
-// leaf stamps stands on those sides, overlapping the path as the game's grass does. `corner` flags
+// same height: there the shader lets the grass's lobes overlap the path, as in the game; rows of the
+// lawn's tufts stand on the grass beside those sides (none under a thing: `under`, objects.ts
+// footings), their leaves reaching over the path's edge as the game's grass does. `corner` flags
 // a cell's corners (north-west, north-east, south-east, south-west) with no path on either side:
 // the shader rounds those a little (style paths.corner). Pure.
 
@@ -54,6 +55,7 @@ export function buildPathChunk(
   g: GeomLook,
   spec: GridSpec,
   chunk: ChunkId,
+  under: (x: number, z: number) => boolean = () => false,
 ): MeshArrays & { stats: { cells: number }; leaves: LeafList } {
   const s = sampler(map, profile, g, spec);
   const leaves: LeafList = { matrices: [], colors: [] };
@@ -119,6 +121,10 @@ export function buildPathChunk(
         // Tufts on each side that borders grass: rows of the lawn's stamps (style
         // leaves.pathRows: [how far over the path, height]), so the grass overhangs the path.
         const ly = ground + L.cushion.coreInset + L.leaves.push;
+        // A row's tufts stand on the grass beside the path, never on a path or under a thing.
+        const free = (x: number, z: number) => !under(x, z);
+        const grass = (x: number, z: number) =>
+          !pathAt(map, Math.floor(x / 2), Math.floor(z / 2)) && free(x, z);
         const lift = groundLift(L, ground, g.heightScale, profile.land.defaultLevel);
         // Sides north, east, south, west; side k runs from corner k to corner k + 1 (corners
         // north-west, north-east, south-east, south-west, each with its inward direction).
@@ -150,9 +156,11 @@ export function buildPathChunk(
               ly + dy,
               50 + 4 * r + k,
               lift,
+              grass,
             );
           }
-          // Each bent corner: a quarter arc round its center, R in from both sides.
+          // Each bent corner: a quarter arc round its center, R in from both sides, outside the
+          // round, on the grass the rounding leaves in the cell's corner.
           corners.forEach(([cx, cz, ix, iz], k) => {
             const rho = R - inset;
             if (!bends[k] || rho <= 0) return;
@@ -161,9 +169,11 @@ export function buildPathChunk(
               ox - ix * rho * Math.cos(t),
               oz - iz * rho * Math.sin(t),
             ];
+            // The arc's chords and its tufts' jitter must not take one in over the round.
+            const out = (x: number, z: number) => Math.hypot(x - ox, z - oz) >= R && free(x, z);
             for (let i = 0; i < CORNER_STEPS; i++) {
               const [t0, t1] = [i, i + 1].map((j) => (j / CORNER_STEPS) * (Math.PI / 2));
-              pushLine(leaves, L, at(t0), at(t1), ly + dy, 70 + 16 * r + 4 * k + i, lift);
+              pushLine(leaves, L, at(t0), at(t1), ly + dy, 70 + 16 * r + 4 * k + i, lift, out);
             }
           });
         });

@@ -133,6 +133,24 @@ footprint) covers. The editor uses it to validate only around what it changed, a
 
 `rect(input)` turns rect input, which may use shorthand grids, into a rect of the map's space.
 
+**Things people place.** List the entity layers that hold them in `objects`, and the shared edits
+in `@glade/edit` (place, move, rotate, remove) work on your map with no code of yours
+([object ops](../edit/README.md#object-ops)). For each layer: the grid its things sit on, the fields
+of a thing's cell (the top-left of its turned footprint), how it turns, and the entries it takes
+(patterns, as in `excludes`; a new thing goes in the first layer that takes it). Footprints come
+from `locate`. The fixture's board, whose things face a way:
+
+```ts
+objects: {
+  things: {
+    grid: "cell",
+    at: { x: "x", y: "y" },
+    turn: { field: "facing", steps: ["n", "e", "s", "w"] }, // each step clockwise; left out: no turns
+    takes: [{ kind: "thing" }],
+  },
+},
+```
+
 ## 6. Rendering
 
 A map lists the views it can be seen in (`views`): `plan` (from straight above, on a canvas) and

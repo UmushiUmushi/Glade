@@ -1,9 +1,12 @@
-// The calm lawn (docs/look/README.md, Quality first; docs/roadmap.md, Look 2.5): what a machine can
-// check of it. From Iso the open lawn is one even green with a few brighter areas, its brightness
-// varying by about 6 % as in reference 15; close to the figure it shows soft leaf shapes. A shadow
-// on grass is a deeper green, 20 to 33 % darker than the lawn beside it, soft at its rim from afar.
-// The lawn and the top of a cliff are one green. Brightness is the luma of the sRGB color, as the
-// pictures were measured.
+// The calm lawn (docs/look/README.md, Quality first and Grass detail by distance; docs/roadmap.md,
+// Look 2.5 and 2.6): what a machine can check of it. From Iso the open lawn is one even green with a
+// few brighter areas, its brightness varying by about 6 % as in reference 15. Its tufts stand by
+// their distance from the camera along the ground and by nothing else: all of them up to 15 tiles,
+// fewer in steps, none past 42, shrinking away; each the lawn's colour where it stands, within
+// 3.5 %. Near the camera the lawn is deeper, and that is gone by 42 tiles. A shadow on grass is a
+// deeper green, 20 to 33 % darker than the lawn beside it, soft at its rim from afar. The lawn and
+// the top of a cliff are one green. Brightness is the luma of the sRGB color, as the pictures were
+// measured.
 
 import { resolveLook } from "@glade/render";
 import { describe, expect, it } from "vitest";
@@ -16,11 +19,19 @@ import {
   lawnRamp,
   lawnTone,
   leafGreen,
-  leafShare,
-  leafShows,
+  nearTint,
+  nearUniform,
   oklab,
   type Rgb,
   shadedGreen,
+  TILE,
+  tuftColor,
+  tuftCover,
+  tuftGap,
+  tuftShare,
+  tuftSize,
+  tuftUniform,
+  TUFT_STEPS,
 } from "../../src/maps/planet/render3d/land";
 import { materials, SOFT_SHADOW_TAPS, softShadow } from "../../src/maps/planet/render3d/materials";
 import type { Look, Style } from "../../src/maps/planet/style";
@@ -82,9 +93,11 @@ describe("the lawn from Iso", () => {
     expect(quantile(sorted, 0.99) / median).toBeLessThan(1.2);
   });
 
-  it("shows none of the lawn's own leaves; they melt into its one green", () => {
-    for (const depth of [ISO_DISTANCE * 0.8, ISO_DISTANCE, 90, 300]) {
-      expect(leafShows(L, leafShare(L, depth, ISO_FOV)), `${depth}`).toBe(0);
+  it("zoomed out, where the camera is more than 42 tiles from it, has no tufts and no tint", () => {
+    for (const d of [42, 42.5, 60, 300]) {
+      expect(tuftCover(L.tufts, d), `${d}`).toBe(0);
+      for (let k = 0; k < 100; k++) expect(tuftSize(L.tufts, d, k / 100)).toBe(0);
+      expect(nearTint(land.near, d)).toEqual([1, 1, 1]);
     }
   });
 
@@ -97,14 +110,141 @@ describe("the lawn from Iso", () => {
   });
 });
 
-describe("the lawn close to the figure", () => {
-  it("shows its leaves where Walk stands the figure, as in reference shots 1 and 2", () => {
-    if (!walk) throw new Error("Petit Planet has a walk camera");
-    for (const fov of [walk.fov, walk.near?.fov ?? walk.fov]) {
-      expect(leafShows(L, leafShare(L, walk.distance, fov)), `${fov}`).toBe(1);
+/** Chance numbers spread evenly over 0..1, as many tufts' ranks. */
+const RANKS = Array.from({ length: 2000 }, (_, k) => (k + 0.5) / 2000);
+
+describe("tufts by their distance from the camera", () => {
+  const T2 = L.tufts;
+
+  it("all of them stand, whole, up to 15 tiles from the camera", () => {
+    for (let d = 0; d <= 15; d += 0.25) {
+      expect(tuftShare(T2, d)).toBe(1);
+      expect(tuftCover(T2, d)).toBe(1);
+      for (const rank of RANKS) expect(tuftSize(T2, d, rank)).toBe(1);
     }
   });
 
+  it("past 15 they thin out in steps: three quarters, a half, a quarter, an eighth, none", () => {
+    expect(T2.steps.map(([, share]) => share)).toEqual([0.75, 0.5, 0.25, 0.125, 0]);
+    expect(T2.steps[0][0]).toBe(15);
+    // Once a step's tufts have shrunk away, and before the next step, that share of the tufts
+    // stands, whole; the rest are gone.
+    T2.steps.forEach(([from, share], k) => {
+      const d = k + 1 < T2.steps.length ? T2.steps[k + 1][0] : from + T2.shrink;
+      expect(d).toBeGreaterThanOrEqual(from + T2.shrink);
+      const sizes = RANKS.map((rank) => tuftSize(T2, d, rank));
+      expect(sizes.every((x) => x === 0 || x === 1)).toBe(true);
+      expect(sizes.filter((x) => x === 1).length / RANKS.length).toBeCloseTo(share, 2);
+      expect(tuftCover(T2, d)).toBeCloseTo(share, 9);
+    });
+  });
+
+  it("none stands past 42 tiles", () => {
+    const [last] = T2.steps.slice(-1);
+    expect(last[1]).toBe(0);
+    expect(last[0] + T2.shrink).toBeLessThanOrEqual(42);
+    for (const rank of RANKS) expect(tuftSize(T2, 42, rank)).toBe(0);
+  });
+
+  it("a tuft shrinks away as the camera goes, never pops, and never comes back", () => {
+    const step = 0.01;
+    for (const rank of RANKS.filter((_, k) => k % 10 === 0)) {
+      let before = tuftSize(T2, 0, rank);
+      for (let d = step; d <= 45; d += step) {
+        const size = tuftSize(T2, d, rank);
+        expect(size).toBeLessThanOrEqual(before);
+        // Within 1.5 % of its size for a hundredth of a tile: no jump anywhere.
+        expect(before - size).toBeLessThan((1.5 / T2.shrink) * step + 1e-9);
+        before = size;
+      }
+    }
+  });
+
+  it("depends on the distance alone: Walk's zoom narrows the lens and leaves the camera", () => {
+    if (!walk) throw new Error("Petit Planet has a walk camera");
+    // Zoom moves along the lens only: the ends change the field of view, not where the camera is.
+    for (const end of [walk.near, walk.far]) {
+      expect(end?.fov).toBeDefined();
+      expect(end?.distance ?? walk.distance).toBe(walk.distance);
+      expect(end?.pitch ?? walk.pitch).toBe(walk.pitch);
+    }
+    // So the figure's feet are as far from the camera at every zoom: about 9 tiles, all tufts.
+    const feet = (walk.distance * Math.cos((walk.pitch * Math.PI) / 180)) / TILE;
+    expect(feet).toBeGreaterThan(8);
+    expect(feet).toBeLessThan(15);
+    for (const rank of RANKS) expect(tuftSize(T2, feet, rank)).toBe(1);
+  });
+
+  it("the shaders get the same steps (uTufts), in the same order", () => {
+    const u = tuftUniform(T2);
+    expect(u).toHaveLength(2 * TUFT_STEPS + 3);
+    expect(u.slice(0, T2.steps.length)).toEqual(T2.steps.map(([from]) => from));
+    expect(u.slice(TUFT_STEPS, TUFT_STEPS + T2.steps.length)).toEqual(T2.steps.map(([, s]) => s));
+    expect(u.slice(2 * TUFT_STEPS)).toEqual([T2.shrink, T2.colour, T2.gap]);
+    for (const name of ["lawn", "tufts", "fringe"]) {
+      const m = materials(look, { flat: false, layers: {} }, 1)[name];
+      expect(m.uniforms?.uTufts, name).toEqual(u);
+      expect(m.uniforms?.uNearTint, name).toEqual(nearUniform(land.near).uNearTint);
+      expect(m.uniforms?.uNear, name).toEqual([land.near.full, land.near.gone]);
+    }
+  });
+});
+
+describe("a tuft's colour", () => {
+  it("is the lawn's colour where it stands, at most 3.5 % lighter or darker", () => {
+    expect(L.tufts.colour).toBeLessThanOrEqual(0.035);
+    for (let k = 0; k < 400; k++) {
+      const lawn = grassColor(ramp, lawnTone(T, k * 0.37, 0, k * 0.53, 9, T.ground));
+      const c = tuftColor(L.tufts, lawn, hashI(k, 3, 8));
+      const ratio = c.map((x, i) => x / lawn[i]);
+      // One factor for all three channels: the same green, lighter or darker.
+      expect(Math.max(...ratio) - Math.min(...ratio)).toBeLessThan(1e-9);
+      expect(Math.abs(ratio[0] - 1)).toBeLessThanOrEqual(0.035 + 1e-9);
+    }
+    // Neighbours differ by their chance: the full 3.5 % either way is used.
+    const lawn: Rgb = [0.4, 0.6, 0.3];
+    expect(tuftColor(L.tufts, lawn, 0)[1] / lawn[1]).toBeCloseTo(1 - L.tufts.colour, 9);
+    expect(tuftColor(L.tufts, lawn, 1)[1] / lawn[1]).toBeCloseTo(1 + L.tufts.colour, 9);
+  });
+
+  it("the gaps between them are a little darker where they all stand (shot 2), not far off", () => {
+    expect(tuftGap(L.tufts, 1)).toBe(L.tufts.gap);
+    expect(L.tufts.gap).toBeGreaterThan(0.7);
+    expect(L.tufts.gap).toBeLessThan(1);
+    expect(tuftGap(L.tufts, tuftCover(L.tufts, 42))).toBe(1);
+  });
+});
+
+describe("near the camera", () => {
+  it("the lawn is deeper: darker and greener, full up to its distance, gone by 42 tiles", () => {
+    const N = land.near;
+    expect(N.gone).toBeLessThanOrEqual(42);
+    const lawn = grassColor(ramp, 0.4);
+    const sat = (c: Rgb) => (Math.max(...c) - Math.min(...c)) / Math.max(...c);
+    for (let d = 0; d <= N.full; d += 0.5) {
+      const near = lawn.map((x, i) => x * nearTint(N, d)[i]) as Rgb;
+      // Shot 3 measured: the lawn at the figure's feet is about 0.7 as bright as 20 tiles off.
+      expect(luma(near) / luma(lawn)).toBeGreaterThan(0.6);
+      expect(luma(near) / luma(lawn)).toBeLessThan(0.85);
+      expect(sat(near)).toBeGreaterThan(sat(lawn));
+    }
+    // It fades out smoothly, never brightening on the way.
+    let before = 0;
+    for (let d = 0; d <= 50; d += 0.1) {
+      const k = luma(nearTint(N, d) as Rgb);
+      expect(k).toBeGreaterThanOrEqual(before - 1e-9);
+      before = k;
+    }
+    expect(nearTint(N, N.gone)).toEqual([1, 1, 1]);
+  });
+
+  it("in winter the snow keeps its white", () => {
+    const winter = resolveLook(style, "midday", "winter") as Look;
+    expect(nearTint(winter.terrain.land.near, 0)).toEqual([1, 1, 1]);
+  });
+});
+
+describe("a cliff cap's own leaves", () => {
   /** The green step of each leaf on a grid of the lawn's own spacing, 300 by 300 leaves. */
   const N = 300;
   const steps = Array.from({ length: N }, (_, i) =>
@@ -116,7 +256,7 @@ describe("the lawn close to the figure", () => {
     }),
   );
 
-  it("its leaves are soft: a leaf is mostly one green lighter or darker than its neighbour", () => {
+  it("are soft: a leaf is mostly one green lighter or darker than its neighbour", () => {
     let near = 0;
     let differ = 0;
     for (const row of steps)
@@ -198,11 +338,11 @@ describe("a shadow on grass", () => {
     expect((to - from) / pixel).toBeGreaterThan(4);
     // And it is still a small shadow: the rim is narrower than a lawn leaf.
     expect(to - from).toBeLessThan(L.lawnSize);
-    // The lawn's shader gets that blur, the look's greens and when its leaves show.
+    // The lawn's shader gets that blur, the look's greens and where its tufts stand.
     const lawnMat = materials(look, { flat: false, layers: {} }, 1).lawn;
     expect(lawnMat.uniforms?.uShadowSoft).toBe(r);
     expect(lawnMat.uniforms?.uLandGrass).toEqual(ramp);
-    expect((lawnMat.uniforms?.uLawn as number[]).slice(8, 10)).toEqual(L.show);
+    expect(lawnMat.uniforms?.uTufts).toEqual(tuftUniform(L.tufts));
   });
 });
 
