@@ -17,6 +17,7 @@ import {
   layerSchema,
   newMap,
   plantRect,
+  ROTATIONS,
   surfaceHosts,
   terrainSize,
   type Item,
@@ -113,6 +114,16 @@ export const planet: PlanetMap = {
     { field: "mount", value: "ceiling" },
   ],
   entryProblems: (entry, catalog) => entryProblems(planet, entry, { catalog }),
+  // Items sit on half tiles and turn in quarter turns; plants sit on whole tiles and don't turn.
+  objects: {
+    items: {
+      grid: "minor",
+      at: { x: "mx", y: "my" },
+      turn: { field: "rot", steps: ROTATIONS },
+      takes: [{ kind: "item" }, { kind: "bridge" }, { kind: "incline" }],
+    },
+    plants: { grid: "major", at: { x: "X", y: "Y" }, takes: [{ kind: "plant" }] },
+  },
   rules,
   rulebook: rulesDoc,
   newDoc: (name, _opts, now) => newMap(profile, name, now),

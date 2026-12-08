@@ -181,3 +181,11 @@ Things the last builder learned that the code does not say. One line each; add y
 - **Time on a ticking clock:** a timeout counted in ticks (the bridge looks every 500 ms) is up
   to one tick short unless the part of the tick that had gone by when the wait began is taken
   off. The real-browser test found a worker replaced after 4.9 s, not 5.
+- **A speed test's number:** Vitest prints a passing test's `console.log` only with
+  `--silent=false` (`GLADE_PERF=1 pnpm exec vitest run packages/testkit/edit --silent=false`).
+- **Timing on a shared machine:** check `uptime` first. Other jobs' headless Chrome made one
+  transaction swing from 7 ms to 30 ms. Judge the fastest of many runs, quote the median of a
+  quiet one.
+- **An edit on the real-size island costs its rules, not its ops:** the op and the draft take
+  0.4 ms, one check of the changed area about 7 ms, because every local rule still walks all 460
+  items and 600 plants. Faster edits need the rules to find things by area.
