@@ -256,9 +256,48 @@
           "shadeSize": 2.5,
           "ground": 0,
           "steps": 12,
-          "groundRim": 0
+          "groundRim": 0,
+          "gain": 0.9
         },
-        "lightness": 0.2,
+        "lawn": {
+          "hours": [
+            [0, "night"],
+            [5, "night"],
+            [6, "day"],
+            [18, "day"],
+            [19, "dusk"],
+            [24, "night"]
+          ],
+          "greens": {
+            "spring": {
+              "night": ["#88b943", "#67963c"],
+              "day": ["#88b943", "#67963c"],
+              "dusk": ["#88b943", "#67963c"]
+            },
+            "summer": {
+              "night": ["#5ba65b", "#358535"],
+              "day": ["#81b247", "#458c2d"],
+              "dusk": ["#69be5e", "#45983c"]
+            },
+            "autumn": {
+              "night": ["#76a65b", "#528535"],
+              "day": ["#a8b247", "#678c2d"],
+              "dusk": ["#8cbe5e", "#66983c"]
+            },
+            "winter": {
+              "night": ["#65a773", "#2f724d"],
+              "day": ["#6cb052", "#287a3a"],
+              "dusk": ["#66b86f", "#34834f"]
+            }
+          },
+          "pattern": {
+            "size": 8,
+            "wisps": 2,
+            "share": 0.22,
+            "from": 0.31,
+            "to": 0.69
+          }
+        },
         "near": {
           "tint": "#adc29e",
           "full": 10,
@@ -412,7 +451,6 @@
         "sea": "#4fb8d0",
         "snow": "#f6f3ea",
         "land": {
-          "grass": ["#276024", "#57a13a", "#74b858"],
           "face": ["#d6b6bd", "#ae796e", "#926a6c", "#986f6c", "#775655"],
           "upper": ["#e5b1ae", "#c98f83", "#916562", "#cfb3c1", "#b88779"],
           "faceGain": 1.08
@@ -480,7 +518,6 @@
         "sea": "#4fb8d0",
         "snow": "#f6f3ea",
         "land": {
-          "grass": ["#276024", "#57a13a", "#74b858"],
           "face": ["#c3908c", "#9e6051", "#855450", "#8a5850", "#6c443f"],
           "upper": ["#fbc0b7", "#de9a8a", "#b07870", "#e0c1c7", "#cc917f"],
           "faceGain": 1
@@ -548,7 +585,6 @@
         "sea": "#4fb8d0",
         "snow": "#f6f3ea",
         "land": {
-          "grass": ["#276024", "#57a13a", "#74b858"],
           "face": ["#c3908c", "#9e6051", "#855450", "#8a5850", "#6c443f"],
           "upper": ["#fbc0b7", "#de9a8a", "#b07870", "#e0c1c7", "#cc917f"],
           "faceGain": 1
@@ -616,7 +652,6 @@
         "sea": "#4fb8d0",
         "snow": "#f6f3ea",
         "land": {
-          "grass": ["#276024", "#57a13a", "#74b858"],
           "face": ["#c3908c", "#9e6051", "#855450", "#8a5850", "#6c443f"],
           "upper": ["#fbc0b7", "#de9a8a", "#b07870", "#e0c1c7", "#cc917f"],
           "faceGain": 1
@@ -633,7 +668,9 @@
         },
         "terrain": {
           "land": {
-            "lightness": 0,
+            "tone": {
+              "gain": 0.45
+            },
             "near": {
               "tint": "#ffffff"
             }
@@ -646,7 +683,7 @@
             "grassTop": ["#f4eaf0", "#f5ecf2", "#f6eef4"],
             "grassShade": "#d8d0e0",
             "land": {
-              "grass": ["#bab3c1", "#f4eaf0", "#f6eef4"]
+              "snow": ["#eae0e8", "#d9d1da"]
             }
           }
         },
@@ -657,7 +694,7 @@
             "grassTop": ["#efece2", "#f3f0e6", "#f6f3ea"],
             "grassShade": "#d9dcd6",
             "land": {
-              "grass": ["#bbbdb8", "#efece2", "#f6f3ea"]
+              "snow": ["#e6e4da", "#d7d6cf"]
             }
           }
         },
@@ -668,7 +705,7 @@
             "grassTop": ["#efece2", "#f3f0e6", "#f6f3ea"],
             "grassShade": "#d9dcd6",
             "land": {
-              "grass": ["#bbbdb8", "#efece2", "#f6f3ea"]
+              "snow": ["#e6e4da", "#d7d6cf"]
             }
           }
         },
@@ -679,7 +716,7 @@
             "grassTop": ["#efece2", "#f3f0e6", "#f6f3ea"],
             "grassShade": "#d9dcd6",
             "land": {
-              "grass": ["#bbbdb8", "#efece2", "#f6f3ea"]
+              "snow": ["#e6e4da", "#d7d6cf"]
             }
           }
         }

@@ -6,15 +6,19 @@
 // - The field: one tileable noise texture (four channels: patch, rim warp, shade, detail) that
 //   the CPU samples (bilinear, as the GPU does at mip 0) to bake real leaves' tones, and the
 //   shaders sample for the core and the lawn.
-// - landTone / LAND_PARS fieldTone: the sandbox's tone, the same formula on both sides.
-// - LAND_PARS also holds the leaf stamp's shape, the color ramp, and the land's colours lit by the
-//   light chain (the host's glade_light_pars): written as they look in the noon sun, worked back to
-//   base colours and lit by the hour's sun and fill.
-// - lawnRamp: the ramp's greens made lighter (land.lightness).
+// - landTone / LAND_PARS fieldTone: the sandbox's tone, the same formula on both sides. The tone
+//   is how much light grass gets from its shape (darker under a cushion), not its colour.
+// - The lawn's two greens (land.lawn, greens.ts) mixed by a pattern fixed to the ground
+//   (lawnPattern, GLSL gladePattern), times the tone's shade (grassShade): one colour for the
+//   ground, its tufts and a cliff's cap (grassColor, GLSL gladeGrassColor).
+// - LAND_PARS also holds the leaf stamp's shape and the land's colours lit by the light chain (the
+//   host's glade_light_pars): written as they look in the noon sun, worked back to base colours
+//   and lit by the hour's sun and fill.
 // - The lawn's tufts and its near tint by the distance from the camera along the ground (tuftSize,
 //   tuftColor, nearTint; GLSL TUFT_PARS), the same in TS and GLSL: tests check the TS.
 
 import type { V3 } from "@glade/render";
+import { rgb, type LawnGreens, type Rgb } from "./greens";
 
 export interface CushionLook {
   /** How far the cushion's outline stands past the face. */
@@ -125,9 +129,10 @@ export interface ToneLook {
   detailSize: number;
   /**
    * The most the detail moves a tone from its surface's, either way. A leaf's own random offset
-   * (leaves.rand) comes on top, so leaves next to each other mostly share a green. The lawn has no
-   * lighter or darker areas of its own: the brighter areas on it are the gaps between the drifting
-   * cloud shadows (the light chain), which fall on everything.
+   * (leaves.rand) comes on top, so leaves next to each other mostly share a green. The lawn's
+   * lighter and deeper areas are its two greens (LawnLook), not its tone; the brighter areas of
+   * light on it are the gaps between the drifting cloud shadows (the light chain), which fall on
+   * everything.
    */
   spread: number;
   shadePatch: number;
@@ -142,6 +147,12 @@ export interface ToneLook {
    * so every leaf is one flat green and leaves next to each other differ by a whole step.
    */
   steps: number;
+  /**
+   * How much lighter grass is per unit of tone, from the open lawn's tone (grassShade): grass is
+   * the lawn's green times 1 + gain (tone - the open lawn's tone). So the open lawn and a cliff's
+   * top are the lawn's green itself, and a cushion's side and underside are darker.
+   */
+  gain: number;
   /**
    * How much of the rim the open ground gets (grass with the `ground` lift): on raised tops the
    * rim is their darker edge band; on the ground, already darker, it read as a dark ring round
@@ -210,16 +221,36 @@ export interface FaceLook {
   seamWidth: number;
 }
 
+/**
+ * The soft pattern on the ground that says, for every spot, how much of each of the lawn's two
+ * greens shows (lawnPattern): large areas, with smaller wisps inside them. Sizes in tiles.
+ */
+export interface PatternLook {
+  /** How large its areas are across. */
+  size: number;
+  /** How large the wisps inside them are across. */
+  wisps: number;
+  /** How much of the pattern the wisps are, 0..1. */
+  share: number;
+  /**
+   * Where in the field (0..1, its middle 0.5) the deep green ends and the light green is whole;
+   * between them the two blend softly.
+   */
+  from: number;
+  to: number;
+}
+
+/** The lawn's two greens by season and hour (greens.ts) and the pattern that mixes them. */
+export interface LawnLook extends LawnGreens {
+  pattern: PatternLook;
+}
+
 export interface LandLook {
   cushion: CushionLook;
   leaves: LeafPlace;
   tone: ToneLook;
-  /**
-   * How light the lawn is: each green of the grass ramp has its lightness (OKLab L) times 1 + this,
-   * keeping its hue and staying as vivid (lawnRamp). 0 is the greens as written, as light as the
-   * open lawn before Look 2.5; 0.41 is as light as reference 15's lawn.
-   */
-  lightness: number;
+  /** The lawn's two greens and the pattern that mixes them. */
+  lawn: LawnLook;
   /** The lawn deeper near the camera. */
   near: NearLook;
   face: FaceLook;
@@ -392,84 +423,77 @@ export function groundLift(land: LandLook, y: number, heightScale: number, baseL
 
 // ---- the greens ----
 
-/** An sRGB color as 0..1 channels. */
-export type Rgb = [number, number, number];
+export type { Rgb } from "./greens";
 
-const rgb = (hex: string): Rgb =>
-  [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as Rgb;
-
-/** The ramp's color at tone t (sRGB): dark .. mid .. light, a little past light. GLSL gladeGrassColor. */
-export function grassColor(grass: readonly [string, string, string], t: number): Rgb {
-  const [d, m, l] = grass.map(rgb);
-  const u = Math.min(1.3, Math.max(0, t));
-  const [a, b, k] = u < 0.5 ? [d, m, u * 2] : [m, l, u * 2 - 1];
-  return a.map((x, i) => x + (b[i] - x) * k) as Rgb;
-}
-
-/** A leaf's flat green: the ramp at its tone rounded to one of `steps` steps. GLSL gladeLeafColor. */
-export function leafGreen(grass: readonly [string, string, string], steps: number, t: number): Rgb {
-  const n = Math.max(steps, 1);
-  return grassColor(grass, (Math.floor(t * n) + 0.5) / n);
-}
-
-const toLin = (c: number) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
-const toSrgb = (c: number) => {
-  const x = Math.min(1, Math.max(0, c));
-  return x <= 0.0031308 ? x * 12.92 : 1.055 * Math.pow(x, 1 / 2.4) - 0.055;
-};
-
-/** sRGB (0..1) to OKLab, and back (clamped to sRGB). */
-export function oklab([r, g, b]: Rgb): Rgb {
-  const [lr, lg, lb] = [toLin(r), toLin(g), toLin(b)];
-  const l = Math.cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb);
-  const m = Math.cbrt(0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb);
-  const s = Math.cbrt(0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb);
-  return [
-    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
-    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
-    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
-  ];
-}
-
-export function fromOklab([L, a, b]: Rgb): Rgb {
-  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
-  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
-  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
-  return [
-    toSrgb(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
-    toSrgb(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
-    toSrgb(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s),
-  ];
-}
-
-const hex = (c: Rgb) =>
-  "#" +
-  c
-    .map((x) =>
-      Math.round(Math.min(1, Math.max(0, x)) * 255)
-        .toString(16)
-        .padStart(2, "0"),
-    )
-    .join("");
+/** The open lawn's tone: a surface facing up, on a top (h 1), far from any edge, no detail. */
+export const openTone = (T: ToneLook) => T.bias + T.byHeight * 0.5 + T.byNormal * 0.5;
 
 /**
- * The grass ramp's greens made lighter (land.lightness): each one's lightness (OKLab L) times
- * 1 + `lightness`, so a brighter area stays as much brighter than the lawn round it; its hue kept,
- * and its chroma grown with the square root of its lightness, so a lighter green stays as vivid.
- * 0 returns them as written.
+ * What grass's colour is multiplied by at tone t: 1 on the open lawn, less on a cushion's side
+ * and underside, by tone.gain per unit of tone. GLSL gladeGrassShade.
  */
-export function lawnRamp(
-  grass: readonly [string, string, string],
-  lightness: number,
-): [string, string, string] {
-  if (lightness === 0) return [...grass];
-  return grass.map((g) => {
-    const [L, a, b] = oklab(rgb(g));
-    const lighter = Math.min(1, L * (1 + lightness));
-    const k = Math.sqrt(lighter / Math.max(L, 1e-3));
-    return hex(fromOklab([lighter, a * k, b * k]));
-  }) as [string, string, string];
+export const grassShade = (T: ToneLook, t: number) =>
+  Math.max(0, 1 + T.gain * (Math.min(1.3, Math.max(0, t)) - openTone(T)));
+
+/** The lawn's two greens as shown (sRGB): light, deep. */
+export type Greens = readonly [Rgb, Rgb];
+
+/** The lawn's green where the pattern is w (0 the deep green, 1 the light one). GLSL gladeGreen. */
+export const lawnGreen = ([light, deep]: Greens, w: number): Rgb =>
+  deep.map((x, i) => x + (light[i] - x) * w) as Rgb;
+
+/**
+ * Grass's colour (sRGB) at tone t where the pattern is w: the lawn's green there times its shade.
+ * The ground, its tufts and a cliff's cap all take it. GLSL gladeGrassColor.
+ */
+export const grassColor = (greens: Greens, T: ToneLook, t: number, w: number): Rgb =>
+  lawnGreen(greens, w).map((x) => x * grassShade(T, t)) as Rgb;
+
+/** A leaf's flat green: grass's colour at its tone rounded to one of tone.steps steps. GLSL gladeLeafColor. */
+export function leafGreen(greens: Greens, T: ToneLook, t: number, w: number): Rgb {
+  const n = Math.max(T.steps, 1);
+  return grassColor(greens, T, (Math.floor(t * n) + 0.5) / n, w);
 }
+
+// ---- the pattern that mixes the two greens ----
+
+/**
+ * The pattern's two layers, the areas and the wisps: each turned off the tiles' lines by its own
+ * angle (radians) and moved to its own part of the field, so no edge of the pattern follows the
+ * grid, and the layers' repeats (the field's, 64 of its cells) never meet.
+ */
+export const PATTERN_LAYERS = [
+  { turn: 0.47, at: [5.3, 21.7] },
+  { turn: -1.13, at: [37.1, 9.9] },
+] as const;
+
+/** (x, z) turned by a, then scaled by 1 / cell and moved to `at`: a place in the field. */
+function patternAt(x: number, z: number, layer: number, cell: number): [number, number] {
+  const { turn, at } = PATTERN_LAYERS[layer];
+  const [c, s] = [Math.cos(turn), Math.sin(turn)];
+  return [(x * c - z * s) / cell + at[0], (x * s + z * c) / cell + at[1]];
+}
+
+/**
+ * The pattern at (x, z), 3D units on the ground: how much of the light green shows there, 0..1
+ * (0 the deep green). It depends on the place alone, so it stays put when the camera or the hour
+ * moves: the field's areas (pattern.size tiles a cell) with its wisps (pattern.wisps tiles) inside
+ * them, blended softly from pattern.from to pattern.to. GLSL gladePattern.
+ */
+export function lawnPattern(P: PatternLook, x: number, z: number): number {
+  const big = fieldAt(...patternAt(x, z, 0, P.size * TILE), 0);
+  const wisp = fieldAt(...patternAt(x, z, 1, P.wisps * TILE), 0);
+  return sstep(P.from, P.to, big + (wisp - big) * P.share);
+}
+
+/** The pattern for the shaders (uPattern): size, wisps (3D units), share, from, to. */
+export const patternUniform = (P: PatternLook) => [
+  P.size * TILE,
+  P.wisps * TILE,
+  P.share,
+  P.from,
+  P.to,
+];
 
 // ---- by the distance from the camera ----
 
@@ -738,8 +762,9 @@ float hashI(int i, int j, int k) {
  */
 export const LAND_PARS = /* glsl */ `
 uniform sampler2D uField;
-uniform float uTone[18];
-uniform vec3 uLandGrass[3];
+uniform float uTone[19];
+uniform vec3 uGreens[2];
+uniform float uPattern[5];
 uniform vec3 uRefSunDir, uRefSun, uRefSky, uRefSide, uRefBelow;
 // tone.ground on grass at the land's default level, set before the tone is read.
 float gladeLift = 0.0;
@@ -784,16 +809,44 @@ float fieldTone(vec3 n, vec3 p, float h, float inward, float under, bool exact, 
 float fieldTone(vec3 n, vec3 p, float h, float inward, float under, bool exact) {
   return fieldTone(n, p, h, inward, under, exact, 0.0);
 }
-// The ramp, in sRGB: dark .. mid .. light, running a little past light.
-vec3 gladeGrassColor(float t) {
-  t = clamp(t, 0.0, 1.3);
-  vec3 d = gladeToSRGB(uLandGrass[0]), m = gladeToSRGB(uLandGrass[1]), l = gladeToSRGB(uLandGrass[2]);
-  return t < 0.5 ? mix(d, m, t * 2.0) : mix(m, l, t * 2.0 - 1.0);
+${PATTERN_LAYERS.map(
+  (
+    { turn, at },
+    i,
+  ) => `// The pattern's layer ${i} at xz, a cell \`cell\` 3D units: a place in the field (land.ts patternAt).
+vec2 gladePatternAt${i}(vec2 xz, float cell) {
+  const float c = ${Math.cos(turn).toFixed(9)}, s = ${Math.sin(turn).toFixed(9)};
+  return vec2(xz.x * c - xz.y * s, xz.x * s + xz.y * c) / cell + vec2(${at[0].toFixed(4)}, ${at[1].toFixed(4)});
+}`,
+).join("\n")}
+// How much of the light green shows at xz on the ground, 0..1 (land.ts lawnPattern): by the place
+// alone. exact: the lod-0 lookups, where a tuft takes the lawn's colour at its centre.
+float gladePattern(vec2 xz, bool exact) {
+  vec2 qa = gladePatternAt0(xz, uPattern[0]), qb = gladePatternAt1(xz, uPattern[1]);
+  float big = exact ? gladeField0(qa).r : gladeField(qa).r;
+  float wisp = exact ? gladeField0(qb).r : gladeField(qb).r;
+  return smoothstep(uPattern[3], uPattern[4], mix(big, wisp, uPattern[2]));
 }
-// A leaf's flat green: the ramp at its tone, rounded to a step (land.ts leafGreen).
-vec3 gladeLeafColor(float t) {
+// The lawn's green at xz, sRGB: its deep green and its light green mixed by the pattern
+// (land.ts lawnGreen).
+vec3 gladeGreen(vec2 xz, bool exact) {
+  return mix(gladeToSRGB(uGreens[1]), gladeToSRGB(uGreens[0]), gladePattern(xz, exact));
+}
+// What grass's colour is multiplied by at tone t: 1 on the open lawn (land.ts grassShade).
+float gladeGrassShade(float t) {
+  float openTone = uTone[0] + uTone[1] * 0.5 + uTone[2] * 0.5;
+  return max(0.0, 1.0 + uTone[18] * (clamp(t, 0.0, 1.3) - openTone));
+}
+// Grass's colour at tone t, at xz on the ground, sRGB: the lawn's green there times its shade
+// (land.ts grassColor). The ground, its tufts and a cliff's cap all take it.
+vec3 gladeGrassColor(float t, vec2 xz, bool exact) {
+  return gladeGreen(xz, exact) * gladeGrassShade(t);
+}
+// A leaf's flat green: grass's colour at its tone rounded to a step, at its centre xz
+// (land.ts leafGreen).
+vec3 gladeLeafColor(float t, vec2 xz) {
   float n = max(uTone[17], 1.0);
-  return gladeGrassColor((floor(t * n) + 0.5) / n);
+  return gladeGrassColor((floor(t * n) + 0.5) / n, xz, true);
 }
 // A leaf stamp's signed distance (negative inside) at p in stamp units (radius 1): a small middle
 // and six to eight rounded fingers. seed 0..1 picks the leaf; the integer hash keeps it cheap.

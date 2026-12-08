@@ -1,27 +1,30 @@
-// The calm lawn (docs/look/README.md, Quality first and Grass detail by distance; docs/roadmap.md,
-// Look 2.5 and 2.6): what a machine can check of it. From Iso the open lawn is one even green, with
-// no lighter or darker areas of its own (the brighter areas on it are the gaps between cloud
-// shadows: light.test.ts). Its tufts stand by their distance from the camera along the ground and
-// by nothing else: all of them up to 15 tiles, fewer in steps, none past 42, shrinking away; each
-// the lawn's colour where it stands, within 3.5 %. Near the camera the lawn is deeper, and that is
-// gone by 42 tiles. A shadow on the lawn is soft at its rim from afar (its colour: light.test.ts).
-// The lawn and the top of a cliff are one green. Brightness is the luma of the sRGB color, as the
-// pictures were measured.
+// The calm lawn (docs/look/README.md, Five checks and Grass detail by distance; docs/roadmap.md,
+// Look 2.5, 2.6 and 2.8): what a machine can check of it. From Iso the open lawn in spring is its two
+// close greens mixed in soft areas, its brightness varying by about 6 % as in reference 15, with no
+// patch darker than its deep green (the greens themselves: lawn-greens.test.ts; the drifting cloud
+// shadows over it: light.test.ts). Its tufts stand by their distance from the camera along the
+// ground and by nothing else: all of them up to 15 tiles, fewer in steps, none past 42, shrinking
+// away; each the lawn's colour where it stands, within 3.5 %. Near the camera the lawn is deeper,
+// and that is gone by 42 tiles. A shadow on the lawn is soft at its rim from afar (its colour:
+// light.test.ts). The lawn and the top of a cliff are one green. Brightness is the luma of the
+// sRGB color, as the pictures were measured.
 
 import { resolveLook } from "@glade/render";
 import { describe, expect, it } from "vitest";
 import styleJson from "../../look/planet.json" with { type: "json" };
+import { lawnColours, lawnGreens, litInSun, rgb } from "../../src/maps/planet/render3d/greens";
 import {
   grassColor,
+  type Greens,
   groundLift,
   hashI,
   landTone,
-  lawnRamp,
+  lawnGreen,
+  lawnPattern,
   lawnTone,
   leafGreen,
   nearTint,
   nearUniform,
-  oklab,
   type Rgb,
   TILE,
   tuftColor,
@@ -40,9 +43,9 @@ const look = resolveLook(style, "midday", "spring") as Look;
 const land = look.terrain.land;
 const T = land.tone;
 const L = land.leaves;
-const { grass } = look.colors.land;
-/** The greens as drawn now: the ramp at the look's lightness. */
-const ramp = lawnRamp(grass, land.lightness);
+const P = land.lawn.pattern;
+/** The lawn's two greens at noon in spring, as the land's shaders take them: light, deep. */
+const greens = lawnColours(look).map(rgb) as unknown as Greens;
 
 /** The planner's 3D view's field of view in Iso, degrees (@glade/three's stage). */
 const ISO_FOV = 40;
@@ -58,34 +61,50 @@ const spread = (xs: number[]) => {
 };
 
 /**
- * The open lawn from Iso, 200 by 200 3D units every half unit: no leaf shows from there, so each
- * point is the lawn's even green at its tone.
+ * The open lawn from Iso, 400 by 400 3D units every unit: no leaf shows from there, so each point
+ * is the lawn's two greens mixed by the pattern there, at its tone.
  */
-function isoLawn(greens: readonly [string, string, string]): number[] {
+function isoLawn(two: Greens): number[] {
   const out: number[] = [];
   for (let i = 0; i < 400; i++)
-    for (let j = 0; j < 400; j++)
-      out.push(luma(grassColor(greens, lawnTone(T, i * 0.5, 0, j * 0.5, 9, T.ground))));
+    for (let j = 0; j < 400; j++) {
+      const [x, z] = [i, j];
+      out.push(luma(grassColor(two, T, lawnTone(T, x, 0, z, 9, T.ground), lawnPattern(P, x, z))));
+    }
   return out;
 }
 
 describe("the lawn from Iso", () => {
-  const lawn = isoLawn(ramp);
+  const lawn = isoLawn(greens);
   const sorted = [...lawn].sort((a, b) => a - b);
   const median = quantile(sorted, 0.5);
 
-  it("is one even green: by itself its brightness varies by less than 2 %", () => {
-    // Reference 15's lawn varies by about 6 %: that is the cloud shadows' doing (light.test.ts).
-    expect(spread(lawn)).toBeLessThan(0.02);
+  it("is calm in spring: its brightness varies by about 6 %, as reference 15's", () => {
+    // Before Look 2.5 it varied by 9 to 10 % in Glade's pictures; reference 15's by about 6 %.
+    expect(spread(lawn)).toBeGreaterThan(0.02);
+    expect(spread(lawn)).toBeLessThan(0.07);
   });
 
-  it("has no dark patches: hardly any of it is darker than its usual green", () => {
-    expect(quantile(sorted, 0.01) / median).toBeGreaterThan(0.97);
+  it("has no dark patches: nothing on it is darker than its deep green", () => {
+    // Only the tone's fine detail (tone.detail) takes a spot of the deep green a little darker.
+    const [, deep] = greens;
+    expect(quantile(sorted, 0.01) / luma(deep)).toBeGreaterThan(0.97);
+    expect(quantile(sorted, 0.01) / median).toBeGreaterThan(0.9);
   });
 
-  it("has no brighter areas of its own: the fixed ones are gone", () => {
-    expect(lawn.filter((x) => x > median * 1.04).length).toBe(0);
-    expect(quantile(sorted, 0.99) / median).toBeLessThan(1.03);
+  it("has lighter and deeper areas: its light green and its deep green, mixed", () => {
+    const [light, deep] = greens;
+    const lighter = lawn.filter((x) => x > (luma(light) + median) / 2).length / lawn.length;
+    const deeper = lawn.filter((x) => x < (luma(deep) + median) / 2).length / lawn.length;
+    for (const share of [lighter, deeper]) {
+      expect(share).toBeGreaterThan(0.1);
+      expect(share).toBeLessThan(0.4);
+    }
+  });
+
+  it("in summer its greens are far apart, so its lighter and deeper areas show more", () => {
+    const summer = lawnGreens(land.lawn, "summer", 12).map(litInSun) as unknown as Greens;
+    expect(spread(isoLawn(summer))).toBeGreaterThan(spread(lawn) * 1.5);
   });
 
   it("zoomed out, where the camera is more than 42 tiles from it, has no tufts and no tint", () => {
@@ -93,12 +112,6 @@ describe("the lawn from Iso", () => {
       expect(tuftCover(L.tufts, d), `${d}`).toBe(0);
       for (let k = 0; k < 100; k++) expect(tuftSize(L.tufts, d, k / 100)).toBe(0);
       expect(nearTint(land.near, d)).toEqual([1, 1, 1]);
-    }
-  });
-
-  it("is as even at every lightness on the sheet", () => {
-    for (const level of [0, 0.2, 0.41]) {
-      expect(spread(isoLawn(lawnRamp(grass, level))), `${level}`).toBeLessThan(0.02);
     }
   });
 });
@@ -187,7 +200,8 @@ describe("a tuft's colour", () => {
   it("is the lawn's colour where it stands, at most 3.5 % lighter or darker", () => {
     expect(L.tufts.colour).toBeLessThanOrEqual(0.035);
     for (let k = 0; k < 400; k++) {
-      const lawn = grassColor(ramp, lawnTone(T, k * 0.37, 0, k * 0.53, 9, T.ground));
+      const [x, z] = [k * 0.37, k * 0.53];
+      const lawn = grassColor(greens, T, lawnTone(T, x, 0, z, 9, T.ground), lawnPattern(P, x, z));
       const c = tuftColor(L.tufts, lawn, hashI(k, 3, 8));
       const ratio = c.map((x, i) => x / lawn[i]);
       // One factor for all three channels: the same green, lighter or darker.
@@ -213,7 +227,7 @@ describe("near the camera", () => {
   it("the lawn is deeper: darker and greener, full up to its distance, gone by 42 tiles", () => {
     const N = land.near;
     expect(N.gone).toBeLessThanOrEqual(42);
-    const lawn = grassColor(ramp, 0.4);
+    const lawn = lawnGreen(greens, 0.5);
     const sat = (c: Rgb) => (Math.max(...c) - Math.min(...c)) / Math.max(...c);
     for (let d = 0; d <= N.full; d += 0.5) {
       const near = lawn.map((x, i) => x * nearTint(N, d)[i]) as Rgb;
@@ -268,29 +282,9 @@ describe("a cliff cap's own leaves", () => {
     const all = [...new Set(steps.flat())].sort((a, b) => a - b);
     expect(all.length).toBeGreaterThanOrEqual(3);
     for (let k = 1; k < all.length; k++) {
-      const [a, b] = [all[k - 1], all[k]].map((s) => luma(leafGreen(ramp, T.steps, s / T.steps)));
+      const [a, b] = [all[k - 1], all[k]].map((s) => luma(leafGreen(greens, T, s / T.steps, 0.5)));
       expect(b / a - 1).toBeGreaterThan(0.03);
       expect(b / a - 1).toBeLessThan(0.1);
-    }
-  });
-
-  it("the ramp as written has the game's leaf greens close up (reference shots 2 and 11)", () => {
-    // Measured from the game at midday, darkest first. The lightness picked on the sheet makes them
-    // lighter, keeping how they differ.
-    const measured = [
-      ["#38752a", "#428331", "#478b35", "#51973b"],
-      ["#337129", "#3f812f", "#498f36", "#539b3a"],
-    ].flat();
-    const levels = (c: Rgb) => c.map((x) => Math.round(x * 255));
-    const parse = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-    const ours = [...new Set(steps.flat())].map((s) =>
-      levels(leafGreen(grass, T.steps, s / T.steps)),
-    );
-    for (const hex of measured) {
-      const off = Math.min(
-        ...ours.map((c) => Math.max(...c.map((x, i) => Math.abs(x - parse(hex)[i])))),
-      );
-      expect(off, hex).toBeLessThanOrEqual(10);
     }
   });
 });
@@ -315,7 +309,7 @@ describe("a shadow on the lawn", () => {
     // The lawn's shader gets that blur, the look's greens and where its tufts stand.
     const lawnMat = materials(look, { flat: false, layers: {} }, 1).lawn;
     expect(lawnMat.uniforms?.uShadowSoft).toBe(r);
-    expect(lawnMat.uniforms?.uLandGrass).toEqual(ramp);
+    expect(lawnMat.uniforms?.uGreens).toEqual(lawnColours(look));
     expect(lawnMat.uniforms?.uTufts).toEqual(tuftUniform(L.tufts));
   });
 });
@@ -331,19 +325,5 @@ describe("the lawn and the top of a cliff", () => {
     for (const inward of [0, 0.2, 0.5, 1]) {
       expect(landTone(T, [0, 1, 0], p, 1, inward), `${inward}`).toBeCloseTo(raised, 9);
     }
-  });
-
-  it("the sheet goes from the lawn's lightness before Look 2.5 to reference 15's", () => {
-    // Reference 15's open lawn in light, measured: the mean of four areas of it.
-    const ref = oklab([166 / 255, 203 / 255, 80 / 255])[0];
-    // The open lawn's own tone, outside its brighter areas.
-    const tone = T.bias + T.byHeight * 0.5 + T.byNormal * 0.5 + T.ground;
-    const open = (level: number) => oklab(grassColor(lawnRamp(grass, level), tone))[0];
-    expect(lawnRamp(grass, 0)).toEqual(grass);
-    expect(Math.abs(open(0.41) - ref)).toBeLessThan(0.01);
-    // The lawn is drawn between the two, until a person picks one.
-    expect(land.lightness).toBeGreaterThan(0);
-    expect(land.lightness).toBeLessThan(0.41);
-    expect(open(land.lightness)).toBeGreaterThan(open(0));
   });
 });

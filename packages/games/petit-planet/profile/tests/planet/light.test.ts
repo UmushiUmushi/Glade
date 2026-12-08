@@ -36,7 +36,20 @@ import { describe, expect, it } from "vitest";
 import styleJson from "../../look/planet.json" with { type: "json" };
 import { TEST_GREEN, testLawnStyle } from "../../samples";
 import { planet } from "../../src";
-import { grassColor, lawnRamp, tuftGap } from "../../src/maps/planet/render3d/land";
+import {
+  hex as hexOf,
+  lawnColours,
+  litInSun,
+  rgb as rgbOf,
+} from "../../src/maps/planet/render3d/greens";
+import {
+  grassColor,
+  type Greens,
+  lawnPattern,
+  openTone,
+  TILE,
+  tuftGap,
+} from "../../src/maps/planet/render3d/land";
 import { materials } from "../../src/maps/planet/render3d/materials";
 import type { Look, Style } from "../../src/maps/planet/style";
 
@@ -178,9 +191,14 @@ describe("the check values", () => {
       expect(c.haze).toBeUndefined();
       expect(c.glow).toBeUndefined();
       const land = look.terrain.land;
-      const ramp = lawnRamp(look.colors.land.grass, land.lightness);
+      // Both of the lawn's greens, as they are: no hand-over through the noon sun.
+      expect(lawnColours(look)).toEqual([TEST_GREEN, TEST_GREEN]);
+      const greens = lawnColours(look).map(rgbOf) as unknown as Greens;
       for (const t of [0, 0.3, 0.5, 0.8, 1.2]) {
-        expect(lightHex(grassColor(ramp, t).map(toLight) as Rgb)).toBe(TEST_GREEN);
+        for (const w of [0, 0.5, 1]) {
+          const c = grassColor(greens, land.tone, t, w);
+          expect(lightHex(c.map(toLight) as Rgb)).toBe(TEST_GREEN);
+        }
       }
       expect(tuftGap(land.leaves.tufts, 1)).toBe(1);
       expect(land.leaves.tufts.colour).toBe(0);
@@ -204,10 +222,28 @@ describe("colours as written", () => {
   });
 
   it("so at noon, facing up in the sun, every colour comes out as written", () => {
-    const { colors } = resolveLook(style, "midday", "spring") as Look;
-    for (const hex of [...colors.land.grass, colors.sand, colors.water, "#9d968e", "#ffffff"]) {
+    const look = resolveLook(style, "midday", "spring") as Look;
+    const { colors } = look;
+    for (const hex of [...lawnColours(look), colors.sand, colors.water, "#9d968e", "#ffffff"]) {
       expect(shown(hex, 12)).toBe(hex);
     }
+  });
+
+  it("the lawn's greens are handed over in that light: the chain lights the table's greens", () => {
+    // greens.ts litInSun is the chain at its asLit hour, so baseOf undoes it to the table's green.
+    const noon = chainAt(chain, 12);
+    const sun = sunDirection(chain.asLit!.azimuth, chain.asLit!.elevation);
+    const table = style.shared.terrain.land.lawn.greens;
+    for (const row of Object.values(table))
+      for (const pair of Object.values(row))
+        for (const green of pair) {
+          const written = hexOf(litInSun(rgbOf(green)));
+          expect(written, green).toBe(chainColor(noon, hexLight(green), up, sun));
+          const back = lightHex(baseOf(noon, written));
+          rgb(back).forEach((x, i) =>
+            expect(Math.abs(x - rgb(green)[i]), green).toBeLessThanOrEqual(1),
+          );
+        }
   });
 
   it("the land's shaders get that light, to work each colour back to its base colour", () => {
@@ -226,7 +262,7 @@ describe("colours as written", () => {
 });
 
 describe("through a day", () => {
-  const grass = (style.presets.midday.colors.land.grass as string[])[2];
+  const grass = lawnColours(resolveLook(style, "midday", "spring") as Look)[0];
   const HOURS = [0, 3, 5, 6, 7, 8.5, 10, 12, 14, 15.5, 17, 18, 19, 21];
 
   it("the light is blue-grey at night, cream by day, orange toward dusk, and blue-grey again", () => {
@@ -246,13 +282,17 @@ describe("through a day", () => {
     expect(at(21).c).toEqual(at(3).c);
   });
 
-  it("no hour is grey: the lawn stays a vivid green in sun and in shadow", () => {
-    for (const h of HOURS) {
+  it("no hour is grey: the lawn stays vivid in sun and in shadow, green but at 18:00, golden then", () => {
+    // The game's spring green is a yellow green: in the orange light of 17:30 to 18:00 it turns
+    // golden, its red level with its green (docs/look/README.md, Open: which evening).
+    for (const h of [...HOURS, 17.5]) {
       for (const lit of [1, 0]) {
         const c = shown(grass, h, lit);
         const [r, g, b] = rgb(c);
         expect(vivid(c), `${h} ${lit} ${c}`).toBeGreaterThan(0.45);
-        expect(g, `${h} ${lit} ${c}`).toBeGreaterThan(Math.max(r, b));
+        expect(g, `${h} ${lit} ${c}`).toBeGreaterThan(b * 1.5);
+        if (h >= 17.5 && h <= 18) expect(g, `${h} ${lit} ${c}`).toBeGreaterThan(r * 0.9);
+        else expect(g, `${h} ${lit} ${c}`).toBeGreaterThan(Math.max(r, b));
       }
     }
   });
@@ -276,11 +316,15 @@ describe("through a day", () => {
 });
 
 describe("a shadow on grass", () => {
-  const { colors, terrain } = resolveLook(style, "midday", "spring") as Look;
-  const ramp = lawnRamp(colors.land.grass, terrain.land.lightness);
-  const greens = [0.15, 0.25, 0.3, 0.35, 0.45, 0.8].map((t) =>
-    lightHex(grassColor(ramp, t).map(toLight) as Rgb),
-  );
+  const greens = ["spring", "summer"].flatMap((season) => {
+    const look = resolveLookAt(style, 12, season) as Look;
+    const two = lawnColours(look).map(rgbOf) as unknown as Greens;
+    return [0, 0.5, 1].flatMap((w) =>
+      [0.15, 0.25, 0.3, 0.35].map((t) =>
+        lightHex(grassColor(two, look.terrain.land.tone, t, w).map(toLight) as Rgb),
+      ),
+    );
+  });
 
   it("takes the sun away and nothing else: it is the lawn's green in the sky's light", () => {
     const { c, sun } = at(12);
@@ -322,8 +366,9 @@ describe("a shadow on grass", () => {
 });
 
 describe("a crease", () => {
-  const { colors, terrain } = resolveLook(style, "midday", "spring") as Look;
-  const green = colors.land.grass[1];
+  const look = resolveLook(style, "midday", "spring") as Look;
+  const { terrain } = look;
+  const green = lawnColours(look)[1];
   const contact = terrain.contact!;
   const gap = tuftGap(terrain.land.leaves.tufts, 1);
 
@@ -358,17 +403,24 @@ describe("a crease", () => {
 
 describe("cloud shadows", () => {
   const clouds = chain.clouds!;
-  const green = (style.presets.midday.colors.land.grass as string[])[1];
+  const green = lawnColours(resolveLook(style, "midday", "spring") as Look)[1];
 
-  /** The open lawn's brightness under the clouds at an hour, a point every tile over one pattern. */
-  function lawnUnder(hour: number, lit = 1): number[] {
-    const { c, sun } = at(hour);
+  /**
+   * The open lawn's brightness under the clouds at an hour, a point every tile over one pattern:
+   * one green, or (`mixed`) the lawn's two greens mixed by its pattern there, as on the island.
+   */
+  function lawnUnder(hour: number, lit = 1, mixed = false): number[] {
+    const { c, sun, look } = at(hour);
+    const { tone, lawn } = look.terrain.land;
+    const two = lawnColours(look).map(rgbOf) as unknown as Greens;
     const base = baseOf(c, green);
     const out: number[] = [];
     for (let x = 0; x < clouds.size; x++) {
       for (let y = 0; y < clouds.size; y++) {
         const k = lit * cloudLight(c.clouds!, x, y, 0);
-        out.push(luma(chainColor(c, base, up, sun, k)));
+        const w = lawnPattern(lawn.pattern, x * TILE, y * TILE);
+        const here = mixed ? baseOf(c, hexOf(grassColor(two, tone, openTone(tone), w))) : base;
+        out.push(luma(chainColor(c, here, up, sun, k)));
       }
     }
     return out;
@@ -390,9 +442,13 @@ describe("cloud shadows", () => {
   });
 
   it("open lawn in the noon sun varies by about 6 % in brightness, as reference 15's", () => {
-    const s = spread(lawnUnder(12));
+    // Its two greens (lawn-greens.test.ts) and the cloud shadows over them, together.
+    const s = spread(lawnUnder(12, 1, true));
     expect(s).toBeGreaterThan(0.04);
     expect(s).toBeLessThan(0.08);
+    // The clouds' own share, on one green: a few percent.
+    expect(spread(lawnUnder(12))).toBeGreaterThan(0.025);
+    expect(spread(lawnUnder(12))).toBeLessThan(s);
   });
 
   it("they dim the sun only: in a shadow the lawn does not change under them", () => {
@@ -426,13 +482,15 @@ describe("cloud shadows", () => {
   });
 
   it("the lawn has no brighter areas of its own any more: its tone has no patches", () => {
+    // Its lighter and deeper areas are its two greens (lawn-greens.test.ts), not its tone.
     const tone = style.shared.terrain.land.tone as unknown as Record<string, unknown>;
     for (const k of ["patch", "patchSize", "patchFrom", "patchTo"])
       expect(k in tone, k).toBe(false);
     const { look } = at(12);
-    expect(
-      (materials(look, { flat: false, layers: {} }, 1).lawn.uniforms!.uTone as number[]).length,
-    ).toBe(18);
+    const uTone = materials(look, { flat: false, layers: {} }, 1).lawn.uniforms!.uTone as number[];
+    // Eighteen, and tone.gain last (grass's shade by its shape).
+    expect(uTone.length).toBe(19);
+    expect(uTone[18]).toBe(look.terrain.land.tone.gain);
   });
 });
 

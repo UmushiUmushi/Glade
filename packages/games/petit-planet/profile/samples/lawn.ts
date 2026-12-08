@@ -71,19 +71,27 @@ export const TEST_GREEN = "#88b943";
 
 /**
  * The look of the flat test lawn, for the check values of docs/look/README.md: all grass is one
- * green (TEST_GREEN), written as its base colour and not as it looks in the sun (no chain.asLit);
- * tufts take no colour of their own and the lawn between them no crease; no near tint, no cloud
- * shadows, no haze, no glow. At noon the sun stands `elevation` degrees up. So open lawn in the sun
- * is one colour and lawn in a shadow another, and each is a check value.
+ * green (TEST_GREEN): both of the lawn's greens in every season and column, written as its base
+ * colour and not as it looks in the sun (no chain.asLit), and no darker or lighter by its shape
+ * (tone.gain 0); tufts take no colour of their own and the lawn between them no crease; no near
+ * tint, no cloud shadows, no haze, no glow. At noon the sun stands `elevation` degrees up. So open
+ * lawn in the sun is one colour and lawn in a shadow another, and each is a check value.
  */
 export function testLawnStyle(style: Style, elevation = 60): Style {
-  const green = { land: { grass: [TEST_GREEN, TEST_GREEN, TEST_GREEN] } };
+  const { greens } = style.shared.terrain.land.lawn;
+  const one = (row: Record<string, [string, string]>) =>
+    Object.fromEntries(Object.keys(row).map((column) => [column, [TEST_GREEN, TEST_GREEN]]));
   return mergeStyle(style, {
     chain: { asLit: null, clouds: null, haze: null, glow: null },
     shared: {
       terrain: {
         land: {
-          lightness: 0,
+          tone: { gain: 0 },
+          lawn: {
+            greens: Object.fromEntries(
+              Object.entries(greens).map(([season, row]) => [season, one(row)]),
+            ),
+          },
           near: { tint: "#ffffff" },
           leaves: { tufts: { colour: 0, gap: 1 } },
           cushion: { coreShade: 1 },
@@ -91,12 +99,7 @@ export function testLawnStyle(style: Style, elevation = 60): Style {
         contact: { strength: 0 },
       },
     },
-    presets: Object.fromEntries(
-      Object.keys(style.presets).map((name) => [
-        name,
-        name === "midday" ? { colors: green, light: { sun: { elevation } } } : { colors: green },
-      ]),
-    ),
+    presets: { midday: { light: { sun: { elevation } } } },
   });
 }
 

@@ -158,7 +158,7 @@ reference shots 2 and 11, the lawn's leaves read as the same lawn.
 ### Look 2.7: Light, shade and the tone curve
 
 Built. Cliffs, sand, water, paths and items have no base colours yet: their colours are read as
-they look in the noon sun, so they are unchanged at noon. The lawn keeps its one green until Look
+they look in the noon sun, so they are unchanged at noon. The lawn kept its one green until Look
 2.8. Not built: the thin low haze and haze on the sky (Look 4), a shadow rim that is softer far
 from its thing, and the quality steps.
 
@@ -180,6 +180,10 @@ of a day and sees the light turn from blue-grey to cream to orange and back, wit
 looks grey or flat.
 
 ### Look 2.8: The lawn's two greens
+
+Built, and lit by Look 2.7's chain: the greens go in as they look in the noon sun, and the chain
+works them back to the table's greens. The sheets for the tint and the pattern's size wait for a
+person to pick.
 
 [The lawn's two greens](look/README.md#the-lawns-two-greens).
 
