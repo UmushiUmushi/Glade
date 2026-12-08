@@ -144,6 +144,9 @@ importers:
       '@glade/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@glade/edit':
+        specifier: workspace:*
+        version: link:../../packages/edit
       '@glade/errors':
         specifier: workspace:*
         version: link:../../packages/errors
