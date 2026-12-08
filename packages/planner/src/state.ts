@@ -1,10 +1,12 @@
 // The planner's own state (not the map's): the active tool (and the Camera while Space is held, or
 // in Preview; the tool id stays "hand"), how a new selection combines with the old, the ruler, which layer rows are hidden,
 // the "Always on" ticks, the time of day and snow, the viewport's mode, view and camera, Preview,
-// whether the side panel and the viewport menu are open, the toolbox's height, and whether the
-// phone's toolbox sheet is open; and the lines the Grid and Area rows draw on the map. A pure
-// reducer, so the rules in docs/planner/screen.md are tested without a screen.
+// whether the side panel and the viewport menu are open, the toolbox's height, whether the
+// phone's toolbox sheet is open, and the item drawer's tab, search and order in each mode; and the
+// lines the Grid and Area rows draw on the map. A pure reducer, so the rules in
+// docs/planner/screen.md are tested without a screen.
 
+import { DRAWER_START, type DrawerView } from "./drawer-items";
 import { TOOLBOX_MIN_HEIGHT, TOOLBOX_START_HEIGHT } from "./toolbox-size";
 
 /** Tools that share the one "active tool" (paint tools join them with the toolbox). */
@@ -62,6 +64,11 @@ export interface PlannerState {
   toolboxHeight: number;
   /** On a phone: the toolbox sheet open, or closed to its top line. */
   sheetOpen: boolean;
+  /**
+   * The item drawer's tab, search and order, by mode: each mode keeps its own, and they survive
+   * a change of mode. A mode not here has the drawer's start (drawerView).
+   */
+  drawers: Readonly<Record<string, DrawerView>>;
 }
 
 export type PlannerAction =
@@ -80,7 +87,8 @@ export type PlannerAction =
   | { type: "snow"; on: boolean }
   | { type: "panel"; panel: "open" | "rail" }
   | { type: "toolbox-height"; height: number }
-  | { type: "sheet"; open: boolean };
+  | { type: "sheet"; open: boolean }
+  | { type: "drawer"; mode: string; change: Partial<DrawerView> };
 
 /**
  * A new planner: the Pointer, Set, no ruler, every layer shown, the grid always on, no snow, at
@@ -108,7 +116,13 @@ export function initialPlanner(
     panel: start.panel ?? "open",
     toolboxHeight: TOOLBOX_START_HEIGHT,
     sheetOpen: true,
+    drawers: {},
   };
+}
+
+/** The item drawer as `mode` left it: its tab, search and order. */
+export function drawerView(state: PlannerState, mode: string): DrawerView {
+  return state.drawers[mode] ?? DRAWER_START;
 }
 
 export function plannerReducer(state: PlannerState, action: PlannerAction): PlannerState {
@@ -166,6 +180,14 @@ export function plannerReducer(state: PlannerState, action: PlannerAction): Plan
     }
     case "sheet":
       return state.sheetOpen === action.open ? state : { ...state, sheetOpen: action.open };
+    case "drawer": {
+      const now = drawerView(state, action.mode);
+      const next = { ...now, ...action.change };
+      if ((Object.keys(next) as (keyof DrawerView)[]).every((k) => next[k] === now[k])) {
+        return state;
+      }
+      return { ...state, drawers: { ...state.drawers, [action.mode]: next } };
+    }
   }
 }
 

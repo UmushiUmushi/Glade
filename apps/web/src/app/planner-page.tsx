@@ -3,17 +3,24 @@
 // the layer rows hide map layers and the time and snow set the look in the viewport. In Preview
 // only the map shows. The Menu's Settings opens the Settings window here, over the planner, on the
 // tab it was left on; View Profile opens it on Account. The map on screen is a read-only copy: the
-// real one lives in the editor worker, which the page reaches through a bridge (use-map-copy.ts). The toolbox under the map names the current
-// mode and its top edge drags it taller or shorter; what each mode puts in it arrives in Phase 2.
-// On a phone the panel is the top bar and the toolbox a sheet over the map, its top line naming
-// the mode and the tool in hand; a tap or a drag on that line opens or closes it.
+// real one lives in the editor worker, which the page reaches through a bridge (use-map-copy.ts).
+// The toolbox under the map holds the item drawer in a mode that has it (Items), and names the
+// mode in the others, where what each mode puts in it arrives later in Phase 2; its top edge drags
+// it taller or shorter. On a phone the panel is the top bar and the toolbox a sheet over the map,
+// its top line naming the mode and the tool in hand, or the item count in the drawer's modes; a tap
+// or a drag on that line opens or closes it.
 
 import {
+  drawerCount,
+  drawerView,
+  ItemDrawer,
   PlannerLayout,
   Toolbox,
   toolInHandName,
   type Account,
+  type ItemDrawerHandle,
   type LayoutSetting,
+  type ModeDef,
 } from "@glade/planner";
 import { gladeTheme } from "@glade/ui";
 import type { Viewport } from "@glade/viewport";
@@ -94,12 +101,23 @@ function PageSettings(
   );
 }
 
-/** The phone's toolbox sheet: open or closed, and the tool in hand on its top line. */
-function toolboxSheet(plan: ReturnType<typeof usePlanner>) {
+/** The item drawer's categories and cards, in a mode that has the drawer; else none. */
+function drawerOf(planner: GamePlanner, mode: ModeDef | undefined) {
+  return mode?.drawer ? planner.drawer : undefined;
+}
+
+/**
+ * The phone's toolbox sheet: open or closed, and on its top line the tool in hand, or the item
+ * count in a mode with the drawer.
+ */
+function toolboxSheet(plan: ReturnType<typeof usePlanner>, drawer: GamePlanner["drawer"]) {
+  const view = drawerView(plan.state, plan.state.mode);
   return {
     open: plan.state.sheetOpen,
     onOpenChange: (open: boolean) => plan.dispatch({ type: "sheet", open }),
-    detail: toolInHandName(plan.state),
+    detail: drawer
+      ? drawerCount(drawer.items, drawer.categories, view)
+      : toolInHandName(plan.state),
   };
 }
 
@@ -109,12 +127,18 @@ export function PlannerPage(props: PlannerPageProps) {
   // The element round the Menu button (the panel's or the rail's, whichever shows).
   const menuAnchor = useRef<HTMLSpanElement>(null);
   const viewport = useRef<Viewport | null>(null);
+  const itemDrawer = useRef<ItemDrawerHandle>(null);
   const fit = () => viewport.current?.fit();
   const northUp = () => viewport.current?.northUp();
-  const plan = usePlanner(planner, layout, { fit, northUp, clearSelection, hasSelection });
+  const search = () => {
+    if (!plan.state.sheetOpen) plan.dispatch({ type: "sheet", open: true });
+    itemDrawer.current?.openSearch();
+  };
+  const plan = usePlanner(planner, layout, { fit, northUp, clearSelection, hasSelection, search });
   const { doc, failed } = useMapCopy(props.openEditor, planner);
   const mode = planner.modes.find((m) => m.id === plan.state.mode);
   const phone = plan.screen === "phone";
+  const drawer = drawerOf(planner, mode);
   useEffect(() => {
     document.title = `${game.title} planner · Glade`;
   }, [game.title]);
@@ -155,7 +179,22 @@ export function PlannerPage(props: PlannerPageProps) {
             phone={phone}
           />
         }
-        toolbox={<Toolbox mode={mode} sheet={phone ? toolboxSheet(plan) : undefined} />}
+        toolbox={
+          <Toolbox mode={mode} sheet={phone ? toolboxSheet(plan, drawer) : undefined}>
+            {drawer && (
+              <ItemDrawer
+                ref={itemDrawer}
+                items={drawer.items}
+                categories={drawer.categories}
+                view={drawerView(plan.state, plan.state.mode)}
+                onView={(change) =>
+                  plan.dispatch({ type: "drawer", mode: plan.state.mode, change })
+                }
+                phone={phone}
+              />
+            )}
+          </Toolbox>
+        }
         toolboxHeight={plan.state.toolboxHeight}
         onToolboxHeight={(height) => plan.dispatch({ type: "toolbox-height", height })}
       />

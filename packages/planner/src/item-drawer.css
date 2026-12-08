@@ -1,0 +1,263 @@
+/* The item drawer (item-drawer.tsx). From the design: a row 44 px tall with 12 px between its
+   parts: the round search button (or the field, about 60 % of the row, in the inset colour, with
+   the dark close button), the tabs filling the rest, the Sort pill and the quiet count. Under it a
+   row of tiles 96 px square with round corners and the chunky shadow, 12 px apart, each with its
+   name under it: the dark New Item tile with a yellow plus, then a card for each item, its picture
+   on the floating colour. The row of cards scrolls sideways (a mouse wheel scrolls it too) and
+   fades at its right edge, as the tabs do. It fits the toolbox's starting height (200 px): the
+   gaps are a little tighter than the design's, and a name too long for its tile ends in "…" (the
+   hover tip has it whole). On a phone the tiles are 76 px. */
+
+.glade-drawer {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.glade-drawer > .glade-tabs {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(4 * var(--u));
+}
+
+.glade-drawer-row {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: calc(12 * var(--u));
+  min-height: calc(44 * var(--u));
+}
+
+.glade-drawer[data-phone] .glade-drawer-row {
+  gap: calc(8 * var(--u));
+}
+
+.glade-drawer-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.glade-drawer-search-button {
+  flex: none;
+  display: inline-flex;
+}
+
+.glade-drawer-search {
+  width: 60%;
+  flex: none;
+  box-sizing: border-box;
+  height: calc(44 * var(--u));
+  border-radius: calc(999 * var(--u));
+  background: var(--inset);
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--u));
+  padding: 0 calc(4 * var(--u)) 0 calc(16 * var(--u));
+}
+
+.glade-drawer-search:focus-within {
+  outline: calc(3 * var(--u)) solid var(--focus);
+  outline-offset: calc(2 * var(--u));
+}
+
+.glade-drawer-search-field {
+  flex: 1;
+  min-width: 0;
+  height: calc(36 * var(--u));
+  border: none;
+  outline: none;
+  background: transparent;
+  padding: 0;
+  font-family: var(--font-ui);
+  font-size: calc(16 * var(--u));
+  line-height: calc(20 * var(--u));
+  font-weight: var(--weight-ui);
+  color: var(--ink);
+  appearance: none;
+}
+
+.glade-drawer-search-field::placeholder {
+  color: var(--ink-muted);
+  opacity: 1;
+}
+
+.glade-drawer-search-field::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.glade-drawer-tabs {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Room under the tabs for the chosen one's shadow, and no more. */
+.glade-drawer-tabs .glade-tab-list {
+  padding-bottom: calc(4 * var(--u));
+}
+
+/* A search ignores the tabs: none is filled while it shows its matches. */
+.glade-drawer-tabs[data-searching] .glade-tab[data-selected] {
+  color: var(--ink);
+  background: var(--inset);
+  box-shadow: none;
+}
+
+.glade-drawer-sort {
+  height: calc(40 * var(--u));
+  flex: none;
+  border: none;
+  border-radius: calc(999 * var(--u));
+  padding: 0 calc(14 * var(--u)) 0 calc(10 * var(--u));
+  display: inline-flex;
+  align-items: center;
+  gap: calc(6 * var(--u));
+  cursor: pointer;
+  font-family: var(--font-ui);
+  font-size: calc(15 * var(--u));
+  line-height: calc(20 * var(--u));
+  font-weight: var(--weight-ui);
+  white-space: nowrap;
+  color: var(--ink);
+  background: var(--inset);
+  outline: none;
+}
+
+.glade-drawer-sort[aria-expanded="true"] {
+  color: var(--on-selected);
+  background: var(--selected);
+}
+
+.glade-drawer-sort[data-focus-visible] {
+  outline: calc(3 * var(--u)) solid var(--focus);
+  outline-offset: calc(2 * var(--u));
+}
+
+.glade-drawer-count {
+  flex: none;
+  font-family: var(--font-ui);
+  font-size: calc(13 * var(--u));
+  line-height: calc(18 * var(--u));
+  font-weight: var(--weight-ui);
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.glade-drawer .glade-tab-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.glade-drawer-cards {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: calc(12 * var(--u));
+  overflow: auto;
+  scrollbar-width: none;
+  padding: 0 calc(28 * var(--u)) 0 0;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - calc(40 * var(--u))), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - calc(40 * var(--u))), transparent);
+}
+
+.glade-drawer[data-phone] .glade-drawer-cards {
+  gap: calc(10 * var(--u));
+}
+
+.glade-card {
+  width: calc(96 * var(--u));
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(4 * var(--u));
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  outline: none;
+}
+
+.glade-card[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.glade-card-tile {
+  box-sizing: border-box;
+  width: calc(96 * var(--u));
+  height: calc(96 * var(--u));
+  border-radius: calc(20 * var(--u));
+  display: grid;
+  place-items: center;
+  background: var(--float);
+  box-shadow: var(--shadow-chunk);
+}
+
+.glade-card-tile[data-new] {
+  background: var(--strong);
+  color: var(--selected);
+}
+
+.glade-card[data-hovered] .glade-card-tile {
+  background: var(--float-press);
+}
+
+/* The focus ring inside the tile: the row scrolls, and would cut one outside it. */
+.glade-card[data-focus-visible] .glade-card-tile,
+.glade-card:focus-visible .glade-card-tile {
+  outline: calc(3 * var(--u)) solid var(--focus);
+  outline-offset: calc(-3 * var(--u));
+}
+
+.glade-card-picture {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.glade-card-name {
+  max-width: 100%;
+  font-size: calc(13 * var(--u));
+  line-height: calc(16 * var(--u));
+  font-weight: var(--weight-ui);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.glade-drawer[data-phone] .glade-card,
+.glade-drawer[data-phone] .glade-card-tile {
+  width: calc(76 * var(--u));
+}
+
+.glade-drawer[data-phone] .glade-card-tile {
+  height: calc(76 * var(--u));
+}
+
+.glade-drawer[data-phone] .glade-card-name {
+  font-size: calc(12 * var(--u));
+  line-height: calc(15 * var(--u));
+}
+
+.glade-drawer-empty {
+  align-self: center;
+  margin: 0;
+  padding: 0 calc(12 * var(--u));
+  font-size: calc(16 * var(--u));
+  line-height: calc(22 * var(--u));
+  font-weight: var(--weight-ui);
+  color: var(--ink-muted);
+}

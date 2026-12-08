@@ -65,6 +65,7 @@ useful the button.
 | Phone, the select button  | One button, Rectangle select                                                   | The rail's select button: it shows the last select tool used, and a tap opens the flyout with the 4 select tools and the 3 ways to combine | The phone's top bar is the rail laid on its side. Without the flyout a phone could not add to a selection. |
 | Toolbox, Water            | Brush, Eraser, Cut                                                             | Brush, Eraser, **Fill**, Cut                                                                                                               | One click fills a dug hole with water.                                                                     |
 | Phone                     | No view-only screen and no Report Map window drawn                             | The desktop's, laid out for the phone                                                                                                      | The design left them out; they are needed.                                                                 |
+| Phone, item drawer        | Search and the tabs                                                            | Search, the tabs and **Sort**; the count on the sheet's top line                                                                           | Sorting is needed on a phone too.                                                                          |
 
 ### Menu and Settings
 

@@ -87,7 +87,7 @@ async function phonePlanner(canvasElement: HTMLElement, size: [number, number]) 
   await expect(box(map).top).toBeCloseTo(box(bar).bottom, 0);
   await expect(box(map).bottom).toBeCloseTo(win.innerHeight, 0);
   const sheet = canvas.getByRole("region", { name: "Toolbox" });
-  const line = within(sheet).getByRole("button", { name: "Items Pointer" });
+  const line = within(sheet).getByRole("button", { name: "Items 0 items" });
   await expect(line).toHaveAttribute("aria-expanded", "true");
   const modes = canvas.getByRole("toolbar", { name: "Viewport mode" });
   await expect(box(modes).bottom).toBeLessThanOrEqual(box(sheet).top);

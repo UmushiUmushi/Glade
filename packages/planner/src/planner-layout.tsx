@@ -6,7 +6,8 @@
 // map takes the rest.
 //
 // On a phone (Phone): the panel is a top bar, the map fills the screen under it, and the toolbox
-// is a sheet over the bottom of the map, open at the toolbox's height or closed to its top line.
+// is a sheet over the bottom of the map, closed to its top line or open: as tall as what it holds
+// (the item drawer), at least the toolbox's height and at most half the screen.
 // The map's controls ride above the sheet: the layout tells them its height in `--glade-sheet`.
 
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -77,7 +78,14 @@ function PhoneLayout(props: PlannerLayoutProps) {
             className="glade-planner-sheet"
             aria-label="Toolbox"
             data-open={open ? "" : undefined}
-            style={open ? { height: `calc(${height} * var(--u))` } : undefined}
+            style={
+              open
+                ? {
+                    minHeight: `calc(${height} * var(--u))`,
+                    maxHeight: `calc(${max ?? height} * var(--u))`,
+                  }
+                : undefined
+            }
           >
             {props.toolbox}
           </section>

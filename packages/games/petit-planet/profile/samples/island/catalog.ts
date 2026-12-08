@@ -6,17 +6,20 @@
 import type { CatalogEntry, Catalog, PathEntry } from "../../src/catalog";
 import { C, ball, box, cone, cyl, legs, mirrored, model, wedge } from "./parts";
 
-/** The planner drawer's categories, in tab order (Petit Planet's own, one level). */
+/**
+ * The planner drawer's categories, by id, in tab order (Petit Planet's own, one level). Their
+ * names, "Basic Furniture" and so on, are the game's ui package's (islandCategories).
+ */
 export const ISLAND_CATEGORIES = [
-  "Basic Furniture",
-  "Functional",
-  "Interior Fixtures",
-  "Decorations",
-  "Greenery",
-  "Outdoor",
-  "Facilities",
-  "Plants",
-  "Other",
+  "basic-furniture",
+  "functional",
+  "interior-fixtures",
+  "decorations",
+  "greenery",
+  "outdoor",
+  "facilities",
+  "plants",
+  "other",
 ] as const;
 
 export type IslandCategory = (typeof ISLAND_CATEGORIES)[number];
@@ -72,7 +75,7 @@ const furniture: IslandItem[] = [
     "item",
     [2, 2],
     "c",
-    ["Wooden Chair", "Basic Furniture", ["wood", "sittable"]],
+    ["Wooden Chair", "basic-furniture", ["wood", "sittable"]],
     model(
       legs(0.5, 0.5, 0.7, 0.7, 0.4, C.wood),
       box([0.5, 0.4, 0.5], [0.7, 0.08, 0.7], C.lightWood),
@@ -84,7 +87,7 @@ const furniture: IslandItem[] = [
     "item",
     [2, 2],
     "a",
-    ["Armchair", "Basic Furniture", ["fabric", "sittable"]],
+    ["Armchair", "basic-furniture", ["fabric", "sittable"]],
     model(
       box([0.5, 0, 0.5], [0.85, 0.35, 0.8], C.teal, { round: 0.08 }),
       box([0.5, 0.35, 0.16], [0.85, 0.5, 0.15], C.teal, { round: 0.06 }),
@@ -100,7 +103,7 @@ const furniture: IslandItem[] = [
     "item",
     [1, 1],
     "s",
-    ["Stool", "Basic Furniture", ["wood", "sittable"]],
+    ["Stool", "basic-furniture", ["wood", "sittable"]],
     model(
       cyl([0.25, 0, 0.25], 0.05, 0.35, C.darkWood),
       cyl([0.25, 0.35, 0.25], 0.2, 0.06, C.lightWood),
@@ -111,7 +114,7 @@ const furniture: IslandItem[] = [
     "item",
     [4, 2],
     "b",
-    ["Park Bench", "Basic Furniture", ["wood", "metal", "sittable"]],
+    ["Park Bench", "basic-furniture", ["wood", "metal", "sittable"]],
     model(
       box([1, 0.35, 0.55], [1.8, 0.08, 0.45], C.wood),
       box([1, 0.45, 0.25], [1.8, 0.35, 0.06], C.wood),
@@ -123,7 +126,7 @@ const furniture: IslandItem[] = [
     "item",
     [4, 2],
     "l",
-    ["Log Bench", "Basic Furniture", ["wood", "sittable"]],
+    ["Log Bench", "basic-furniture", ["wood", "sittable"]],
     model(
       box([1, 0, 0.5], [1.8, 0.3, 0.42], C.bark, { round: 0.12 }),
       box([1, 0.3, 0.5], [1.7, 0.04, 0.36], C.lightWood),
@@ -134,7 +137,7 @@ const furniture: IslandItem[] = [
     "item",
     [4, 4],
     "t",
-    ["Square Table", "Basic Furniture", ["wood", "surface"]],
+    ["Square Table", "basic-furniture", ["wood", "surface"]],
     model(legs(1, 1, 1.6, 1.6, 0.65, C.darkWood), box([1, 0.65, 1], [1.7, 0.08, 1.7], C.wood)),
     { surface: { w: 12, h: 12 } },
   ),
@@ -143,7 +146,7 @@ const furniture: IslandItem[] = [
     "item",
     [2, 2],
     "o",
-    ["Café Table", "Basic Furniture", ["metal", "surface"]],
+    ["Café Table", "basic-furniture", ["metal", "surface"]],
     model(
       cyl([0.5, 0, 0.5], 0.2, 0.04, C.iron),
       cyl([0.5, 0.04, 0.5], 0.04, 0.6, C.iron),
@@ -156,7 +159,7 @@ const furniture: IslandItem[] = [
     "item",
     [4, 2],
     "g",
-    ["Long Table", "Basic Furniture", ["wood", "surface"]],
+    ["Long Table", "basic-furniture", ["wood", "surface"]],
     model(
       legs(1, 0.5, 1.8, 0.8, 0.65, C.darkWood),
       box([1, 0.65, 0.5], [1.9, 0.08, 0.9], C.lightWood),
@@ -168,7 +171,7 @@ const furniture: IslandItem[] = [
     "item",
     [4, 2],
     "f",
-    ["Sofa", "Basic Furniture", ["fabric", "sittable"]],
+    ["Sofa", "basic-furniture", ["fabric", "sittable"]],
     model(
       box([1, 0, 0.55], [1.9, 0.35, 0.8], C.pink, { round: 0.1 }),
       box([1, 0.35, 0.2], [1.9, 0.45, 0.2], C.pink, { round: 0.08 }),
@@ -184,7 +187,7 @@ const furniture: IslandItem[] = [
     "item",
     [4, 4],
     "p",
-    ["Picnic Table", "Basic Furniture", ["wood", "sittable", "surface"]],
+    ["Picnic Table", "basic-furniture", ["wood", "sittable", "surface"]],
     model(
       box([1, 0.6, 1], [1.8, 0.07, 0.8], C.wood),
       mirrored(
@@ -208,7 +211,7 @@ const fixtures: IslandItem[] = [
     "item",
     [2, 2],
     "k",
-    ["Bookshelf", "Interior Fixtures", ["wood", "storage"]],
+    ["Bookshelf", "interior-fixtures", ["wood", "storage"]],
     model(
       box([0.5, 0, 0.5], [0.9, 1.5, 0.4], C.darkWood),
       box([0.5, 0.25, 0.62], [0.8, 0.28, 0.1], C.red),
@@ -221,7 +224,7 @@ const fixtures: IslandItem[] = [
     "item",
     [2, 2],
     "u",
-    ["Cupboard", "Interior Fixtures", ["wood", "storage"]],
+    ["Cupboard", "interior-fixtures", ["wood", "storage"]],
     model(
       box([0.5, 0, 0.5], [0.9, 1.3, 0.7], C.lightWood, { round: 0.03 }),
       box([0.5, 0.6, 0.86], [0.04, 0.5, 0.03], C.darkWood),
@@ -232,7 +235,7 @@ const fixtures: IslandItem[] = [
     "item",
     [1, 1],
     "j",
-    ["Floor Lamp", "Interior Fixtures", ["metal", "fabric", "light"]],
+    ["Floor Lamp", "interior-fixtures", ["metal", "fabric", "light"]],
     model(
       cyl([0.25, 0, 0.25], 0.15, 0.04, C.iron),
       cyl([0.25, 0.04, 0.25], 0.025, 1.3, C.iron),
@@ -244,7 +247,7 @@ const fixtures: IslandItem[] = [
     "item",
     [4, 4],
     "r",
-    ["Round Rug", "Interior Fixtures", ["fabric"]],
+    ["Round Rug", "interior-fixtures", ["fabric"]],
     model(cyl([1, 0, 1], 0.95, 0.02, C.lilac), cyl([1, 0.02, 1], 0.6, 0.01, C.cream)),
   ),
   item(
@@ -252,7 +255,7 @@ const fixtures: IslandItem[] = [
     "item",
     [4, 2],
     "e",
-    ["Fireplace", "Interior Fixtures", ["stone", "light"]],
+    ["Fireplace", "interior-fixtures", ["stone", "light"]],
     model(
       box([1, 0, 0.45], [1.8, 1.2, 0.8], C.stone),
       box([1, 0, 0.86], [0.9, 0.6, 0.02], C.darkStone),
@@ -264,7 +267,7 @@ const fixtures: IslandItem[] = [
     "item",
     [2, 2],
     "q",
-    ["Tall Clock", "Interior Fixtures", ["wood"]],
+    ["Tall Clock", "interior-fixtures", ["wood"]],
     model(
       box([0.5, 0, 0.5], [0.5, 1.8, 0.4], C.darkWood),
       cyl([0.5, 1.45, 0.71], 0.16, 0.02, C.white, { rotate: [90, 0, 0] }),
@@ -275,7 +278,7 @@ const fixtures: IslandItem[] = [
     "item",
     [1, 1],
     "y",
-    ["Coat Stand", "Interior Fixtures", ["wood"]],
+    ["Coat Stand", "interior-fixtures", ["wood"]],
     model(
       cyl([0.25, 0, 0.25], 0.15, 0.04, C.darkWood),
       cyl([0.25, 0.04, 0.25], 0.03, 1.5, C.darkWood),
@@ -292,7 +295,7 @@ const decorations: IslandItem[] = [
     "item",
     [1, 1],
     "w",
-    ["Flower Pot", "Decorations", ["ceramic", "placeable"]],
+    ["Flower Pot", "decorations", ["ceramic", "placeable"]],
     model(
       cone([0.25, 0, 0.25], 0.16, 0.2, C.clay, { top: 0.2 }),
       ball([0.25, 0.28, 0.25], 0.13, C.pink),
@@ -304,7 +307,7 @@ const decorations: IslandItem[] = [
     "item",
     [1, 1],
     "z",
-    ["Tea Cup", "Decorations", ["ceramic", "placeable"]],
+    ["Tea Cup", "decorations", ["ceramic", "placeable"]],
     model(cyl([0.25, 0, 0.25], 0.1, 0.1, C.white)),
     { placeable: { w: 2, h: 2 } },
   ),
@@ -313,7 +316,7 @@ const decorations: IslandItem[] = [
     "item",
     [1, 1],
     "v",
-    ["Vase", "Decorations", ["ceramic", "placeable"]],
+    ["Vase", "decorations", ["ceramic", "placeable"]],
     model(
       cyl([0.25, 0, 0.25], 0.12, 0.3, C.blue, { top: 0.07 }),
       ball([0.25, 0.4, 0.25], 0.1, C.sun),
@@ -325,7 +328,7 @@ const decorations: IslandItem[] = [
     "item",
     [1, 1],
     "n",
-    ["Lantern", "Decorations", ["metal", "light", "placeable"]],
+    ["Lantern", "decorations", ["metal", "light", "placeable"]],
     model(
       box([0.25, 0, 0.25], [0.24, 0.3, 0.24], C.glow, glow),
       cone([0.25, 0.3, 0.25], 0.16, 0.12, C.iron, { sides: 4 }),
@@ -337,7 +340,7 @@ const decorations: IslandItem[] = [
     "item",
     [2, 2],
     "x",
-    ["Stone Statue", "Decorations", ["stone"]],
+    ["Stone Statue", "decorations", ["stone"]],
     model(
       box([0.5, 0, 0.5], [0.7, 0.35, 0.7], C.darkStone),
       cyl([0.5, 0.35, 0.5], 0.18, 0.6, C.stone, { top: 0.12 }),
@@ -349,7 +352,7 @@ const decorations: IslandItem[] = [
     "item",
     [2, 2],
     "i",
-    ["Bird Bath", "Decorations", ["stone"]],
+    ["Bird Bath", "decorations", ["stone"]],
     model(
       cyl([0.5, 0, 0.5], 0.08, 0.6, C.stone),
       cyl([0.5, 0.6, 0.5], 0.38, 0.1, C.stone),
@@ -361,7 +364,7 @@ const decorations: IslandItem[] = [
     "item",
     [2, 2],
     "d",
-    ["Sundial", "Decorations", ["stone", "metal"]],
+    ["Sundial", "decorations", ["stone", "metal"]],
     model(
       cyl([0.5, 0, 0.5], 0.3, 0.5, C.stone, { sides: 8 }),
       wedge([0.5, 0.5, 0.5], [0.04, 0.2, 0.3], C.iron),
@@ -372,7 +375,7 @@ const decorations: IslandItem[] = [
     "item",
     [1, 1],
     "h",
-    ["Pinwheel", "Decorations", ["fabric"]],
+    ["Pinwheel", "decorations", ["fabric"]],
     model(
       cyl([0.25, 0, 0.25], 0.02, 0.8, C.lightWood),
       cyl([0.25, 0.8, 0.25], 0.18, 0.02, C.pink, { rotate: [90, 0, 0], sides: 4 }),
@@ -383,7 +386,7 @@ const decorations: IslandItem[] = [
     "item",
     [2, 2],
     "m",
-    ["Crate Stack", "Decorations", ["wood", "storage"]],
+    ["Crate Stack", "decorations", ["wood", "storage"]],
     model(
       box([0.5, 0, 0.5], [0.8, 0.45, 0.8], C.lightWood),
       box([0.45, 0.45, 0.5], [0.6, 0.4, 0.6], C.wood, { rotate: [0, 15, 0] }),
@@ -394,7 +397,7 @@ const decorations: IslandItem[] = [
     "item",
     [1, 1],
     "g",
-    ["Clay Figure", "Decorations", ["ceramic"]],
+    ["Clay Figure", "decorations", ["ceramic"]],
     model(
       cyl([0.25, 0, 0.25], 0.13, 0.25, C.blue, { top: 0.1 }),
       ball([0.25, 0.32, 0.25], 0.09, C.cream),
@@ -411,7 +414,7 @@ const greenery: IslandItem[] = [
     "item",
     [4, 2],
     "b",
-    ["Planter Box", "Greenery", ["wood", "leaves"]],
+    ["Planter Box", "greenery", ["wood", "leaves"]],
     model(
       box([1, 0, 0.5], [1.8, 0.35, 0.6], C.wood),
       box([1, 0.35, 0.5], [1.7, 0.15, 0.5], C.leaf, { round: 0.07 }),
@@ -424,7 +427,7 @@ const greenery: IslandItem[] = [
     "item",
     [2, 2],
     "f",
-    ["Potted Fern", "Greenery", ["ceramic", "leaves"]],
+    ["Potted Fern", "greenery", ["ceramic", "leaves"]],
     model(
       cone([0.5, 0, 0.5], 0.22, 0.3, C.clay, { top: 0.28 }),
       ball([0.5, 0.5, 0.5], 0.32, C.leafDark, { squash: 0.7 }),
@@ -435,7 +438,7 @@ const greenery: IslandItem[] = [
     "item",
     [2, 2],
     "t",
-    ["Topiary Ball", "Greenery", ["ceramic", "leaves"]],
+    ["Topiary Ball", "greenery", ["ceramic", "leaves"]],
     model(
       box([0.5, 0, 0.5], [0.4, 0.3, 0.4], C.white),
       cyl([0.5, 0.3, 0.5], 0.03, 0.3, C.bark),
@@ -447,7 +450,7 @@ const greenery: IslandItem[] = [
     "item",
     [2, 2],
     "r",
-    ["Flower Barrel", "Greenery", ["wood", "leaves"]],
+    ["Flower Barrel", "greenery", ["wood", "leaves"]],
     model(
       cyl([0.5, 0, 0.5], 0.32, 0.4, C.wood),
       ball([0.5, 0.45, 0.5], 0.28, C.leafLight, { squash: 0.6 }),
@@ -460,7 +463,7 @@ const greenery: IslandItem[] = [
     "item",
     [1, 1],
     "p",
-    ["Hanging Basket", "Greenery", ["wood", "leaves"]],
+    ["Hanging Basket", "greenery", ["wood", "leaves"]],
     model(cyl([0.25, 0, 0.25], 0.03, 1.4, C.darkWood), ball([0.25, 1.15, 0.25], 0.16, C.leafLight)),
   ),
   item(
@@ -468,7 +471,7 @@ const greenery: IslandItem[] = [
     "item",
     [2, 2],
     "h",
-    ["Hedge", "Greenery", ["leaves", "links up"]],
+    ["Hedge", "greenery", ["leaves", "links up"]],
     model(
       box([0.5, 0, 0.5], [1, 0.75, 0.4], C.leafDark, { round: 0.12 }),
       box([0.5, 0, 0.5], [0.45, 0.8, 0.45], C.leafDark, { round: 0.15 }),
@@ -485,7 +488,7 @@ const outdoor: IslandItem[] = [
     "item",
     [1, 1],
     "s",
-    ["Street Lamp", "Outdoor", ["metal", "light"]],
+    ["Street Lamp", "outdoor", ["metal", "light"]],
     model(cyl([0.25, 0, 0.25], 0.05, 2, C.iron), ball([0.25, 2.1, 0.25], 0.15, C.glow, glow)),
   ),
   item(
@@ -493,7 +496,7 @@ const outdoor: IslandItem[] = [
     "item",
     [2, 2],
     "k",
-    ["Picket Fence", "Outdoor", ["wood", "links up"]],
+    ["Picket Fence", "outdoor", ["wood", "links up"]],
     model(
       box([0.5, 0.25, 0.5], [1, 0.08, 0.05], C.white),
       box([0.5, 0.55, 0.5], [1, 0.08, 0.05], C.white),
@@ -506,7 +509,7 @@ const outdoor: IslandItem[] = [
     "item",
     [2, 2],
     "e",
-    ["Rail Fence", "Outdoor", ["wood", "links up"]],
+    ["Rail Fence", "outdoor", ["wood", "links up"]],
     model(
       box([0.5, 0.3, 0.5], [1, 0.1, 0.07], C.wood),
       box([0.5, 0.6, 0.5], [1, 0.1, 0.07], C.wood),
@@ -519,7 +522,7 @@ const outdoor: IslandItem[] = [
     "item",
     [2, 2],
     "w",
-    ["Stone Wall", "Outdoor", ["stone", "links up"]],
+    ["Stone Wall", "outdoor", ["stone", "links up"]],
     model(
       box([0.5, 0, 0.5], [1, 0.55, 0.3], C.stone, { round: 0.05 }),
       box([0.5, 0, 0.5], [0.4, 0.62, 0.36], C.darkStone, { round: 0.05 }),
@@ -531,7 +534,7 @@ const outdoor: IslandItem[] = [
     "item",
     [2, 2],
     "u",
-    ["Parasol", "Outdoor", ["fabric"]],
+    ["Parasol", "outdoor", ["fabric"]],
     model(
       cyl([0.5, 0, 0.5], 0.03, 1.5, C.white),
       cone([0.5, 1.3, 0.5], 0.48, 0.35, C.red, { sides: 8 }),
@@ -542,7 +545,7 @@ const outdoor: IslandItem[] = [
     "item",
     [4, 4],
     "q",
-    ["Picnic Blanket", "Outdoor", ["fabric"]],
+    ["Picnic Blanket", "outdoor", ["fabric"]],
     model(
       box([1, 0, 1], [1.8, 0.02, 1.8], C.red),
       box([1, 0.02, 1], [1.8, 0.01, 0.4], C.white),
@@ -554,7 +557,7 @@ const outdoor: IslandItem[] = [
     "item",
     [2, 2],
     "c",
-    ["Campfire", "Outdoor", ["stone", "wood", "light"]],
+    ["Campfire", "outdoor", ["stone", "wood", "light"]],
     model(
       cyl([0.5, 0, 0.5], 0.4, 0.1, C.darkStone, { sides: 10 }),
       cone([0.5, 0.1, 0.5], 0.2, 0.4, C.glow, glow),
@@ -565,7 +568,7 @@ const outdoor: IslandItem[] = [
     "item",
     [4, 2],
     "i",
-    ["Swing", "Outdoor", ["wood", "sittable"]],
+    ["Swing", "outdoor", ["wood", "sittable"]],
     model(
       mirrored([1, 0, 0.5], ["x"], [box([0.85, 0, 0], [0.08, 1.6, 0.08], C.darkWood)]),
       box([1, 1.6, 0.5], [1.85, 0.08, 0.08], C.darkWood),
@@ -578,7 +581,7 @@ const outdoor: IslandItem[] = [
     "item",
     [2, 4],
     "o",
-    ["Rowboat", "Outdoor", ["wood", "water decor"]],
+    ["Rowboat", "outdoor", ["wood", "water decor"]],
     model(
       box([0.5, 0, 1], [0.75, 0.3, 1.7], C.wood, { round: 0.12 }),
       box([0.5, 0.25, 1], [0.6, 0.05, 0.2], C.lightWood),
@@ -590,7 +593,7 @@ const outdoor: IslandItem[] = [
     "item",
     [4, 2],
     "a",
-    ["Rose Arch", "Outdoor", ["metal", "leaves"]],
+    ["Rose Arch", "outdoor", ["metal", "leaves"]],
     model(
       mirrored([1, 0, 0.5], ["x"], [box([0.8, 0, 0], [0.08, 1.7, 0.08], C.white)]),
       box([1, 1.7, 0.5], [1.7, 0.08, 0.15], C.white),
@@ -604,7 +607,7 @@ const outdoor: IslandItem[] = [
     "item",
     [2, 2],
     "l",
-    ["Log Pile", "Outdoor", ["wood"]],
+    ["Log Pile", "outdoor", ["wood"]],
     model(
       box([0.5, 0, 0.5], [0.85, 0.3, 0.6], C.bark, { round: 0.1 }),
       box([0.5, 0.3, 0.5], [0.6, 0.25, 0.55], C.bark, { round: 0.1 }),
@@ -620,7 +623,7 @@ const functional: IslandItem[] = [
     "item",
     [1, 1],
     "x",
-    ["Mailbox", "Functional", ["metal", "interactable"]],
+    ["Mailbox", "functional", ["metal", "interactable"]],
     model(
       box([0.25, 0, 0.25], [0.06, 0.75, 0.06], C.darkWood),
       box([0.25, 0.75, 0.25], [0.3, 0.22, 0.4], C.red, { round: 0.05 }),
@@ -631,7 +634,7 @@ const functional: IslandItem[] = [
     "item",
     [1, 1],
     "y",
-    ["Signpost", "Functional", ["wood"]],
+    ["Signpost", "functional", ["wood"]],
     model(
       box([0.25, 0, 0.25], [0.07, 1.3, 0.07], C.darkWood),
       box([0.25, 1.0, 0.25], [0.45, 0.15, 0.04], C.lightWood),
@@ -642,7 +645,7 @@ const functional: IslandItem[] = [
     "item",
     [2, 2],
     "w",
-    ["Well", "Functional", ["stone", "wood", "interactable"]],
+    ["Well", "functional", ["stone", "wood", "interactable"]],
     model(
       cyl([0.5, 0, 0.5], 0.42, 0.5, C.stone, { sides: 10 }),
       mirrored([0.5, 0.5, 0.5], ["x"], [box([0.38, 0, 0], [0.06, 0.8, 0.06], C.darkWood)]),
@@ -654,7 +657,7 @@ const functional: IslandItem[] = [
     "item",
     [1, 1],
     "p",
-    ["Water Pump", "Functional", ["metal", "interactable"]],
+    ["Water Pump", "functional", ["metal", "interactable"]],
     model(
       cyl([0.25, 0, 0.25], 0.08, 0.7, C.teal),
       box([0.25, 0.6, 0.35], [0.05, 0.05, 0.2], C.teal),
@@ -665,7 +668,7 @@ const functional: IslandItem[] = [
     "item",
     [2, 2],
     "n",
-    ["Notice Board", "Functional", ["wood"]],
+    ["Notice Board", "functional", ["wood"]],
     model(
       mirrored([0.5, 0, 0.5], ["x"], [box([0.4, 0, 0], [0.06, 1.3, 0.06], C.darkWood)]),
       box([0.5, 0.7, 0.5], [0.9, 0.55, 0.05], C.lightWood),
@@ -677,7 +680,7 @@ const functional: IslandItem[] = [
     "item",
     [1, 1],
     "b",
-    ["Bin", "Functional", ["metal"]],
+    ["Bin", "functional", ["metal"]],
     model(cyl([0.25, 0, 0.25], 0.18, 0.5, C.leafDark), cyl([0.25, 0.5, 0.25], 0.2, 0.04, C.iron)),
   ),
   item(
@@ -685,7 +688,7 @@ const functional: IslandItem[] = [
     "item",
     [4, 2],
     "o",
-    ["Workbench", "Functional", ["wood", "surface"]],
+    ["Workbench", "functional", ["wood", "surface"]],
     model(legs(1, 0.5, 1.8, 0.8, 0.7, C.darkWood), box([1, 0.7, 0.5], [1.9, 0.1, 0.9], C.wood)),
     { surface: { w: 10, h: 4 } },
   ),
@@ -694,7 +697,7 @@ const functional: IslandItem[] = [
     "item",
     [4, 2],
     "m",
-    ["Market Stall", "Functional", ["wood", "fabric", "surface"]],
+    ["Market Stall", "functional", ["wood", "fabric", "surface"]],
     model(
       box([1, 0, 0.5], [1.9, 0.75, 0.8], C.lightWood),
       mirrored([1, 0.75, 0.5], ["x"], [box([0.88, 0, 0], [0.06, 0.9, 0.06], C.darkWood)]),
@@ -742,35 +745,35 @@ function house(
 }
 
 const facilities: IslandItem[] = [
-  house("cottage", [6, 4], ["Cottage", "Facilities", ["plaster", "enterable"]], C.cream, C.roof),
+  house("cottage", [6, 4], ["Cottage", "facilities", ["plaster", "enterable"]], C.cream, C.roof),
   house(
     "blue-house",
     [8, 6],
-    ["Blue House", "Facilities", ["plaster", "enterable"]],
+    ["Blue House", "facilities", ["plaster", "enterable"]],
     "#cfe0ee",
     "#4f6d8f",
   ),
   house(
     "big-house",
     [10, 8],
-    ["Big House", "Facilities", ["plaster", "enterable"]],
+    ["Big House", "facilities", ["plaster", "enterable"]],
     C.white,
     C.red,
     2.2,
   ),
-  house("bakery", [6, 6], ["Bakery", "Facilities", ["plaster", "enterable"]], "#f3dcc0", "#9a6a3a"),
-  house("barn", [10, 6], ["Barn", "Facilities", ["wood", "enterable"]], C.red, C.darkWood, 2),
+  house("bakery", [6, 6], ["Bakery", "facilities", ["plaster", "enterable"]], "#f3dcc0", "#9a6a3a"),
+  house("barn", [10, 6], ["Barn", "facilities", ["wood", "enterable"]], C.red, C.darkWood, 2),
   house(
     "log-cabin",
     [8, 6],
-    ["Log Cabin", "Facilities", ["wood", "enterable"]],
+    ["Log Cabin", "facilities", ["wood", "enterable"]],
     C.wood,
     C.darkWood,
   ),
   house(
     "greenhouse",
     [6, 4],
-    ["Greenhouse", "Facilities", ["glass", "enterable"]],
+    ["Greenhouse", "facilities", ["glass", "enterable"]],
     C.glass,
     C.white,
   ),
@@ -815,16 +818,16 @@ function flower(id: string, meta: [string, IslandCategory, string[]], color: str
 }
 
 const plants: IslandItem[] = [
-  tree("oak", ["Oak", "Plants", ["leaves", "tree"]], C.leaf),
-  tree("maple", ["Maple", "Plants", ["leaves", "tree"]], "#c8643c"),
-  tree("birch", ["Birch", "Plants", ["leaves", "tree"]], C.leafLight, C.white, 1.4),
-  tree("fruit-tree", ["Fruit Tree", "Plants", ["leaves", "tree"]], "#6a9e4a", C.bark, 1),
+  tree("oak", ["Oak", "plants", ["leaves", "tree"]], C.leaf),
+  tree("maple", ["Maple", "plants", ["leaves", "tree"]], "#c8643c"),
+  tree("birch", ["Birch", "plants", ["leaves", "tree"]], C.leafLight, C.white, 1.4),
+  tree("fruit-tree", ["Fruit Tree", "plants", ["leaves", "tree"]], "#6a9e4a", C.bark, 1),
   item(
     "pine",
     "tree",
     [2, 2],
     "P",
-    ["Pine", "Plants", ["leaves", "tree"]],
+    ["Pine", "plants", ["leaves", "tree"]],
     model(
       cyl([0.5, 0, 0.5], 0.08, 0.5, C.bark),
       cone([0.5, 0.4, 0.5], 0.45, 0.8, C.leafDark),
@@ -837,7 +840,7 @@ const plants: IslandItem[] = [
     "shrub",
     [2, 2],
     "B",
-    ["Round Bush", "Plants", ["leaves"]],
+    ["Round Bush", "plants", ["leaves"]],
     model(ball([0.5, 0.3, 0.5], 0.36, C.leaf, { squash: 0.8 })),
   ),
   item(
@@ -845,7 +848,7 @@ const plants: IslandItem[] = [
     "shrub",
     [2, 2],
     "Y",
-    ["Berry Bush", "Plants", ["leaves"]],
+    ["Berry Bush", "plants", ["leaves"]],
     model(
       ball([0.5, 0.3, 0.5], 0.36, C.leafDark, { squash: 0.8 }),
       mirrored([0.5, 0.4, 0.5], ["x", "z"], [ball([0.2, 0, 0.2], 0.06, C.red)]),
@@ -856,19 +859,19 @@ const plants: IslandItem[] = [
     "shrub",
     [2, 2],
     "N",
-    ["Fern", "Plants", ["leaves"]],
+    ["Fern", "plants", ["leaves"]],
     model(cone([0.5, 0, 0.5], 0.4, 0.45, C.leafDark, { sides: 6 })),
   ),
-  flower("tulips", ["Tulips", "Plants", ["flower"]], C.red),
-  flower("daisies", ["Daisies", "Plants", ["flower"]], C.white),
-  flower("lavender", ["Lavender", "Plants", ["flower"]], C.lilac),
-  flower("roses", ["Roses", "Plants", ["flower"]], C.pink),
+  flower("tulips", ["Tulips", "plants", ["flower"]], C.red),
+  flower("daisies", ["Daisies", "plants", ["flower"]], C.white),
+  flower("lavender", ["Lavender", "plants", ["flower"]], C.lilac),
+  flower("roses", ["Roses", "plants", ["flower"]], C.pink),
   item(
     "sunflowers",
     "flower",
     [2, 2],
     "S",
-    ["Sunflowers", "Plants", ["flower"]],
+    ["Sunflowers", "plants", ["flower"]],
     model(
       mirrored([0.5, 0, 0.5], ["x"], [cyl([0.15, 0, 0], 0.025, 0.8, C.leaf)]),
       mirrored([0.5, 0.8, 0.5], ["x"], [ball([0.15, 0, 0], 0.12, C.sun, { squash: 0.5 })]),
@@ -879,7 +882,7 @@ const plants: IslandItem[] = [
     "plant",
     [2, 2],
     "G",
-    ["Tall Grass", "Plants", ["leaves"]],
+    ["Tall Grass", "plants", ["leaves"]],
     model(cone([0.5, 0, 0.5], 0.3, 0.4, C.leafLight, { sides: 5 })),
   ),
 ];
@@ -887,14 +890,14 @@ const plants: IslandItem[] = [
 // ---- Other: ramps and a bridge ----
 
 const other: IslandItem[] = [
-  item("wood-ramp", "incline", [2, 4], "/", ["Wooden Ramp", "Other", ["wood"]], undefined),
-  item("stone-ramp", "incline", [4, 4], "/", ["Stone Ramp", "Other", ["stone"]], undefined),
+  item("wood-ramp", "incline", [2, 4], "/", ["Wooden Ramp", "other", ["wood"]], undefined),
+  item("stone-ramp", "incline", [4, 4], "/", ["Stone Ramp", "other", ["stone"]], undefined),
   item(
     "plank-bridge",
     "bridge",
     [2, 8],
     "=",
-    ["Plank Bridge", "Other", ["wood"]],
+    ["Plank Bridge", "other", ["wood"]],
     model(
       box([0.5, 0, 2], [0.9, 0.1, 3.9], C.wood),
       mirrored([0.5, 0.1, 2], ["x"], [box([0.42, 0, 0], [0.05, 0.4, 3.9], C.darkWood)]),

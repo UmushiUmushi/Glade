@@ -218,7 +218,7 @@ sequenceDiagram
 | Interaction logic | XState v5 state machines                     | Every tool is a clear list of states. Nothing "falls through the cracks".                               |
 | App state         | Zustand                                      | Small. Works outside React, so the pipeline can use it.                                                 |
 | 3D                | three.js through `MapScene` (`@glade/three`) | Draws any map's render format, with no UI attached.                                                     |
-| Search            | MiniSearch                                   | Small, fast, fuzzy item search.                                                                         |
+| Search            | Glade's own (`drawer-items.ts`)              | A few lines; forgives two letters swapped ("chiar"), which MiniSearch counts as two typos.              |
 | Server            | Node.js 22 + Fastify                         | Fast, typed, schema validation built in.                                                                |
 | Sign-in           | Better Auth (anonymous plugin + Google)      | Runs inside Glade's server and SQLite. No passwords, no outside auth service.                           |
 | Database          | SQLite (better-sqlite3)                      | One file. No extra service. Easy backup.                                                                |
@@ -245,8 +245,7 @@ glade/
 │  │     ├─ guide/                guide pages
 │  │     ├─ platform/             storage, API client, worker bridge, logging setup
 │  │     └─ workers/
-│  │        ├─ editor.worker.ts   the map, the ops and undo, the rules
-│  │        └─ thumbs.worker.ts   item thumbnails
+│  │        └─ editor.worker.ts   the map, the ops and undo, the rules
 │  └─ server/                     @glade/server: the API
 │     └─ src/
 │        ├─ auth/                 Better Auth setup, moving ownership on sign-in
