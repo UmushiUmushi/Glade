@@ -337,6 +337,9 @@ with the typed accessors for each layer (`terrainAt` and `setTerrain`, `pathAt` 
 `cornerAt` and `setCornerAt`, `plantsOf` and `putPlant`, `itemsOf` and `putItem`,
 `removeObjects`), and ask `validate` what is wrong. `planet.locate` gives the cells a block,
 path, corner, plant or item covers, so a change can be checked with `validate(map, game, { region })`.
+`planet.objects` says where plants and items keep their cell and turn (items: `mx`, `my` on the
+minor grid, `rot` in `ROTATIONS`; plants: `X`, `Y` on the major grid, never turned), which is what
+`@glade/edit`'s shared object ops read to place, move, turn and remove them.
 `resolveTerrainCorner` and `resolvePathCorner` say what a corner shape does where it is.
 
 ## Look

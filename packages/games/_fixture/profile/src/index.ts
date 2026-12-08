@@ -1,9 +1,9 @@
 // A toy game for the contract tests: two small maps of cells, each with one grid layer (a ground
 // value 0..9 per cell) and one entity layer (things on cells), one rule, and the smallest
 // renderers that exercise every part of the contract. The board (3 x 3) has a plan view and a 3D
-// view with floors; the sheet (4 x 2) can only be seen in plan. It is not a real game: the app
-// opens it by its address but never lists it with them. Also the worked example in
-// docs/adding-a-game.md.
+// view with floors, and its things face a way (n, e, s or w) that turns; the sheet (4 x 2) can only
+// be seen in plan, and its things don't turn. It is not a real game: the app opens it by its
+// address but never lists it with them. Also the worked example in docs/adding-a-game.md.
 
 import {
   blankDoc,
@@ -15,6 +15,7 @@ import {
   type Entity,
   type GameProfile,
   type MapDefinition,
+  type ObjectLayer,
   type Rect,
   type Rule,
   type Space,
@@ -37,7 +38,13 @@ export interface Thing extends Entity {
   type: string;
   x: number;
   y: number;
+  /** The way it faces, on the board (the views don't show it). Left out: north. */
+  facing?: Facing;
 }
+
+/** The ways a thing on the board can face, each a quarter turn clockwise from the one before. */
+export const FACINGS = ["n", "e", "s", "w"] as const;
+export type Facing = (typeof FACINGS)[number];
 
 /** A w x h map of 1 x 1 cells; with floors, things stack on storeys. */
 const spaceOf = (w: number, h: number, floors: boolean): Space => ({
@@ -217,8 +224,22 @@ const scene: Render3D = {
 
 const KINDS = [{ kind: "thing", description: "something standing on a cell" }];
 
-/** A toy map: w x h cells, seen in the given views. */
-function toyMap(id: string, title: string, w: number, h: number, views: MapViews): RenderableMap {
+/** Things stand on one cell each; on the board they also face a way that turns. */
+const thingLayer = (turns: boolean): ObjectLayer => ({
+  grid: "cell",
+  at: { x: "x", y: "y" },
+  ...(turns ? { turn: { field: "facing", steps: FACINGS } } : {}),
+  takes: [{ kind: "thing" }],
+});
+
+/** A toy map: w x h cells, seen in the given views; `turns`: its things face a way. */
+function toyMap(
+  id: string,
+  title: string,
+  [w, h]: [number, number],
+  views: MapViews,
+  turns: boolean,
+): RenderableMap {
   const space = spaceOf(w, h, !!views.scene);
   const map: RenderableMap = {
     game: ID,
@@ -242,6 +263,7 @@ function toyMap(id: string, title: string, w: number, h: number, views: MapViews
       throw new Error(`fixture maps have no version ${String(raw.version)}`);
     },
     kinds: KINDS,
+    objects: { things: thingLayer(turns) },
     rules: [rule],
     params: { ...PARAMS },
     rulebook: () => [{ id: rule.id, name: rule.name, description: rule.description }],
@@ -265,11 +287,11 @@ function toyMap(id: string, title: string, w: number, h: number, views: MapViews
   return map;
 }
 
-/** A 3 x 3 board, in plan and in 3D, with floors. */
-export const board = toyMap("board", "Board (3 x 3)", 3, 3, { plan, scene });
+/** A 3 x 3 board, in plan and in 3D, with floors; its things turn. */
+export const board = toyMap("board", "Board (3 x 3)", [3, 3], { plan, scene }, true);
 
-/** A 4 x 2 sheet that can only be seen in plan. */
-export const sheet = toyMap("sheet", "Sheet (4 x 2, plan only)", 4, 2, { plan });
+/** A 4 x 2 sheet that can only be seen in plan; its things don't turn. */
+export const sheet = toyMap("sheet", "Sheet (4 x 2, plan only)", [4, 2], { plan }, false);
 
 /** The fixture game: one kind, two maps. */
 export const fixture = {

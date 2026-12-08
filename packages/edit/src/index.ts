@@ -6,6 +6,7 @@ export * from "./draft";
 export * from "./editor";
 export * from "./freeze";
 export * from "./history";
+export * from "./objects";
 export * from "./patch";
 export * from "./region";
 export * from "./transaction";

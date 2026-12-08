@@ -258,7 +258,7 @@ glade/
 │  ├─ core/  render/  three/      the shared profile packages
 │  ├─ edit/                       editing: draft, patch, transaction, history
 │  │  └─ src/
-│  │     ├─ objects/              place, move, rotate, copy, delete
+│  │     ├─ objects/              place, move, rotate, remove; later copy
 │  │     └─ paths/                paint, erase, fill, corners
 │  ├─ planner/                    pipeline, tools, selection, input, store, screens
 │  ├─ builder/                    the builder: recipe, shapes, compile, checks; screens

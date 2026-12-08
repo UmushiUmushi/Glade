@@ -58,6 +58,17 @@ describe("runTransaction", () => {
     expect(r.added).toEqual([]);
   });
 
+  it("only the rules that found a problem look at the map before, whatever id they report", () => {
+    const messy = tx(start(), [{ op: "setCell", x: 2, y: 2, v: "x" }], "lenient").doc;
+    // Rules whose problems carry another id than the rule's own.
+    const renamed = { ...game, rules: game.rules.map((r) => ({ ...r, id: `${r.id}-renamed` })) };
+    const result = runTransaction(messy, [{ op: "put", thing: thing("a", 2, 2) }], {
+      ...ctx,
+      game: renamed,
+    });
+    expect(result.ok && result.value).toMatchObject({ status: "committed", added: [] });
+  });
+
   it("all ops or none: a later op failing undoes nothing because nothing was kept", () => {
     const base = start();
     const result = runTransaction(

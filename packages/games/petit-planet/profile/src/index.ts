@@ -118,6 +118,7 @@ export {
   putItem,
   putPlant,
   removeObjects,
+  ROTATIONS,
   setCornerAt,
   setPathAt,
   setTerrain,

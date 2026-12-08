@@ -12,12 +12,45 @@ Glade's controls are the same in every game ([the idea](../architecture.md#the-i
 so the edits behind them are shared too. An op family is written once, game-free, and reads the
 facts it needs from the game's profile.
 
-| Op family           | Package                                 | Ops                                                                                                                                        | Reads from the profile                                                                          |
-| ------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| Objects             | `@glade/edit` (`objects/`)              | place, move, rotate, copy, delete, things on surfaces                                                                                      | Grids, footprints, rotation steps, what a map takes                                             |
-| Paths and coverings | `@glade/edit` (`paths/`)                | paint, erase, fill, shape corners                                                                                                          | Path grid, which cells take a path, corner shapes                                               |
-| Terrain             | `@glade/petit-planet-edit` (`terrain/`) | one-layer raise and lower, water brush and eraser, level steps for land and for water, lift and drop, live terraces, corners; later sculpt | Height range, step limit (`maxStepBetweenNeighbors`), which cells can change, waterfall helpers |
-| Other game-only     | `@glade/<id>-edit`                      | Petit Planet: bridges that span a gap                                                                                                      | Whatever that game's rules need                                                                 |
+| Op family           | Package                                 | Ops                                                                                                                                        | Reads from the profile                                                                           |
+| ------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| Objects             | `@glade/edit` (`objects/`)              | place, move, rotate, remove ([object ops](#object-ops)); later copy and things on surfaces                                                 | The map's `objects` (grids, fields, turn steps, what each layer takes); footprints from `locate` |
+| Paths and coverings | `@glade/edit` (`paths/`)                | paint, erase, fill, shape corners                                                                                                          | Path grid, which cells take a path, corner shapes                                                |
+| Terrain             | `@glade/petit-planet-edit` (`terrain/`) | one-layer raise and lower, water brush and eraser, level steps for land and for water, lift and drop, live terraces, corners; later sculpt | Height range, step limit (`maxStepBetweenNeighbors`), which cells can change, waterfall helpers  |
+| Other game-only     | `@glade/<id>-edit`                      | Petit Planet: bridges that span a gap                                                                                                      | Whatever that game's rules need                                                                  |
+
+### Object ops
+
+Things placed on a map (items, plants, the test game's things) are edited by four shared ops. They
+know no game: a map lists its layers of things in its profile (`objects`, in `@glade/core`'s
+`MapDefinition`), and the ops read everything from there.
+
+| A map's `objects` says, per entity layer | Island: `items`                   | Island: `plants`  | Test game: `things`                    |
+| ---------------------------------------- | --------------------------------- | ----------------- | -------------------------------------- |
+| `grid`: the grid its things sit on       | `minor` (half tiles)              | `major` (tiles)   | `cell`                                 |
+| `at`: the fields of a thing's cell       | `mx`, `my`                        | `X`, `Y`          | `x`, `y`                               |
+| `turn`: the field and its steps          | `rot`: 0, 90, 180, 270            | none (don't turn) | board `facing`: n, e, s, w; sheet none |
+| `takes`: the entries it holds            | kinds `item`, `bridge`, `incline` | kind `plant`      | kind `thing`                           |
+
+A thing's cell is the top-left of its turned footprint. Its footprint is what the map's `locate`
+says, so sizes come from the profile and the catalog, and the ops never read a footprint field.
+
+| Op       | Input                            | Does                                                                                                                                                                                                                   |
+| -------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `place`  | `type`, `x`, `y`, `turn?`, `id?` | A new thing in the first layer that takes `type`, at cell (x, y) of that layer's grid, `turn` steps clockwise (ignored where things don't turn). Its id is `id`, or the type and a new number (`island-wood-chair-1`). |
+| `move`   | `id`, `dx`, `dy`, `grid?`        | Moves it by (dx, dy) cells of `grid` (left out: its own). A step that is part of one of its own cells is refused: a plant can't move half a tile.                                                                      |
+| `rotate` | `id`, `turns?`                   | Turns it in place, `turns` steps clockwise (left out: 1; negative: the other way), about the middle of its footprint. A thing that doesn't turn stays as it is.                                                        |
+| `remove` | `id`                             | Takes it off the map, from whichever layer holds it.                                                                                                                                                                   |
+
+- **Turning keeps the middle.** A 4 × 2 bench turned once becomes 2 × 4 and its corner moves one
+  cell right and one up, so it stays where it was. When the middle needs half a cell (a 2 × 1
+  table), the half is dropped, so a turn back, or four turns, put it back exactly.
+- **Refused input.** A missing thing, a type no layer takes, an id in use, a cell off the grid, or
+  a step that isn't whole is `GLD-CHECK-001`: the transaction stops and nothing is kept. Whether
+  the thing may stand there is the rules' job: a chair on a chair is a strict transaction rejected
+  by the island's rule I3, the test game's rule F1 rejects a thing on a thing.
+- A game's op table adds them to its own: `{ ...objectOps, ...ownOps }`. Homes don't list
+  `objects` yet: a wall item keeps its place by room and wall, which these ops don't know.
 
 ### Terrain belongs to its game
 
@@ -51,13 +84,13 @@ tools never terrace: blocks they can't change get red stripes instead
 
 `@glade/edit` is game-free. It has these parts:
 
-| Part          | Does                                                                                                                                                      |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ops`         | An op table per map type: name → function that changes a draft with the profile's layer accessors (`putItem`, `setTerrain`, ...).                         |
-| `draft`       | A working copy that copies a layer row or an entity only when an op first writes it, and records before and after as it goes. No full copy, no full diff. |
-| `patch`       | Before and after of every changed cell or entity. Apply forward (redo) or backward (undo).                                                                |
-| `transaction` | Run ops on a draft → patch → `map.locate` gives the changed area → `validate(draft, map, { region })` → commit or reject.                                 |
-| `history`     | Undo and redo stacks of patches (200 steps).                                                                                                              |
+| Part          | Does                                                                                                                                                                              |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ops`         | An op table per map type: name → function that changes a draft with the profile's layer accessors (`putItem`, `setTerrain`, ...).                                                 |
+| `draft`       | A working copy that copies a layer row or an entity only when an op first writes it, and records before and after as it goes. No full copy, no full diff.                         |
+| `patch`       | Before and after of every changed cell or entity. Apply forward (redo) or backward (undo).                                                                                        |
+| `transaction` | Run ops on a draft → patch → `map.locate` gives the changed area → `validate(draft, map, { region })`, then the map before for the rules that found something → commit or reject. |
+| `history`     | Undo and redo stacks of patches (200 steps).                                                                                                                                      |
 
 **Rules for ops** (code in `packages/edit/src/`):
 
@@ -75,8 +108,12 @@ never reject a change, because works in progress are fine.
 
 The recording draft matters for speed. Copying the whole island and diffing it after each change
 takes about 20 ms on a fast laptop, too slow to run while dragging. Recording changes as they
-happen and checking only the changed area (`validate` with a `region` takes about 3.4 ms) keeps a
-transaction under 10 ms.
+happen and checking only the changed area keeps a transaction under 10 ms. The rules are most of
+it: on the real-size island (460 items, 600 plants) one check of a move's area takes about 7 ms on
+a 2022 laptop (Intel i7-12800H), because each local rule still walks every item and plant. So the
+map before the change is checked again only for the rules that found a problem after it: moving
+one item takes about 7 ms there, against 14 ms when both were always checked
+(`GLADE_PERF=1 pnpm exec vitest run packages/testkit/edit --silent=false` prints it).
 
 ## Intents and ops (the island)
 
@@ -85,12 +122,12 @@ The planner turns input into an **intent**; the game's mode planner turns the in
 
 | Intent                                      | Made by                                                        | Ops (the island)                                                                                                         | Profile accessors the ops use                                       |
 | ------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
-| `Place { type, cell, rot }`                 | Drawer drag, Place (click, **✓**, `Enter`)                     | `placeItem` or `placePlant`                                                                                              | `putItem`, `putPlant`                                               |
+| `Place { type, cell, rot }`                 | Drawer drag, Place (click, **✓**, `Enter`)                     | `place` (in the first layer of `objects` that takes the type: `items` or `plants`)                                       | `objects`, `locate`                                                 |
 | `PlaceOnSurface { type, table, x, y, rot }` | Drop on a table                                                | `placeOnSurface`                                                                                                         | `onSurfaces` (read); a writer is still to come (roadmap T-3)        |
-| `MoveSelection { dx, dy, turn }`            | Drag on the selection, **Move**, keyboard move                 | `move` per item (things on tables come along), then `rotate` when it was turned; `transplant` for terrain, with the turn | `putItem`, `setTerrain`, `setPathAt`, `setCornerAt`                 |
-| `Rotate { ids, dir }`                       | `R`, selection bar (Items)                                     | `rotate`                                                                                                                 | `putItem`                                                           |
+| `MoveSelection { dx, dy, turn }`            | Drag on the selection, **Move**, keyboard move                 | `move` per item (things on tables come along), then `rotate` when it was turned; `transplant` for terrain, with the turn | `objects`, `locate`, `setTerrain`, `setPathAt`, `setCornerAt`       |
+| `Rotate { ids, dir }`                       | `R`, selection bar (Items)                                     | `rotate`                                                                                                                 | `objects`, `locate`                                                 |
 | `RotateSelection { dir }`                   | `R`, selection bar (Paths, Cliffs, Water)                      | Paths: `setPath` and `setCorner` on the turned cells. Terrain: `transplant` with a 90° turn, plus live terraces          | `setPathAt`, `setCornerAt`, `setTerrain`, `maxStepBetweenNeighbors` |
-| `Delete { scope }`                          | `Delete` / `Backspace`, 🗑 on the selection bar, Cut            | `remove`, `clearPath`, `lower` each cell by its selected depth (with terraces), `setWater off`                           | `removeObjects`, `setPathAt`, `setTerrain`                          |
+| `Delete { scope }`                          | `Delete` / `Backspace`, 🗑 on the selection bar, Cut            | `remove`, `clearPath`, `lower` each cell by its selected depth (with terraces), `setWater off`                           | `objects`, `setPathAt`, `setTerrain`                                |
 | `PaintPath { cells, type }`                 | Brush stroke                                                   | `setPath`                                                                                                                | `setPathAt`                                                         |
 | `ErasePath { cells }`                       | Eraser stroke                                                  | `clearPath`                                                                                                              | `setPathAt`                                                         |
 | `Fill { cells, type }`                      | Fill tool (Paths)                                              | `setPath`                                                                                                                | `setPathAt`                                                         |
@@ -163,7 +200,10 @@ shares every row and entity that did not change. The old object stays as it was.
 
 ## Testing
 
-- Every op has unit tests.
+- Every op has unit tests: the shared ones on a made-up map in `packages/edit/tests`, and on the
+  real games (the real-size island, the test game) in `packages/testkit/edit`.
+- The contract tests run place, move, rotate and remove, then undo, on every map that lists
+  `objects`, and check they give back the map.
 - Property tests: "any op, then undo, gives back the map you started with", and "the recording
   draft gives the same patch as a full diff".
 - After any terrain op, the profile's rules hold in the changed area (for Petit Planet: rule T3,

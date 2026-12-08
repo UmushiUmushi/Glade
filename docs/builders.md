@@ -153,3 +153,11 @@ Things the last builder learned that the code does not say. One line each; add y
 - **A long press that names a control** is in the shared `Tooltip` (`watchLongPress`): every
   control with a tooltip gets it, with no extra element round the button, because CSS rules like
   `.glade-panel-grow > *` style a button by being its parent's child.
+- **A speed test's number:** Vitest prints a passing test's `console.log` only with
+  `--silent=false` (`GLADE_PERF=1 pnpm exec vitest run packages/testkit/edit --silent=false`).
+- **Timing on a shared machine:** check `uptime` first. Other jobs' headless Chrome made one
+  transaction swing from 7 ms to 30 ms. Judge the fastest of many runs, quote the median of a
+  quiet one.
+- **An edit on the real-size island costs its rules, not its ops:** the op and the draft take
+  0.4 ms, one check of the changed area about 7 ms, because every local rule still walks all 460
+  items and 600 plants. Faster edits need the rules to find things by area.

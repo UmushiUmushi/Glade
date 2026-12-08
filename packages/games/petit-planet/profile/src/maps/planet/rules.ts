@@ -30,6 +30,7 @@ import {
   pathAt,
   plantRect,
   plantsOf,
+  ROTATIONS,
   terrainAt,
   terrainGrid,
   terrainOfMajor,
@@ -873,7 +874,7 @@ const ruleList: Rule[] = [
             kind ? `${kind} type "${i.type}"` : `unknown type "${i.type}" (not in the catalog)`,
           );
         }
-        if (![0, 90, 180, 270].includes(i.rot)) problems.push(`rotation ${i.rot}`);
+        if (!ROTATIONS.includes(i.rot)) problems.push(`rotation ${i.rot}`);
         if (problems.length) {
           out.push({
             ruleId: "O1",
