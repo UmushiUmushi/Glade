@@ -66,6 +66,26 @@ const storyTests = {
   },
 };
 
+/**
+ * Tests that need a real browser but no story (`*.browser.test.ts`): the editor worker is a real
+ * thread there, so killing it and waiting out its 5 s of silence are the real thing.
+ */
+const browserTests = {
+  extends: true,
+  test: {
+    name: "browser",
+    testTimeout: 30_000,
+    include: ["{apps,packages}/**/*.browser.test.{ts,tsx}"],
+    exclude: ["**/node_modules/**"],
+    browser: {
+      enabled: true,
+      headless: true,
+      provider: playwright(),
+      instances: [{ browser: "chromium" as const }],
+    },
+  },
+};
+
 /** Some correctness tests do heavy work (a whole island's 3D textures). CI machines, running both
  * projects at once with coverage on, can take a few times longer than a laptop. */
 const UNIT_TIMEOUT_MS = 20_000;
@@ -76,14 +96,14 @@ const unitTests = {
     name: "unit",
     testTimeout: UNIT_TIMEOUT_MS,
     include: ["tests/**/*.test.ts", "{apps,packages}/**/*.test.{ts,tsx}"],
-    exclude: ["**/node_modules/**", "packages/games/*/references/**"],
+    exclude: ["**/node_modules/**", "**/*.browser.test.*", "packages/games/*/references/**"],
   },
 };
 
 export default defineConfig({
   plugins: [react()],
   test: {
-    projects: [unitTests, storyTests],
+    projects: [unitTests, browserTests, storyTests],
     coverage: {
       provider: "v8",
       include: ["{apps,packages}/**/src/**"],

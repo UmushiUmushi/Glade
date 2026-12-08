@@ -129,7 +129,9 @@ export const Board: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const body = within(canvasElement.ownerDocument.body);
-    await expect(canvas.getByRole("img", { name: "Test game map, new and empty" })).toBeVisible();
+    await expect(
+      await canvas.findByRole("img", { name: "Test game map, new and empty" }),
+    ).toBeVisible();
     const menu = within(canvas.getByRole("toolbar", { name: "Viewport menu" }));
     await userEvent.click(menu.getByRole("button", { name: "View: Iso. Change view" }));
     const views = await body.findByRole("menu", { name: /Change view$/ }, SLOW);
@@ -157,7 +159,7 @@ export const Sheet: Story = {
   args: { map: "sheet" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const map = canvas.getByRole("img", { name: "Test game map, new and empty" });
+    const map = await canvas.findByRole("img", { name: "Test game map, new and empty" });
     await expect(map).toBeVisible();
     const layer = (name: string) =>
       map.querySelector<HTMLCanvasElement>(`canvas[data-layer="${name}"]`);
@@ -203,7 +205,7 @@ export const SheetZoomButtons: Story = {
   args: { map: "sheet" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const map = canvas.getByRole("img", { name: "Test game map, new and empty" });
+    const map = await canvas.findByRole("img", { name: "Test game map, new and empty" });
     const menu = await viewportControls(canvasElement);
     await expect(menu.getByRole("button", { name: "North up" })).toHaveAccessibleDescription(
       "North is up",
@@ -302,7 +304,7 @@ async function linesInked(map: HTMLElement): Promise<number> {
  */
 async function gridLinesToggle(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
-  const map = canvas.getByRole("img", { name: "Test game map, new and empty" });
+  const map = await canvas.findByRole("img", { name: "Test game map, new and empty" });
   await waitFor(async () => expect(await linesInked(map)).toBeGreaterThan(0), SLOW);
   const layers = within(canvas.getByRole("toolbar", { name: "Layers" }));
   await userEvent.click(layers.getByRole("button", { name: "Grid" }));

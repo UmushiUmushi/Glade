@@ -18,3 +18,6 @@ coverage
 
 # Storybook builds.
 storybook-static
+
+# Failure screenshots of the browser tests.
+.vitest

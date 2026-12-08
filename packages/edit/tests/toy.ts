@@ -6,6 +6,7 @@ import {
   blankDoc,
   boxesIntersect,
   entityLayer,
+  entryOf,
   gridLayer,
   rectToBox,
   type Bound,
@@ -104,6 +105,9 @@ const yard = {
     Array.isArray(at) ? [cellRect(at[0], at[1])] : [cellRect((at as Thing).x, (at as Thing).y)],
 } as unknown as MapDefinition;
 
+/** The map type without a catalog, as a profile ships it. */
+export const yardMap: MapDefinition = yard;
+
 export const game: Bound = bind(yard, { entries: [{ type: "bench", kind: "thing" }] });
 
 export const newYard = (): Doc => yard.newDoc("main");
@@ -114,6 +118,13 @@ export const ops: OpTable = {
   },
   put(doc, op) {
     const thing = op.thing as Thing;
+    entityLayer<Thing>(doc, "things").items[thing.id] = thing;
+  },
+  /** Puts a thing only when the bound catalog has its type. */
+  putKnown(doc, op, bound) {
+    const thing = op.thing as Thing;
+    if (!entryOf(bound, thing.type))
+      return err(gladeError("GLD-CHECK-001", { detail: { reason: "not in the catalog" } }));
     entityLayer<Thing>(doc, "things").items[thing.id] = thing;
   },
   remove(doc, op) {

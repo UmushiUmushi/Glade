@@ -15,6 +15,8 @@ docs/profiles/adding-a-game.md. All docs: docs/README.md.
 - Storybook: `pnpm storybook`. Story tests run in Chromium as part of `pnpm test` (project `stories`);
   install it once with `pnpm exec playwright install chromium`.
   `UPDATE_GOLDENS=1` rewrites them, on purpose only.
+- Tests named `*.browser.test.ts` run in the same Chromium without Storybook (project `browser`):
+  the editor worker as a real thread.
 - Packages are TypeScript source with no build step; `exports` points at `src/index.ts`. Import
   other packages by name, never by a path into them.
 - Consistency in differences: every game looks like itself and is used the same way. One engine;
@@ -23,6 +25,9 @@ docs/profiles/adding-a-game.md. All docs: docs/README.md.
   (map, then game, then shared). Something moves into a shared package only when a second game
   needs it.
 - Shared packages never import a game or use a game word (ESLint plus tests/boundaries.test.ts).
+- The planner's real map lives in the editor worker; the page draws a read-only copy and never
+  changes it (docs/edit/README.md, The editor worker). The app lists games in two files only:
+  `app/games.ts` for the screens and `app/game-edits.ts` for the worker.
 - A profile never changes a map: rules are read-only checks. Editing lives in `packages/edit` and
   a game's `edit` package. A profile imports nothing from its game's catalog, edit or ui.
 - A game's `ui` package is data and plain functions (theme, icons, words, modes), never React.

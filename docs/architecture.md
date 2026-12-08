@@ -238,7 +238,8 @@ glade/
 │  │  └─ src/
 │  │     ├─ main.tsx              starts the app
 │  │     ├─ app/                  routes, providers, error boundaries
-│  │     │  └─ games.ts           the game registry: the only file that lists games
+│  │     │  ├─ games.ts           the game registry, for the screens
+│  │     │  └─ game-edits.ts      the registry's half for the editor worker: maps and ops
 │  │     ├─ library/              maps and packs dialog
 │  │     ├─ settings/             settings window
 │  │     ├─ guide/                guide pages
@@ -314,6 +315,7 @@ app. ESLint and `tests/boundaries.test.ts` check these.
 | A game's `builder`               | `builder` (not its screens), its `profile` and `ui`, `core`, `render` | React; its `catalog` or `edit`; other games; any app           |
 | `apps/web` (except the registry) | Shared packages                                                       | Games (they arrive through the registry)                       |
 | `apps/web/src/app/games.ts`      | Every game's packages                                                 | —                                                              |
+| `apps/web/src/app/game-edits.ts` | Every game's `profile` and `edit`                                     | A game's `ui` (it runs in the worker, which has no screen)     |
 | `apps/server`                    | `core`, `formats`, `logging`, `errors`, game profiles and catalogs    | `three`, `viewport`, `planner`, `builder`, any game's `ui`     |
 | Anything                         | A package by **name** (its public API)                                | A file inside another package by path; `samples` outside tests |
 
@@ -388,6 +390,11 @@ export interface GameEdits {
   plan(mapId: string, mode: string): ModePlanner;
 }
 ```
+
+The editor worker has no screen, so it can't load a game's look. The registry therefore has a
+second file for it, `apps/web/src/app/game-edits.ts`, which lists each game's profile and ops and
+nothing else. No other file in the app lists games, and a test checks that the worker can open
+every map a planner opens.
 
 A game's `ui` is data and plain functions, never React components. The planner draws every game
 with the same components, which is what keeps the controls the same everywhere.

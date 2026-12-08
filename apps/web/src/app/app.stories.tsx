@@ -83,7 +83,7 @@ export const OpenAPlanner: Story = {
     await expect(pill).toBeVisible();
     await expect(args.history.path()).toBe("/petit-planet/planner");
     await expect(
-      canvas.getByRole("img", { name: "Petit Planet map, new and empty" }),
+      await canvas.findByRole("img", { name: "Petit Planet map, new and empty" }),
     ).toBeVisible();
     // The theme root nearest the page (Storybook's own toolbar theme sits further out).
     const root = pill.closest<HTMLElement>("[data-theme]");
@@ -173,7 +173,7 @@ export const CameraAndSpace: Story = {
     await waitFor(() => expect(shown).toHaveFocus());
     shown.blur();
 
-    const map = canvas.getByRole("img", { name: "Petit Planet map, new and empty" });
+    const map = await canvas.findByRole("img", { name: "Petit Planet map, new and empty" });
     const camera = canvas.getByRole("radio", { name: "Camera" });
     const pointer = canvas.getByRole("radio", { name: "Pointer" });
     await expect(pointer).toBeChecked();

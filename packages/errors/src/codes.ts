@@ -62,6 +62,12 @@ export const ERROR_CODES = {
     severity: "error",
     text: "editor-restarted",
   },
+  "GLD-WORKER-003": {
+    title: "The editor worker isn't running: it was closed, or it failed too often to start again.",
+    step: "check",
+    severity: "error",
+    text: "safe-failure",
+  },
   "GLD-STAGE-001": {
     title: "The 3D view lost its graphics context. The view switched to the Plan.",
     step: "ui",

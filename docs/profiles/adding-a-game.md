@@ -202,10 +202,12 @@ and `style.defaults` is the style used when the file is missing.
      (`packages/games/petit-planet/ui`) is the example.
 4. **Builder** (`@glade/<id>-builder`): templates, smart parts, materials, the builder's look, and
    how a recipe becomes a catalog entry. Data and plain functions on `@glade/builder`, no React.
-5. Add the game to `apps/web/src/app/games.ts`.
+5. Add the game to `apps/web/src/app/games.ts` (for the screens) and to
+   `apps/web/src/app/game-edits.ts` (for the editor worker: its profile and ops).
 6. Run the game contract tests until they are green.
 7. Add stories for its mode toolbars and an end-to-end journey.
 
 Removing a game is the reverse: delete its folder and its entries in
-`packages/testkit/src/games.ts` and `apps/web/src/app/games.ts`. The shared packages and the
+`packages/testkit/src/games.ts`, `apps/web/src/app/games.ts` and `apps/web/src/app/game-edits.ts`.
+The shared packages and the
 contract tests stay green, because the contract tests also run against the fixture game.

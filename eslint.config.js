@@ -73,7 +73,10 @@ const uiDataOnly = {
   ],
 };
 
-/** The web app reaches games only through its registry, app/games.ts (docs/architecture.md). */
+/**
+ * The web app reaches games only through its registry (docs/architecture.md): app/games.ts for the
+ * screens, and app/game-edits.ts for the editor worker, which has no screen.
+ */
 const webGameFree = {
   "no-restricted-imports": [
     "error",
@@ -88,7 +91,7 @@ const webGameFree = {
             "@glade/*-builder",
             "**/games/**",
           ],
-          message: "the web app gets games from its registry, app/games.ts",
+          message: "the web app gets games from its registry, app/games.ts and app/game-edits.ts",
         },
       ],
     },
@@ -217,7 +220,7 @@ export default tseslint.config(
   },
   {
     files: ["apps/web/**/*.{ts,tsx}"],
-    ignores: ["apps/web/src/app/games.ts"],
+    ignores: ["apps/web/src/app/games.ts", "apps/web/src/app/game-edits.ts"],
     rules: webGameFree,
   },
   {

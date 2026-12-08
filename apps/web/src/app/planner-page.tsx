@@ -2,7 +2,8 @@
 // tray. The side panel (or its rail) and the controls over the map drive the planner's own state;
 // the layer rows hide map layers and the time and snow set the look in the viewport. In Preview
 // only the map shows. The Menu's Settings opens the Settings window here, over the planner, on the
-// tab it was left on; View Profile opens it on Account. The toolbox under the map names the current
+// tab it was left on; View Profile opens it on Account. The map on screen is a read-only copy: the
+// real one lives in the editor worker, which the page reaches through a bridge (use-map-copy.ts). The toolbox under the map names the current
 // mode and its top edge drags it taller or shorter; what each mode puts in it arrives in Phase 2.
 // On a phone the panel is the top bar and the toolbox a sheet over the map, its top line naming
 // the mode and the tool in hand; a tap or a drag on that line opens or closes it.
@@ -16,10 +17,12 @@ import {
 } from "@glade/planner";
 import { gladeTheme } from "@glade/ui";
 import type { Viewport } from "@glade/viewport";
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
+import type { OpenEditor } from "../platform/editor-bridge";
 import type { GamePlanner, GladeGame } from "./games";
 import { PlannerMap } from "./planner/planner-map";
 import { PlannerPanel } from "./planner/planner-panel";
+import { useMapCopy } from "./planner/use-map-copy";
 import { usePlanner } from "./planner/use-planner";
 import {
   SettingsWindow,
@@ -46,6 +49,8 @@ export interface PlannerPageProps {
   account: Account | null;
   /** This browser's log, for Settings → Debugging. */
   log: BrowserLog;
+  /** Makes the bridge to the editor worker, where the real map lives. */
+  openEditor: OpenEditor;
 }
 
 /** Selections arrive in Phase 3; until then nothing is selected and there is nothing to clear. */
@@ -107,7 +112,7 @@ export function PlannerPage(props: PlannerPageProps) {
   const fit = () => viewport.current?.fit();
   const northUp = () => viewport.current?.northUp();
   const plan = usePlanner(planner, layout, { fit, northUp, clearSelection, hasSelection });
-  const doc = useMemo(() => planner.newDoc(), [planner]);
+  const { doc, failed } = useMapCopy(props.openEditor, planner);
   const mode = planner.modes.find((m) => m.id === plan.state.mode);
   const phone = plan.screen === "phone";
   useEffect(() => {
@@ -127,7 +132,7 @@ export function PlannerPage(props: PlannerPageProps) {
             games={games}
             planner={planner}
             plan={plan}
-            mapName={doc.name}
+            mapName={doc?.name ?? planner.name}
             account={props.account}
             menuAnchor={menuAnchor}
             onSettings={() => settingsWindow.open()}
@@ -140,6 +145,7 @@ export function PlannerPage(props: PlannerPageProps) {
             title={game.title}
             planner={planner}
             doc={doc}
+            failed={failed}
             plan={plan}
             showFps={settings.showFps}
             showCoords={settings.showCoords}

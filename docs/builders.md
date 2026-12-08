@@ -153,3 +153,24 @@ Things the last builder learned that the code does not say. One line each; add y
 - **A long press that names a control** is in the shared `Tooltip` (`watchLongPress`): every
   control with a tooltip gets it, with no extra element round the button, because CSS rules like
   `.glade-panel-grow > *` style a button by being its parent's child.
+- **A story that reads the planner's map waits for it:** the map comes from the editor worker a
+  moment after the page renders, so `getByRole("img", { name: /map, new and empty/ })` straight
+  after the render finds nothing. Use `await canvas.findByRole(...)`.
+- **A story that sets something up before the page renders** (its own way to the editor worker)
+  takes `mount` in its play steps and renders the page itself: `play: async ({ mount, args }) =>
+{ const canvas = await mount(<App {...args} openEditor={open} />); }`
+  (`apps/web/src/app/editor-worker.stories.tsx`).
+- **The editor worker can't import `app/games.ts`:** that file brings a stylesheet and each
+  game's look, and a worker has no document. The worker's games are in `app/game-edits.ts`
+  (profiles and ops only); a test keeps the two lists the same.
+- **A killed worker says nothing.** `worker.terminate()`, or the browser killing it, makes no
+  `error` event on the page: only its silence shows. An uncaught error inside it does make one,
+  and that event also reaches the page's own catch-all unless its handler calls
+  `preventDefault()`.
+- **A real worker in a test:** name the file `*.browser.test.ts` (project `browser`) and start it
+  with `new Worker(new URL("./x.worker.ts", import.meta.url), { type: "module" })`; the test
+  browser serves it like the app does. No game has ops yet, so
+  `apps/web/tests/editor/board.ts` adds made-up ops to the test game's board.
+- **Time on a ticking clock:** a timeout counted in ticks (the bridge looks every 500 ms) is up
+  to one tick short unless the part of the tick that had gone by when the wait began is taken
+  off. The real-browser test found a worker replaced after 4.9 s, not 5.
