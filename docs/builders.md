@@ -192,7 +192,28 @@ Things the last builder learned that the code does not say. One line each; add y
 - **Every named export of a stories file is a story** to Storybook (CSF): a constant exported for
   a sheet's options shows up as a broken story. Keep such constants unexported. And Storybook's
   dev server does not add the stories of a file it already knows: restart it after adding one.
-- **The land's colours are written as they look in the noon sun**, not as base colours: today's
-  light shows them as written at noon, and Look 2.7's chain works them back with the noon light.
-  The lawn's greens are base colours (the table), so `greens.ts` hands them over through the chain
-  at noon (`litInSun`); a new base colour on the land goes in the same way.
+- **The land's colours are written as they look in the noon sun**, not as base colours: the
+  chain works them back with the noon light (`chain.asLit`). The lawn's greens are base colours
+  (the table), so `greens.ts` hands them over through the chain at noon (`litInSun`); a new base
+  colour on the land goes in the same way. A style with no `asLit` (the flat test lawn) takes
+  base colours: there they go in as they are.
+- **The light chain is written three times, and they must agree:** as plain numbers
+  (`packages/render/src/light.ts`, where the tests are), as GLSL for every material
+  (`glade_light_pars` in `packages/three/src/light.ts`), and in a game's own land shader (Petit
+  Planet's `gladeLandLit` in `render3d/land.ts`). Change one, change all three.
+- **The host patches a material before the game does.** It puts `glade_light_pars` before
+  `<common>` and its chain code before `<opaque_fragment>`, so a game's patch of the same marker
+  lands after the chain's functions and may call them. A game that looks shadows up its own way
+  defines `GLADE_OWN_SHADOW` with its own `getShadow`, right after `<shadowmap_pars_fragment>`. A
+  game uniform named like one of the chain's fails to compile with "redefinition": the chain's
+  tone curve is `uToneCurve` because Petit Planet has a `uTone`.
+- **A colour drawn to show as written must pass `shown()`** (`packages/three/src/post.ts`: the
+  sky, the grid lines, unlit materials). The tone curve comes last and darkens dark colours, so a
+  colour put into the scene as it is comes out darker than written.
+- **A picture is one step of 255 off the plain numbers at most.** The picture is kept in 16-bit
+  numbers until the tone curve, about 0.05 % rough. The check value `#bfe756` is drawn `#bfe755`.
+  Tests that read a picture allow one step.
+- **"Before" pictures of a change that spans the host and a game:** unpack the old commit beside
+  the job, `git archive <commit> | tar -x -C <temp folder>`, run
+  `pnpm install --offline --frozen-lockfile` there, and serve its render page. Chromium flags
+  that draw on the graphics card here: `--no-sandbox --use-angle=gl-egl --ignore-gpu-blocklist`.

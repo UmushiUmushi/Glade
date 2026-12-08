@@ -39,8 +39,9 @@ describe("time of day", () => {
       const b = resolveLook(style, "afternoon", season);
       const mid = resolveLookAt(style, (12 + 16.5) / 2, season);
       expect(mid.light.sun.azimuth).toBeCloseTo((a.light.sun.azimuth + b.light.sun.azimuth) / 2);
-      const t = mid.light.grade!.tint!;
-      expect(t[1]).toBeCloseTo((a.light.grade!.tint![1] + b.light.grade!.tint![1]) / 2);
+      expect(mid.light.sun.elevation).toBeCloseTo(
+        (a.light.sun.elevation + b.light.sun.elevation) / 2,
+      );
       expect(mid.sky.top).toMatch(/^#[0-9a-f]{6}$/);
     }
   });
@@ -50,48 +51,35 @@ describe("time of day", () => {
     const n = resolveLook(style, "night");
     const m = resolveLook(style, "morning");
     // 2:00 is half way from 21:00 to 7:00.
-    expect(late.light.grade!.tint![2]).toBeCloseTo(
-      (n.light.grade!.tint![2] + m.light.grade!.tint![2]) / 2,
-    );
+    expect(late.light.sun.azimuth).toBeCloseTo((n.light.sun.azimuth + m.light.sun.azimuth) / 2);
+    // The light itself comes from the chain's table by the hour, not from the stops: the night's.
+    expect(late.light.chain?.sun).toBe(n.light.chain?.sun);
   });
 
   it("has no paw prints: the sky's glyphs are not a game default", () => {
     for (const p of Object.values(style.presets)) expect(p.sky.glyphs).toBeUndefined();
   });
 
-  it("tints night teal-blue and afternoon warm, keeping morning and midday neutral", () => {
-    const tint = (name: string) => style.presets[name].light.grade!.tint!;
-    expect(tint("morning")).toEqual([1, 1, 1]);
-    expect(tint("midday")).toEqual([1, 1, 1]);
-    const [ar, ag, ab] = tint("afternoon");
-    expect(ar).toBeGreaterThan(ag);
-    expect(ag).toBeGreaterThanOrEqual(ab);
-    const [nr, ng, nb] = tint("night");
-    expect(nb).toBeGreaterThan(ng);
-    expect(ng).toBeGreaterThan(nr);
+  it("no stop tints the picture: the hour's light does that (the chain), and nothing after it", () => {
+    for (const [name, p] of Object.entries(style.presets)) {
+      expect(p.light.grade, name).toBeUndefined();
+      expect(resolveLook(style, name).light.chain, name).toBeDefined();
+    }
   });
 });
 
 describe("the look's data", () => {
-  it("the land's daylight is the midday light, the light its colors were sampled in", () => {
-    const midday = style.presets.midday.light;
-    const ref = style.shared.terrain.land.daylight;
-    expect(ref.sun).toEqual({
-      color: midday.sun.color,
-      intensity: midday.sun.intensity,
-      azimuth: midday.sun.azimuth,
-      elevation: midday.sun.elevation,
+  it("the colours are written as they look in the midday light (chain.asLit)", () => {
+    const midday = style.presets.midday;
+    expect(style.chain?.asLit).toEqual({
+      hour: midday.hour,
+      azimuth: midday.light.sun.azimuth,
+      elevation: midday.light.sun.elevation,
     });
-    expect(ref.ambient).toEqual(midday.ambient);
-    const { tint: _tint, ...grade } = midday.grade!;
-    expect(ref.grade).toEqual(grade);
   });
 
-  it("every stop has occlusion colors; paths take theirs from the catalog, not the look", () => {
-    for (const p of Object.values(style.presets)) {
-      expect(p.colors.occlusion).toMatch(/^#/);
-      expect("paths" in p.colors).toBe(false);
-    }
+  it("paths take their colors from the catalog, not the look", () => {
+    for (const p of Object.values(style.presets)) expect("paths" in p.colors).toBe(false);
     expect("pattern" in (style.shared.paths ?? {})).toBe(false);
   });
 

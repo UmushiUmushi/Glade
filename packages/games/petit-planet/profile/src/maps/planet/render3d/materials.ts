@@ -3,11 +3,16 @@
 // place when only values change, so style edits and preset switches need no page reload and no
 // geometry rebuild.
 //
-// The land (lawn, cushions, leaves, cliff faces) is drawn as the cliff sandbox drew it : its day
-// colors, lit by this preset over the day (gladeLand), with the grade undone. Sand, riverbeds,
-// paths, water and objects keep three's toon lighting.
+// Everything is lit by the light chain (docs/look/README.md, The chain; the host's
+// glade_light_pars): base colour × (sun × shadow + fill) + haze, the hour's light from the style's
+// table. The look's and the catalog's colours are written as they look in the noon sun
+// (chain.asLit), so the chain works each back to its base colour. Sand, riverbeds, paths, the sea
+// and objects are lit by the host as they are. The land (lawn, cushions, leaves, cliff faces) is
+// drawn as the cliff sandbox drew it, and lights its own colours (gladeLandLit): grass as a
+// surface that faces up, whatever a leaf's own tilt; a cliff face by its own normal, with the
+// day's pattern of light and shade.
 
-import type { MaterialSpec } from "@glade/render";
+import { hexLight, sunDirection, type MaterialSpec, type Rgb } from "@glade/render";
 import type { Look } from "../style";
 import { STAMPS_ACROSS, stampTexture } from "./stamps";
 import { lawnColours } from "./greens";
@@ -26,18 +31,26 @@ interface Opts {
   layers: Record<string, boolean>;
 }
 
-/** "#rrggbb" -> linear rgb times k. */
-function linear(hex: string, k = 1): number[] {
-  return [1, 3, 5].map((i) => {
-    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
-    return k * (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
-  });
-}
-
-/** The sun's direction from its azimuth and elevation (degrees), as the host places it. */
-function sunDir(azimuth: number, elevation: number): number[] {
-  const [az, el] = [(azimuth * Math.PI) / 180, (elevation * Math.PI) / 180];
-  return [Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)];
+/**
+ * The light the look's colours are written in (chain.asLit): the noon sun's direction and its
+ * light, and the noon fill's three. The land works its base colours back with them, normal by
+ * normal. Zero where colours are base colours (the host's uAsLit says which).
+ */
+function refUniforms(look: Look) {
+  const chain = look.light.chain;
+  const ref = chain?.asLit;
+  if (!chain || !ref) {
+    const none = [0, 0, 0];
+    return { uRefSunDir: [0, 1, 0], uRefSun: none, uRefSky: none, uRefSide: none, uRefBelow: none };
+  }
+  const times = (hex: string, k: number) => hexLight(hex).map((x) => x * k) as Rgb;
+  return {
+    uRefSunDir: sunDirection(ref.azimuth, ref.elevation),
+    uRefSun: times(ref.sun, chain.sunStrength),
+    uRefSky: times(ref.sky, chain.fillStrength),
+    uRefSide: times(ref.side, chain.fillStrength),
+    uRefBelow: times(ref.below, chain.fillStrength),
+  };
 }
 
 /** Uniforms every land material reads (LAND_PARS and the face's and lawn's own). */
@@ -48,11 +61,6 @@ function landUniforms(look: Look, opts: Opts) {
   const C = land.cushion;
   const L = land.leaves;
   const sun = look.light.sun;
-  const amb = look.light.ambient;
-  const day = land.daylight;
-  // The land's colors were sampled under the daylight grade; undo that one, so this look's grade
-  // (a night tint, say) lands on them like on everything else.
-  const grade = (!opts.flat && (day.grade ?? look.light.grade)) || {};
   return {
     uField: fieldTexture(),
     uTone: [
@@ -80,7 +88,6 @@ function landUniforms(look: Look, opts: Opts) {
     // them: the ground, its tufts and a cliff's cap take one colour from them.
     uGreens: lawnColours(look),
     uPattern: patternUniform(land.lawn.pattern),
-    uGrassShade: look.colors.land.shade,
     uLandFace: look.colors.land.face,
     uLandUpper: look.colors.land.upper,
     uFace: [
@@ -138,64 +145,22 @@ function landUniforms(look: Look, opts: Opts) {
     uCoreUnder: C.coreUnder,
     // The pink haze sits just below the cushion's lowest leaves and its backing.
     uHazeDepth: C.depth - C.coreInset + Math.max(L.size * 0.5 + L.layer + L.push, C.coreDrop),
-    uSunDir: sunDir(sun.azimuth, sun.elevation),
-    uSunCol: linear(sun.color, sun.intensity),
-    uSky: linear(amb.sky, amb.intensity),
-    uGround: linear(amb.ground, amb.intensity),
-    uRefSunDir: sunDir(day.sun.azimuth, day.sun.elevation),
-    uRefSunCol: linear(day.sun.color, day.sun.intensity),
-    uRefSky: linear(day.ambient.sky, day.ambient.intensity),
-    uRefGround: linear(day.ambient.ground, day.ambient.intensity),
-    uGradeLift: grade.lift ?? "#000000",
-    uGradeGain: grade.gain ?? "#ffffff",
-    uGrade: [grade.contrast ?? 1, grade.saturation ?? 1],
-    uShadowTint: look.colors.shadowTint ?? "#ffffff",
+    ...refUniforms(look),
     uHeightScale: look.units.heightScale,
     uPlain: opts.layers.heights === false ? 1 : 0,
   };
 }
 
-// The sun's shadow: recorded for gladeLand (gladeSunShadow, the light it lets through) and the
-// shade tint (gladeShade). On a surface turned from the light (ndl its cosine) the lookups are
-// noise, so a cast shadow there is faded out. Wraps three's getShadow.
-const SHADOW_PARS = /* glsl */ `
-float gladeShadow(float s, float intensity, float ndl) {
-  float a = clamp((1.0 - s) / max(intensity, 1e-4), 0.0, 1.0);
-  a *= smoothstep(0.05, 0.3, ndl);
-  gladeShade = max(gladeShade, a);
-  float lit = 1.0 - a * intensity;
-  gladeSunShadow = min(gladeSunShadow, lit);
-  return lit;
-}`;
-
-const SHADOW_WRAP =
-  "#define getShadow(m, sz, i, b, r, c) gladeShadow(getShadow(m, sz, i, b, r, c), i, dot(geometryNormal, directLight.direction))";
-const SHADOW_PATCH: [string, string] = [
-  "#include <shadowmap_pars_fragment>",
-  `#include <shadowmap_pars_fragment>
-${SHADOW_WRAP}`,
-];
-
-/** The land's color replaces three's lighting; the rest keeps it, its shade tinted. */
-const LAND_OUT: [string, string] = [
-  "#include <opaque_fragment>",
-  `if (gladeOwn) outgoingLight = gladeLand(gladeDay, gladeN);
-else outgoingLight *= mix(vec3(1.0), uShadowTint, gladeShade * (1.0 - uFlat));
-#include <opaque_fragment>`,
-];
+// The sun's shadow on a point is recorded by the host as three's lights look it up (gladeShade, 0
+// lit to 1): the land's own light takes that much of the sun away, and nothing else.
 
 /**
- * Grass's color shown: the sun's shadow on it is the grass's dark green (gladeShaded), so the
- * land's light leaves the shadow out.
+ * The land's own colour in place of the host's: the written colour gladeDay, lit by the chain on a
+ * surface with normal gladeN, the sun from gladeL, with the haze.
  */
-const GRASS_OUT: [string, string] = [
+const LAND_OUT: [string, string] = [
   "#include <opaque_fragment>",
-  `if (gladeOwn) {
-  gladeDay = gladeShaded(gladeDay, gladeShade);
-  gladeSunShadow = 1.0;
-  gladeShade = 0.0;
-  outgoingLight = gladeLand(gladeDay, gladeN);
-} else outgoingLight *= mix(vec3(1.0), uShadowTint, gladeShade * (1.0 - uFlat));
+  `if (gladeOwn) outgoingLight = gladeHazed(gladeLandLit(gladeDay, gladeN, gladeL, gladeCloud(vGladeWorld), gladeShade, 1.0), vGladeWorld);
 #include <opaque_fragment>`,
 ];
 
@@ -251,7 +216,6 @@ varying float vShore;
 varying vec3 vEdge;
 varying vec3 vWorld;
 varying vec3 vWorldN;
-${SHADOW_PARS}
 // The face's day color in sRGB: the sandbox's brick on the base level and below
 //, the game's band column by absolute height above it (§14).
 vec3 gladeFaceColor(vec3 n) {
@@ -348,7 +312,6 @@ vec3 gladeFaceColor(vec3 n) {
   return c;
 }`,
   ],
-  SHADOW_PATCH,
   [
     "vec4 diffuseColor = vec4( diffuse, opacity );",
     `bool gladeOwn = false;
@@ -364,8 +327,8 @@ if (uPlain > 0.5) {
     gladeOwn = true;
     gladeN = normalize(vWorldN);
     gladeDay = gladeFaceColor(gladeN) * uFaceGain;
-    // This preset's sun from the day's direction (face.follow 0), so the faces keep the day's
-    // pattern of light and shade through the day, in this light's color and strength.
+    // This hour's sun from the day's direction (face.follow 0), so the faces keep the day's
+    // pattern of light and shade through the day, in this hour's color and strength.
     gladeL = normalize(mix(uRefSunDir, uSunDir, uFace[21]));
   }
 } else if (vFace < 2.5) {
@@ -373,12 +336,10 @@ if (uPlain > 0.5) {
   if (uFlat < 0.5) gladeBase *= 1.0 + (gladeNoise(vWorld.xz * 3.0) - 0.5) * 0.06;
   else gladeBase = uSand;
 }
+gladeOwnLight = gladeOwn;
 vec4 diffuseColor = vec4( gladeBase, opacity );`,
   ],
-  [
-    LAND_OUT[0],
-    LAND_OUT[1].replace("gladeLand(gladeDay, gladeN)", "gladeLand(gladeDay, gladeN, gladeL)"),
-  ],
+  LAND_OUT,
 ];
 
 // ---- the lawn: grass tops, the sandbox's stamps traced in the shader ----
@@ -445,13 +406,13 @@ float gladeSoftShadowAt(vec3 p, float r, float pixel) { return pixel; }
  * Grass in the game's own look takes the sun's shadow in one look-up at `at` (GLSL, a light
  * coordinate; a leaf's centre makes the whole leaf shaded or not) for three's softened one, which
  * is speckled at its edge (that shows on a dark green) and five look-ups. Needs LEAF_SHADOW, uFlat
- * and uPlain; the flat and plain views keep three's.
+ * and uPlain; the flat and plain views keep three's. It stands in for the host's own wrap of
+ * getShadow (GLADE_OWN_SHADOW) and records the shadow the same way (gladeShadow).
  */
 const ONE_SHADOW = (at: string) => /* glsl */ `
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0 && defined( SHADOWMAP_TYPE_PCF )
+#define GLADE_OWN_SHADOW
 #define getShadow(m, sz, i, b, r, c) gladeShadow(uFlat < 0.5 && uPlain < 0.5 ? 1.0 - gladeShadowAt(${at}, 0.0) * (i) : getShadow(m, sz, i, b, r, c), i, dot(geometryNormal, directLight.direction))
-#else
-${SHADOW_WRAP}
 #endif
 `;
 
@@ -481,7 +442,15 @@ varying float vShore;
 varying vec3 vEdge;
 varying vec3 vWorld;
 varying vec3 vWorldN;
-${SHADOW_PARS}
+// What grass's written colour is multiplied by here (deeper near the camera), and what the clouds
+// let through of the sun here: one of each for all the grass a pixel shows.
+vec3 gladeNearK = vec3(1.0);
+float gladeCloudK = 1.0;
+// Grass by the chain (light values, no haze yet): its written colour c (sRGB), a surface that
+// faces up, shade 0..1 of the sun taken away, the fill dimmed in a crease (below 1).
+vec3 gladeGrass(vec3 c, float shade, float crease) {
+  return gladeLandLit(c * gladeNearK, vec3(0.0, 1.0, 0.0), uSunDir, gladeCloudK, shade, crease);
+}
 // Is the lawn grid's cell c the lawn's to draw (in past the top rounding), and its tuft: xyz
 // centre, w radius, at its size by its distance from the camera (gladeTuftSize; none when it has
 // shrunk away). The tuft sits as the CPU places the real ones (terrain.ts), with their chance
@@ -502,8 +471,8 @@ bool gladeLawnLeaf(ivec2 c, out vec4 L, out float seed, out float rnd, out float
 }`,
   ],
   [
-    SHADOW_PATCH[0],
-    `${SHADOW_PATCH[0]}
+    "#include <shadowmap_pars_fragment>",
+    `#include <shadowmap_pars_fragment>
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
 uniform mat4 directionalShadowMatrix[ NUM_DIR_LIGHT_SHADOWS ];
 #endif
@@ -511,13 +480,13 @@ ${SHADOW_COORD}
 ${LEAF_SHADOW}
 ${SOFT_SHADOW}
 ${ONE_SHADOW("GLADE_SHADOW_COORD(vWorld)")}
-// A tuft: the lawn's colour at its centre p.xyz (p.w in from the outline), lighter or darker by
-// its chance number rnd (gladeTuftColor), as the CPU bakes the real ones; in the sun's shadow there
-// or not, whole, so a shadow's edge on the lawn is cut in leaf shapes.
+// A tuft, lit: the lawn's colour at its centre p.xyz (p.w in from the outline), lighter or darker
+// by its chance number rnd (gladeTuftColor), as the CPU bakes the real ones; in the sun's shadow
+// there or not, whole, so a shadow's edge on the lawn is cut in leaf shapes.
 vec3 gladeLawnLeafColor(vec4 p, float rnd, float pixel) {
   float t = fieldTone(vec3(0.0, 1.0, 0.0), p.xyz, 1.0, p.w, 1.0, true);
   vec3 c = gladeTuftColor(gladeGrassColor(t, p.xz, true), rnd);
-  return gladeShaded(c, gladeShadowAt(GLADE_SHADOW_COORD(p.xyz), pixel));
+  return gladeGrass(c, gladeShadowAt(GLADE_SHADOW_COORD(p.xyz), pixel), 1.0);
 }
 // The lawn as the sandbox drew it: the view ray against the
 // stamps standing on the grid, from the camera's end back to here, stopping a step after the first
@@ -528,8 +497,9 @@ vec3 gladeLawnLeafColor(vec4 p, float rnd, float pixel) {
 // (paths, landmarks, the viewer's outlines) draws over it.
 // Tufts stand by their distance from the camera along the ground (gladeTuftSize), and by nothing
 // else: past the last step the lawn is one even green with a soft shadow, and no tufts are traced
-// at all. cover: how much of the lawn the tufts cover here; the gaps' shade and the shadow's
-// leaf-cut edge come with them.
+// at all. cover: how much of the lawn the tufts cover here; the gaps' crease and the shadow's
+// leaf-cut edge come with them. Each green is lit on its own (gladeGrass: its own shadow, the
+// gaps' fill dimmed) and they are mixed as light values.
 vec3 gladeLawn(vec3 vV, float shade) {
   float g = uLawn[0], coreOut = uLawn[3], soft = uLawn[6];
   vec3 up = vec3(0.0, 1.0, 0.0);
@@ -538,14 +508,13 @@ vec3 gladeLawn(vec3 vV, float shade) {
   vec3 here = gladeGrassColor(fieldTone(up, vWorld + up * coreOut, 1.0, vEdge.x, 1.0, false), vWorld.xz, false);
   float cover = gladeTuftCover(gladeGroundTiles(vWorld));
   float evenShade = cover >= 1.0 ? shade : gladeSoftShadowAt(vWorld, uShadowSoft, shade);
-  vec3 even = gladeShaded(here, evenShade);
-  if (cover <= 0.0) return even;
+  if (cover <= 0.0) return gladeGrass(here, evenShade, 1.0);
   float gapShade = mix(evenShade, shade, cover);
-  vec3 gap = here * gladeTuftGap(cover);
+  // Between the tufts the lawn is a crease: less of the fill reaches it.
+  vec3 gap = gladeGrass(here, gapShade, gladeTuftGap(cover));
   float fw = length(fwidth(vV.xy));
   float stampPx = uLawn[2] * 0.5 / max(fw, 1e-5);
-  vec3 avg = gladeShaded(mix(gap, here, 0.85), gapShade);
-  gap = gladeShaded(gap, gapShade);
+  vec3 avg = mix(gap, gladeGrass(here, gapShade, 1.0), 0.85);
   float far = smoothstep(3.0, 1.2, stampPx) * 0.8;
   if (stampPx < 0.7) return avg;
   // Toward the camera along the ground: to its position, or (orthographic) back along the view.
@@ -610,25 +579,25 @@ gladeLift = vLevel < uBaseLevel + 0.5 ? uTone[15] : 0.0;
 vec3 gladeBase = uGreens[1];
 if (uPlain > 0.5) gladeBase = vec3(0.78, 0.84, 0.72);
 else if (uFlat < 0.5) gladeOwn = true;
+gladeOwnLight = gladeOwn;
 vec4 diffuseColor = vec4( gladeBase, opacity );`,
   ],
   [
     "#include <opaque_fragment>",
-    // The lawn's color once the sun's shadow here is known (the lights): the shadow is in the
-    // leaves' own colors, so the land's light leaves it out.
+    // The lawn's colour once the sun's shadow here is known (the lights): every green it shows is
+    // lit with its own shadow, then the haze goes over the whole.
     `if (gladeOwn) {
-  float gladePixel = gladeShade;
+  // Deeper near the camera.
+  gladeNearK = gladeNear(gladeGroundTiles(vWorld));
+  gladeCloudK = gladeCloud(vGladeWorld);
+  vec3 gladeLitGrass;
   // Under a path (shore 0): plain grass, no tufts, so the flat path shows over it.
   if (vShore < 0.5) {
     vec3 up = vec3(0.0, 1.0, 0.0);
-    gladeDay = gladeShaded(gladeGrassColor(fieldTone(up, vWorld + up * uLawn[3], 1.0, vEdge.x, 1.0, false), vWorld.xz, false), gladePixel);
-  } else gladeDay = gladeLawn(-vViewPosition, gladePixel);
-  // Deeper near the camera.
-  gladeDay *= gladeNear(gladeGroundTiles(vWorld));
-  gladeSunShadow = 1.0;
-  gladeShade = 0.0;
-  outgoingLight = gladeLand(gladeDay, gladeN);
-} else outgoingLight *= mix(vec3(1.0), uShadowTint, gladeShade * (1.0 - uFlat));
+    gladeLitGrass = gladeGrass(gladeGrassColor(fieldTone(up, vWorld + up * uLawn[3], 1.0, vEdge.x, 1.0, false), vWorld.xz, false), gladeShade, 1.0);
+  } else gladeLitGrass = gladeLawn(-vViewPosition, gladeShade);
+  outgoingLight = gladeHazed(gladeLitGrass, vGladeWorld);
+}
 #include <opaque_fragment>`,
   ],
 ];
@@ -657,15 +626,14 @@ uniform float uLawn[8];
 uniform float uCoreUnder, uFlat, uPlain;
 varying vec3 vLip;
 varying vec3 vLipN;
-varying vec3 vWorld;
-${SHADOW_PARS}`,
+varying vec3 vWorld;`,
   ],
-  SHADOW_PATCH,
   [
     "vec4 diffuseColor = vec4( diffuse, opacity );",
     `bool gladeOwn = false;
 vec3 gladeDay = vec3(1.0);
 vec3 gladeN = vec3(0.0, 1.0, 0.0);
+vec3 gladeL = uSunDir;
 vec3 gladeBase = uGreens[1];
 if (uPlain > 0.5) gladeBase = vec3(0.78, 0.84, 0.72);
 else if (uFlat < 0.5) {
@@ -676,9 +644,10 @@ else if (uFlat < 0.5) {
   gladeDay = gladeGrassColor(fieldTone(n, vWorld + n * uLawn[3], vLip.x, vLip.y, uCoreUnder, false), vWorld.xz, false) * uLawn[7];
   gladeDay *= gladeNear(gladeGroundTiles(vWorld));
 }
+gladeOwnLight = gladeOwn;
 vec4 diffuseColor = vec4( gladeBase, opacity );`,
   ],
-  GRASS_OUT,
+  LAND_OUT,
 ];
 
 // ---- leaf stamps: instanced quads turned to the camera ----
@@ -766,10 +735,12 @@ flat varying float vLeafSeed;
 flat varying vec4 vLeafShadow;
 flat varying vec3 vLeafNear;
 flat varying float vLeafRnd;
-flat varying vec2 vLeafAt;
-${SHADOW_PARS}`,
+flat varying vec2 vLeafAt;`,
   ],
-  [SHADOW_PATCH[0], `${SHADOW_PATCH[0]}\n${LEAF_SHADOW}\n${ONE_SHADOW("vLeafShadow")}`],
+  [
+    "#include <shadowmap_pars_fragment>",
+    `#include <shadowmap_pars_fragment>\n${LEAF_SHADOW}\n${ONE_SHADOW("vLeafShadow")}`,
+  ],
   [
     "vec4 diffuseColor = vec4( diffuse, opacity );",
     `float gladeD = gladeLeafShape(vLeafUv, vLeafSeed);
@@ -779,13 +750,21 @@ if (gladeA < 0.02) discard;
 bool gladeOwn = uFlat < 0.5 && uPlain < 0.5;
 vec3 gladeDay = ${tufts ? "gladeTuftColor(gladeGrassColor(vLeafTone, vLeafAt, true), vLeafRnd)" : "gladeLeafColor(vLeafTone, vLeafAt)"} * vLeafNear;
 vec3 gladeN = vec3(0.0, 1.0, 0.0);
+vec3 gladeL = uSunDir;
 vec3 gladeBase = uPlain > 0.5 ? vec3(0.78, 0.84, 0.72) : uGreens[1];
+gladeOwnLight = gladeOwn;
 vec4 diffuseColor = vec4( gladeBase, gladeA );`,
   ],
-  GRASS_OUT,
+  LAND_OUT,
 ];
 
-/** Contact shading: black, fading out from the wall. */
+/**
+ * The crease at a cliff's foot: a strip over the ground that multiplies what is drawn there. Less
+ * of the fill light reaches the ground by the wall (uContact of it gone at the wall, none at the
+ * strip's far edge); the sunlight is untouched. So the strip is the light there with the fill
+ * dimmed over the light there whole: near 1 in the sun, where the crease stays bright, and deeper
+ * in a shadow, which is fill only.
+ */
 const CONTACT_VERTEX: [string, string][] = [
   ["#include <common>", "#include <common>\nattribute float fade;\nvarying float vFade;"],
   ["#include <begin_vertex>", "#include <begin_vertex>\nvFade = fade;"],
@@ -795,13 +774,23 @@ const CONTACT_FRAGMENT: [string, string][] = [
   [
     "#include <common>",
     `#include <common>
-uniform float uContact, uFlat;
+uniform float uContact;
 varying float vFade;`,
   ],
   [
-    "vec4 diffuseColor = vec4( diffuse, opacity );",
-    `float k = 1.0 - vFade;
-vec4 diffuseColor = vec4( diffuse, uContact * k * k * (1.0 - uFlat) );`,
+    "#include <opaque_fragment>",
+    `gladeOwnLight = true;
+outgoingLight = vec3(1.0);
+if (uChain > 0.5) {
+  float k = 1.0 - vFade;
+  vec3 up = vec3(0.0, 1.0, 0.0);
+  vec3 sun = gladeSun(up, vGladeWorld, gladeShade);
+  vec3 fill = gladeFill(up);
+  vec3 crease = (sun + fill * (1.0 - uContact * k * k)) / max(sun + fill, vec3(1e-4));
+  // The haze over the ground is not the ground's light: leave it be.
+  outgoingLight = mix(crease, vec3(1.0), gladeHazeAt(vGladeWorld).x);
+}
+#include <opaque_fragment>`,
   ],
 ];
 
@@ -964,6 +953,7 @@ const WATER_FRAGMENT = /* glsl */ `
 #include <common>
 #include <fog_pars_fragment>
 #include <glade_noise>
+#include <glade_light_pars>
 uniform vec3 uWater, uFall, uFoam;
 uniform float uTime, uOpacity, uShallow, uShoreFoam, uStreaks, uFallSpeed, uWaveScale, uLight, uFlat;
 uniform float uEdgeDark, uCaustics, uFallStreaks, uFallEdge;
@@ -1047,7 +1037,11 @@ void main() {
     a = (1.0 - smoothstep(reach - 0.15, reach, vUv.y)) * 0.97;
     if (uFlat > 0.5) a = 0.9;
   }
-  gl_FragColor = vec4(col * uLight, a);
+  // By the chain the water is lit as a surface that faces up, its colours written as they look
+  // in the noon sun; a flat view keeps its own plain light.
+  if (uChain > 0.5) col = gladeLit(gladeBaseOf(col), vec3(0.0, 1.0, 0.0), vWorld, 0.0, 1.0);
+  else col *= uLight;
+  gl_FragColor = vec4(col, a);
   #include <colorspace_fragment>
   #include <fog_fragment>
 }`;
@@ -1063,6 +1057,7 @@ void main() {
 }`;
 
 const LANDMARK_FRAGMENT = /* glsl */ `
+#include <glade_light_pars>
 varying vec3 vWorld;
 void main() {
   float d = fract((vWorld.x - vWorld.z) / 1.5);
@@ -1070,6 +1065,8 @@ void main() {
   vec4 bg = vec4(120.0, 90.0, 160.0, 0.18 * 255.0) / 255.0;
   vec4 fg = vec4(90.0, 60.0, 120.0, 0.55 * 255.0) / 255.0;
   gl_FragColor = mix(bg, fg, line);
+  // Shown as written under the chain's tone curve.
+  gl_FragColor.rgb = gladeShown(gl_FragColor.rgb);
   #include <colorspace_fragment>
 }`;
 
@@ -1137,12 +1134,13 @@ export function materials(look: Look, opts: Opts, baseLevel: number): Record<str
     },
     contact: {
       key: "pp-contact",
-      base: "basic",
-      color: c.occlusion ?? "#000000",
+      base: "toon",
+      color: "#ffffff",
       transparent: true,
+      blend: "multiply",
       depthWrite: false,
       polygonOffset: [-2, -4],
-      fog: true,
+      fog: false,
       uniforms: { uContact: look.terrain.contact?.strength ?? 0 },
       vertexPatches: CONTACT_VERTEX,
       fragmentPatches: CONTACT_FRAGMENT,

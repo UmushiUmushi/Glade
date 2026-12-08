@@ -6,10 +6,13 @@
 // recompile and no geometry rebuild.
 
 import {
+  AddEquation,
   BackSide,
   Color,
+  CustomBlending,
   DataTexture,
   DoubleSide,
+  DstColorFactor,
   FrontSide,
   Material,
   MeshBasicMaterial,
@@ -17,6 +20,8 @@ import {
   LinearFilter,
   LinearMipmapLinearFilter,
   NearestFilter,
+  NormalBlending,
+  OneFactor,
   RedFormat,
   RepeatWrapping,
   RGBAFormat,
@@ -27,11 +32,13 @@ import {
   UniformsLib,
   UniformsUtils,
   Vector2,
+  ZeroFactor,
   type WebGLProgramParametersWithUniforms,
 } from "three";
 import type { MaterialSpec, TextureValue, UniformValue } from "@glade/render";
-import type { GradeStyle, Look } from "@glade/render";
-import { ungraded } from "./post";
+import type { Look } from "@glade/render";
+import { light, withChain, withShown } from "./light";
+import { shown, type PostLook } from "./post";
 
 // ---- shared shader chunks ----
 
@@ -45,12 +52,15 @@ vec4 gladeCurve(vec4 world) {
 }
 `;
 
+// vGladeWorld: the point in the world before the bend, for the light chain (light.ts).
 const CURVE_PROJECT = /* glsl */ `
 vec4 mvPosition = vec4( transformed, 1.0 );
 #ifdef USE_INSTANCING
   mvPosition = instanceMatrix * mvPosition;
 #endif
-mvPosition = viewMatrix * gladeCurve( modelMatrix * mvPosition );
+mvPosition = modelMatrix * mvPosition;
+vGladeWorld = mvPosition.xyz;
+mvPosition = viewMatrix * gladeCurve( mvPosition );
 gl_Position = projectionMatrix * mvPosition;
 `;
 
@@ -88,13 +98,28 @@ function withCurve(shader: Shader): void {
   shader.uniforms.uCurve = shared.uCurve;
   shader.uniforms.uCurveCenter = shared.uCurveCenter;
   shader.vertexShader =
-    CURVE_PARS + shader.vertexShader.replace("#include <project_vertex>", CURVE_PROJECT);
+    CURVE_PARS +
+    "varying vec3 vGladeWorld;\n" +
+    shader.vertexShader.replace("#include <project_vertex>", CURVE_PROJECT);
 }
 
 /** Give any built-in material (basic, line) the curvature chunk. */
 export function curved<T extends Material>(m: T, key: string): T {
   m.onBeforeCompile = (s) => withCurve(s);
   m.customProgramCacheKey = () => `glade-curved-${key}`;
+  return m;
+}
+
+/**
+ * Give a built-in lit material (toon) the curvature chunk and the light chain: where the look has
+ * a chain it is lit by it, like the map's own materials (the walk view's figure).
+ */
+export function lit<T extends Material>(m: T, key: string): T {
+  m.onBeforeCompile = (s) => {
+    withCurve(s);
+    withChain(s);
+  };
+  m.customProgramCacheKey = () => `glade-lit-${key}`;
   return m;
 }
 
@@ -269,13 +294,17 @@ export class MaterialSet {
         fragmentShader: spec.fragmentShader ?? "",
         fog: spec.fog ?? false,
       });
-      Object.assign(m.uniforms, uniforms, shared);
+      Object.assign(m.uniforms, uniforms, shared, light);
       material = m;
     } else {
       const params = { color: spec.color ?? "#ffffff" };
       const m = spec.base === "toon" ? new MeshToonMaterial(params) : new MeshBasicMaterial(params);
       const patch = (s: Shader) => {
         withCurve(s);
+        // Where the look has a light chain a lit material is lit by it, and an unlit one shows
+        // its colour as written; a material's own patches may call the chain (glade_light_pars).
+        if (spec.base === "toon") withChain(s);
+        else withShown(s);
         Object.assign(s.uniforms, uniforms, { uTime: shared.uTime, uFlat: shared.uFlat });
         for (const [a, b] of spec.vertexPatches ?? [])
           s.vertexShader = s.vertexShader.replace(a, b);
@@ -304,6 +333,15 @@ export class MaterialSet {
     m.depthWrite = spec.depthWrite ?? true;
     m.opacity = spec.opacity ?? 1;
     m.alphaToCoverage = !!spec.alphaToCoverage;
+    if (spec.blend === "multiply") {
+      // What is drawn there already times this colour; its alpha is kept.
+      m.blending = CustomBlending;
+      m.blendEquation = AddEquation;
+      m.blendSrc = DstColorFactor;
+      m.blendDst = ZeroFactor;
+      m.blendSrcAlpha = ZeroFactor;
+      m.blendDstAlpha = OneFactor;
+    } else m.blending = NormalBlending;
     m.polygonOffset = !!spec.polygonOffset;
     [m.polygonOffsetFactor, m.polygonOffsetUnits] = spec.polygonOffset ?? [0, 0];
     if (m instanceof MeshToonMaterial || m instanceof MeshBasicMaterial) {
@@ -484,19 +522,19 @@ void main() {
   return m;
 }
 
-/** `grade`: the look's grade when it runs; the sky's colors are undone against it (post.ts). */
-export function applySky(m: ShaderMaterial, look: Look, grade: GradeStyle | null = null): void {
+/** `post`: the look's post when it runs; the sky's colors are undone against it (post.ts shown). */
+export function applySky(m: ShaderMaterial, look: Look, post: PostLook | null = null): void {
   const u = m.uniforms;
-  u.uTop.value.copy(ungraded(look.sky.top, grade));
-  u.uMid.value.copy(ungraded(look.sky.mid ?? look.sky.top, grade));
+  u.uTop.value.copy(shown(look.sky.top, post));
+  u.uMid.value.copy(shown(look.sky.mid ?? look.sky.top, post));
   u.uMidAt.value = look.sky.mid ? (look.sky.midAt ?? 10) : 0;
   u.uTopAt.value = look.sky.topAt ?? 90;
   u.uSparkles.value = look.sky.sparkles ?? 0;
-  u.uHorizon.value.copy(ungraded(look.sky.horizon, grade));
-  u.uClouds.value.copy(ungraded(look.sky.clouds ?? look.sky.horizon, grade));
-  // Stars are white and warm yellow at every hour: undo the grade (a night tint) for them too.
-  u.uStarColor.value.copy(ungraded("#ffffff", grade));
-  u.uSparkColor.value.copy(ungraded("#ffe080", grade));
+  u.uHorizon.value.copy(shown(look.sky.horizon, post));
+  u.uClouds.value.copy(shown(look.sky.clouds ?? look.sky.horizon, post));
+  // Stars are white and warm yellow at every hour: undo the post (a night tint) for them too.
+  u.uStarColor.value.copy(shown("#ffffff", post));
+  u.uSparkColor.value.copy(shown("#ffe080", post));
   u.uStarAlpha.value = look.sky.stars ? (look.sky.starAlpha ?? 1) : 0;
   u.uCloudAlpha.value = look.sky.clouds ? 0.7 : 0;
   u.uMeteors.value = look.sky.meteors ?? 0;

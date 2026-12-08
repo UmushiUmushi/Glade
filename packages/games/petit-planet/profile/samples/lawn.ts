@@ -7,9 +7,11 @@
 // distances were measured off the shots through the game's walk camera (look/planet.json). Made-up
 // items and paths only; the map is valid with `lawnCatalog` (tests/samples.test.ts).
 
+import { mergeStyle } from "@glade/render";
 import type { Catalog } from "../src/catalog";
 import { profile } from "../src/maps/planet/data";
 import { newMap, putItem, setPathAt, setTerrain, type MapDoc } from "../src/maps/planet/model";
+import type { Style } from "../src/maps/planet/style";
 
 const wood = "#8a6446";
 
@@ -63,6 +65,43 @@ export const lawnCatalog: Catalog = {
     },
   ],
 };
+
+/** The check values' green (docs/look/README.md): the spring lawn's light green, a base colour. */
+export const TEST_GREEN = "#88b943";
+
+/**
+ * The look of the flat test lawn, for the check values of docs/look/README.md: all grass is one
+ * green (TEST_GREEN): both of the lawn's greens in every season and column, written as its base
+ * colour and not as it looks in the sun (no chain.asLit), and no darker or lighter by its shape
+ * (tone.gain 0); tufts take no colour of their own and the lawn between them no crease; no near
+ * tint, no cloud shadows, no haze, no glow. At noon the sun stands `elevation` degrees up. So open
+ * lawn in the sun is one colour and lawn in a shadow another, and each is a check value.
+ */
+export function testLawnStyle(style: Style, elevation = 60): Style {
+  const { greens } = style.shared.terrain.land.lawn;
+  const one = (row: Record<string, [string, string]>) =>
+    Object.fromEntries(Object.keys(row).map((column) => [column, [TEST_GREEN, TEST_GREEN]]));
+  return mergeStyle(style, {
+    chain: { asLit: null, clouds: null, haze: null, glow: null },
+    shared: {
+      terrain: {
+        land: {
+          tone: { gain: 0 },
+          lawn: {
+            greens: Object.fromEntries(
+              Object.entries(greens).map(([season, row]) => [season, one(row)]),
+            ),
+          },
+          near: { tint: "#ffffff" },
+          leaves: { tufts: { colour: 0, gap: 1 } },
+          cushion: { coreShade: 1 },
+        },
+        contact: { strength: 0 },
+      },
+    },
+    presets: { midday: { light: { sun: { elevation } } } },
+  });
+}
 
 /** The tile the figure stands on in the shots (major cell), facing north. */
 export const LAWN_SPOT = { X: 50, Y: 60 } as const;

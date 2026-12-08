@@ -2,12 +2,12 @@
 // green for every season, in three columns of the day (night, day, dusk), blended evenly with the
 // hour between them (lawnGreens). They are base colours, the colours before any light.
 //
-// Until the land is lit by the chain of the 3D look (Look 2.7), the land's shaders take a colour
-// as it looks in the noon sun. The lawn's two greens are handed over that way: each worked
-// through the chain for a flat lawn in the noon sun (litInSun), so the spring lawn's light green
-// `#88b943` shows as `#bfe756` at noon, as the check values say. Light by the chain works such a
-// colour back to its base colour with the same noon light, so the table's greens are what it
-// lights.
+// The land's shaders take a colour as it looks in the noon sun (the light chain's asLit) and the
+// chain works it back to its base colour with the same noon light. The lawn's two greens are
+// handed over that way: each worked through the chain for a flat lawn in the noon sun
+// (litInSun), so the spring lawn's light green `#88b943` shows as `#bfe756` at noon, as the check
+// values say, and the table's greens are what the chain lights at every hour. Where the chain
+// takes colours as base colours (no asLit: the flat test lawn), they go in as they are.
 
 import type { Look } from "../style";
 
@@ -68,8 +68,8 @@ export function lawnGreens(L: LawnGreens, season: string, hour: number): [Rgb, R
 /**
  * The light of the noon sun, as the chain of docs/look/README.md has it (Light by hour, 10:00 to
  * 14:00): the sun's colour times its strength, how high it stands (degrees), the fill from the sky
- * times its strength. Look 2.7 brings the whole table; this is the one hour the lawn is handed
- * over in.
+ * times its strength: the chain's light at its asLit hour (look/planet.json; light.test.ts checks
+ * they agree). This is the one hour the lawn is handed over in.
  */
 export const NOON = { sun: "#e6dab8", sunStrength: 2.23, elevation: 60, sky: "#a1bee6", fill: 1.2 };
 
@@ -93,13 +93,15 @@ export function litInSun(base: Rgb, elevation = NOON.elevation): Rgb {
 /**
  * The lawn's two colours for a look, light then deep, as the land's shaders take them (as they
  * look in the noon sun): the table's greens for the look's season and hour, lit as litInSun has
- * them. Under snow (colors.land.snow) the snow's two whites instead, as written: snow keeps its
- * white lawn.
+ * them, or as they are where the chain takes base colours (no chain.asLit). Under snow
+ * (colors.land.snow) the snow's two whites instead, as written: snow keeps its white lawn.
  */
 export function lawnColours(look: Look): [string, string] {
   const snow = look.colors.land.snow;
   if (snow) return [snow[0], snow[1]];
   const hour = look.time ?? look.hour ?? 12;
   const [light, deep] = lawnGreens(look.terrain.land.lawn, look.season, hour);
+  const chain = look.light.chain;
+  if (chain && !chain.asLit) return [hex(light), hex(deep)];
   return [hex(litInSun(light)), hex(litInSun(deep))];
 }

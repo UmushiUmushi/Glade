@@ -1,13 +1,13 @@
 // The calm lawn (docs/look/README.md, Five checks and Grass detail by distance; docs/roadmap.md,
 // Look 2.5, 2.6 and 2.8): what a machine can check of it. From Iso the open lawn in spring is its two
 // close greens mixed in soft areas, its brightness varying by about 6 % as in reference 15, with no
-// patch darker than its deep green (the greens themselves: lawn-greens.test.ts). Its tufts stand by
-// their distance from the camera along the ground and by nothing else: all of them up to 15 tiles,
-// fewer in steps, none past 42, shrinking away; each the lawn's colour where it stands, within
-// 3.5 %. Near the camera the lawn is deeper, and that is gone by 42 tiles. A shadow on grass is a
-// deeper green, 20 to 33 % darker than the lawn beside it, soft at its rim from afar. The lawn and
-// the top of a cliff are one green. Brightness is the luma of the sRGB color, as the pictures were
-// measured.
+// patch darker than its deep green (the greens themselves: lawn-greens.test.ts; the drifting cloud
+// shadows over it: light.test.ts). Its tufts stand by their distance from the camera along the
+// ground and by nothing else: all of them up to 15 tiles, fewer in steps, none past 42, shrinking
+// away; each the lawn's colour where it stands, within 3.5 %. Near the camera the lawn is deeper,
+// and that is gone by 42 tiles. A shadow on the lawn is soft at its rim from afar (its colour:
+// light.test.ts). The lawn and the top of a cliff are one green. Brightness is the luma of the
+// sRGB color, as the pictures were measured.
 
 import { resolveLook } from "@glade/render";
 import { describe, expect, it } from "vitest";
@@ -26,7 +26,6 @@ import {
   nearTint,
   nearUniform,
   type Rgb,
-  shadedGreen,
   TILE,
   tuftColor,
   tuftCover,
@@ -45,7 +44,6 @@ const land = look.terrain.land;
 const T = land.tone;
 const L = land.leaves;
 const P = land.lawn.pattern;
-const { shade } = look.colors.land;
 /** The lawn's two greens at noon in spring, as the land's shaders take them: light, deep. */
 const greens = lawnColours(look).map(rgb) as unknown as Greens;
 
@@ -216,9 +214,10 @@ describe("a tuft's colour", () => {
     expect(tuftColor(L.tufts, lawn, 1)[1] / lawn[1]).toBeCloseTo(1 + L.tufts.colour, 9);
   });
 
-  it("the gaps between them are a little darker where they all stand (shot 2), not far off", () => {
+  it("the gaps between them are creases where they all stand (shot 2), not far off", () => {
+    // Less of the fill light reaches the lawn between tufts; what that does: light.test.ts.
     expect(tuftGap(L.tufts, 1)).toBe(L.tufts.gap);
-    expect(L.tufts.gap).toBeGreaterThan(0.7);
+    expect(L.tufts.gap).toBeGreaterThan(0.3);
     expect(L.tufts.gap).toBeLessThan(1);
     expect(tuftGap(L.tufts, tuftCover(L.tufts, 42))).toBe(1);
   });
@@ -290,30 +289,7 @@ describe("a cliff cap's own leaves", () => {
   });
 });
 
-describe("a shadow on grass", () => {
-  /** Greens of the lawn: spring's and summer's, through the pattern, at tones of its shapes. */
-  const lawns = [greens, lawnGreens(land.lawn, "summer", 12).map(litInSun) as unknown as Greens];
-  const all = lawns.flatMap((two) =>
-    [0, 0.5, 1].flatMap((w) => [0.15, 0.25, 0.3, 0.35].map((t) => grassColor(two, T, t, w))),
-  );
-
-  it("is a deeper green, 20 to 33 % darker than the lawn beside it", () => {
-    // Reference 15's are; before Look 2.5 Glade's were up to 43 % darker.
-    for (const lit of all) {
-      const dark = shadedGreen(lit, shade);
-      const darker = 1 - luma(dark) / luma(lit);
-      expect(darker).toBeGreaterThan(0.2);
-      expect(darker).toBeLessThan(0.33);
-      // A green, not grey: as saturated as the lawn, its green well above its red and blue.
-      const sat = (c: Rgb) => (Math.max(...c) - Math.min(...c)) / Math.max(...c);
-      expect(sat(dark)).toBeGreaterThan(sat(lit) * 0.9);
-      // The lawn is a yellow green, so its red is high too; Look 2.7's light takes the sun's
-      // warmth out of a shadow.
-      expect(dark[1]).toBeGreaterThan(dark[0] * 1.2);
-      expect(dark[1]).toBeGreaterThan(dark[2] * 1.5);
-    }
-  });
-
+describe("a shadow on the lawn", () => {
   it("is soft at its rim from afar: it fades out over several pixels from Iso", () => {
     // The lawn's shadow from afar across a straight edge (in shadow where x < 0), as its shader
     // takes it: the share of SOFT_SHADOW_TAPS in shadow, round the sun's shadow blur.

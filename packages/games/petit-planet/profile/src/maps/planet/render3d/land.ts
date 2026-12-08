@@ -11,7 +11,9 @@
 // - The lawn's two greens (land.lawn, greens.ts) mixed by a pattern fixed to the ground
 //   (lawnPattern, GLSL gladePattern), times the tone's shade (grassShade): one colour for the
 //   ground, its tufts and a cliff's cap (grassColor, GLSL gladeGrassColor).
-// - LAND_PARS also holds the leaf stamp's shape, the day-relative light and the grade's inverse.
+// - LAND_PARS also holds the leaf stamp's shape and the land's colours lit by the light chain (the
+//   host's glade_light_pars): written as they look in the noon sun, worked back to base colours
+//   and lit by the hour's sun and fill.
 // - The lawn's tufts and its near tint by the distance from the camera along the ground (tuftSize,
 //   tuftColor, nearTint; GLSL TUFT_PARS), the same in TS and GLSL: tests check the TS.
 
@@ -94,8 +96,9 @@ export interface TuftLook {
   /** A tuft is the lawn's colour where it stands, at most this much lighter or darker, by chance. */
   colour: number;
   /**
-   * The lawn between the tufts, where they all stand: its colour times this, a little darker than
-   * their tops, which gives the lawn its depth close up (shot 2). Where fewer stand, less darker.
+   * The lawn between the tufts is a crease: where they all stand its fill light is times this, so
+   * it is a little darker than their tops in the sun and more so in shade, which gives the lawn
+   * its depth close up (shot 2). Where fewer stand, less dimmed.
    */
   gap: number;
 }
@@ -127,7 +130,9 @@ export interface ToneLook {
   /**
    * The most the detail moves a tone from its surface's, either way. A leaf's own random offset
    * (leaves.rand) comes on top, so leaves next to each other mostly share a green. The lawn's
-   * lighter and deeper areas are its two greens (LawnLook), not its tone.
+   * lighter and deeper areas are its two greens (LawnLook), not its tone; the brighter areas of
+   * light on it are the gaps between the drifting cloud shadows (the light chain), which fall on
+   * everything.
    */
   spread: number;
   shadePatch: number;
@@ -216,13 +221,6 @@ export interface FaceLook {
   seamWidth: number;
 }
 
-export interface DaylightLook {
-  sun: { color: string; intensity: number; azimuth: number; elevation: number };
-  ambient: { sky: string; ground: string; intensity: number };
-  /** The grade the colors were sampled under; the land undoes it (absent: the look's own). */
-  grade?: { saturation?: number; contrast?: number; lift?: string; gain?: string };
-}
-
 /**
  * The soft pattern on the ground that says, for every spot, how much of each of the lawn's two
  * greens shows (lawnPattern): large areas, with smaller wisps inside them. Sizes in tiles.
@@ -256,8 +254,6 @@ export interface LandLook {
   /** The lawn deeper near the camera. */
   near: NearLook;
   face: FaceLook;
-  /** The midday light and grade, the ones the colors were tuned in. */
-  daylight: DaylightLook;
 }
 
 // ---- the integer hash ----
@@ -459,12 +455,6 @@ export function leafGreen(greens: Greens, T: ToneLook, t: number, w: number): Rg
   return grassColor(greens, T, (Math.floor(t * n) + 0.5) / n, w);
 }
 
-/** Grass wholly in the sun's shadow: its day color times the shade's. GLSL gladeShaded. */
-export const shadedGreen = (c: Rgb, shade: string): Rgb => {
-  const s = rgb(shade);
-  return c.map((x, i) => x * s[i]) as Rgb;
-};
-
 // ---- the pattern that mixes the two greens ----
 
 /**
@@ -563,7 +553,10 @@ export function tuftCover(T: TuftLook, d: number): number {
   return cover + above;
 }
 
-/** What the lawn between the tufts is multiplied by where they cover `cover` of it. GLSL gladeTuftGap. */
+/**
+ * What the fill light on the lawn between the tufts is multiplied by where they cover `cover` of
+ * it: the gaps are creases. GLSL gladeTuftGap.
+ */
 export const tuftGap = (T: TuftLook, cover: number) => 1 + (T.gap - 1) * cover;
 
 /**
@@ -633,7 +626,7 @@ float gladeTuftCover(float d) {
   }
   return cover + above;
 }
-// The lawn between the tufts where they cover cover of it: a little darker (land.ts tuftGap).
+// The fill on the lawn between the tufts where they cover cover of it: a crease (land.ts tuftGap).
 float gladeTuftGap(float cover) {
   return mix(1.0, uTufts[${2 * TUFT_STEPS + 2}], cover);
 }
@@ -763,22 +756,18 @@ float hashI(int i, int j, int k) {
   return float(h & 0xFFFFFFu) / 16777216.0;
 }`;
 
-/** sRGB <-> linear, and the land's own color pipeline. Needs glade_noise. */
+/**
+ * sRGB <-> linear, and the land's own color pipeline. Needs glade_noise and the host's light chain
+ * (glade_light_pars, which a lit material has before this).
+ */
 export const LAND_PARS = /* glsl */ `
 uniform sampler2D uField;
 uniform float uTone[19];
 uniform vec3 uGreens[2];
 uniform float uPattern[5];
-uniform vec3 uGrassShade;
-uniform vec3 uSunDir, uSunCol, uSky, uGround;
-uniform vec3 uRefSunDir, uRefSunCol, uRefSky, uRefGround;
-uniform vec3 uGradeLift, uGradeGain;
-uniform vec2 uGrade;
-uniform vec3 uShadowTint;
-float gladeSunShadow = 1.0;
+uniform vec3 uRefSunDir, uRefSun, uRefSky, uRefSide, uRefBelow;
 // tone.ground on grass at the land's default level, set before the tone is read.
 float gladeLift = 0.0;
-float gladeShade = 0.0;
 vec3 gladeToLinear(vec3 c) {
   return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
 }
@@ -859,10 +848,6 @@ vec3 gladeLeafColor(float t, vec2 xz) {
   float n = max(uTone[17], 1.0);
   return gladeGrassColor((floor(t * n) + 0.5) / n, xz, true);
 }
-// Grass in the sun's shadow (shade 0..1): its day color times the shade's (sRGB), a dark green.
-vec3 gladeShaded(vec3 c, float shade) {
-  return c * mix(vec3(1.0), gladeToSRGB(uGrassShade), clamp(shade, 0.0, 1.0));
-}
 // A leaf stamp's signed distance (negative inside) at p in stamp units (radius 1): a small middle
 // and six to eight rounded fingers. seed 0..1 picks the leaf; the integer hash keeps it cheap.
 float gladeLeafShape(vec2 p, float seed) {
@@ -883,28 +868,29 @@ float gladeLeafShape(vec2 p, float seed) {
   }
   return d;
 }
-vec3 gladeIrradiance(vec3 n, vec3 L, vec3 sun, vec3 sky, vec3 gnd, float shadow) {
-  return mix(gnd, sky, 0.5 + 0.5 * n.y) + sun * max(dot(n, L), 0.0) * shadow;
+// The light the land's colours are written in (the style's chain.asLit) on a surface with normal
+// n: the noon sun from its own direction, and the noon fill.
+vec3 gladeRefLight(vec3 n) {
+  float up = max(n.y, 0.0), down = max(-n.y, 0.0);
+  up *= up; down *= down;
+  return uRefSun * max(dot(n, uRefSunDir), 0.0)
+    + uRefSky * up + uRefSide * (1.0 - up - down) + uRefBelow * down;
 }
-// The color shown: the day color (sRGB) times this light over the day's at normal n (with the
-// sun's shadow and the shade's tint), then the grade undone, so the grade pass lands on it.
-// Returns linear light for three's output. L is the direction this light's sun is taken from
-// (its own, or the day's for faces that keep the day's pattern, ).
-vec3 gladeLand(vec3 dayColor, vec3 n, vec3 L) {
-  vec3 now = gladeIrradiance(n, L, uSunCol, uSky, uGround, gladeSunShadow);
-  vec3 ref = gladeIrradiance(n, uRefSunDir, uRefSunCol, uRefSky, uRefGround, 1.0);
-  vec3 lin = gladeToLinear(dayColor) * now / max(ref, vec3(1e-4));
-  lin *= mix(vec3(1.0), uShadowTint, gladeShade);
-  vec3 t = clamp(gladeToSRGB(lin), 0.0, 1.0);
-  float l = dot(t, vec3(0.2126, 0.7152, 0.0722));
-  vec3 c = l + (t - l) / max(uGrade.y, 1e-3);
-  c = (c - 0.5) / max(uGrade.x, 1e-3) + 0.5;
-  vec3 lift = gladeToSRGB(uGradeLift), gain = gladeToSRGB(uGradeGain);
-  c = (c - lift) / max(gain - lift, vec3(1e-3));
-  return gladeToLinear(clamp(c, 0.0, 1.0));
+// A land colour's base colour (light values): the colour is written (sRGB) as it looks in the
+// noon light on a surface with normal n; where the look's colours are base colours, itself.
+vec3 gladeLandBase(vec3 written, vec3 n) {
+  vec3 lin = gladeToLinear(written);
+  return uAsLit.x > 0.0 ? gladeUntone(lin) / max(gladeRefLight(n), vec3(1e-4)) : lin;
 }
-vec3 gladeLand(vec3 dayColor, vec3 n) {
-  return gladeLand(dayColor, n, uSunDir);
+// The land's colour by the light chain, as light values, without the haze: its base colour times
+// the hour's sun from L (its own direction, or the day's for faces that keep the day's pattern),
+// less the shadow (shade 0..1) and what the clouds hold back (cloud, gladeCloud there), and the
+// fill, dimmed in a crease (below 1). A look without a chain shows the colour as written.
+vec3 gladeLandLit(vec3 written, vec3 n, vec3 L, float cloud, float shade, float crease) {
+  if (uChain < 0.5) return gladeToLinear(written);
+  vec3 light = uSunLight * max(dot(n, L), 0.0) * (1.0 - clamp(shade, 0.0, 1.0)) * cloud
+    + gladeFill(n) * crease;
+  return gladeLandBase(written, n) * light;
 }`;
 
 // ---- the cushion's shape ----

@@ -1,7 +1,8 @@
 // Petit Planet's parts of the style envelope: the palette each preset gives (`colors`) and the
-// values shared by every preset (`shared`). The generic envelope, sky, light, seasons and the walk
-// camera are in @glade/render (style). Presets are the time of day (day, night); seasons (spring,
-// winter) patch them: winter turns the grass to snow and caps objects with it.
+// values shared by every preset (`shared`). The generic envelope, sky, light, seasons, the walk
+// camera and the light chain (light by the hour, cloud shadows, haze, glow, the tone curve) are in
+// @glade/render (style, light). Presets are the time of day (day, night); seasons (spring, winter)
+// patch them: winter turns the grass to snow and caps objects with it.
 
 import { z } from "zod";
 import type { Look as CoreLook, Style as CoreStyle } from "@glade/render";
@@ -9,9 +10,10 @@ import { TUFT_STEPS, type LandLook } from "./render3d/land";
 
 export interface ColorStyle {
   /**
-   * The land in this preset, as it looks lit by the day's light: `face` the cliff faces (top line
-   * and haze, upper, band, lower, seam). The lawn's greens are the land's (shared.terrain.land.lawn),
-   * by season and hour.
+   * The land in this preset, as it looks in the noon sun (the style's chain.asLit; the light chain
+   * works back to its base colours and lights them by the hour): `face` the cliff faces (top line
+   * and haze, upper, band, lower, seam). The lawn's greens are the land's
+   * (shared.terrain.land.lawn), by season and hour.
    */
   land: {
     /**
@@ -19,11 +21,6 @@ export interface ColorStyle {
      * its greens (snow keeps its white lawn).
      */
     snow?: [string, string];
-    /**
-     * Grass in the sun's shadow: its day color times this (sRGB, per channel), so a shadow on
-     * grass is a dark green, not grey. Measured from the game's shadows on its lawn.
-     */
-    shade: string;
     face: [string, string, string, string, string];
     /**
      * Levels above the base: light salmon, salmon, seam, lavender, lower
@@ -63,10 +60,6 @@ export interface ColorStyle {
    * white for full. Lamps glow faintly by day and fully at night.
    */
   glow?: string;
-  /** Multiplies shaded ground (1 = none), so shade takes the light's hue: blue snow, not grey. */
-  shadowTint?: string;
-  /** What fully occluded light looks like (contact strips, cliff feet, under the snow roll). */
-  occlusion?: string;
 }
 
 export interface SharedStyle {
@@ -79,7 +72,11 @@ export interface SharedStyle {
      * the land: the half of the outermost buildable tiles that lies on beach terrain.
      */
     sand: { wetWidth: number; grassBorder?: boolean };
-    /** Soft darkening on the ground at the foot of every cliff (a cheap contact shadow). */
+    /**
+     * The crease at the foot of every cliff: up to `width` (3D units) from the wall the fill light
+     * on the ground is dimmed, by `strength` (0..1) at the wall. The sunlight is not, so a crease
+     * in the sun stays bright and one in shade goes darker.
+     */
     contact?: { width: number; strength: number };
   };
   water: {
@@ -280,19 +277,6 @@ const shared = z.object({
         seamAt: num,
         seamWidth: num.positive(),
       }),
-      daylight: z.object({
-        sun: z.object({ color, intensity: num, azimuth: num, elevation: num }),
-        ambient: z.object({ sky: color, ground: color, intensity: num }),
-        /** The grade the land's colors were sampled under (midday's): the land undoes it. */
-        grade: z
-          .object({
-            saturation: num.optional(),
-            contrast: num.optional(),
-            lift: color.optional(),
-            gain: color.optional(),
-          })
-          .optional(),
-      }),
     }),
     sand: z.object({ wetWidth: num, grassBorder: z.boolean().optional() }),
     contact: z.object({ width: num, strength: num }).optional(),
@@ -332,7 +316,6 @@ const shared = z.object({
 const colors = z.object({
   land: z.object({
     snow: z.tuple([color, color]).optional(),
-    shade: color,
     face: z.tuple([color, color, color, color, color]),
     upper: z.tuple([color, color, color, color, color]),
     faceGain: num.positive(),
@@ -350,8 +333,6 @@ const colors = z.object({
   sea: color.optional(),
   snow: color.optional(),
   glow: color.optional(),
-  shadowTint: color.optional(),
-  occlusion: color.optional(),
 });
 const world = z
   .object({ sea: z.object({ enabled: z.boolean(), level: num }).optional() })
