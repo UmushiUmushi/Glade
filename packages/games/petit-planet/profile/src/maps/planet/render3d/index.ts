@@ -1,9 +1,10 @@
 // Petit Planet in 3D. 3D units: x = minor x, z = minor y, so the scale is 2 per world tile; y =
 // level * heightScale. Chunks: one per area ("t:cx,cy": terrain faces, the lawn, the cushions and
-// their leaf stamps, contact shading, paths, water), "objects" (instanced plants and items, one
+// their leaves, the lawn's tufts round its edges, contact shading, paths, water), "objects" (instanced plants and items, one
 // material per finish: matte, glow, glass), "sea", and "landmarks" (an overlay). The host turns the
 // specs into meshes and materials.
 
+import type { Entity } from "@glade/core";
 import type { Finish, MeshArrays, V3 } from "@glade/render";
 import type { InstancesSpec, MeshSpec, Render3D, RenderableMap } from "@glade/render";
 import { QuadBuilder } from "@glade/render";
@@ -15,7 +16,7 @@ import type { Look } from "../style";
 import { materials } from "./materials";
 import { appModel } from "../../../items";
 import { instanceSpecs, type LayerInstances } from "../../../items/instances";
-import { buildInstances } from "./objects";
+import { buildInstances, footingChunks, footings, type Footings } from "./objects";
 import { buildPathChunk } from "./paths";
 import type { LeafList } from "./land";
 import { hitToMinor } from "./pick";
@@ -35,6 +36,22 @@ const SCALE = 2;
 
 const asLook = (l: unknown) => l as Look;
 const T = (key: string) => `t:${key}`;
+
+/** Where things stand on a map (objects.ts footings), worked out once per map, game and height. */
+const footingMemo = new WeakMap<MapDoc, WeakMap<Planet, Map<number, Footings>>>();
+function footingsOf(map: MapDoc, game: Planet, heightScale: number): Footings {
+  let byGame = footingMemo.get(map);
+  if (!byGame) footingMemo.set(map, (byGame = new WeakMap()));
+  let byHeight = byGame.get(game);
+  if (!byHeight) byGame.set(game, (byHeight = new Map()));
+  let f = byHeight.get(heightScale);
+  if (!f) {
+    const modelOf = (thing: Entity) => appModel(game as Planet & RenderableMap, thing);
+    f = footings(map, game.catalog, heightScale, modelOf);
+    byHeight.set(heightScale, f);
+  }
+  return f;
+}
 
 /** A flat plane around the island, fine enough to bend with curvature (6000 x 6000, 150 x 150). */
 /**
@@ -89,14 +106,18 @@ function landmarkSlabs(doc: MapDoc, game: Planet, look: Look): MeshArrays {
   return b.finish();
 }
 
-/** Leaf stamps (leaves.ts): they turn to the camera in their material, so they cast no shadow. */
-function leafSpec(layer: string, l: LeafList): InstancesSpec[] {
+/**
+ * Leaf stamps: they turn to the camera in their material, so they cast no shadow. "leaves" a
+ * cliff cap's own, which always stand; "tufts" the lawn's, which stand by their distance from the
+ * camera.
+ */
+function leafSpec(layer: string, l: LeafList, material: "leaves" | "tufts"): InstancesSpec[] {
   if (!l.colors.length) return [];
   return [
     {
       kind: "instances",
       layer,
-      material: "leaves",
+      material,
       primitive: "quad",
       matrices: l.matrices,
       colors: l.colors,
@@ -127,7 +148,13 @@ export const render3d: Render3D = {
   chunksTouched(prev, next, g) {
     if (!prev) return this.chunks(next, g);
     const spec = gridSpec(profileOf(g as Planet));
-    return [...dirtyChunks(spec, prev as MapDoc, next as MapDoc)].map(T).concat("objects");
+    const [a, b] = [prev as MapDoc, next as MapDoc];
+    // Plants and items keep the ground's tufts out from under them (footings).
+    const dirty = new Set([
+      ...dirtyChunks(spec, a, b),
+      ...footingChunks(spec, (g as Planet).catalog, a, b),
+    ]);
+    return [...dirty].map(T).concat("objects");
   },
 
   geometryKey(look) {
@@ -154,12 +181,13 @@ export const render3d: Render3D = {
           baseLevel: profileOf(game).land.defaultLevel,
         },
         (thing) => appModel(game as Planet & RenderableMap, thing),
+        footingsOf(map, game, geom.heightScale),
       );
       return [
         ...instances("plants", inst.plants),
         ...instances("items", inst.items),
-        ...leafSpec("plants", inst.plantLeaves),
-        ...leafSpec("items", inst.itemLeaves),
+        ...leafSpec("plants", inst.plantLeaves, "tufts"),
+        ...leafSpec("items", inst.itemLeaves, "tufts"),
       ];
     }
     if (chunk === "sea") {
@@ -188,8 +216,9 @@ export const render3d: Render3D = {
     const [cx, cy] = chunk.slice(2).split(",").map(Number);
     const c = { cx, cy };
     const mesh = (m: Omit<MeshSpec, "kind">): MeshSpec => ({ kind: "mesh", ...m });
-    const cushion = buildCushionChunk(map, profileOf(game), geom, spec, c);
-    const paths = buildPathChunk(map, profileOf(game), game.catalog, geom, spec, c);
+    const under = footingsOf(map, game, geom.heightScale);
+    const cushion = buildCushionChunk(map, profileOf(game), geom, spec, c, under);
+    const paths = buildPathChunk(map, profileOf(game), game.catalog, geom, spec, c, under);
     const terrain = buildTerrainChunk(map, profileOf(game), geom, spec, c);
     return [
       mesh({
@@ -210,8 +239,9 @@ export const render3d: Render3D = {
         pickable: true,
       }),
       mesh({ layer: "", material: "fringe", arrays: cushion, receiveShadow: true }),
-      ...leafSpec("", cushion.leaves),
-      ...leafSpec("paths", paths.leaves),
+      ...leafSpec("", cushion.leaves, "leaves"),
+      ...leafSpec("", cushion.tufts, "tufts"),
+      ...leafSpec("paths", paths.leaves, "tufts"),
       mesh({
         layer: "",
         material: "contact",

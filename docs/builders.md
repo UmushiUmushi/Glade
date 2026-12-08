@@ -83,7 +83,7 @@ Things the last builder learned that the code does not say. One line each; add y
   as a plain `varying` arrives a hair different at each pixel, and a hash of it (the leaf
   shape's, `gladeLeafShape`) turns that hair into a different leaf shape per pixel: a speckle
   round the leaves that looks like a shadow's dither. Pass such numbers as `flat varying`
-  (`LEAVES_VERTEX` in Petit Planet's `render3d/materials.ts`).
+  (`leavesVertex` in Petit Planet's `render3d/materials.ts`).
 - **Pictures of the 3D look from any spot:** the render page (`packages/testkit/render/page`)
   takes a `pose` (`at`, `yaw`, `distance`, `pitch`, `fov`, `aspect`) and an hour in its `capture`
   list; serve it with Vite and open it in Chromium with the graphics card, about 10 seconds for
@@ -103,10 +103,17 @@ Things the last builder learned that the code does not say. One line each; add y
 - **How even a lawn is in a picture:** the standard deviation of the luma of its green pixels over
   their mean, in boxes of open lawn with no things and no shadows in them; one shadow in a box
   doubles it. Split shadow from lit lawn in a box with Otsu's threshold on luma.
-- **How big a leaf looks** is its size over the picture's height at its depth:
-  `lawnSize * P[1][1] / (2 * depth)`, P the projection; in an orthographic view, without the depth.
-  The lawn shader and `leafShare` in Petit Planet's `render3d/land.ts` agree, so a test can say when
-  leaves show from Walk and from Iso.
+- **Where a tuft stands** is worked out twice, in the same steps: on the CPU (`tuftSize`,
+  `tuftChance` in Petit Planet's `render3d/land.ts`) and in GLSL (`TUFT_PARS`), from the tuft's
+  place and the camera's place along the ground. Its chance numbers come from its place, not its
+  grid cell, so a real tuft and the lawn shader's at one spot agree. Change one, change both.
+- **Plants and items keep the ground's tufts out** (`footings` in `render3d/objects.ts`), so a
+  terrain chunk's tufts depend on them: `chunksTouched` rebuilds the terrain chunks round anything
+  that moved (`footingChunks`).
+- **The lawn by distance in a picture:** a row of a Walk picture meets the ground at a distance you
+  can work out from the camera's height, pitch and field of view, the curve dropping the ground by
+  d² / 2R. Sample the reference and Glade's picture in boxes at the same distances; that is how the
+  near tint was measured (shot 3: deep to 10 tiles, light by 20).
 - **A colour made lighter in OKLab** keeps its hue but looks washed out unless its chroma grows
   too: about the square root of how much lighter it got (`lawnRamp`).
 - **Screen-sized lines and labels in 3D** (the grid and area lines, `three/ground-lines.ts`):

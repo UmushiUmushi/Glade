@@ -71,14 +71,25 @@
           "edgeBand": 0.8,
           "rand": 0.14,
           "soft": 1,
-          "show": [0.03, 0.05],
+          "tufts": {
+            "steps": [
+              [15, 0.75],
+              [17, 0.5],
+              [21, 0.25],
+              [30, 0.125],
+              [40, 0]
+            ],
+            "shrink": 2,
+            "colour": 0.035,
+            "gap": 0.8
+          },
           "foot": [
             [0.1, 0.0],
             [0.22, -0.02]
           ],
           "pathRows": [
             [-0.04, -0.02],
-            [0.1, -0.05]
+            [-0.2, -0.05]
           ]
         },
         "tone": {
@@ -106,6 +117,11 @@
           "groundRim": 0
         },
         "lightness": 0.2,
+        "near": {
+          "tint": "#adc29e",
+          "full": 10,
+          "gone": 22
+        },
         "face": {
           "topLine": 0.06,
           "bandAt": 0.12,
@@ -554,7 +570,10 @@
         },
         "terrain": {
           "land": {
-            "lightness": 0
+            "lightness": 0,
+            "near": {
+              "tint": "#ffffff"
+            }
           }
         }
       },
