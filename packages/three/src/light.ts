@@ -86,7 +86,7 @@ const cloudSpeed = new Vector2();
  * colour's base colour; gladeHazed adds the haze by a point's distance from the camera; gladeLit is
  * all of it for one point. gladeTone and gladeUntone are the tone curve and its undoing.
  */
-export const LIGHT_PARS = /* glsl */ `
+const LIGHT_PARS = /* glsl */ `
 uniform float uChain;
 uniform vec3 uSunDir, uSunLight, uFillSky, uFillSide, uFillBelow, uAsLit;
 uniform vec4 uToneCurve, uCloud, uHaze;
@@ -164,7 +164,7 @@ vec3 gladeLit(vec3 base, vec3 n, vec3 p, float shade, float crease) {
 // what three lets through, 1 - intensity in full shadow. On a surface turned from the light (ndl its
 // cosine) the lookup is noise, so a cast shadow there is faded out. A material may define its own
 // getShadow after this to look up differently; it calls gladeShadow the same way.
-export const SHADOW_RECORD = /* glsl */ `
+const SHADOW_RECORD = /* glsl */ `
 float gladeShadow(float s, float intensity, float ndl) {
   float a = clamp((1.0 - s) / max(intensity, 1e-4), 0.0, 1.0);
   a *= smoothstep(0.05, 0.3, ndl);
@@ -172,7 +172,7 @@ float gladeShadow(float s, float intensity, float ndl) {
   return 1.0 - a * intensity;
 }`;
 
-export const SHADOW_WRAP =
+const SHADOW_WRAP =
   "#define getShadow(m, sz, i, b, r, c) gladeShadow(getShadow(m, sz, i, b, r, c), i, dot(geometryNormal, directLight.direction))";
 
 // The host's wrap stands unless a material's own patch, put right after three's

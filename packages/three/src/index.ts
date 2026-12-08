@@ -6,7 +6,6 @@
 export { MapScene, type CaptureLooks, type LookOptions } from "./map-scene";
 export { DEFAULT_WALK, Stage, type CameraKind } from "./stage";
 export { curved, curvedLine, lit, MaterialSet, shared, texturesReady } from "./materials";
-export { light, LIGHT_PARS, SHADOW_RECORD, SHADOW_WRAP } from "./light";
 export { GroundLines, type LinesHost, type SceneLines } from "./ground-lines";
 export {
   focusing,
