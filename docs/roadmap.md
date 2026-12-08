@@ -85,8 +85,8 @@ with another name, place or text, except the differences listed on that page.
 
 ## The 3D look
 
-Runs beside Phases 2 to 8. What good looks like, the reference shots and the numbered lines are in
-[the 3D look](look/README.md).
+Runs beside Phases 2 to 8. The goal is the game's exact look and feel. The rules for the picture,
+the reference shots and the numbered lines are in [the 3D look](look/README.md).
 
 ### Look 1: Walk is the game's camera
 
@@ -112,8 +112,10 @@ shadow edge in Glade's picture of the lawn.
 
 ### Look 2.5: The calm lawn
 
-Built, but for one choice: how light the lawn is, picked from the sheet by a person who knows the
-game. The five qualities of [quality first](look/README.md#quality-first), on the lawn.
+Built. Its sheet of three lightness levels has no right answer: the lawn needs two greens, not one
+green made lighter (Look 2.8). Its leaves fade by their size on screen, which leaves the lawn's
+edges textured and its middle smooth from Iso (Look 2.6). The five checks of
+[the 3D look](look/README.md#five-checks), on the lawn.
 
 - From Iso the open lawn is one even green, with a few areas of slightly brighter light and no dark
   patches (Q1, lines 1 and 2).
@@ -131,6 +133,58 @@ game. The five qualities of [quality first](look/README.md#quality-first), on th
 lawn calm and clean: no dark patches, no blur, a small soft shadow under each thing. From the spot
 of reference shot 2, the lawn near the figure still shows its leaves.
 
+### Look 2.6: One rule for grass detail
+
+[Grass detail by distance](look/README.md#grass-detail-by-distance), and the near tint of
+[the lawn's two greens](look/README.md#the-lawns-two-greens).
+
+- Leaf tufts stand by their distance from the camera along the ground, and by nothing else: full
+  to 15 tiles, thinning from there, none past 42 tiles.
+- A tuft has the lawn's own colour where it stands, at most 3.5 % lighter or darker.
+- Tufts are scattered and turned by chance, overlap near the camera, and keep clear of items,
+  paths, roads and water.
+- A tuft catches shadows and casts none; the gaps between tufts are a little darker than their
+  tops.
+- Near the camera the lawn is deeper; the tint fades out with the same distance.
+- The rule is the same in Iso and in Walk, at every zoom.
+
+**Exit:** from Iso zoomed out, a person sees one even lawn from edge to edge, with no band of
+leaves at any side. From the spot of reference shot 3, the lawn at the figure's feet shows leaves
+and is deeper, and the lawn beyond the fence is light and smooth, as in the shot. Next to
+reference shots 2 and 11, the lawn's leaves read as the same lawn.
+
+### Look 2.7: Light, shade and the tone curve
+
+[The chain](look/README.md#the-chain), [light by hour](look/README.md#light-by-hour),
+[shadows, cloud shadows and creases](look/README.md#shadows-cloud-shadows-and-creases) and
+[glow and the tone curve](look/README.md#glow-and-the-tone-curve).
+
+- The picture is made by the chain: base colour, light, glow, tone curve. Nothing changes colour
+  after the tone curve.
+- The sun, the moon and the fill light take their colours from the table, hour by hour.
+- A shadow takes away the sun only, so its colour comes from the fill light.
+- Soft cloud shadows drift over everything; the fixed brighter areas on the lawn are gone.
+- Creases dim the fill light only.
+- Nothing is blurred by distance in Walk.
+
+**Exit:** a flat test lawn in the spring lawn's light green lands on the
+[check values](look/README.md#check-values), in sun and in shadow. A person steps through the hours
+of a day and sees the light turn from blue-grey to cream to orange and back, with no hour that
+looks grey or flat.
+
+### Look 2.8: The lawn's two greens
+
+[The lawn's two greens](look/README.md#the-lawns-two-greens).
+
+- The lawn takes its light green and its deep green from the table, by season and by hour.
+- A soft pattern on the ground mixes the two.
+- The ground, the tufts and the grass on a cliff's cap share one colour.
+- The lightness level is gone.
+
+**Exit:** next to reference 15, with about as much of the island in view, in spring at noon, a
+person calls the lawn the same green. On the pair sheet for shot 3 and shot 4 a person settles the
+tint and the size of the pattern.
+
 ### Look 3: Cliffs
 
 - The top of a cliff is a thick, rounded cap of grass with big leaves that hang over the face, dark
@@ -144,7 +198,8 @@ and its foot.
 
 ### Look 4: Distance, sky, water and night
 
-- In Walk near and middle ground are sharp; only far cliffs soften into blue haze (line 7).
+- Far things fade into [haze](look/README.md#haze) by their distance from the camera: blue by day,
+  orange at dusk. Nothing is blurred (line 7).
 - The sky has a few small gold stars with four points, a glowing sun in the shape of a paw, and
   small flat clouds (line 8).
 - Water shows soft round lighter patches, and a pit shows the cliff's face above its water (line 9).

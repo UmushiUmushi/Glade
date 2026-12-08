@@ -1,10 +1,10 @@
 # The 3D look
 
-> **In short:** In Iso and Walk a map should look like its game. "Good" is judged side by side with
-> the game, not by taste, and quality comes before exact colour: a calm lawn, detail on the edges,
-> small soft shadows, a sharp picture, light and vivid colours. Glade rebuilds the look with its own
-> shapes, colours and pictures; it uses no game files. This page says what good looks like, how it
-> is checked, and what it may cost on target devices.
+> **In short:** In Iso and Walk a map should look and feel exactly like its game: the same colours,
+> the same light, the same behaviour by hour and by distance. Glade gets there with fixed rules,
+> written on this page, and with its own shapes and pictures; it uses no game files. "Good" is judged
+> side by side with the game. This page says how the picture is made, what good looks like, how it is
+> checked, and what it may cost on target devices.
 
 **Status: draft.** Being decided; see [Open](#open).
 
@@ -16,102 +16,306 @@ be trusted.
 
 ## The yardstick
 
-- **Walk** is the game's own camera. A Walk picture next to a game screenshot of the same spot, at
-  the same hour, should read as the same place.
-- **Iso** is judged next to reference 15, a game picture from high up. Glade's picture, with about
-  as much of the island in view, should have the same [qualities](#quality-first). Its exact
-  colours are not copied.
-- Where a numbered line and a quality disagree, the quality wins.
+- The goal is the game's exact look and feel. A Glade picture next to a game picture of the same
+  spot, in the same season, at the same hour and from the same camera, should read as the same
+  place: the same greens, the same light, the same shadows.
+- **Walk** is the game's own camera, so every reference shot can be matched from it.
+- **Iso** is judged next to reference 15, a game picture from high up, with about as much of the
+  island in view.
+- Painted and modelled parts (the cut of a leaf, the bands of a cliff, items) are Glade's own. They
+  are drawn to match, and they are the one place where "very close" is the target instead of "the
+  same".
 
 ## The reference set
 
-Fifteen pictures of Petit Planet from the beta. They are the game side of every comparison. They
-are kept outside the repository and never go into it. This page and the roadmap name a picture by
-its number.
+Fifteen pictures of Petit Planet. They are the game side of every comparison. They are kept outside
+the repository and never go into it. This page and the roadmap name a picture by its number.
 
-Shots 1 to 14 are calibration screenshots, taken on one test lawn with the figure close. They are
-the witness for shapes and sizes: how a leaf is cut, how round a cliff's cap is, how tall a block
-stands beside the figure. Reference 15 is the witness for quality.
+Shots 1 to 14 are calibration screenshots from the beta, taken on one test lawn with the figure
+close and the sun low. They are the witness for shapes and sizes: how a leaf is cut, how round a
+cliff's cap is, how tall a block stands beside the figure. Reference 15 is a spring picture from
+high up, in full sun. It is the witness for colour and light.
 
-| #   | File                                               | What it shows                                                                                                   |
-| --- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| 1   | `shot-01-fence-post-grid-calibration.jpg`          | Lawn, a fence, two raised blocks, by day, from the default distance                                             |
-| 2   | `shot-02-wooden-fence-posts-grass.jpg`             | The same, zoomed in: leaf shapes and a shadow's edge                                                            |
-| 3   | `shot-03-character-beside-grass-blocks.jpg`        | Zoomed out: far cliffs in haze, the sky, the sun                                                                |
-| 4   | `shot-04-terrain-calibration-field.jpg`            | From high up: light and dark patches on the lawn, a river, a road                                               |
-| 5   | `shot-05-log-fence-calibration-plot.jpg`           | A fence from the front, a pit in the lawn                                                                       |
-| 6   | `shot-06-character-beside-raised-grass-blocks.jpg` | Raised blocks from the default distance, with the game's menus                                                  |
-| 7   | `shot-07-grass-terrain-with-fence-posts.jpg`       | A pit, a paved path, a road                                                                                     |
-| 8   | `shot-08-character-beside-terrain-pit.jpg`         | A pit with water, from above                                                                                    |
-| 9   | `shot-09-grass-terrain-blocks-by-road.jpg`         | Raised blocks beside a paved path and a road, with the game's menus                                             |
-| 10  | `shot-10-character-behind-hedge-cliff.jpg`         | A raised block from the front: its grass cap and its face                                                       |
-| 11  | `shot-11-stylized-grass-ground-texture.jpg`        | The lawn from very close: leaf shapes only                                                                      |
-| 12  | `shot-12-stylised-foliage-tree-trunk.jpg`          | The lawn from very close, with a shadow across it                                                               |
-| 13  | `shot-13-character-beside-log-fences.jpg`          | As 1, from a little higher                                                                                      |
-| 14  | `shot-14-fence-post-grid-calibration.jpg`          | As 13, at night                                                                                                 |
-| 15  | `bright-lawn-farm-overview.webp`                   | A farm from high up, on an even lawn in warm light. The target for quality. Its star patterns are not the lawn. |
+| #   | File                                               | What it shows                                                                                                         |
+| --- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| 1   | `shot-01-fence-post-grid-calibration.jpg`          | Lawn, a fence, two raised blocks, by day, from the default distance                                                   |
+| 2   | `shot-02-wooden-fence-posts-grass.jpg`             | The same, zoomed in: leaf shapes and a shadow's edge                                                                  |
+| 3   | `shot-03-character-beside-grass-blocks.jpg`        | Zoomed out: deep lawn near the camera, light lawn far away, far cliffs in haze, the sky, the sun                      |
+| 4   | `shot-04-terrain-calibration-field.jpg`            | From high up: soft lighter and deeper areas on the lawn, a river, a road                                              |
+| 5   | `shot-05-log-fence-calibration-plot.jpg`           | A fence from the front, a pit in the lawn                                                                             |
+| 6   | `shot-06-character-beside-raised-grass-blocks.jpg` | Raised blocks from the default distance, with the game's menus                                                        |
+| 7   | `shot-07-grass-terrain-with-fence-posts.jpg`       | A pit, a paved path, a road                                                                                           |
+| 8   | `shot-08-character-beside-terrain-pit.jpg`         | A pit with water, from above                                                                                          |
+| 9   | `shot-09-grass-terrain-blocks-by-road.jpg`         | Raised blocks beside a paved path and a road, with the game's menus                                                   |
+| 10  | `shot-10-character-behind-hedge-cliff.jpg`         | A raised block from the front: its grass cap and its face                                                             |
+| 11  | `shot-11-stylized-grass-ground-texture.jpg`        | The lawn from very close: leaf shapes only                                                                            |
+| 12  | `shot-12-stylised-foliage-tree-trunk.jpg`          | The lawn from very close, with a shadow across it                                                                     |
+| 13  | `shot-13-character-beside-log-fences.jpg`          | As 1, from a little higher                                                                                            |
+| 14  | `shot-14-fence-post-grid-calibration.jpg`          | As 13, at night                                                                                                       |
+| 15  | `bright-lawn-farm-overview.webp`                   | A farm in spring from high up, on an even lawn in full sun. The yellow flower shapes on its lawn are paint, not lawn. |
 
-## Quality first
+## How the picture is made
 
-Five qualities, read from reference 15. They hold in Iso and in Walk, at every hour, and they come
-before any single colour.
+These are Glade's rules for Petit Planet's look. They hold in Iso and in Walk, on every quality
+step unless [what it may cost](#what-it-may-cost) says otherwise. Distances are in tiles and are
+measured along the ground from the camera, not from the figure and not on the screen.
 
-| #   | Quality             | What a person sees in reference 15                                                                                                       | Glade before this page changed                                                  |
-| --- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| Q1  | Calm inside         | The lawn is almost one green. The only change is a few areas of slightly brighter light. No dark patches.                                | Dark patches all over the lawn: it looks patchy and muddy.                      |
-| Q2  | Detail on the edges | The eye finds detail where the lawn ends: a sharp, small leaf edge at a cliff top, leaves at the foot of a post, at the rim of a shadow. | Leaf shapes with strong contrast everywhere inside. The cliff-top edge is soft. |
-| Q3  | Grounded things     | A small shadow under each thing, soft at its rim, a slightly deeper green than the lawn.                                                 | Big, heavy shadows, close to black-green.                                       |
-| Q4  | Sharp all over      | Nothing in the picture is blurred, near or far.                                                                                          | In Iso the far half of the picture is blurred.                                  |
-| Q5  | Alive               | Light, vivid colours in warm light, whatever the exact green.                                                                            | Dark and dull.                                                                  |
+### The chain
+
+```
+ base colour   (the lawn's green)
+   × light     (sun × shadow + fill)
+   + haze      (by distance)
+   + glow      (bright parts spread)
+   → tone curve
+   = the colour on screen
+```
+
+- Every step works in light values, not in screen values. A colour written as `#rrggbb` on this
+  page is a screen value; it is turned into a light value before it is used, and the picture is
+  turned back at the very end.
+- The tone curve is the only step that shapes the whole picture. Nothing after it changes colour:
+  no added contrast, no added saturation, no warm or cool cast, no dark corners.
+- Example: the spring lawn's light green `#88b943`, in noon sun, comes out of the chain as
+  `#bfe756`. That is the lawn of reference 15.
+
+### The lawn's two greens
+
+The lawn has two base colours, a light green and a deep green. Both change with the season, and
+with the hour in three seasons out of four.
+
+| Season | Night, 00:00 to 05:00 | Day, 06:00 to 18:00   | Dusk, 19:00           |
+| ------ | --------------------- | --------------------- | --------------------- |
+| Spring | `#88b943` / `#67963c` | `#88b943` / `#67963c` | `#88b943` / `#67963c` |
+| Summer | `#5ba65b` / `#358535` | `#81b247` / `#458c2d` | `#69be5e` / `#45983c` |
+| Autumn | `#76a65b` / `#528535` | `#a8b247` / `#678c2d` | `#8cbe5e` / `#66983c` |
+| Winter | `#65a773` / `#2f724d` | `#6cb052` / `#287a3a` | `#66b86f` / `#34834f` |
+
+Each cell is light / deep. Between two columns the colours blend evenly with the hour: from 05:00
+to 06:00, from 18:00 to 19:00, and from 19:00 to midnight.
+
+- **The two greens mix by place.** A soft, cloud-like pattern lies on the ground and says, for
+  every spot, how much of each green shows. The pattern is fixed to the ground: it does not move
+  with the camera or with the hour. In spring the two greens are close, so the lawn is nearly
+  even; in summer and winter they are far apart, so lighter and deeper areas show (shot 4).
+- **Near the camera the lawn is deeper.** Close to the camera the lawn's colour is multiplied by a
+  tint; with distance the tint fades to nothing. Example: in shot 3 the lawn at the figure's feet
+  is deep green, and the lawn beyond the fence is light green.
+- **One formula for everything that is grass.** The ground, every tuft on it, and the grass on a
+  cliff's cap take their colour from the same two greens, the same pattern and the same tint. So
+  there is no seam between them.
+- **Rain deepens the lawn.** A wet lawn is darker and more saturated. Later; see [Open](#open).
+
+- **The pattern's grain.** The pattern is soft-edged, like clouds seen from above: large areas,
+  with smaller wisps inside them. It has no straight line, no repeat that the eye can find, and no
+  hard step between the two greens.
+
+Not yet measured: how large the pattern's areas are (proposed: about 8 tiles across, with wisps of
+about 2 tiles, from shot 4), and the tint (proposed: the lawn at three quarters of its brightness
+up to 15 tiles from the camera, fading out by 42 tiles, from shot 3).
+
+### Grass detail by distance
+
+The lawn's texture is not a painting. It is the flat lawn plus many small tufts, so it is set by
+rules.
+
+**What a tuft is**
+
+- A tuft is a small flat card, about a fifth of a tile wide, cut in a leaf shape with rounded
+  lobes. The cut is Glade's own picture, drawn to match shot 11.
+- A tuft always faces the camera, and each one is turned by its own chance angle, like a leaf
+  dropped on a table. So no two neighbours line up, and no row or grid shows.
+- A tuft has one flat colour: the lawn's colour at the spot where it stands, at most 3.5 % lighter
+  or darker, by chance. It has no shading of its own inside.
+- A tuft takes light like the ground under it, tilted by a small chance amount. So two neighbours
+  in the same sun differ a little in brightness, and that is all that tells them apart (shot 11).
+- A tuft catches shadows and casts none.
+- The [creases](#shadows-cloud-shadows-and-creases) rule holds between tufts too. Seen from close,
+  the gaps between tufts are a little darker than their tops, which gives the lawn its soft depth
+  (shot 2).
+
+**Where tufts stand**
+
+- Tufts are scattered, not placed on a grid: each sits at a chance spot inside its patch of
+  ground, a hair above the lawn.
+- Near the camera there are enough tufts to cover the lawn about one and a half times over, so
+  they overlap and the flat ground hardly shows between them.
+- No tuft stands under an item, on a path, on a road or in water. The lawn is flat there.
+- **Tufts depend on the distance from the camera, and on nothing else.** Up to 15 tiles from the
+  camera they stand at full number. From there they thin out in steps: three quarters, a half, a
+  quarter, an eighth. Beyond 42 tiles there are none, and the lawn is the flat ground alone.
+- A tuft that is thinned out shrinks away; it does not pop.
+- The rule is the same for the whole picture, in Iso and in Walk, at every zoom. Zooming the lens
+  does not move the camera, so zooming does not change where tufts stand.
+- Example: from Iso zoomed out, the camera is more than 42 tiles from every part of the lawn, so
+  the whole lawn is even from edge to edge. From Walk, the lawn around the figure, 10 tiles from
+  the camera, shows its leaves, and the lawn far behind the figure does not.
+
+Not yet measured: the full number of tufts (proposed: 32 on a tile, from shots 2 and 11).
+
+### Movement
+
+- **Cloud shadows drift.** They move slowly over the island in one direction, all day. This is
+  the movement a person sees most.
+- **The lawn stands still on a calm day.** Tufts do not sway, and they do not bend under the
+  figure's feet.
+- **In strong wind, light runs over the lawn.** Bands of slightly brighter grass travel across the
+  lawn with the wind, one after another, and the tufts' light ripples as they pass. The tufts
+  themselves still do not move. Later, with weather; see [Left out](#left-out).
+
+Not yet measured: how fast cloud shadows drift (proposed: two thirds of a tile a second).
+
+### Light by hour
+
+The sun rises at 06:00 and sets at 18:00. From 19:00 to 05:00 the moon is the light. Colours blend
+evenly between the hours of the table.
+
+| Hour           | Sun or moon | Fill from the sky | Fill from the side | Fill from below |
+| -------------- | ----------- | ----------------- | ------------------ | --------------- |
+| 19:00 to 05:00 | `#8f9bb2`   | `#7d8fb2`         | `#7d8fb2`          | `#293d66`       |
+| 06:00          | `#b2a66b`   | `#8ea6b2`         | `#8fa6b2`          | `#335566`       |
+| 07:00          | `#e6ca73`   | `#b8cfe6`         | `#a3becc`          | `#66583d`       |
+| 10:00 to 14:00 | `#e6dab8`   | `#a1bee6`         | `#a3b7cc`          | `#525f66`       |
+| 17:00          | `#e6c9a1`   | `#e6ad73`         | `#ccad8f`          | `#66553d`       |
+| 18:00          | `#e6b08a`   | `#e6a15c`         | `#cca37a`          | `#664833`       |
+
+- **The sun.** A surface that faces the sun takes the sun's colour times 2.23. A surface turned
+  away takes less, in proportion to how far it is turned; a surface that faces away takes none.
+  There are no steps in this: the light falls off smoothly. The strength is the same at every
+  hour, for the moon too; only the colour changes. Daylight is a warm cream, not white.
+- **The fill.** Every surface also takes fill light, times 1.2: the sky's colour when it faces up,
+  the side colour when it stands upright, the colour from below when it faces down, and a smooth
+  blend between. The fill is what lights a shadow.
+- A base colour takes the sum of the two.
+
+### Shadows, cloud shadows and creases
+
+- **A shadow takes away the sun and nothing else.** A shadowed spot keeps its fill light. So a
+  shadow has no colour of its own: on the lawn by day it is the lawn's green lit by the blue sky,
+  which is a deeper, cooler green, never grey and never near black. Example: the spring lawn's
+  light green in noon shadow is `#569d35`.
+- A shadow's rim is soft, and softer the farther the shadow falls from the thing that casts it.
+- Shadows are drawn up to 67 tiles from the camera. Near that distance they fade out.
+- **Cloud shadows.** Large, soft cloud shadows drift over the island with the wind, one pattern
+  about 83 tiles across. Under one, the sunlight is a little weaker; between them the ground is a
+  little brighter. They fall on everything alike: lawn, cliffs, paths and items. They are weakest
+  at dawn and at dusk. These are the "areas of slightly brighter light" on the lawn of reference 15.
+- **Creases.** Where two surfaces meet, up to 1.3 tiles around the corner, the fill light is
+  dimmed. Sunlight is not. So a crease in full sun stays bright, and a crease in shade goes
+  darker.
+
+Not yet measured: how much a cloud shadow dims the sun (proposed: enough that open lawn in sun
+varies by about 6 % in brightness, as in reference 15).
+
+### Haze
+
+- Nothing is blurred by distance, in Iso or in Walk. Far things lose contrast and take on the
+  haze's colour instead.
+- Up to 42 tiles from the camera there is no haze. From there it grows with distance, more for
+  low ground than for high ground.
+- The haze's colour changes with distance through three stops, at 50, 67 and 100 tiles. The first
+  stop can cover at most half of what lies behind it.
+
+| Hour           | At 50 tiles | At 67 tiles | At 100 tiles and beyond |
+| -------------- | ----------- | ----------- | ----------------------- |
+| 19:00 to 05:00 | `#003366`   | `#001933`   | `#003366`               |
+| 07:00          | `#00331a`   | `#003322`   | `#1e986f`               |
+| 10:00 to 14:00 | `#00274c`   | `#004080`   | `#1a8cff`               |
+| 17:00 to 18:00 | `#7f2000`   | `#7f2000`   | `#ff4000`               |
+
+- A second, thin haze lies low over the ground and is seen only far away and toward the horizon.
+  It is ten times thicker at dusk than by day, and its colour differs toward the sun and away
+  from the sun.
+- The sky itself takes only the second haze.
+
+Not yet measured: how fast the haze thickens. Proposed, from shot 3: about 40 % at 67 tiles, 55 %
+at 83 tiles and 90 % at 167 tiles, by day.
+
+### Glow and the tone curve
+
+- **Glow.** Parts of the picture brighter than 0.8, as a light value, spread a soft glow around
+  them. The brightest parts of a sunlit spring lawn are near that mark, so the lawn glows a
+  little. The glow is added before the tone curve.
+- **The tone curve.** Each of red, green and blue goes through the same curve. For a light value
+  `x`, the value on screen is
+
+  `(1.3·x² + 0.05·x) / (x² + 0.5·x + 0.15)`
+
+  The curve darkens the darkest tones a little, leaves the middle almost alone and flattens the
+  brightest. Points on it: 0.05 gives 0.03; 0.18 gives 0.19; 0.5 gives 0.54; 1 gives 0.82; 1.78
+  gives 1, which is white.
+
+### Check values
+
+Worked through the chain by hand, for a flat lawn at noon with no haze, no glow and no tint. A
+build that follows the rules lands on these within a small margin.
+
+| Lawn                | Sun 45° up, in sun | Sun 60° up, in sun | In shadow |
+| ------------------- | ------------------ | ------------------ | --------- |
+| Spring, light green | `#b5e150`          | `#bfe756`          | `#569d35` |
+| Spring, deep green  | `#89c545`          | `#94ce4a`          | `#387b2d` |
+| Summer, light green | `#acdc57`          | `#b7e35c`          | `#4f973a` |
+| Summer, deep green  | `#52bb2e`          | `#5bc432`          | `#1e711d` |
+
+Reference 15 shows `#b0d858` on its open lawn and `#c2e75e` on its sunlit plateau.
+
+## Five checks
+
+Read from reference 15. The rules above produce all five; a picture that misses one has broken a
+rule.
+
+| #   | Check               | What a person sees in reference 15                                                                                                       | Which rule gives it                                               |
+| --- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Q1  | Calm inside         | The lawn is almost one green. The only change is a few areas of slightly brighter light. No dark patches.                                | Two close greens in spring; no tufts and no tint from far away.   |
+| Q2  | Detail on the edges | The eye finds detail where the lawn ends: a sharp, small leaf edge at a cliff top, leaves at the foot of a post, at the rim of a shadow. | A tuft has the lawn's own colour, so only its edge shows.         |
+| Q3  | Grounded things     | A small shadow under each thing, soft at its rim, a deeper green than the lawn.                                                          | A shadow takes away the sun only; the sky's fill lights the rest. |
+| Q4  | Sharp all over      | Nothing in the picture is blurred, near or far.                                                                                          | Distance adds haze, never blur.                                   |
+| Q5  | Alive               | Light, vivid colours in warm light.                                                                                                      | Cream sunlight, a strong sun, the tone curve, a little glow.      |
 
 What a machine can check, as a guide; the eye decides:
 
-- **Q1.** On open lawn in light, seen from Iso, the brightness varies by about 6 % in reference 15.
+- **Q1.** On open lawn in sun, seen from Iso, the brightness varies by about 6 % in reference 15.
   In Glade it varied by 9 to 10 %; since Look 2.5, by 3.5 to 5 %.
 - **Q3.** A shadow on grass is 20 to 33 % darker than the lit lawn beside it in reference 15. In
-  Glade it was up to 43 % darker; since Look 2.5, about 26 %.
-- **Q4.** In Iso no part of the picture is softened by distance. Since Look 2.5 only Walk softens
-  the distance.
+  Glade it was up to 43 % darker; since Look 2.5, about 26 %. The check values above give 34 to
+  37 %, a little more than the reference; see [Open](#open).
+- **Q4.** No part of the picture is softened by distance. Since Look 2.5 that holds in Iso.
 
 Petit Planet's tests for these: `tests/planet/lawn-look.test.ts` in its profile, and "only Walk
 softens the distance" in `packages/testkit/three/post.test.ts`. Brightness there is the luma of the
 colour, the spread its standard deviation over its mean.
-
-Leaf shapes are not gone. Inside the lawn they show only when the figure stands close, as in shots
-2 and 11, and softly: a leaf differs only a little from its neighbour. From farther away they melt
-into one even green.
 
 ## What good terrain looks like
 
 Each line is what the game shows, with the reference pictures that show it. Glade's picture of the
 same spot passes a line when a person can see the same thing in it.
 
-| #   | Part            | The game shows                                                                                                                                                                                   | Pictures      | Glade today                                                                                                        |
-| --- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- | ------------------------------------------------------------------------------------------------------------------ |
-| 1   | Lawn            | From Iso: one even green. Close to the figure: overlapping leaf shapes, each one flat green, a leaf only a little lighter or darker than its neighbour.                                          | 2, 11, 15     | From Iso: one even green. Close to the figure: soft leaf shapes, which melt away with distance.                    |
-| 2   | Light patches   | A few large areas of slightly brighter light. No darker areas.                                                                                                                                   | 15            | A few large areas of slightly brighter light. No darker areas.                                                     |
-| 3   | Top of a cliff  | A thick, rounded cap of grass, like a trimmed hedge. Big round leaves hang over the face. The cap is dark underneath. From far its edge is a sharp, small leaf line. Cap and lawn are one green. | 6, 10, 13, 15 | A thin edge with a fine fringe, soft from far. Cap and lawn are one green.                                         |
-| 4   | Foot of a cliff | Leaves of the lawn stand in front of the foot of the face.                                                                                                                                       | 1, 10         | Not compared yet.                                                                                                  |
-| 5   | Shadows         | A deeper green of the lawn, not grey and not near black. Small, at the foot of the thing. Soft at the rim from far; close to the figure the rim is cut in leaf shapes.                           | 2, 8, 12, 15  | On grass: a deeper green, soft at the rim from far, cut in leaf shapes close to the figure. Elsewhere: grey-green. |
-| 6   | Face of a cliff | A low cliff: light salmon with soft bands. A tall cliff: stripes of pink, lavender and purple. The bands have clean edges.                                                                       | 3, 10, 15     | A low cliff: dark red-brown with hard dark lines.                                                                  |
-| 7   | Distance        | Iso: sharp all over. Walk: near and middle ground are sharp, and only far cliffs soften, into blue haze.                                                                                         | 1, 3, 15      | Iso: sharp all over. Walk: the blur starts close, things in mid view are soft.                                     |
-| 8   | Sky             | A few small gold stars with four points. A glowing sun in the shape of a paw. Small flat clouds.                                                                                                 | 3, 10         | Many grey stars with five points. No sun. One large blurred cloud.                                                 |
-| 9   | Water           | Green and see-through, with soft round lighter patches. In a pit, the cliff's face shows above the water.                                                                                        | 4, 8          | The colour is close. A net of sharp light lines instead of soft patches.                                           |
-| 10  | Night           | The lawn turns blue-green. Cliff faces turn purple. Shadows stay.                                                                                                                                | 14            | The colours are close. Cliff faces turn dark blue, not purple.                                                     |
+| #   | Part            | The game shows                                                                                                                                                                                   | Pictures      | Glade today                                                                                                                        |
+| --- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Lawn            | Two greens by season and hour, mixed in soft areas. Deeper near the camera, light and even far away. Leaf tufts near the camera only, in the lawn's own colour.                                  | 2, 3, 11, 15  | One blue-ish green at a chosen lightness. Leaves fade by their size on screen, so the lawn's edges show leaves and its middle not. |
+| 2   | Light patches   | Soft cloud shadows drift over everything; between them the ground is slightly brighter. No dark patches.                                                                                         | 15            | A few fixed brighter areas, on the lawn only.                                                                                      |
+| 3   | Top of a cliff  | A thick, rounded cap of grass, like a trimmed hedge. Big round leaves hang over the face. The cap is dark underneath. From far its edge is a sharp, small leaf line. Cap and lawn are one green. | 6, 10, 13, 15 | A thin edge with a fine fringe, soft from far. Cap and lawn are one green.                                                         |
+| 4   | Foot of a cliff | Leaves of the lawn stand in front of the foot of the face.                                                                                                                                       | 1, 10         | Not compared yet.                                                                                                                  |
+| 5   | Shadows         | The lit colour without the sun: on grass a deeper, cooler green, never grey and never near black. Small, at the foot of the thing. Soft at the rim.                                              | 2, 8, 12, 15  | On grass: a deeper green from a fixed tint, soft at the rim from far. Elsewhere: grey-green.                                       |
+| 6   | Face of a cliff | A low cliff: light salmon with soft bands. A tall cliff: stripes of pink, lavender and purple. The bands have clean edges.                                                                       | 3, 10, 15     | A low cliff: dark red-brown with hard dark lines.                                                                                  |
+| 7   | Distance        | Sharp all over, in Iso and in Walk. Far cliffs fade into haze: blue by day, orange at dusk.                                                                                                      | 1, 3, 15      | Iso: sharp all over. Walk: a blur that starts close, things in mid view are soft.                                                  |
+| 8   | Sky             | A few small gold stars with four points. A glowing sun in the shape of a paw. Small flat clouds.                                                                                                 | 3, 10         | Many grey stars with five points. No sun. One large blurred cloud.                                                                 |
+| 9   | Water           | Green and see-through, with soft round lighter patches. In a pit, the cliff's face shows above the water.                                                                                        | 4, 8          | The colour is close. A net of sharp light lines instead of soft patches.                                                           |
+| 10  | Night           | Moonlight is blue-grey and about half as bright as the sun. The lawn turns blue-green. Cliff faces turn purple. Shadows stay.                                                                    | 14            | The colours are close. Cliff faces turn dark blue, not purple.                                                                     |
 
-Lines 1, 2 and 5 were first built to shots 2, 4, 11 and 12 alone (Look 2), and compared near the
-spots of those shots: shot 2 ([picture](media/look-2-shot-02.png), the "Shot 2" story, at noon),
-shot 4 ([picture](media/look-2-shot-04.png), from high up behind the figure, at noon), shot 11
-([picture](media/look-2-shot-11.png), the lawn from very close, at noon) and shot 12
+How the lawn got here. Lines 1, 2 and 5 were first built to shots 2, 4, 11 and 12 alone (Look 2),
+and compared near the spots of those shots: shot 2 ([picture](media/look-2-shot-02.png), the "Shot
+2" story, at noon), shot 4 ([picture](media/look-2-shot-04.png), from high up behind the figure, at
+noon), shot 11 ([picture](media/look-2-shot-11.png), the lawn from very close, at noon) and shot 12
 ([picture](media/look-2-shot-12.png), a post of the row of three and its shadow, at 15:00). They
-matched those shots, and from Iso the lawn looked patchy and muddy. The lines above are the new
-ones. The rest were drawn in Iso, before Walk was the game's camera.
-
-Look 2.5 calmed the lawn: lines 1, 2 and 5, the cap's green in line 3, and Iso in line 7. It was
-compared from Iso next to reference 15, with about as much of the island in view
+matched those shots, and from Iso the lawn looked patchy and muddy. Look 2.5 calmed the lawn and
+took the blur out of Iso. It was compared from Iso next to reference 15
 ([picture](media/look-2.5-iso.png), at noon), and from the spot of shot 2
-([picture](media/look-2.5-shot-02.png), the lawn sample, at noon). The Storybook story Petit Planet /
-Lawn shows the same Iso view.
+([picture](media/look-2.5-shot-02.png), the lawn sample, at noon); the Storybook story Petit
+Planet / Lawn shows the same Iso view. Look 2.5 also drew a [sheet](media/look-2.5-lightness.png)
+of the lawn at three levels of lightness. None of the three is right: all three are the same
+blue-ish green, only lighter, and the lawn's light green is a yellower green. The two greens above
+take the place of the lightness level.
 
 Not compared yet: paths and roads, items.
 
@@ -134,26 +338,27 @@ Not compared yet: paths and roads, items.
 
 ## How close each part can get
 
-| Part                                                           | How Glade makes it                | How close to the game                                                     |
-| -------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------- |
-| Shape: cliff outline, corner rounding, grass overhang, heights | Rules                             | The same                                                                  |
-| Colour and light: colours per hour, shade, shadows, haze       | Numbers measured from screenshots | Very close                                                                |
-| Grass and leaves                                               | One leaf shape, repeated by rules | Very close: the game's grass is a repeated leaf shape too, not a painting |
-| Other painted detail: rock strokes, wood grain                 | Formulas today                    | Close, never equal, without the game files                                |
+| Part                                                           | How Glade makes it                   | How close to the game                                                     |
+| -------------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------- |
+| Shape: cliff outline, corner rounding, grass overhang, heights | Rules                                | The same                                                                  |
+| Colour and light: greens, light by hour, shadows, haze, tone   | The rules and numbers of this page   | The same                                                                  |
+| Grass and leaves                                               | Glade's own leaf shape, set by rules | Very close: the game's grass is a repeated leaf shape too, not a painting |
+| Other painted detail: rock strokes, wood grain                 | Formulas today                       | Close, never equal, without the game files                                |
+| Fine edges and shadow rims                                     | A lighter method than the game's own | Very close on a fast device, close on a slow one                          |
 
 ## What it may cost
 
 The look gives way before the smoothness does. A planner that stutters is hard to use; a planner
-with sharp far cliffs still shows the plan.
+with fewer tufts still shows the plan.
 
-| Step   | What is drawn               | Example of what a person sees                 |
-| ------ | --------------------------- | --------------------------------------------- |
-| Full   | Everything                  | As the game                                   |
-| Step 1 | No far haze blur, no glow   | In Walk, far cliffs are sharp instead of soft |
-| Step 2 | Step 1, and simpler shadows | Shadows have a rougher edge                   |
-| Step 3 | Step 2, and fewer pixels    | The whole picture is a little less sharp      |
+| Step   | What is drawn                                                         | Example of what a person sees                      |
+| ------ | --------------------------------------------------------------------- | -------------------------------------------------- |
+| Full   | Everything                                                            | As the game                                        |
+| Step 1 | No glow; three quarters as many tufts, full to 10 tiles, none past 30 | In Walk, leaves stop a little nearer to the figure |
+| Step 2 | Step 1, and simpler shadows                                           | Shadows have a rougher edge                        |
+| Step 3 | Step 2, and fewer pixels                                              | The whole picture is a little less sharp           |
 
-- The lawn, the cliffs, the water, the sky and every colour are the same on every step.
+- Every colour, the light, the haze and the tone curve are the same on every step.
 - Glade picks the step by itself. It starts at Full, and steps down when the frame rate stays under
   30 frames a second.
 - A person can pick a step in Settings instead. Glade then leaves the step alone.
@@ -166,41 +371,61 @@ steps; the names of the steps in Settings (Auto, High, Medium, Low, Lowest).
 ## Left out
 
 - The game's own files (models, pictures, light data). See the decision below.
-- The exact colours of reference 15, its star patterns and its cliff colours.
+- Weather: rain, wind and snow on the lawn. Paint on the lawn, such as the flower shapes of
+  reference 15. Later.
+- Summer and autumn as seasons a person can pick. Their lawn colours are in the table for the day
+  they are added.
 
 ## Decisions
 
-| Decision                                                                                                                      | Reason                                                                                                                                                    |
-| ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The game is the yardstick for the 3D look.                                                                                    | Each planner looks like its game.                                                                                                                         |
-| No game files, for now. Look again after the lighting work.                                                                   | The live site sends its files to every visitor, so the risk is the site itself. The lighting work is needed either way, and shows how far a rebuild gets. |
-| Glade may copy how others light such models, with its own data.                                                               | A way of lighting is a method, not a file: colour strips for light, ink lines, soft dark in creases, rim and fill lights.                                 |
-| The fourteen beta calibration screenshots are the reference set for shapes and sizes.                                         | The game looks much the same now, and one fixed set keeps every comparison the same.                                                                      |
-| The terrain lines are worked in the order of the table, the lawn first.                                                       | The lawn covers most of every picture, so fixing it changes the most.                                                                                     |
-| On a slow device the look gives way in fixed steps, and 30 frames a second holds.                                             | A planner that stutters is hard to use, and the far blur is the part the game shows least. This answers roadmap Q-30 for graphics quality and shadows.    |
-| Walk is the game's camera, with a plain figure made by Glade. The zoom moves the view nearer or farther, and no longer walks. | Every reference shot is taken from that camera, and the figure gives the scale. Zooming as the game does lets a person match a zoomed shot.               |
-| Walk zooms the lens, as the game does: the camera stays where it is.                                                          | One camera place with a lens per shot fits shots 1, 2 and 3 better than a camera that moves nearer, and only that way does shot 2 line up.                |
-| Quality comes before exact colour. Reference 15 is the target for quality, and the yardstick for Iso.                         | Glade's lawn matched the greens of the close-up shots and still looked patchy and muddy. The fault was quality, not colour.                               |
-| Detail on the edges, calm inside. A trial: it is judged on a picture next to reference 15 once it is built.                   | That is the difference between reference 15 and Glade in every one of the five qualities.                                                                 |
-| Iso has no blur by distance.                                                                                                  | Nothing in reference 15 is blurred, and a blurred far half reads as mud.                                                                                  |
-| Leaf shapes inside the lawn show when a lawn leaf is at least 5 % of the picture's height, and are gone below 3 %.            | At shot 1's and shot 2's zoom a leaf is about 7 %; from Iso it is 3 % or less, so Iso is one even green.                                                  |
+| Decision                                                                                                                       | Reason                                                                                                                                                      |
+| ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The game is the yardstick for the 3D look, and its exact look and feel is the goal.                                            | Each planner looks like its game, and a plan can be trusted only as far as its picture matches.                                                             |
+| No game files. Painted and modelled parts are Glade's own, drawn to match.                                                     | The live site sends its files to every visitor, so the risk is the site itself. Rules and numbers carry the colour and the light without any file.          |
+| Glade may copy how others light such models, with its own data.                                                                | A way of lighting is a method, not a file: colour strips for light, ink lines, soft dark in creases, rim and fill lights.                                   |
+| The fourteen beta calibration screenshots are the reference set for shapes and sizes; reference 15 is it for colour and light. | The beta shots were taken close, with a low sun. Reference 15 is in full sun, and the rules of this page land on its colours.                               |
+| The terrain lines are worked in the order of the table, the lawn first.                                                        | The lawn covers most of every picture, so fixing it changes the most.                                                                                       |
+| On a slow device the look gives way in fixed steps, and 30 frames a second holds.                                              | A planner that stutters is hard to use. This answers roadmap Q-30 for graphics quality and shadows.                                                         |
+| Walk is the game's camera, with a plain figure made by Glade. The zoom moves the view nearer or farther, and no longer walks.  | Every reference shot is taken from that camera, and the figure gives the scale. Zooming as the game does lets a person match a zoomed shot.                 |
+| Walk zooms the lens, as the game does: the camera stays where it is.                                                           | One camera place with a lens per shot fits shots 1, 2 and 3 better than a camera that moves nearer, and only that way does shot 2 line up.                  |
+| The picture is made by one chain: base colour, light, haze, glow, tone curve. Nothing changes colour after the tone curve.     | Worked by hand, the chain turns the spring lawn's green into the lawn colour of reference 15. Hand-tuned contrast and saturation cannot do that every hour. |
+| The lawn has two greens per season and hour, mixed by a pattern on the ground. The lightness level is gone.                    | One green made lighter stays blue-ish; the lawn's light green is yellower. No level on the sheet could match.                                               |
+| Grass detail and the lawn's near tint depend on the distance from the camera along the ground, and on nothing else.            | Fading leaves by their size on screen left the middle of the lawn smooth and its edges textured. One rule for the whole picture cannot do that.             |
+| A shadow takes away the sun only. Its colour comes from the fill light.                                                        | That is why a shadow on the lawn is a deeper, cooler green at noon and a warmer one at dusk, with no tint to tune per hour.                                 |
+| The brighter areas on the lawn are gaps between drifting cloud shadows, and they fall on everything.                           | Painted on the lawn alone, they stop at a cliff or a path, which reads as a stain.                                                                          |
+| Nothing is blurred by distance, in Iso or in Walk. Distance adds haze.                                                         | Nothing in the reference pictures is blurred, and a blurred far half reads as mud.                                                                          |
+| "Quality before exact colour" was a step on the way, not a rule. The five qualities stay as checks.                            | The fault at the time was quality, so colour waited. The goal was always the game's exact look, quality included.                                           |
 
 ## Open
 
-- **How light the lawn is.** Reference 15's lawn is much lighter and yellower than the lawn of the
-  close-up shots, and its exact colour is not the target. The [sheet](media/look-2.5-lightness.png)
-  (Storybook, Petit Planet / Lawn, "Lightness") shows the lawn from Iso at three levels of
-  `land.lightness` in Petit Planet's look: 0 is as light as before Look 2.5, 0.41 as light as
-  reference 15's lawn, 0.2 between. Glade draws 0.2 until a person who knows the game picks one.
-  Winter keeps 0: its snow is not the lawn.
+- **Four lawn numbers.** The size of the pattern that mixes the two greens, the near tint's
+  colour, where the tint fades, and how many tufts stand on a tile. Proposed values are in
+  [the lawn's two greens](#the-lawns-two-greens) and
+  [grass detail by distance](#grass-detail-by-distance). Each is settled on a pair picture: shot 3
+  for the tint, shot 4 for the pattern, shots 2 and 11 for the tufts.
+- **Haze strength and cloud-shadow strength.** Proposed values are in [haze](#haze) and
+  [shadows](#shadows-cloud-shadows-and-creases). Settled on pair pictures with shot 3 and
+  reference 15.
+- **How deep a shadow is.** The rules give a shadow on the spring lawn 34 to 37 % darker than the
+  lawn in sun; reference 15 shows 20 to 33 %. Proposed: keep the rules, and look at the fill's
+  strength on a pair picture with reference 15.
+- **The sun's path.** How high the sun stands at each hour, and from which side it shines.
+  Proposed: keep Glade's angles of today until the path is measured from the shadows in the
+  reference shots.
+- **Which evening.** Two sets of dusk colours are known for the island; this page holds the warmer
+  one. A pair picture at 17:30 decides.
+- **The glow's numbers.** How far the glow spreads and how strong it is. Not worked out yet.
+- **Hours between the presets.** Glade shows four fixed hours today. Whether a person can pick any
+  hour is not decided; the tables above cover every hour.
 - **Tilt in Walk.** Whether a drag tilts the view in Walk, or the zoom alone sets the tilt as the
   test pictures do today. Proposed: the zoom sets it.
 - **The pass mark.** Proposed: a person who knows the game judges. A builder who works on a line
   hands in a pair: the reference picture and Glade's picture from the same spot, hour and camera.
-  The line passes on a yes. Tests guard only what a machine can check, such as the measured
-  numbers.
+  The line passes on a yes. Tests guard what a machine can check, such as the check values.
+- **Cliffs, sky and water by the same method.** Their rules are not written yet; lines 3, 4, 6, 8
+  and 9 still stand on the reference shots alone.
 - **Other painted detail.** Whether people paint Glade's own pictures for rock and wood, or formulas stay.
-- **Items.** How far the lighting work lifts items built from simple parts.
+- **Items.** How far the light of this page lifts items built from simple parts.
 - **Cost on real devices.** No phone is measured yet (risk R2). Until one is, nobody knows which
-  step a 2021 mid phone lands on.
+  step a 2021 mid phone lands on, or what tufts cost there.
 - **Paths, roads and edge lines.** Not compared yet.
