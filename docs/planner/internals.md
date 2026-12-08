@@ -69,6 +69,10 @@ while dragging, and undo.
 
 React components **read** stores. They never write them directly; they send events into the pipeline.
 
+Today the map mirror is held by the worker bridge (`apps/web/src/platform/editor-bridge.ts`); the
+planner page reads it with `useMapCopy` and draws it. The page shows no map until the worker has
+sent one. The other stores arrive with the pipeline.
+
 ## The selection mask
 
 - The selection is a grid of on/off bits over the **minor grid** (half tiles): 320 × 288 cells = 92,160 bits ≈ 11 KB.

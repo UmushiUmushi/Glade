@@ -1,6 +1,7 @@
-// The game registry: the only file in the app that lists games (docs/architecture.md, What each
-// game gives Glade). Each entry joins a game's packages up for the shared screens: its name, its
-// look, and what its planner opens. Games not ready yet are listed by name only, so the home page
+// The game registry, for the screens (docs/architecture.md, What each game gives Glade). Each entry
+// joins a game's packages up for the shared screens: its name, its look, and what its planner
+// opens. Its other half, game-edits.ts, lists the same games for the editor worker, which has no
+// screen; no other file in the app lists games. Games not ready yet are listed by name only, so the home page
 // and the game picker can show them as "Soon". The made-up test game is here too, so its planner
 // opens at /_fixture/planner (its sheet at ?map=sheet), but the home page and the game picker
 // don't offer it: it is for checking Glade, not for planning.
@@ -56,6 +57,8 @@ export interface GladeGame {
 export interface GamePlanner {
   /** The map a new plan starts on, bound to the game's catalog. */
   map: Bound<RenderableMap>;
+  /** The name a new map of it starts with: "Island". */
+  name: string;
   /** A new, empty map of it. */
   newDoc(): Doc;
   /** The side panel's layer rows for that map. */
@@ -93,6 +96,7 @@ function fixturePlanner(renderable: RenderableMap, name: string): GamePlanner {
   const map = bind(renderable, { entries: [] });
   return {
     map,
+    name,
     newDoc: () => map.newDoc(name),
     layers: cellLayers,
     timeStops: cellTimeStops,
@@ -118,6 +122,7 @@ export const games: readonly GladeGame[] = [
     logo: "planet",
     planner: {
       map: island,
+      name: "Island",
       newDoc: () => island.newDoc("Island"),
       layers: islandLayers,
       timeStops: islandTimeStops,

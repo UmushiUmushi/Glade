@@ -414,7 +414,7 @@ export const SettingsAppearanceInDark: Story = {
 async function showBothPills(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   await showPlan(canvasElement);
-  const map = canvas.getByRole("img", { name: /map, new and empty/ });
+  const map = await canvas.findByRole("img", { name: /map, new and empty/ });
   const box = map.getBoundingClientRect();
   await waitFor(async () => {
     await fireEvent.pointerMove(map, {

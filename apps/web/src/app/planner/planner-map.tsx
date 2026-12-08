@@ -3,10 +3,12 @@
 // layers and the grid and area lines come from the planner's state, and so does what a left drag
 // does (with the Camera in hand it slides the map); the coordinates are the game's words for the
 // point under the pointer. Settings can hide the FPS counter and the coordinates. On a phone the
-// controls take the phone's places.
+// controls take the phone's places. The map it draws is the page's read-only copy; until the
+// editor worker has sent one there is no map to draw, and if it never can, a line says so.
 
 import { activeTool, hostLines, ViewportHud } from "@glade/planner";
 import type { Doc } from "@glade/core";
+import { messageOf, type GladeError } from "@glade/errors";
 import { MapViewport, TURN_STEP_DEG, viewsOf, type MapLines, type Viewport } from "@glade/viewport";
 import { useMemo, useRef, useState } from "react";
 import type { GamePlanner } from "../games";
@@ -15,7 +17,10 @@ import type { Plan } from "./use-planner";
 export function PlannerMap(props: {
   title: string;
   planner: GamePlanner;
-  doc: Doc;
+  /** The copy of the map to draw; null until the editor worker has sent it. */
+  doc: Doc | null;
+  /** Why the map could not be opened, when it could not. */
+  failed?: GladeError | null;
   plan: Plan;
   /** Settings → Appearance: Show FPS counter, Show coordinates. */
   showFps: boolean;
@@ -35,28 +40,25 @@ export function PlannerMap(props: {
   const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
   const views = useMemo(() => viewsOf(planner.map), [planner]);
   const lines = useLines(planner, plan);
-  const coords = pointer ? (planner.coords?.(plan.state.mode, doc, pointer) ?? null) : null;
+  const coords = pointer && doc ? (planner.coords?.(plan.state.mode, doc, pointer) ?? null) : null;
   return (
-    <div className="glade-planner-stack">
-      <MapViewport
-        map={planner.map}
-        doc={doc}
-        view={plan.state.view}
-        camera={plan.state.camera}
-        environment={plan.environment}
-        layers={plan.layers}
-        lines={lines}
-        handDrag={activeTool(plan.state) === "hand"}
-        label={`${props.title} map, new and empty`}
-        onFps={setFps}
-        onPointer={setPointer}
-        onView={(view) => plan.dispatch({ type: "view", view })}
-        onHeading={setHeading}
-        onReady={(vp) => {
-          viewport.current = vp;
-          props.onViewport(vp);
-        }}
-      />
+    <div className="glade-planner-stack" aria-busy={!doc && !props.failed}>
+      {doc ? (
+        <MapCopy
+          {...props}
+          doc={doc}
+          lines={lines}
+          onFps={setFps}
+          onPointer={setPointer}
+          onHeading={setHeading}
+          onReady={(vp) => {
+            viewport.current = vp;
+            props.onViewport(vp);
+          }}
+        />
+      ) : (
+        props.failed && <MapNotOpened error={props.failed} />
+      )}
       <ViewportHud
         state={plan.state}
         dispatch={plan.dispatch}
@@ -72,6 +74,49 @@ export function PlannerMap(props: {
         phone={props.phone}
       />
     </div>
+  );
+}
+
+/** The page's copy of the map, drawn as the planner's state says. */
+function MapCopy(props: {
+  title: string;
+  planner: GamePlanner;
+  doc: Doc;
+  plan: Plan;
+  lines: MapLines;
+  onFps: (fps: number | null) => void;
+  onPointer: (point: { x: number; y: number } | null) => void;
+  onHeading: (degrees: number) => void;
+  onReady: (viewport: Viewport) => void;
+}) {
+  const { planner, plan } = props;
+  return (
+    <MapViewport
+      map={planner.map}
+      doc={props.doc}
+      view={plan.state.view}
+      camera={plan.state.camera}
+      environment={plan.environment}
+      layers={plan.layers}
+      lines={props.lines}
+      handDrag={activeTool(plan.state) === "hand"}
+      label={`${props.title} map, new and empty`}
+      onFps={props.onFps}
+      onPointer={props.onPointer}
+      onView={(view) => plan.dispatch({ type: "view", view })}
+      onHeading={props.onHeading}
+      onReady={props.onReady}
+    />
+  );
+}
+
+/** In the map's place when the editor worker could not open it. */
+function MapNotOpened({ error }: { error: GladeError }) {
+  const message = messageOf(error);
+  return (
+    <p role="alert" className="glade-planner-no-map">
+      <strong>{message.what}</strong> {message.safe}
+    </p>
   );
 }
 

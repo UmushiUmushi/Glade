@@ -2,13 +2,15 @@
 // game's theme and icons; every other page wears Glade's own theme. A game with more than one map
 // opens the one the address names (?map=sheet), or its first. Light or dark, the interface
 // size and less motion come from the user's settings, which a reload keeps. A safety net goes
-// round each page, so a crash shows a calm message, not a blank screen.
+// round each page, so a crash shows a calm message, not a blank screen. A planner's real map
+// lives in an editor worker; the app hands each planner page the way to open one.
 
 import type { GladeError } from "@glade/errors";
 import type { Account, LayoutSetting } from "@glade/planner";
 import { gladeTheme, ThemeRoot, type GameIcons, type Theme } from "@glade/ui";
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import type { ApiClient } from "../platform/api-client";
+import { browserEditor, type OpenEditor } from "../platform/editor-bridge";
 import "./app.css";
 import { plannerOf, games as registry, type GladeGame } from "./games";
 import { HomePage } from "./home";
@@ -44,6 +46,11 @@ export interface AppProps {
   log?: BrowserLog;
   /** Who is logged in. Nobody until accounts arrive; stories pass someone. */
   account?: Account | null;
+  /**
+   * Makes a planner's bridge to its editor worker; a real worker in this browser, its errors
+   * going to `onError`, unless a story or test passes its own.
+   */
+  openEditor?: OpenEditor;
 }
 
 const DEV_BUILD: Build = { version: "0.0.0-dev", commit: "dev" };
@@ -58,6 +65,7 @@ interface Shared {
   build: Build;
   log: BrowserLog;
   account: Account | null;
+  openEditor: OpenEditor;
 }
 
 /** A page and the look it wears. */
@@ -90,6 +98,7 @@ function show(route: Route, shared: Shared): Shown {
           build={shared.build}
           account={shared.account}
           log={shared.log}
+          openEditor={shared.openEditor}
         />
       ),
       theme: game.theme ?? gladeTheme,
@@ -102,6 +111,15 @@ function show(route: Route, shared: Shared): Shown {
   return { page: <NotFoundPage />, theme: gladeTheme };
 }
 
+/** A real editor worker for each planner page, reporting to whatever `onError` is by then. */
+function useBrowserEditor(onError: (error: GladeError) => void): OpenEditor {
+  const report = useRef(onError);
+  useEffect(() => {
+    report.current = onError;
+  }, [onError]);
+  return useMemo(() => () => browserEditor(window, (error) => report.current(error)), []);
+}
+
 export function App(props: AppProps) {
   const { api, history, onError, games = registry, layout = "auto", build = DEV_BUILD } = props;
   const store = useMemo(() => props.settings ?? memorySettings(), [props.settings]);
@@ -109,7 +127,9 @@ export function App(props: AppProps) {
   const log = useMemo(() => props.log ?? memoryLog(), [props.log]);
   const route = useRoute(history);
   const account = props.account ?? null;
-  const shared = { api, games, layout, settings, onSettings, build, log, account };
+  const browser = useBrowserEditor(onError);
+  const openEditor = props.openEditor ?? browser;
+  const shared = { api, games, layout, settings, onSettings, build, log, account, openEditor };
   const { page, theme, icons } = show(route, shared);
   return (
     <HistoryProvider value={history}>

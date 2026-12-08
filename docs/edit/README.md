@@ -149,32 +149,80 @@ The terrain helpers the terrain ops need (`edgeRun` and `fallSides` for waterfal
 ## The editor worker
 
 The worker owns the real map, the bound map type (`bind(map, catalog)`) and the editor with its
-undo history.
+undo history. The page holds a read-only copy (the **mirror**) and reaches the worker through the
+**worker bridge**.
 
-| Message                      | From → to   | Does                                                                                                                      |
-| ---------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `load(file, packs)`          | UI → worker | Loads a map (`loadMap`), binds the catalog, returns the map                                                               |
-| `transact(ops, label)`       | UI → worker | Runs a strict transaction. Returns status, violations, patch, changed box                                                 |
-| `preview(ops, token)`        | UI → worker | Dry run: check only, no commit. Newer tokens cancel older ones                                                            |
-| `undo()` / `redo()`          | UI → worker | Returns the patch to apply                                                                                                |
-| `validateAll()`              | UI → worker | All violations in the map (on load)                                                                                       |
-| `export()`                   | UI → worker | Map file text (`serializeMap`)                                                                                            |
-| `setCatalog(entries, kinds)` | UI → worker | New packs loaded; binds again with **new arrays** (a catalog's lookup index is rebuilt only when its arrays are replaced) |
+```text
+ page                     worker
+┌──────────────┐  ask    ┌──────────────┐
+│ bridge       │ ──────► │ host         │
+│  + the copy  │ ◄────── │  + real map  │
+└──────────────┘  patch  │  + undo      │
+                         └──────────────┘
+```
 
-**Mirror:** the worker sends back **patches**, not whole maps. The UI applies each patch to its
-mirror with the editor's `applyPatch`. This is cheap.
+| Message                      | From → to   | Does                                                                                                                                            | Today                         |
+| ---------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| `load(source, catalog)`      | UI → worker | Makes a new map of a map type (and returns it), or takes a map the page holds. Binds the catalog. Undo history starts again                     | ✓                             |
+| `load(file, packs)`          | UI → worker | Loads a map file (`loadMap`), binds the catalog, returns the map                                                                                | Later, with Open              |
+| `transact(ops, label)`       | UI → worker | Runs a strict transaction. Returns status, violations, patch, changed box                                                                       | ✓                             |
+| `preview(ops, token)`        | UI → worker | Dry run: check only, no commit. Newer tokens cancel older ones                                                                                  | ✓                             |
+| `undo()` / `redo()`          | UI → worker | Returns the patch to apply, with the step's label; nothing when there is no step                                                                | ✓                             |
+| `validateAll()`              | UI → worker | All violations in the map (on load)                                                                                                             | Later, with the problems chip |
+| `export()`                   | UI → worker | Map file text (`serializeMap`)                                                                                                                  | Later, with saving            |
+| `setCatalog(entries, kinds)` | UI → worker | New packs loaded; binds again with **new arrays** (a catalog's lookup index is rebuilt only when its arrays are replaced). Undo history is kept | ✓                             |
+| `ping()`                     | UI → worker | "Are you there?" The bridge asks a worker that has had nothing to do for 5 s                                                                    | ✓                             |
+
+What the planner draws is the copy the worker sent, never a map the page made: the island
+[in the Plan](img/worker-island-plan.png) and [in 3D](img/worker-island-3d.png), as the running
+app shows it.
+
+Every request carries an id and gets exactly one answer with that id: a result, or a
+`GladeError`. An answer is plain data, and after a change it never holds the map.
+
+**Where the code is**
+
+| Part                         | File                                       | Does                                                                                      |
+| ---------------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| The messages                 | `packages/edit/src/messages.ts`            | The requests and answers, as types                                                        |
+| The worker's side (the host) | `packages/edit/src/host.ts`                | Holds the editor and answers requests. It knows no thread, so Node tests call it directly |
+| The worker                   | `apps/web/src/workers/editor.worker.ts`    | Three lines: the host on the worker's messages, with the app's games                      |
+| The worker's games           | `apps/web/src/app/game-edits.ts`           | Each game's maps and ops, with nothing of its look (the worker has no screen)             |
+| The bridge                   | `apps/web/src/platform/editor-bridge.ts`   | Starts the worker, keeps the copy, follows patches, replaces a dead worker                |
+| The page's copy              | `apps/web/src/app/planner/use-map-copy.ts` | Opens a bridge for the planner page, loads a new map, and hands the page the copy to draw |
+
+**Mirror:** the worker sends back **patches**, not whole maps. The bridge applies each patch to
+its mirror with the editor's `applyPatch`, in the order the worker answered. This is cheap. By the
+time `transact`, `undo` or `redo` answers its caller, the mirror has followed.
 
 **The mirror never changes in place.** `MapScene.setDoc(next)` compares the new map with the last
 one it drew to find the 3D chunks to rebuild. So applying a patch makes a **new** map object that
 shares every row and entity that did not change. The old object stays as it was.
 
-**If the worker crashes:**
+**Previews: the newest wins.** Each preview has a token, one higher than the last. The bridge
+answers an older preview "superseded" the moment a newer one is asked, and drops the worker's
+answer to it if one still comes. The worker runs a preview only after the requests already
+waiting, so of a burst of previews it runs one and answers the others "superseded" unrun.
 
-1. The UI notices (error event, or no reply in 5 s).
-2. It starts a new worker and loads the **mirror** into it (the mirror always equals the last
-   committed map).
-3. Undo history is lost for that session. A note in the problems chip says so. Nothing in the map is lost.
-4. A `GLD-WORKER-001` error is logged.
+**If the worker dies:**
+
+1. The bridge notices. An `error` event from the worker is a crash (`GLD-WORKER-002`). No answer
+   for 5 s while a request waits is a hang or a kill (`GLD-WORKER-001`). A kill makes no event, so
+   a worker with nothing to do is pinged every 5 s: a dead one is found before the next edit.
+2. It stops that worker, starts a new one and loads the **mirror** into it, with the newest
+   catalog (the mirror always equals the last committed map).
+3. Undo history is lost for that session. A note in the problems chip says so (when the chip
+   exists). Nothing in the map is lost.
+4. The error is logged once. Requests that were waiting get the error as their answer. A load
+   that was waiting is sent again to the new worker.
+
+Only time the page was awake counts toward the 5 s. After the page was held up (a long 3D build, a
+sleeping tab), the worker's answers are still waiting behind the timer, so a jump of the clock
+counts as one second at most.
+
+A worker is replaced at most 3 times in a minute. A fourth death in that minute stops the bridge
+(`GLD-WORKER-003` is logged): the map stays on screen, and every edit answers `GLD-WORKER-003`
+until a map is loaded again. This keeps a worker that can't run from restarting forever.
 
 ## Live checks while dragging
 

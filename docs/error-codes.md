@@ -19,10 +19,11 @@ Every error Glade can report. How errors are handled: [error handling](logging/e
 
 ## WORKER: The editor worker
 
-| Code             | Severity | Step  | What went wrong                                                            | User sees                                     |
-| ---------------- | -------- | ----- | -------------------------------------------------------------------------- | --------------------------------------------- |
-| `GLD-WORKER-001` | error    | check | The editor worker didn't answer in time and was restarted from the mirror. | Restarted the editor. Undo history was reset. |
-| `GLD-WORKER-002` | error    | check | The editor worker crashed and was restarted from the mirror.               | Restarted the editor. Undo history was reset. |
+| Code             | Severity | Step  | What went wrong                                                                        | User sees                                     |
+| ---------------- | -------- | ----- | -------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `GLD-WORKER-001` | error    | check | The editor worker didn't answer in time and was restarted from the mirror.             | Restarted the editor. Undo history was reset. |
+| `GLD-WORKER-002` | error    | check | The editor worker crashed and was restarted from the mirror.                           | Restarted the editor. Undo history was reset. |
+| `GLD-WORKER-003` | error    | check | The editor worker isn't running: it was closed, or it failed too often to start again. | Something went wrong.                         |
 
 ## STAGE: Drawing the map (2D and 3D)
 

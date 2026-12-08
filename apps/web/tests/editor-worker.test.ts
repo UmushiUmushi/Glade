@@ -1,0 +1,93 @@
+// The editor worker's file and its list of games, without a thread: the file answers requests
+// on the scope it runs in, and it can open every map a planner in the registry opens, so the
+// screens' list of games (games.ts) and the worker's (game-edits.ts) can't drift apart.
+
+import type { EditorReply, EditorRequest } from "@glade/edit";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { editableMap, gameEdits } from "../src/app/game-edits";
+import { games, type GamePlanner } from "../src/app/games";
+
+/** Every planner the registry opens: each game's first map and its maps by id. */
+const planners: GamePlanner[] = games.flatMap((g) => [
+  ...(g.planner ? [g.planner] : []),
+  ...Object.values(g.maps ?? {}),
+]);
+
+describe("the worker's list of games", () => {
+  it("has the map type of every planner the registry opens, the very same one", () => {
+    expect(planners.length).toBeGreaterThan(2);
+    for (const planner of planners) {
+      const { game, id } = planner.map;
+      const found = editableMap(game, id);
+      expect(found, `${game} ${id}`).toBeDefined();
+      // A bound map is its map type with a catalog: every rule is the same object.
+      expect(found?.map.rules).toBe(planner.map.rules);
+      expect(found?.map.layers).toBe(planner.map.layers);
+    }
+  });
+
+  it("lists no game the registry doesn't", () => {
+    const listed = games.map((g) => g.id);
+    for (const edits of gameEdits) expect(listed).toContain(edits.profile.id);
+  });
+
+  it("has nothing for a game or a map Glade doesn't have", () => {
+    expect(editableMap("nope", "planet")).toBeUndefined();
+    expect(editableMap("_fixture", "attic")).toBeUndefined();
+    expect(editableMap("_fixture", "toString")).toBeUndefined();
+  });
+
+  it("gives no game an op yet: the editing tools bring them", () => {
+    for (const planner of planners) {
+      expect(editableMap(planner.map.game, planner.map.id)?.ops).toEqual({});
+    }
+  });
+});
+
+describe("the worker's file", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** Run the worker's file with a made-up scope; send it requests and read its answers. */
+  async function worker() {
+    const sent: EditorReply[] = [];
+    let hear: (event: { data: unknown }) => void = () => {};
+    vi.stubGlobal("self", {
+      postMessage: (reply: EditorReply) => sent.push(reply),
+      addEventListener: (_type: string, listener: typeof hear) => (hear = listener),
+    });
+    vi.resetModules();
+    await import("../src/workers/editor.worker");
+    return { sent, send: (request: EditorRequest) => hear({ data: structuredClone(request) }) };
+  }
+
+  it("makes the same new map a planner used to make on the page, for every planner", async () => {
+    const { sent, send } = await worker();
+    planners.forEach((planner, i) => {
+      const { game, id: map, catalog } = planner.map;
+      send({
+        id: i,
+        type: "load",
+        source: { kind: "new", game, map, name: planner.name },
+        catalog,
+      });
+      const reply = sent[i];
+      const made = reply.result.ok && reply.result.value && "doc" in reply.result.value;
+      expect(made, `${game} ${map}`).toBe(true);
+      const doc = (reply.result as { value: { doc: { meta: unknown } } }).value.doc;
+      expect(doc).toEqual({ ...planner.newDoc(), meta: doc.meta });
+    });
+  });
+
+  it("answers an undo with nothing to undo, and refuses an op nobody has", async () => {
+    const { sent, send } = await worker();
+    const source = { kind: "new", game: "_fixture", map: "board", name: "Board" } as const;
+    send({ id: 1, type: "load", source, catalog: { entries: [] } });
+    send({ id: 2, type: "undo" });
+    send({ id: 3, type: "transact", ops: [{ op: "place" }], label: "Place" });
+    expect(sent[1]).toEqual({ id: 2, result: { ok: true, value: null } });
+    expect(sent[2]).toMatchObject({
+      id: 3,
+      result: { ok: false, error: { code: "GLD-CHECK-001", detail: { reason: "no such op" } } },
+    });
+  });
+});
