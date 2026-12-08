@@ -113,8 +113,8 @@ shadow edge in Glade's picture of the lawn.
 ### Look 2.5: The calm lawn
 
 Built. Its sheet of three lightness levels has no right answer: the lawn needs two greens, not one
-green made lighter (Look 2.8). Its leaves fade by their size on screen, which leaves the lawn's
-edges textured and its middle smooth from Iso (Look 2.6). The five checks of
+green made lighter (Look 2.8). Its leaves faded by their size on screen, which left the lawn's
+edges textured and its middle smooth from Iso; Look 2.6 replaced that. The five checks of
 [the 3D look](look/README.md#five-checks), on the lawn.
 
 - From Iso the open lawn is one even green, with a few areas of slightly brighter light and no dark
@@ -134,6 +134,8 @@ lawn calm and clean: no dark patches, no blur, a small soft shadow under each th
 of reference shot 2, the lawn near the figure still shows its leaves.
 
 ### Look 2.6: One rule for grass detail
+
+Built. The near tint, measured on shot 3, is full to 10 tiles from the camera and gone by 22.
 
 [Grass detail by distance](look/README.md#grass-detail-by-distance), and the near tint of
 [the lawn's two greens](look/README.md#the-lawns-two-greens).

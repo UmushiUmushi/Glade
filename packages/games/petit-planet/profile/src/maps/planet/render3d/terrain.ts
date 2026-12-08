@@ -1228,8 +1228,9 @@ const ARC_STEPS = 4;
  * drop, the sandbox's profile swept along the outline (`overhang` past the face), convex corners
  * rounded, concave ones mitered; a wall owns its straight run and the rounded corner at its end b.
  * The mesh is the leaves' backing (attributes `lip`: h 0..1 up the cushion, inward, 0; `lipN`: the
- * smooth normal). Leaves: rows along the profile on the world lattice, the lawn grid's stamps
- * within `edgeBand` of the outline, and rows along the foot of faces with grass below; every
+ * smooth normal). `leaves`, the cap's own: rows along the profile on the world lattice. `tufts`,
+ * the lawn's: the lawn grid's stamps within `edgeBand` of the outline, and rows along the foot of
+ * faces with grass below, none on a path or under a thing (`under`, objects.ts footings); every
  * tone baked here, as the lawn shader computes it.
  */
 export function buildCushionChunk(
@@ -1238,7 +1239,8 @@ export function buildCushionChunk(
   g: GeomLook,
   spec: GridSpec,
   chunk: ChunkId,
-): MeshArrays & { stats: { edges: number; leaves: number }; leaves: LeafList } {
+  under: (x: number, z: number) => boolean = () => false,
+): MeshArrays & { stats: { edges: number; leaves: number }; leaves: LeafList; tufts: LeafList } {
   const sh = terrainShapes(map, profile, g, spec);
   const walls = wallMemo(sh, spec);
   const land = g.land;
@@ -1248,6 +1250,10 @@ export function buildCushionChunk(
   const o = C.overhang;
   const b = new QuadBuilder({ lip: 3, lipN: 3 });
   const leaves: LeafList = { matrices: [], colors: [] };
+  const tufts: LeafList = { matrices: [], colors: [] };
+  /** Lawn, not a path, nothing standing there (`under`, objects.ts footings): a tuft may stand. */
+  const lawnAt = (x: number, z: number) =>
+    !pathAt(map, Math.floor(x / 2), Math.floor(z / 2)) && !under(x, z);
   const { tx0, tx1, ty0, ty1 } = chunkBlocks(spec, chunk);
   let edges = 0;
 
@@ -1537,13 +1543,12 @@ export function buildCushionChunk(
           const top = shaped ? sh.solidAt(x, z) : own;
           if (top === null) continue;
           const inward = shaped ? edge(x, z, top)[0] : inwardAt(x, z);
-          if (inward < C.radius || inward > L.edgeBand) continue;
+          if (inward < C.radius || inward > L.edgeBand || !lawnAt(x, z)) continue;
           const y = top + C.coreInset + L.push + hashI(i, j, 6) * 0.02;
           const lift = groundLift(land, top, g.heightScale, profile.land.defaultLevel);
-          const rnd = L.rand * (hashI(i, j, 5) - 0.5);
-          const tone = landTone(T, [0, 1, 0], [x, y, z], 1, inward, 1, lift, rnd);
+          const tone = landTone(T, [0, 1, 0], [x, y, z], 1, inward, 1, lift);
           pushLeaf(
-            leaves,
+            tufts,
             x,
             y,
             z,
@@ -1564,12 +1569,17 @@ export function buildCushionChunk(
         const lift = groundLift(land, w.low, g.heightScale, profile.land.defaultLevel);
         L.foot.forEach(([out, dy], i) => {
           const off = (p: XZ): [number, number] => [p[0] + w.n[0] * out, p[1] + w.n[2] * out];
-          pushLine(leaves, land, off(w.a), off(w.b), w.low + dy, 40 + i, lift);
+          pushLine(tufts, land, off(w.a), off(w.b), w.low + dy, 40 + i, lift, lawnAt);
         });
       }
     }
   }
-  return { ...b.finish(), stats: { edges, leaves: leaves.colors.length }, leaves };
+  return {
+    ...b.finish(),
+    stats: { edges, leaves: leaves.colors.length + tufts.colors.length },
+    leaves,
+    tufts,
+  };
 }
 
 /**
