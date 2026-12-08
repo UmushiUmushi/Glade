@@ -407,8 +407,9 @@ export class MapScene {
       look,
       opts.curvature && this.r3?.capabilities.curvature !== false,
       opts.flat,
+      this.r3?.scale ?? 1,
     );
-    this.lines.setGrade(this.stage.post.grade);
+    this.lines.setPost(this.stage.post);
     return changed;
   }
 

@@ -34,12 +34,11 @@ import {
   linesOf,
   sameHeights,
   type AreaLook,
-  type GradeStyle,
   type LineColor,
   type MapArea,
 } from "@glade/render";
 import { bendLine, curvedLine, shared } from "./materials";
-import { ungraded } from "./post";
+import { shown, type PostLook } from "./post";
 
 /** Which of the host's lines show in 3D, and how they look. */
 export interface SceneLines {
@@ -205,7 +204,7 @@ export class GroundLines {
   private gridLine: LineSegments2 | null = null;
   private areaLine: LineSegments2 | null = null;
   private labelMeshes: Mesh[] = [];
-  private grade: GradeStyle | null = null;
+  private post: PostLook | null = null;
 
   /** Show these lines (rebuilt before the next frame, only what changed). */
   set(lines: SceneLines): void {
@@ -242,16 +241,16 @@ export class GroundLines {
     return !same;
   }
 
-  /** The look's grade: the lines' colours make up for it. */
-  setGrade(grade: GradeStyle | null): void {
-    this.grade = grade;
+  /** The look's post (its grade, or its tone curve): the lines' colours make up for it. */
+  setPost(post: PostLook | null): void {
+    this.post = post;
     const { grid, areas } = this.lines;
     if (this.gridLine && grid) this.gridLine.material.color.copy(this.gridColor(grid.color));
-    if (this.areaLine && areas) this.areaLine.material.color.copy(ungraded(areas.look.line, grade));
+    if (this.areaLine && areas) this.areaLine.material.color.copy(shown(areas.look.line, post));
   }
 
   private gridColor(c: LineColor) {
-    return ungraded(`rgb(${c.color})`, this.grade);
+    return shown(`rgb(${c.color})`, this.post);
   }
 
   /** Before each frame: rebuild what changed, and fit the lines' widths to the canvas's size. */
@@ -298,7 +297,7 @@ export class GroundLines {
     const A = AREA_LOOK;
     const mat = curvedLine(
       new LineMaterial({
-        color: ungraded(a.look.line, this.grade),
+        color: shown(a.look.line, this.post),
         opacity: A.lineAlpha,
         transparent: true,
         depthWrite: false,

@@ -8,6 +8,7 @@
 
 import type { ZodType } from "zod";
 import type { Rect } from "@glade/core";
+import { chainAt, type ChainLight, type ChainStyle } from "./light";
 
 export interface SkyStyle {
   top: string;
@@ -62,6 +63,11 @@ export interface LightStyle {
    * own camera: Iso and the view from the top stay sharp all over.
    */
   focus?: FocusStyle;
+  /**
+   * The light chain at the look's hour, when the style has one (Style.chain): the look is then lit
+   * by it, with no grade and no focus. Worked out by resolveLook; a preset does not write it.
+   */
+  chain?: ChainLight;
 }
 
 /**
@@ -95,6 +101,8 @@ export interface GlowStyle {
   strength: number;
   radius: number;
   threshold: number;
+  /** How far above the threshold a part glows whole (in part below that). Almost at once, unless given. */
+  rise?: number;
 }
 
 export interface PresetStyle<C = unknown> {
@@ -191,6 +199,11 @@ export interface Style<S = unknown, C = unknown> {
   /** Seasons that patch the shared values and the presets; none means one fixed season. */
   seasons?: Record<string, SeasonStyle>;
   defaultSeason?: string;
+  /**
+   * The light chain (light.ts): light by the hour, cloud shadows, haze, glow and the tone curve.
+   * With it every look is lit by the chain at its hour; without it, by its preset's sun and ambient.
+   */
+  chain?: ChainStyle;
 }
 
 /** Everything the renderer needs for one preset: the shared values with the preset over them. */
@@ -284,7 +297,13 @@ export function resolveLook<S, C>(
   // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- a season name exists only when the style has seasons
   const patch = seasonName ? style.seasons![seasonName] : undefined;
   const shared = mergeStyle(style.shared, patch?.shared);
-  const p = mergeStyle(style.presets[name], patch?.presets?.[name]);
+  const preset0 = mergeStyle(style.presets[name], patch?.presets?.[name]);
+  const p = style.chain
+    ? {
+        ...preset0,
+        light: { ...preset0.light, chain: chainAt(style.chain, chainHour(style, name)) },
+      }
+    : preset0;
   return {
     ...(shared as object),
     ...p,
@@ -293,6 +312,11 @@ export function resolveLook<S, C>(
     units: style.units,
     world: style.world,
   } as Look<S, C>;
+}
+
+/** The hour a preset's light chain is taken at: its own, or the hour colours are written in, or noon. */
+function chainHour(style: Style<unknown, unknown>, preset: string): number {
+  return style.presets[preset]?.hour ?? style.chain?.asLit?.hour ?? 12;
 }
 
 /** Presets that have an hour, earliest first: the time slider's snap points. */
@@ -308,7 +332,8 @@ export function presetHours(style: Style<unknown, unknown>): { name: string; hou
  * The look at an hour of the day: the two presets whose
  * hours bracket it, going round the clock, blended (numbers and colors interpolate; anything else,
  * and arrays of different lengths, come from the nearer one). At a preset's own hour this is
- * exactly that preset. A style without hours falls back to resolveLook.
+ * exactly that preset. A style without hours falls back to resolveLook. A style's light chain is
+ * taken at the hour itself (chainAt).
  */
 export function resolveLookAt<S, C>(style: Style<S, C>, hour: number, season?: string): Look<S, C> {
   const hours = presetHours(style as Style<unknown, unknown>);
@@ -325,7 +350,9 @@ export function resolveLookAt<S, C>(style: Style<S, C>, hour: number, season?: s
   if (t === 0) return { ...la, time: h };
   const lb = resolveLook(style, b.name, season);
   const out = blendJson(la as unknown as Json, lb as unknown as Json, t) as unknown as Look<S, C>;
-  return { ...out, preset: t < 0.5 ? a.name : b.name, time: h };
+  // The chain's tables have their own hours: take their rows at this hour, not the presets' blend.
+  const light = style.chain ? { ...out.light, chain: chainAt(style.chain, h) } : out.light;
+  return { ...out, light, preset: t < 0.5 ? a.name : b.name, time: h };
 }
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -391,6 +418,7 @@ export function styleProblems(style: Style, hooks?: StyleHooks): string[] {
       out.push(`presets.${name}.hour must be a number in 0..24`);
     }
   }
+  out.push(...chainProblems(style.chain));
   const seasons = style.seasons ?? {};
   if (!isObject(seasons)) out.push("seasons must be an object");
   for (const [season, patch] of Object.entries(seasons)) {
@@ -422,6 +450,54 @@ export function styleProblems(style: Style, hooks?: StyleHooks): string[] {
         }
       }
     }
+  }
+  return out;
+}
+
+/** Problems in a style's light chain; none when it has no chain. */
+function chainProblems(chain: ChainStyle | undefined): string[] {
+  if (chain === undefined) return [];
+  const out: string[] = [];
+  const hex = /^#[0-9a-fA-F]{6}$/;
+  const hours = (rows: unknown, path: string): { hour: number }[] => {
+    if (!Array.isArray(rows) || !rows.length) {
+      out.push(`${path} needs at least one row`);
+      return [];
+    }
+    rows.forEach((r: { hour?: unknown }, i) => {
+      if (!(typeof r?.hour === "number" && r.hour >= 0 && r.hour < 24)) {
+        out.push(`${path}[${i}].hour must be a number in 0..24`);
+      }
+      if (i > 0 && typeof r?.hour === "number" && !(r.hour > rows[i - 1].hour)) {
+        out.push(`${path}[${i}].hour must be later than the row before`);
+      }
+    });
+    return rows as { hour: number }[];
+  };
+  if (!isObject(chain)) return ["chain must be an object"];
+  if (!(chain.sun > 0)) out.push("chain.sun must be > 0");
+  if (!(chain.fill >= 0)) out.push("chain.fill must be >= 0");
+  if (!(
+    Array.isArray(chain.tone) &&
+    chain.tone.length === 4 &&
+    chain.tone.every(Number.isFinite)
+  )) {
+    out.push("chain.tone needs four numbers");
+  }
+  hours(chain.hours, "chain.hours");
+  if (chain.haze) {
+    hours(chain.haze.hours, "chain.haze.hours");
+    const [a, b, c] = chain.haze.stops ?? [];
+    if (!(chain.haze.from <= a && a < b && b < c)) {
+      out.push("chain.haze.stops must go farther, stop by stop, from chain.haze.from on");
+    }
+  }
+  if (chain.clouds) {
+    if (!(chain.clouds.size > 0)) out.push("chain.clouds.size must be > 0");
+    if (chain.clouds.hours.length) hours(chain.clouds.hours, "chain.clouds.hours");
+  }
+  for (const [path, v] of collectColors(chain as unknown as Json, "chain")) {
+    if (!hex.test(v)) out.push(`${path}: "${v}" is not #rrggbb`);
   }
   return out;
 }

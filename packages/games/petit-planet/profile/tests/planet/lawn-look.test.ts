@@ -1,12 +1,12 @@
 // The calm lawn (docs/look/README.md, Quality first and Grass detail by distance; docs/roadmap.md,
-// Look 2.5 and 2.6): what a machine can check of it. From Iso the open lawn is one even green with a
-// few brighter areas, its brightness varying by about 6 % as in reference 15. Its tufts stand by
-// their distance from the camera along the ground and by nothing else: all of them up to 15 tiles,
-// fewer in steps, none past 42, shrinking away; each the lawn's colour where it stands, within
-// 3.5 %. Near the camera the lawn is deeper, and that is gone by 42 tiles. A shadow on grass is a
-// deeper green, 20 to 33 % darker than the lawn beside it, soft at its rim from afar. The lawn and
-// the top of a cliff are one green. Brightness is the luma of the sRGB color, as the pictures were
-// measured.
+// Look 2.5 and 2.6): what a machine can check of it. From Iso the open lawn is one even green, with
+// no lighter or darker areas of its own (the brighter areas on it are the gaps between cloud
+// shadows: light.test.ts). Its tufts stand by their distance from the camera along the ground and
+// by nothing else: all of them up to 15 tiles, fewer in steps, none past 42, shrinking away; each
+// the lawn's colour where it stands, within 3.5 %. Near the camera the lawn is deeper, and that is
+// gone by 42 tiles. A shadow on the lawn is soft at its rim from afar (its colour: light.test.ts).
+// The lawn and the top of a cliff are one green. Brightness is the luma of the sRGB color, as the
+// pictures were measured.
 
 import { resolveLook } from "@glade/render";
 import { describe, expect, it } from "vitest";
@@ -23,7 +23,6 @@ import {
   nearUniform,
   oklab,
   type Rgb,
-  shadedGreen,
   TILE,
   tuftColor,
   tuftCover,
@@ -41,7 +40,7 @@ const look = resolveLook(style, "midday", "spring") as Look;
 const land = look.terrain.land;
 const T = land.tone;
 const L = land.leaves;
-const { grass, shade } = look.colors.land;
+const { grass } = look.colors.land;
 /** The greens as drawn now: the ramp at the look's lightness. */
 const ramp = lawnRamp(grass, land.lightness);
 
@@ -75,22 +74,18 @@ describe("the lawn from Iso", () => {
   const sorted = [...lawn].sort((a, b) => a - b);
   const median = quantile(sorted, 0.5);
 
-  it("is one even green: its brightness varies by about 6 %, as reference 15's", () => {
-    // Before Look 2.5 it varied by 9 to 10 % in Glade's pictures; reference 15's by about 6 %.
-    expect(spread(lawn)).toBeGreaterThan(0.04);
-    expect(spread(lawn)).toBeLessThan(0.08);
+  it("is one even green: by itself its brightness varies by less than 2 %", () => {
+    // Reference 15's lawn varies by about 6 %: that is the cloud shadows' doing (light.test.ts).
+    expect(spread(lawn)).toBeLessThan(0.02);
   });
 
   it("has no dark patches: hardly any of it is darker than its usual green", () => {
     expect(quantile(sorted, 0.01) / median).toBeGreaterThan(0.97);
   });
 
-  it("has a few areas of slightly brighter light", () => {
-    const brighter = lawn.filter((x) => x > median * 1.04).length / lawn.length;
-    expect(brighter).toBeGreaterThan(0.1);
-    expect(brighter).toBeLessThan(0.35);
-    expect(quantile(sorted, 0.99) / median).toBeGreaterThan(1.08);
-    expect(quantile(sorted, 0.99) / median).toBeLessThan(1.2);
+  it("has no brighter areas of its own: the fixed ones are gone", () => {
+    expect(lawn.filter((x) => x > median * 1.04).length).toBe(0);
+    expect(quantile(sorted, 0.99) / median).toBeLessThan(1.03);
   });
 
   it("zoomed out, where the camera is more than 42 tiles from it, has no tufts and no tint", () => {
@@ -103,9 +98,7 @@ describe("the lawn from Iso", () => {
 
   it("is as even at every lightness on the sheet", () => {
     for (const level of [0, 0.2, 0.41]) {
-      const s = spread(isoLawn(lawnRamp(grass, level)));
-      expect(s, `${level}`).toBeGreaterThan(0.04);
-      expect(s, `${level}`).toBeLessThan(0.08);
+      expect(spread(isoLawn(lawnRamp(grass, level))), `${level}`).toBeLessThan(0.02);
     }
   });
 });
@@ -207,9 +200,10 @@ describe("a tuft's colour", () => {
     expect(tuftColor(L.tufts, lawn, 1)[1] / lawn[1]).toBeCloseTo(1 + L.tufts.colour, 9);
   });
 
-  it("the gaps between them are a little darker where they all stand (shot 2), not far off", () => {
+  it("the gaps between them are creases where they all stand (shot 2), not far off", () => {
+    // Less of the fill light reaches the lawn between tufts; what that does: light.test.ts.
     expect(tuftGap(L.tufts, 1)).toBe(L.tufts.gap);
-    expect(L.tufts.gap).toBeGreaterThan(0.7);
+    expect(L.tufts.gap).toBeGreaterThan(0.3);
     expect(L.tufts.gap).toBeLessThan(1);
     expect(tuftGap(L.tufts, tuftCover(L.tufts, 42))).toBe(1);
   });
@@ -301,27 +295,7 @@ describe("a cliff cap's own leaves", () => {
   });
 });
 
-describe("a shadow on grass", () => {
-  /** Every green of the open lawn, as drawn now and at each level of the sheet. */
-  const greens = [0, 0.2, 0.41, land.lightness].flatMap((level) => {
-    const r = lawnRamp(grass, level);
-    return [0.15, 0.25, 0.3, 0.35, 0.45].map((t) => grassColor(r, t));
-  });
-
-  it("is a deeper green, 20 to 33 % darker than the lawn beside it", () => {
-    // Reference 15's are; before Look 2.5 Glade's were up to 43 % darker.
-    for (const lit of greens) {
-      const dark = shadedGreen(lit, shade);
-      const darker = 1 - luma(dark) / luma(lit);
-      expect(darker).toBeGreaterThan(0.2);
-      expect(darker).toBeLessThan(0.33);
-      // A green, not grey: as saturated as the lawn, its green well above its red and blue.
-      const sat = (c: Rgb) => (Math.max(...c) - Math.min(...c)) / Math.max(...c);
-      expect(sat(dark)).toBeGreaterThan(sat(lit) * 0.9);
-      expect(dark[1]).toBeGreaterThan(Math.max(dark[0], dark[2]) * 1.5);
-    }
-  });
-
+describe("a shadow on the lawn", () => {
   it("is soft at its rim from afar: it fades out over several pixels from Iso", () => {
     // The lawn's shadow from afar across a straight edge (in shadow where x < 0), as its shader
     // takes it: the share of SOFT_SHADOW_TAPS in shadow, round the sun's shadow blur.
