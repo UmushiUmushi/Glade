@@ -5,7 +5,7 @@
 
 import { z } from "zod";
 import type { Look as CoreLook, Style as CoreStyle } from "@glade/render";
-import type { LandLook } from "./render3d/land";
+import { TUFT_STEPS, type LandLook } from "./render3d/land";
 
 export interface ColorStyle {
   /**
@@ -171,7 +171,21 @@ const shared = z.object({
         edgeBand: num.min(0),
         rand: num.min(0),
         soft: num.min(0),
-        show: z.tuple([num.min(0), num.min(0)]),
+        tufts: z.object({
+          steps: z
+            .array(z.tuple([num.min(0), num.min(0).max(1)]))
+            .min(1)
+            .max(TUFT_STEPS)
+            .refine(
+              (s) =>
+                s.every(([d, share], i) => i === 0 || (d > s[i - 1][0] && share < s[i - 1][1])),
+              "go farther and fewer, step by step",
+            )
+            .refine((s) => s[s.length - 1][1] === 0, "end with none"),
+          shrink: num.positive(),
+          colour: num.min(0).max(0.2),
+          gap: num.min(0).max(1),
+        }),
         foot: z.array(z.tuple([num, num])),
         pathRows: z.array(z.tuple([num, num])),
       }),
@@ -200,6 +214,9 @@ const shared = z.object({
         groundRim: num.min(0).max(1),
       }),
       lightness: num.min(0).max(1),
+      near: z
+        .object({ tint: color, full: num.min(0), gone: num.min(0) })
+        .refine((n) => n.gone > n.full, "fades out farther than it is full"),
       face: z.object({
         topLine: num.min(0),
         bandAt: num,

@@ -344,11 +344,11 @@ describe("cushions, leaves and contact shading", () => {
     const one = buildCushionChunk(stamp(blankMap(), 40, 40, ["3"]), profile, g, spec, chunk);
     const pond = stamp(blankMap(), 39, 39, ["1~1~1~", "1~31~", "1~1~1~"]);
     const wet = buildCushionChunk(pond, profile, g, spec, chunk);
-    // Low stamps just off the raised block's south face (z = 81).
+    // The lawn's tufts just off the raised block's south face (z = 81).
     const foot = (f: typeof one) => {
       let n = 0;
-      for (let k = 0; k < f.leaves.matrices.length; k += 16) {
-        const [x, y, z] = f.leaves.matrices.slice(k + 12, k + 15);
+      for (let k = 0; k < f.tufts.matrices.length; k += 16) {
+        const [x, y, z] = f.tufts.matrices.slice(k + 12, k + 15);
         if (y < 1.2 && x > 79 && x < 81 && z > 81 && z < 81.4) n++;
       }
       return n;
@@ -551,16 +551,18 @@ describe("paths and objects", () => {
     expect(corners.get("41,40")).toEqual([0, 0, 0, 0]);
     expect(corners.get("42,40")).toEqual([0, 1, 1, 0]); // the east end
     expect(corners.get("40,41")).toEqual([0, 0, 1, 1]); // the south end
-    // The grass rows bend round the rounded corners, so no stamp stays in the cut-off corner.
-    const square = buildPathChunk(map, profile, catalog, { ...g, pathCorner: 0 }, spec, chunk);
-    const nearest = (l: typeof p.leaves) => {
-      let d = Infinity;
-      for (let i = 0; i < l.colors.length; i++) {
-        d = Math.min(d, Math.hypot(l.matrices[16 * i + 12] - 80, l.matrices[16 * i + 14] - 80));
-      }
-      return d;
-    };
-    expect(nearest(p.leaves)).toBeGreaterThan(nearest(square.leaves) + 0.1);
+    // The grass rows bend round the rounded corner: their tufts stand in the cut-off corner, where
+    // the grass now is, and never on the path.
+    const R = g.pathCorner;
+    const tufts: [number, number][] = [];
+    for (let i = 0; i < p.leaves.colors.length; i++) {
+      const [x, z] = [p.leaves.matrices[16 * i + 12], p.leaves.matrices[16 * i + 14]];
+      if (Math.hypot(x - 80, z - 80) < 1) tufts.push([x, z]);
+    }
+    const cut = ([x, z]: [number, number]) =>
+      x < 80 + R && z < 80 + R && Math.hypot(x - 80 - R, z - 80 - R) > R;
+    expect(tufts.filter(([x, z]) => x > 80 && z > 80 && cut([x, z])).length).toBeGreaterThan(0);
+    expect(tufts.filter(([x, z]) => x > 80 && z > 80 && !cut([x, z]))).toEqual([]);
   });
 
   it("instances every model part at the ground, rotated with the item", () => {
