@@ -170,7 +170,7 @@ flowchart LR
 - `<MapViewport>` (`@glade/viewport`) is the React side: it fills its parent and passes the map,
   document, view, camera, environment and layers on to the viewport. Storybook's
   **Viewport → Maps** shows it with the real-size island.
-- **Item thumbnails** are drawn once in `thumbs.worker.ts` and cached in IndexedDB by the item's hash. Each uses the game's item formula (`itemModel(catalog, type)`, which adds what the game adds, like a door on a house) and `modelMesh` from `@glade/render`, drawn by a tiny three.js scene on an offscreen canvas.
+- **Item pictures** on the drawer's cards are painted on a 2D canvas by `paintModel` (`@glade/render`), with no 3D scene: the triangles of `modelMesh`, far to near, lit from above, as the Iso view sees them. The game's `ui` package gives each card its model through the game's item formula (`itemModel(catalog, type)`, which adds what the game adds, like a door on a house). Each picture is painted once per size while the page is open, a few each frame (`item-picture.tsx` in `@glade/planner`).
 - The builder's **connection preview** is a second `MapScene` on a tiny map with a few fence pieces. The map formula links them.
 
 ## The catalog at runtime
@@ -183,7 +183,7 @@ flowchart LR
     Bind --> W["Worker (rules)"]
     Bind --> St["Viewport (drawing)"]
     Bind --> Drawer["Drawer: hide what the map<br/>doesn't take (excludedBy)"]
-    Merge --> Search["Search index<br/>(MiniSearch)"]
+    Merge --> Search["Drawer search<br/>(drawer-items.ts)"]
 ```
 
 - Item types are namespaced so they never clash: `glade:chair` (base), `pack:<packId>:<slug>` (packs).

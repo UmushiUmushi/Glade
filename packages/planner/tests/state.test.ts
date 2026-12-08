@@ -1,10 +1,11 @@
 // The planner's own state: one active tool, the select mode and ruler, hiding layer rows, the
 // "Always on" ticks locking the grid and area rows, the panel, the phone's toolbox sheet, and the
-// map layers and host lines that follow.
+// map layers and host lines that follow; and the item drawer's tab, search and order in each mode.
 
 import { describe, expect, it } from "vitest";
 import {
   activeTool,
+  drawerView,
   hostLines,
   initialPlanner,
   isHandHeld,
@@ -348,5 +349,44 @@ describe("hostLines", () => {
 
   it("shows no grid on a map that has none", () => {
     expect(hostLines(initialPlanner(), rows, undefined, null).grid).toBeNull();
+  });
+});
+
+describe("the item drawer", () => {
+  const s = initialPlanner({ mode: "items" });
+
+  it("starts on All, with no search, by name, in every mode", () => {
+    expect(drawerView(s, "items")).toEqual({
+      tab: "all",
+      query: "",
+      searching: false,
+      sort: "name",
+    });
+    expect(drawerView(s, "other")).toEqual(drawerView(s, "items"));
+  });
+
+  it("keeps each mode's tab, search and order, through a change of mode", () => {
+    let t = plannerReducer(s, { type: "drawer", mode: "items", change: { tab: "seats" } });
+    t = plannerReducer(t, {
+      type: "drawer",
+      mode: "items",
+      change: { searching: true, query: "oak", sort: "newest" },
+    });
+    t = plannerReducer(t, { type: "drawer", mode: "floor", change: { tab: "lights" } });
+    t = plannerReducer(t, { type: "mode", mode: "paths" });
+    t = plannerReducer(t, { type: "mode", mode: "items" });
+    expect(drawerView(t, "items")).toEqual({
+      tab: "seats",
+      query: "oak",
+      searching: true,
+      sort: "newest",
+    });
+    expect(drawerView(t, "floor").tab).toBe("lights");
+  });
+
+  it("stays the same object when nothing changes", () => {
+    expect(plannerReducer(s, { type: "drawer", mode: "items", change: { tab: "all" } })).toBe(s);
+    const t = plannerReducer(s, { type: "drawer", mode: "items", change: { query: "a" } });
+    expect(plannerReducer(t, { type: "drawer", mode: "items", change: { query: "a" } })).toBe(t);
   });
 });

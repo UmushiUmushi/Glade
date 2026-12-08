@@ -2,7 +2,8 @@
 // a tablet and behind the phone's top bar, which screen it is, the first of the game's modes, the
 // map's first view, the look's starting time; the map layer toggles the layer rows give the
 // viewport, the time stops, and the look the time and snow ask for. Space, held, gives the Hand,
-// and Z switches between the Plan and 3D on a map that has both.
+// Z switches between the Plan and 3D on a map that has both, and `/` opens the item drawer's search
+// in a mode that has the drawer.
 
 import {
   initialPlanner,
@@ -37,6 +38,8 @@ type Commands = {
   clearSelection: () => void;
   /** Whether anything is selected: Esc clears the selection before it puts the tool down. */
   hasSelection: () => boolean;
+  /** Opens the item drawer's search, and the phone's sheet if it is closed: the `/` key. */
+  search: () => void;
 };
 
 /** What a key event says, for the key tables. */
@@ -101,13 +104,18 @@ function usePlannerKeys(
       // A key something took already (a drag's Esc, a flyout's) is not the planner's too.
       if (e.defaultPrevented || inPopup(e.target)) return;
       const { state: now, planner: p, commands: run } = latest.current;
-      const map = { modes: p.modes.map((m) => m.id), views: viewsOf(p.map) };
+      const map = {
+        modes: p.modes.map((m) => m.id),
+        views: viewsOf(p.map),
+        drawers: p.drawer ? p.modes.filter((m) => m.drawer).map((m) => m.id) : [],
+      };
       const action: PlannerKey | null = keyAction(pressOf(e), now, map, run.hasSelection());
       if (!action) return;
       e.preventDefault();
       if (action.type === "fit") run.fit();
       else if (action.type === "north") run.northUp();
       else if (action.type === "clear-selection") run.clearSelection();
+      else if (action.type === "search") run.search();
       else dispatch(action);
     };
     window.addEventListener("keydown", onKey);

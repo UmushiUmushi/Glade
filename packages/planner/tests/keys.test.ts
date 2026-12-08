@@ -2,6 +2,7 @@
 // up, Z between the Plan and the 3D view used last, and Esc stepping back one thing at a time to the
 // Pointer with nothing selected; Space, held, giving the Hand; nothing while typing or with Ctrl,
 // Cmd or Alt; in Preview only the ways back and the view; never Tab; and Shift swapping nothing.
+// `/` opens the item drawer's search, in a mode whose toolbox holds the drawer.
 
 import { describe, expect, it } from "vitest";
 import { keyAction, spaceKey, type PlannerKey } from "../src/keys";
@@ -13,8 +14,10 @@ const press = (key: string, extra = {}) => keyAction({ key, ...extra }, s, MAP);
 
 /** The state after a key's action, if it changes the state. */
 function after(state: PlannerState, key: PlannerKey | null): PlannerState {
-  if (!key || key.type === "fit" || key.type === "north" || key.type === "clear-selection")
+  if (!key || key.type === "fit" || key.type === "north" || key.type === "clear-selection") {
     return state;
+  }
+  if (key.type === "search") return state;
   return plannerReducer(state, key);
 }
 
@@ -198,5 +201,22 @@ describe("Space", () => {
     expect(spaceKey({ key: "Shift" }, false)).toBeNull();
     expect(spaceKey({ key: "h" }, true)).toBeNull();
     expect(press("Shift")).toBeNull();
+  });
+});
+
+describe("the search key", () => {
+  const map = { ...MAP, drawers: ["first"] };
+
+  it("opens the item drawer's search in a mode that has the drawer", () => {
+    expect(keyAction({ key: "/" }, s, map)).toEqual({ type: "search" });
+  });
+
+  it("does nothing in a mode without it, on a map without it, in Preview or while typing", () => {
+    expect(keyAction({ key: "/" }, initialPlanner({ mode: "second" }), map)).toBeNull();
+    expect(keyAction({ key: "/" }, s, MAP)).toBeNull();
+    const preview = plannerReducer(s, { type: "preview", on: true });
+    expect(keyAction({ key: "/" }, preview, map)).toBeNull();
+    expect(keyAction({ key: "/", typing: true }, s, map)).toBeNull();
+    expect(keyAction({ key: "/", ctrlKey: true }, s, map)).toBeNull();
   });
 });

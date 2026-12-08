@@ -63,7 +63,7 @@ describe("the island file", () => {
     expect([...kinds].sort()).toEqual(["incline", "item"]);
     const types = new Set(itemsOf(island()).map((i) => i.type));
     expect(types.has("island-rowboat")).toBe(true);
-    expect([...types].some((t) => islandMeta[t]?.category === "Facilities")).toBe(true);
+    expect([...types].some((t) => islandMeta[t]?.category === "facilities")).toBe(true);
   });
 });
 

@@ -18,7 +18,9 @@ import {
 import { petitPlanet } from "@glade/petit-planet-profile";
 import {
   islandAreaLabel,
+  islandCategories,
   islandCoords,
+  islandDrawerItems,
   islandLayers,
   islandModes,
   islandSnowSeason,
@@ -27,7 +29,7 @@ import {
   petitPlanetTheme,
   title as petitPlanetTitle,
 } from "@glade/petit-planet-ui";
-import type { LayerRow, ModeDef, TimeStopName } from "@glade/planner";
+import type { DrawerCategory, DrawerItem, LayerRow, ModeDef, TimeStopName } from "@glade/planner";
 import "@glade/petit-planet-ui/fonts.css";
 import type { RenderableMap } from "@glade/render";
 import type { GameIcons, Theme } from "@glade/ui";
@@ -73,6 +75,11 @@ export interface GamePlanner {
   coords?: (mode: string, doc: Doc, p: { x: number; y: number }) => string | null;
   /** An area's name on the map, from its column and row (from 0): "Area C3". */
   areaLabel?: (column: number, row: number) => string;
+  /**
+   * What the item drawer shows, in the modes that have it (ModeDef.drawer): the game's categories
+   * and a card for each catalog item the map takes.
+   */
+  drawer?: { categories: readonly DrawerCategory[]; items: readonly DrawerItem[] };
 }
 
 /** What a game's planner opens: its first map, or the map `?map=` names; null if there is none. */
@@ -130,6 +137,8 @@ export const games: readonly GladeGame[] = [
       modes: islandModes,
       coords: islandCoords,
       areaLabel: islandAreaLabel,
+      // No items until the catalog package arrives: the drawer reads "0 items".
+      drawer: { categories: islandCategories, items: islandDrawerItems(island, []) },
     },
   },
   { id: "palworld", title: "Palworld", theme: null, planner: null },

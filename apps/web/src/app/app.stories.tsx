@@ -301,7 +301,8 @@ async function controlPlaces(canvasElement: HTMLElement) {
 
 /**
  * The chosen mode shows: its button pressed, a filled pill with its name below, the others icons
- * only; its name on the toolbox's top line, which holds no buttons. Nothing says "Hand".
+ * only; its name on the toolbox's top line, which holds no buttons yet, or in Items the item
+ * drawer. Nothing says "Hand".
  */
 async function modeShows(canvasElement: HTMLElement, name: string) {
   const card = within(canvasElement).getByRole("region", { name: "Toolbox" });
@@ -316,10 +317,17 @@ async function modeShows(canvasElement: HTMLElement, name: string) {
   }
   const title = within(card).getByRole("heading", { level: 2 });
   await expect(title).toHaveTextContent(name);
-  const below = title.getBoundingClientRect().top - card.getBoundingClientRect().top;
-  await expect(below).toBeLessThan(40 * unit(card));
-  await expect(within(card).queryAllByRole("button")).toEqual([]);
-  await expect(within(card).queryAllByRole("radio")).toEqual([]);
+  if (name === "Items") {
+    // Items holds the item drawer, with no items until the game's catalog arrives; the mode's
+    // name is there for screen readers.
+    await expect(within(card).getByRole("tablist", { name: "Catalog categories" })).toBeVisible();
+    await expect(within(card).getByRole("status")).toHaveTextContent("0 items");
+  } else {
+    const below = title.getBoundingClientRect().top - card.getBoundingClientRect().top;
+    await expect(below).toBeLessThan(40 * unit(card));
+    await expect(within(card).queryAllByRole("button")).toEqual([]);
+    await expect(within(card).queryAllByRole("radio")).toEqual([]);
+  }
   await expect(wordsOn(canvasElement)).not.toMatch(/\bhand\b/i);
 }
 

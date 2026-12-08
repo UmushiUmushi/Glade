@@ -23,6 +23,8 @@ export interface ModeDef {
    * the map's first snap grid when left out.
    */
   grid?: string;
+  /** The toolbox holds the item drawer in this mode. */
+  drawer?: boolean;
 }
 
 export interface ModeButtonsProps {

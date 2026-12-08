@@ -3,7 +3,7 @@
 // sky colour for each preset of the look; the hours come from the look). Buildings and Furniture
 // both hide all items until the profile splits houses from furniture (task T-1). Also the modes,
 // each with the grid it works on (tiles, or terrain blocks), the coordinates readout in each mode's
-// words, and an area's name.
+// words, and an area's name. Items mode's toolbox holds the item drawer (drawer.ts).
 
 import type { Doc } from "@glade/core";
 import {
@@ -42,6 +42,7 @@ export const islandModes = [
     icon: "mode-items",
     tip: "Items mode: place and move items",
     grid: "major",
+    drawer: true,
   },
   {
     id: "paths",

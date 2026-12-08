@@ -295,6 +295,9 @@ importers:
 
   packages/planner:
     dependencies:
+      '@glade/render':
+        specifier: workspace:*
+        version: link:../render
       '@glade/ui':
         specifier: workspace:*
         version: link:../ui

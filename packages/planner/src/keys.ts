@@ -3,20 +3,29 @@
 // screen. Z goes from the Plan to the last 3D view used (Iso or Walk) and back, on a map that has
 // both. Keys pressed while typing in a field, or with Ctrl, Cmd or Alt, are left alone (those are
 // the browser's, or undo and redo's, later). Tab is never taken: it moves the keyboard between
-// controls. Holding Space gives the Hand, and Esc steps back one thing at a time. The camera's own
-// held keys (W A S D, the arrows, Q, E, + and -) are the viewport's.
+// controls. Holding Space gives the Hand, and Esc steps back one thing at a time. `/` opens the
+// item drawer's search in a mode that has the drawer. The camera's own held keys (W A S D, the
+// arrows, Q, E, + and -) are the viewport's.
 
 import type { PlannerAction, PlannerState, ToolId, ViewKind } from "./state";
 
-/** What the keys need to know of the map: its modes in order (keys 1, 2, 3…) and its views. */
+/**
+ * What the keys need to know of the map: its modes in order (keys 1, 2, 3…), its views, and the
+ * modes whose toolbox holds the item drawer.
+ */
 export interface MapKeys {
   modes: readonly string[];
   views: readonly ViewKind[];
+  drawers?: readonly string[];
 }
 
 /** What a key does: a change to the planner's state, or a command for the page. */
 export type PlannerKey =
-  PlannerAction | { type: "fit" } | { type: "north" } | { type: "clear-selection" };
+  | PlannerAction
+  | { type: "fit" }
+  | { type: "north" }
+  | { type: "clear-selection" }
+  | { type: "search" };
 
 export interface KeyPress {
   key: string;
@@ -103,6 +112,8 @@ export function keyAction(
       return { type: "ruler", on: !state.ruler };
     case "p":
       return { type: "preview", on: true };
+    case "/":
+      return map.drawers?.includes(state.mode) ? { type: "search" } : null;
     default:
       return null;
   }

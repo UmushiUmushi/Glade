@@ -9,6 +9,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@glade/render": "workspace:*",
     "@glade/ui": "workspace:*",
     "react-aria-components": "^1.22.1"
   },

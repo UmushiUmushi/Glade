@@ -46,6 +46,11 @@
   min-height: 0;
 }
 
+/* On a desktop the card's contents fill it (the drawer's cards take the room left). */
+.glade-toolbox:not([data-sheet]) {
+  flex: 1;
+}
+
 .glade-toolbox-head {
   display: flex;
   align-items: center;
@@ -66,13 +71,24 @@
   color: var(--ink-title);
 }
 
+/* With the mode's tools in the card, its name is for screen readers only. */
+.glade-toolbox-title[data-hidden] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* The phone's sheet (toolbox.tsx, SheetLine). From the design: the top line is a 44 px button
    with a short grip centred above it, the mode's name in small muted capitals, the tool in hand,
    and an arrow at the right end. */
 
 .glade-toolbox[data-sheet] {
   gap: calc(10 * var(--u));
-  height: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .glade-sheet-head {

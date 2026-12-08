@@ -181,6 +181,14 @@ Things the last builder learned that the code does not say. One line each; add y
 - **Time on a ticking clock:** a timeout counted in ticks (the bridge looks every 500 ms) is up
   to one tick short unless the part of the tick that had gone by when the wait began is taken
   off. The real-browser test found a worker replaced after 4.9 s, not 5.
+- **One `TabPanel` for many tabs** (the item drawer's): give it `key={tab}` as well as `id={tab}`.
+  React Aria keeps a panel by its id, so one panel whose id changes leaves the chosen tab's
+  `aria-controls` naming a panel that isn't there, and axe fails the story.
+- **The `react-hooks/refs` lint reads `props.someRef` as reading a ref during render**, even in
+  `ref={props.field}` or `useImperativeHandle(props.ref, …)`. Take the ref out of `props` first
+  (`const { field, ref } = props`) and the same code passes.
+- **A new story file in `.storybook/stories/`** was not picked up by a running `pnpm storybook`:
+  its id was missing from the index (`/index.json`) until the server restarted.
 - **A speed test's number:** Vitest prints a passing test's `console.log` only with
   `--silent=false` (`GLADE_PERF=1 pnpm exec vitest run packages/testkit/edit --silent=false`).
 - **Timing on a shared machine:** check `uptime` first. Other jobs' headless Chrome made one

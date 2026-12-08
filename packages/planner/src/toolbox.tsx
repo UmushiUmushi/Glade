@@ -1,8 +1,9 @@
 // The toolbox card under the map (docs/planner/screen.md, Toolbox): a handle on its top edge that
 // drags it taller or shorter, or does the same by keys, and a top line that names the current mode
 // ("Items"). The mode buttons are over the map (mode-buttons.tsx); the Camera, the Pointer and the
-// select tools in the side panel. What each mode puts in the card (the item drawer, the paint
-// tools and their palette) arrives later.
+// select tools in the side panel. What a mode puts in the card (the item drawer; the paint tools
+// and their palette later) takes the top line, and the mode's name is then for screen readers
+// only, as in the design.
 //
 // On a phone the toolbox is a sheet over the bottom of the map. Its top line is the handle: the
 // mode's name, the tool in hand, and an arrow; a tap or a drag on it (up opens, down closes) opens
@@ -152,7 +153,7 @@ export interface ToolboxProps {
   mode?: ModeDef;
   /** On a phone: the sheet, open or closed, and what its top line says after the mode's name. */
   sheet?: ToolboxSheet & { detail?: string };
-  /** What the mode puts in the card (later: the item drawer, the paint tools, the palette). */
+  /** What the mode puts in the card: the item drawer (later the paint tools, the palette). */
   children?: ReactNode;
 }
 
@@ -249,6 +250,17 @@ export function Toolbox({ mode, sheet, children }: ToolboxProps) {
       </div>
     );
   }
+  const title = mode ? mode.label : "Toolbox";
+  if (children) {
+    return (
+      <div className="glade-toolbox">
+        <h2 className="glade-toolbox-title" data-hidden="">
+          {title}
+        </h2>
+        {children}
+      </div>
+    );
+  }
   return (
     <div className="glade-toolbox">
       <div className="glade-toolbox-head">
@@ -257,9 +269,8 @@ export function Toolbox({ mode, sheet, children }: ToolboxProps) {
             <Icon id={mode.icon} size={22} />
           </span>
         )}
-        <h2 className="glade-toolbox-title">{mode ? mode.label : "Toolbox"}</h2>
+        <h2 className="glade-toolbox-title">{title}</h2>
       </div>
-      {children}
     </div>
   );
 }
