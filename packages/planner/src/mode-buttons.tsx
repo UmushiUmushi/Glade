@@ -25,6 +25,11 @@ export interface ModeDef {
   grid?: string;
   /** The toolbox holds the item drawer in this mode. */
   drawer?: boolean;
+  /**
+   * The entity layers whose things the Pointer picks and selects in this mode (an Items mode: its
+   * items and the things standing on them). None when left out: the Pointer selects nothing yet.
+   */
+  selects?: readonly string[];
 }
 
 export interface ModeButtonsProps {

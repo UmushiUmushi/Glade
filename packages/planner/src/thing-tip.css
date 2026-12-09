@@ -1,0 +1,9 @@
+/* ThingTip (thing-tip.tsx): the tooltip's pill, placed by the pointer over the map. It takes no
+   pointer events, so the map still hears the pointer under it. */
+
+.glade-thing-tip {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  transform: translate(calc(14 * var(--u)), calc(20 * var(--u)));
+}

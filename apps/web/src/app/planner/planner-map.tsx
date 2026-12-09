@@ -5,10 +5,12 @@
 // point under the pointer. Settings can hide the FPS counter and the coordinates. On a phone the
 // controls take the phone's places. The map it draws is the page's read-only copy; until the
 // editor worker has sent one there is no map to draw, and if it never can, a line says so. With an
-// item card in hand the map shows its see-through copy and takes clicks (use-placing.ts). Undo and
-// Redo name the steps they would take back and bring again (use-undo.ts).
+// item card in hand the map shows its see-through copy and takes clicks (use-placing.ts); with the
+// Pointer in a mode that selects things it outlines and names the thing under the mouse, and a
+// click selects (use-selecting.ts). The selection is outlined in every mode. Undo and Redo name the
+// steps they would take back and bring again (use-undo.ts).
 
-import { activeTool, hostLines, ViewportHud, type UndoRedo } from "@glade/planner";
+import { activeTool, hostLines, ThingTip, ViewportHud, type UndoRedo } from "@glade/planner";
 import type { Doc } from "@glade/core";
 import { messageOf, type GladeError } from "@glade/errors";
 import { MapViewport, TURN_STEP_DEG, viewsOf, type MapLines, type Viewport } from "@glade/viewport";
@@ -16,6 +18,7 @@ import { useMemo, useRef, useState } from "react";
 import type { GamePlanner } from "../games";
 import type { Placing } from "./use-placing";
 import type { Plan } from "./use-planner";
+import type { Selecting } from "./use-selecting";
 
 export function PlannerMap(props: {
   title: string;
@@ -36,6 +39,8 @@ export function PlannerMap(props: {
   phone?: boolean;
   /** The card in hand's copy and clicks. */
   placing?: Placing;
+  /** The Pointer's hover and clicks, and the selection's outlines. */
+  selecting?: Selecting;
   /** Undo and Redo; left out, both are greyed. */
   history?: UndoRedo;
 }) {
@@ -66,6 +71,7 @@ export function PlannerMap(props: {
       ) : (
         props.failed && <MapNotOpened error={props.failed} />
       )}
+      {doc && props.selecting?.tip && <ThingTip {...props.selecting.tip} />}
       <ViewportHud
         state={plan.state}
         dispatch={plan.dispatch}
@@ -97,8 +103,9 @@ function MapCopy(props: {
   onHeading: (degrees: number) => void;
   onReady: (viewport: Viewport) => void;
   placing?: Placing;
+  selecting?: Selecting;
 }) {
-  const { planner, plan, placing } = props;
+  const { planner, plan, placing, selecting } = props;
   return (
     <MapViewport
       map={planner.map}
@@ -117,9 +124,12 @@ function MapCopy(props: {
       onReady={props.onReady}
       ghost={placing?.ghost}
       onMapPoint={placing?.onMapPoint}
-      onClick={placing?.onClick}
+      onClick={placing?.onClick ?? selecting?.onClick}
       onRightClick={placing?.onRightClick}
       cursor={placing?.cursor}
+      picking={selecting?.picking}
+      onHover={selecting?.onHover}
+      selected={selecting?.selected}
     />
   );
 }

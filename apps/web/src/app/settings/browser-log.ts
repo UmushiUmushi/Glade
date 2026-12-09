@@ -75,13 +75,13 @@ function actionMessage(line: LogLine): string | null {
   const mode = a.mode ? ` in ${text(a.mode)} mode` : "";
   switch (line.event) {
     case "planner.action.captured":
-      return `Capture: a ${text(a.pointer)} click in ${VIEW_WORD[text(a.view)] ?? text(a.view)}${a.onMap ? "" : ", off the ground"}`;
+      return `Capture: a ${text(a.pointer)} click in ${VIEW_WORD[text(a.view)] ?? text(a.view)}${a.onMap ? "" : ", off the ground"}${a.onThing ? ", on a thing" : ""}`;
     case "planner.action.interpreted":
       return a.intent === "none"
         ? `Interpret: ${text(a.tool)} in hand, nothing to do`
         : `Interpret: ${text(a.tool)} in hand, ${text(a.intent)}`;
     case "planner.action.planned":
-      return `Plan: ${opsText(a.ops)}${mode}`;
+      return `Plan: ${opsText(a.ops) || "no map change"}${mode}`;
     case "planner.action.committed":
       return `Check: done, ${text(a.changes)} change${a.changes === 1 ? "" : "s"} (${text(a.ms)} ms)`;
     case "planner.action.rejected":

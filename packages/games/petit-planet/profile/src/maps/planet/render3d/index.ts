@@ -297,7 +297,11 @@ export const render3d: Render3D = {
       null,
       (t) => appModel(game as Planet & RenderableMap, t),
     );
-    return [...instances("plants", inst.plants), ...instances("items", inst.items)];
+    return [
+      ...instances("plants", inst.plants),
+      ...instances("items", inst.items),
+      ...instances("buildings", inst.buildings),
+    ];
   },
 
   materials(look, opts) {

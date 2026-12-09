@@ -7,7 +7,7 @@ import { z } from "zod";
 import { defineEvents } from "../registry";
 
 /** The intents the pipeline knows so far (docs/edit/README.md, Intents and ops). */
-export const INTENT_NAMES = ["Place"] as const;
+export const INTENT_NAMES = ["Place", "Select"] as const;
 
 export type IntentName = (typeof INTENT_NAMES)[number];
 
@@ -29,6 +29,8 @@ export const plannerEvents = defineEvents({
       view: z.enum(["2d", "3d"]),
       /** Whether the press was over the map's ground (in 3D, not the sky). */
       onMap: z.boolean(),
+      /** Whether it picked a thing (with a tool that picks things). */
+      onThing: z.boolean(),
     },
   },
   "planner.action.interpreted": {
@@ -64,7 +66,8 @@ export const plannerEvents = defineEvents({
   "planner.action.presented": {
     severity: "INFO",
     fields: {
-      result: z.enum(["committed", "rejected", "unchanged", "none", "failed"]),
+      /** "selected": a click with the Pointer set the selection (no map edit). */
+      result: z.enum(["committed", "rejected", "unchanged", "selected", "none", "failed"]),
       /** The whole action, from the press to the screen. */
       ms,
     },

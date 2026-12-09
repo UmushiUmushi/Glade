@@ -10,15 +10,20 @@
 // grid's cell lines and the areas, map-lines): over the plan on the hover layer, on the ground in 3D.
 // And it draws the see-through copy that placing carries (the ghost): over the plan, as the map
 // draws that thing, with its footprint outlined, or filled in the danger colour where it can't go;
-// in 3D with the overlays, as the map builds it, tinted that colour there.
+// in 3D with the overlays, as the map builds it, tinted that colour there. And it picks things for
+// the tool in hand (pick-things): what the pointer touches, or the nearest within its reach, in
+// either view, skipping things whose layer is hidden; it says which thing is under the pointer as
+// that changes, and outlines the hovered thing and the selected ones on a canvas over the map.
 
 import {
   rectToWorld,
+  sameThing,
   unionBox,
   type Bound,
   type Box as WorldBox,
   type Doc,
   type Entity,
+  type ThingRef,
 } from "@glade/core";
 import { gladeError, type GladeError } from "@glade/errors";
 import {
@@ -28,7 +33,7 @@ import {
   type RenderableMap,
   type WorldToScreen,
 } from "@glade/render";
-import type { MapScene, SceneLines } from "@glade/three";
+import type { MapScene, SceneLines, ScreenTriangles } from "@glade/three";
 import {
   dragCamera,
   headingOf,
@@ -59,6 +64,21 @@ import {
   type PlanCamera,
   type Size,
 } from "./plan-camera";
+import {
+  DEFAULT_HIGHLIGHT_LOOK,
+  drawHighlights,
+  nearestThing,
+  PICK_REACH_PX,
+  pickReach,
+  planShape,
+  shownThings,
+  thingOf,
+  thingShows,
+  type HighlightLook,
+  type HighlightShapes,
+  type LayerThing,
+  type Picking,
+} from "./pick-things";
 import { tileCentre, tileOf, viewsOf, type CameraKind, type ViewKind } from "./views";
 
 export interface ViewportCanvases {
@@ -69,6 +89,11 @@ export interface ViewportCanvases {
    * under the pointer (PlanView.drawHover). Without it the plan shows neither.
    */
   hover?: HTMLCanvasElement;
+  /**
+   * Over the map in either view: the outlines of the thing under the pointer and of the selected
+   * ones. Without it nothing is outlined.
+   */
+  marks?: HTMLCanvasElement;
 }
 
 export interface ViewportDeps {
@@ -82,6 +107,14 @@ export interface ViewportDeps {
   onView?(view: ViewKind): void;
   /** Where north is turned to now (`heading()`), each time it turns by a degree or more. */
   onHeading?(deg: number): void;
+  /**
+   * The thing under a mouse or a pen as it changes (null: none), while the tool in hand picks
+   * things (setPicking): the one a click would pick, outlined in yellow. `at`: where the pointer
+   * is then, in CSS px from the map's top left (for its name).
+   */
+  onHover?(thing: ThingRef | null, at: { x: number; y: number } | null): void;
+  /** Makes an empty path for the outlines (the browser's Path2D); tests pass their own. */
+  makePath?(): Path2D;
 }
 
 export type ShownMap = Bound<RenderableMap>;
@@ -177,8 +210,25 @@ export interface Viewport {
   /**
    * Where the pointer is over the map, in CSS px from its top left, or null when it leaves. In 3D
    * the area under it shows when only that area's lines show (the plan uses `setHover`'s point).
+   * A mouse or a pen (not a finger, `pointerType` "touch") also hovers over things.
    */
-  setPointer(at: { x: number; y: number } | null): void;
+  setPointer(at: { x: number; y: number } | null, pointerType?: string): void;
+  /**
+   * What the tool in hand picks (the things of some entity layers), or null for nothing: the
+   * thing under the pointer then follows it (`onHover`).
+   */
+  setPicking(picking: Picking | null): void;
+  /**
+   * The thing a press at `at` (CSS px from the map's top left) picks, as `setPicking` says: what the
+   * pointer touches on screen, nearest the eye, else the nearest within the reach of a pointer of
+   * `pointerType` (8 px, 22 px for a finger). Never one whose layer is hidden. Null for none.
+   */
+  thingAt(at: { x: number; y: number }, pointerType?: string): ThingRef | null;
+  /**
+   * The selected things, outlined in blue with a soft glow (the thing under the pointer is
+   * outlined in yellow by itself); `look` the outlines' colours and size.
+   */
+  setSelected(selected: readonly ThingRef[], look?: HighlightLook): void;
   /** Which of the host's lines show: a grid's cell lines, and every area, the pointer's or none. */
   setLines(lines: MapLines): void;
   /** The see-through copy placing carries, or null for none; `look` gives its danger colour. */
@@ -221,6 +271,19 @@ interface State {
   pointerArea: MapArea | null;
   ghost: Ghost | null;
   ghostLook: GhostLook;
+  /** What the tool in hand picks, and where a mouse or a pen is (hover follows it). */
+  picking: Picking | null;
+  hoverAt: { x: number; y: number } | null;
+  /** The thing under it, and whether that needs looking at again (the pointer or the map moved). */
+  hovered: ThingRef | null;
+  hoverDirty: boolean;
+  selected: readonly ThingRef[];
+  highlightLook: HighlightLook;
+  /** The outlines need drawing again; and whether any are drawn now. */
+  marksDirty: boolean;
+  marked: boolean;
+  /** The 3D view as last seen by the hover and the outlines: they follow it when it moves. */
+  sceneView: number[] | null;
   motion: Motion;
   /** Where Walk stands the figure when 3D is ready, if a spot was asked for. */
   spot: WalkSpot | null;
@@ -412,6 +475,66 @@ function cameraOf(scene: MapScene): { position: Point3; target: Point3 } {
   };
 }
 
+/** A thing's ref. */
+const refOf = (t: LayerThing): ThingRef => ({ layer: t.layer, id: t.thing.id });
+
+/** Whether two lists of numbers are the same, item by item. */
+const sameNumbers = (a: number[] | null, b: number[] | null) =>
+  a === b || (!!a && !!b && a.length === b.length && a.every((v, i) => v === b[i]));
+
+/**
+ * The thing the tool in hand picks at a canvas point, in the view on show: in the Plan by the
+ * footprints, in 3D by what the scene draws (nothing until it is ready).
+ */
+function pickAt(s: State, at: { x: number; y: number }, reach: number): ThingRef | null {
+  const { map, doc } = s;
+  if (!map || !doc || !s.picking) return null;
+  const things = shownThings(map, doc, s.picking.layers, s.layers);
+  if (s.view === "2d") {
+    const cam = s.plan;
+    if (!cam) return null;
+    const shapes = things.map((t) => planShape(map, doc, t, cam, s.size));
+    const i = nearestThing(at, shapes, reach);
+    return i >= 0 ? refOf(things[i]) : null;
+  }
+  const scene = s.scene;
+  if (!scene) return null;
+  const shapes = scene.thingShapes(things, { at, radius: reach });
+  const i = nearestThing(at, shapes, reach, (x, y, depth) => scene.inFront(x, y, depth));
+  return i >= 0 ? refOf(things[i]) : null;
+}
+
+/** The highlighted things that are on the map and show: none on a hidden layer. */
+function shownHighlights(s: State): { hover: LayerThing | null; selected: LayerThing[] } {
+  const { map, doc } = s;
+  const shown = (ref: ThingRef | null): LayerThing | null => {
+    const thing = ref && map && doc ? thingOf(doc, ref) : null;
+    if (!ref || !thing || !map || !doc) return null;
+    const t = { layer: ref.layer, thing };
+    return thingShows(map, doc, t, s.layers) ? t : null;
+  };
+  const selected = s.selected.map(shown).filter((t): t is LayerThing => !!t);
+  return { hover: s.picking ? shown(s.hovered) : null, selected };
+}
+
+/** The outlines' shapes on screen, in the view on show. */
+function highlightShapes(s: State): HighlightShapes {
+  const { hover, selected } = shownHighlights(s);
+  const { map, doc } = s;
+  if (!map || !doc) return { hover: null, selected: [] };
+  if (s.view === "2d") {
+    const cam = s.plan;
+    if (!cam) return { hover: null, selected: [] };
+    const shape = (t: LayerThing) => planShape(map, doc, t, cam, s.size);
+    return { hover: hover && shape(hover), selected: selected.map(shape) };
+  }
+  if (!s.scene) return { hover: null, selected: [] };
+  const shapes = s.scene.thingShapes(hover ? [hover, ...selected] : selected);
+  const some = (x: ScreenTriangles | null): x is ScreenTriangles => !!x && x.length > 0;
+  if (!hover) return { hover: null, selected: shapes.filter(some) };
+  return { hover: shapes[0], selected: shapes.slice(1).filter(some) };
+}
+
 export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): Viewport {
   const s: State = {
     map: null,
@@ -434,6 +557,15 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
     pointerArea: null,
     ghost: null,
     ghostLook: DEFAULT_GHOST_LOOK,
+    picking: null,
+    hoverAt: null,
+    hovered: null,
+    hoverDirty: false,
+    selected: [],
+    highlightLook: DEFAULT_HIGHLIGHT_LOOK,
+    marksDirty: false,
+    marked: false,
+    sceneView: null,
     motion: STILL,
     spot: null,
     scene: null,
@@ -459,6 +591,9 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
     canvases.plan.style.visibility = s.view === "2d" ? "visible" : "hidden";
     if (canvases.hover) canvases.hover.style.visibility = s.view === "2d" ? "visible" : "hidden";
     canvases.scene.style.visibility = s.view === "3d" ? "visible" : "hidden";
+    // The outlines follow the view on show: drawn again for it.
+    s.marksDirty = true;
+    s.hoverDirty = true;
   }
 
   /** Back to the plan with an error, when 3D can't run. */
@@ -535,6 +670,43 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
     if (reframe) frameScene(scene, s);
   }
 
+  /** The thing under a mouse or a pen, looked at again when it or the map moved. */
+  function followHover(): void {
+    if (!s.hoverDirty) return;
+    s.hoverDirty = false;
+    const now = s.picking && s.hoverAt ? pickAt(s, s.hoverAt, PICK_REACH_PX) : null;
+    if (sameThing(now, s.hovered)) return;
+    s.hovered = now;
+    s.marksDirty = true;
+    deps.onHover?.(now, now && s.hoverAt ? { ...s.hoverAt } : null);
+  }
+
+  /** The outlines, drawn again when they or the map moved. */
+  function drawMarks(): void {
+    const canvas = canvases.marks;
+    if (!canvas || !s.marksDirty) return;
+    s.marksDirty = false;
+    const shapes = highlightShapes(s);
+    const any = !!shapes.hover?.length || shapes.selected.length > 0;
+    if (!any && !s.marked) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (any) drawHighlights(ctx, shapes, s.highlightLook, s.dpr, deps.makePath);
+    s.marked = any;
+  }
+
+  /** In 3D, the hover and the outlines follow the camera: looked at again when it moved. */
+  function followSceneView(scene: MapScene): void {
+    if (!s.picking && !s.marked && !s.selected.length) return;
+    const view = scene.viewKey();
+    if (sameNumbers(view, s.sceneView)) return;
+    s.sceneView = view;
+    s.hoverDirty = true;
+    s.marksDirty = true;
+  }
+
   function loop(now: number): void {
     const dt = last === null ? 0 : (now - last) / 1000;
     last = now;
@@ -542,8 +714,13 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
     if (s.view === "3d" && s.scene) {
       followPointer(s.scene);
       s.scene.render(dt);
+      followSceneView(s.scene);
       frames++;
     } else if (s.view === "2d" && (s.planDirty || s.overlayDirty)) {
+      if (s.planDirty) {
+        s.hoverDirty = true;
+        s.marksDirty = true;
+      }
       if (s.planDirty) drawPlan(canvases.plan, s);
       // The lines and hover marks follow the plan's camera, so they redraw with it.
       if (canvases.hover) drawOverlay(canvases.hover, s);
@@ -551,6 +728,8 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
       s.overlayDirty = false;
       frames++;
     }
+    followHover();
+    drawMarks();
     reportHeading();
     const reading = fps.frame(now);
     if (reading !== null) deps.onFps?.(reading);
@@ -576,6 +755,8 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
     setDoc(doc) {
       s.doc = doc;
       s.planDirty = true;
+      s.hoverDirty = true;
+      s.marksDirty = true;
       s.scene?.setDoc(doc);
     },
     async setView(view) {
@@ -601,6 +782,8 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
       s.layers = layers;
       s.scene?.setLayers(layers);
       s.planDirty = true;
+      s.hoverDirty = true;
+      s.marksDirty = true;
     },
     fit() {
       if (s.map) s.plan = fitPlan(s.map.space.bounds, s.size);
@@ -618,10 +801,15 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
       s.dpr = dpr;
       canvases.plan.width = Math.max(1, Math.round(size.w * dpr));
       canvases.plan.height = Math.max(1, Math.round(size.h * dpr));
-      if (canvases.hover) {
-        canvases.hover.width = canvases.plan.width;
-        canvases.hover.height = canvases.plan.height;
+      for (const c of [canvases.hover, canvases.marks]) {
+        if (!c) continue;
+        c.width = canvases.plan.width;
+        c.height = canvases.plan.height;
       }
+      // A canvas is cleared when its size is set: the outlines are drawn again.
+      s.marked = false;
+      s.marksDirty = true;
+      s.hoverDirty = true;
       if (first && s.map) s.plan = fitPlan(s.map.space.bounds, size);
       s.scene?.stage.resize(size.w, size.h);
       s.planDirty = true;
@@ -666,9 +854,24 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
       s.hover = p ? { x: p.x, y: p.y } : null;
       s.overlayDirty = true;
     },
-    setPointer(at) {
+    setPointer(at, pointerType = "mouse") {
       s.pointer = at ? { x: at.x, y: at.y } : null;
       s.pointerMoved = true;
+      // A finger shows no hover: it is only where it is while it presses.
+      s.hoverAt = at && pointerType !== "touch" ? { x: at.x, y: at.y } : null;
+      s.hoverDirty = true;
+    },
+    setPicking(picking) {
+      s.picking = picking ? { layers: [...picking.layers] } : null;
+      s.hoverDirty = true;
+    },
+    thingAt(at, pointerType = "mouse") {
+      return pickAt(s, at, pickReach(pointerType));
+    },
+    setSelected(selected, look = s.highlightLook) {
+      s.selected = selected.map((r) => ({ layer: r.layer, id: r.id }));
+      s.highlightLook = { ...look };
+      s.marksDirty = true;
     },
     setLines(lines) {
       const now = s.lines;

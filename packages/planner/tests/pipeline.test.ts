@@ -3,7 +3,9 @@
 // stands with its footprint's middle under the pointer, snapped to the layer's grid (half units
 // here); where it can't stand (on another thing, in the pond) nothing is placed. Each placing is
 // one undo step, "place 1 item", made in the mode the planner is in. Without a card, or off the
-// ground, nothing is planned. A step that fails ends in Present with its error.
+// ground, nothing is planned. With the Pointer in a mode that selects things, a click selects what
+// it picks (Shift adds, Alt takes out) and changes no map. A step that fails ends in Present with
+// its error.
 
 import { entityLayer, type Doc } from "@glade/core";
 import { createEditor, objectOps, type Editor, type TxAnswer } from "@glade/edit";
@@ -21,7 +23,7 @@ import {
   type PipelineDeps,
   type PlaceTool,
 } from "../src/pipeline";
-import type { ToolId } from "../src/state";
+import type { SelectMode, ToolId } from "../src/state";
 import { newYard, yardGame, type Thing } from "./yard";
 
 const table = placeTool(yardGame, newYard(), "table")!;
@@ -78,7 +80,7 @@ interface Setup {
   ring: Ring;
   editor: Editor;
   presented: Outcome[];
-  hand: { tool: ToolId; place: PlaceTool | null };
+  hand: { tool: ToolId; place: PlaceTool | null; selects?: boolean; selectMode?: SelectMode };
 }
 
 let s: Setup;
@@ -197,6 +199,64 @@ describe("a click with a card in hand", () => {
     expect(first.map((l) => l.span)).toEqual(["capture", "interpret", "present"]);
     expect(first[1].attrs).toEqual({ tool: "place", intent: "none" });
     expect(lines().find((l) => l.trace === "a_0002")!.attrs).toMatchObject({ onMap: false });
+  });
+});
+
+describe("a click with the Pointer, in a mode that selects things", () => {
+  const chair = { layer: "things", id: "c1" };
+  const bench = { layer: "things", id: "b2" };
+  /** The Pointer in hand, picking `under` wherever the click is, with `selected` selected. */
+  function pointer(under: typeof chair | null, selected: (typeof chair)[] = []) {
+    s.hand.tool = "pointer";
+    s.hand.place = null;
+    s.hand.selects = true;
+    s.hand.selectMode = "set";
+    s.deps.thingAt = () => under;
+    const context = s.deps.context;
+    s.deps.context = () => ({ ...context()!, selected });
+  }
+  const selection = (o: Outcome) => (o.result === "selected" ? o.selection : null);
+
+  it("selects the thing it picks: four steps, no transaction, no map change", async () => {
+    pointer(chair);
+    const before = s.editor.doc();
+    const outcome = await runAction(click(2, 2), s.deps);
+    expect(selection(outcome)).toEqual([chair]);
+    expect(s.editor.doc()).toBe(before);
+    expect(lines().map((l) => [l.span, l.attrs])).toEqual([
+      ["capture", { input: "click", pointer: "mouse", view: "2d", onMap: true, onThing: true }],
+      ["interpret", { tool: "pointer", intent: "Select" }],
+      ["plan", { intent: "Select", ops: {}, mode: "items" }],
+      ["present", expect.objectContaining({ result: "selected" })],
+    ]);
+    expect(s.presented).toEqual([outcome]);
+  });
+
+  it("clears the selection on empty ground, even off the ground in 3D", async () => {
+    pointer(null, [chair, bench]);
+    expect(selection(await runAction(click(2, 2), s.deps))).toEqual([]);
+    expect(selection(await runAction(click(2, -1, "3d"), s.deps))).toEqual([]);
+  });
+
+  it("adds with Shift and takes out with Alt, and so do Add and Subtract", async () => {
+    pointer(bench, [chair]);
+    const shift = { ...click(2, 2), keys: { shift: true, alt: false } };
+    const alt = { ...click(2, 2), keys: { shift: false, alt: true } };
+    expect(selection(await runAction(shift, s.deps))).toEqual([chair, bench]);
+    pointer(chair, [chair, bench]);
+    expect(selection(await runAction(alt, s.deps))).toEqual([bench]);
+    pointer(bench, [chair]);
+    s.hand.selectMode = "add";
+    expect(selection(await runAction(click(2, 2), s.deps))).toEqual([chair, bench]);
+    pointer(chair, [chair, bench]);
+    s.hand.selectMode = "subtract";
+    expect(selection(await runAction(click(2, 2), s.deps))).toEqual([bench]);
+  });
+
+  it("logs that it picked a thing, never which", async () => {
+    pointer(chair);
+    await runAction(click(2, 2), s.deps);
+    expect(JSON.stringify(lines().map((l) => l.attrs))).not.toMatch(/c1|things/);
   });
 });
 

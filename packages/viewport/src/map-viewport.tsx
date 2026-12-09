@@ -4,17 +4,20 @@
 // keys (use-camera-input). The planner draws its controls over it; the viewport draws only the map
 // and the host's lines it is asked for, the areas in the colours and font of the theme round it,
 // and the see-through copy placing carries (`ghost`), red in the theme's danger colour where it
-// can't go. A tool that takes clicks gets the left button's (`onClick`) and the map point under
-// the pointer in either view (`onMapPoint`).
+// can't go. A tool that takes clicks gets the left button's (`onClick`, with the keys held) and the
+// map point under the pointer in either view (`onMapPoint`). A tool that picks things (`picking`)
+// has the thing under the pointer outlined in yellow and named (`onHover`); the selected things
+// are outlined in blue (`selected`), on a canvas of their own over the map.
 
-import type { Doc } from "@glade/core";
+import type { Doc, ThingRef } from "@glade/core";
 import type { GladeError } from "@glade/errors";
 import { DEFAULT_AREA_LOOK, type AreaLook } from "@glade/render";
 import { useEffect, useLayoutEffect, useRef, type MouseEvent, type RefObject } from "react";
 import type { Environment } from "./environment";
 import { NO_LINES, type MapLines } from "./map-lines";
+import { DEFAULT_HIGHLIGHT_LOOK, type HighlightLook, type Picking } from "./pick-things";
 import { screenToPlan } from "./plan-camera";
-import { useCameraInput } from "./use-camera-input";
+import { useCameraInput, type ClickKeys } from "./use-camera-input";
 import type { CameraKind, ViewKind } from "./views";
 import {
   createViewport,
@@ -23,6 +26,7 @@ import {
   type GhostLook,
   type ShownMap,
   type Viewport,
+  type ViewportCanvases,
   type ViewportDeps,
 } from "./viewport";
 
@@ -60,11 +64,23 @@ export interface MapViewportProps {
    */
   onRightClick?: (at: { x: number; y: number }) => void;
   /**
-   * A left click on the map, at a point in CSS px from its top left: for a tool that takes clicks
-   * (a carried thing is put down). With it, a left drag slides the map once it has moved a drag's
-   * length.
+   * A left click or a tap on the map, at a point in CSS px from its top left, with the keys held:
+   * for a tool that takes clicks (a carried thing is put down, a thing is selected). With it, a
+   * left drag or one finger slides the map once it has moved a drag's length.
    */
-  onClick?: (at: { x: number; y: number }, pointerType: string) => void;
+  onClick?: (at: { x: number; y: number }, pointerType: string, keys: ClickKeys) => void;
+  /**
+   * What the tool in hand picks (the things of some entity layers), or null (or left out) for
+   * nothing: the thing under a mouse or a pen is then outlined in yellow, and `onHover` hears it.
+   */
+  picking?: Picking | null;
+  /**
+   * The thing under a mouse or a pen as it changes, while `picking`, or null; `at` is where the
+   * pointer was then, in CSS px from the map's top left (for its name).
+   */
+  onHover?: (thing: ThingRef | null, at: { x: number; y: number } | null) => void;
+  /** The selected things, outlined in blue with a soft glow. None when left out. */
+  selected?: readonly ThingRef[];
   /**
    * The map point under the pointer, in world units, in the plan or in 3D (where it touches the
    * ground), as it moves; null when it leaves the map or points at no ground.
@@ -133,7 +149,7 @@ function usePointerAt(viewport: RefObject<Viewport | null>, latest: RefObject<Ma
     move(e: React.PointerEvent<HTMLElement>) {
       at(planPoint(e, viewport.current));
       const canvas = canvasPoint(e);
-      viewport.current?.setPointer(canvas);
+      viewport.current?.setPointer(canvas, e.pointerType);
       const onMapPoint = latest.current.onMapPoint;
       if (onMapPoint) onMapPoint(viewport.current?.pointAt(canvas) ?? null);
     },
@@ -143,6 +159,12 @@ function usePointerAt(viewport: RefObject<Viewport | null>, latest: RefObject<Ma
       latest.current.onMapPoint?.(null);
     },
   };
+}
+
+/** How the outlines look: Glade's own colours, as big as one interface pixel round the map. */
+export function highlightLookOf(el: Element): HighlightLook {
+  const unit = parseFloat(getComputedStyle(el).getPropertyValue("--u"));
+  return { ...DEFAULT_HIGHLIGHT_LOOK, unit: unit > 0 ? unit : DEFAULT_HIGHLIGHT_LOOK.unit };
 }
 
 /** The colour a ghost takes where it can't go: the theme's danger colour round the map. */
@@ -185,6 +207,7 @@ function pageDeps(latest: RefObject<MapViewportProps>): ViewportDeps {
     onError: (e) => latest.current.onError?.(e),
     onView: (v) => latest.current.onView?.(v),
     onHeading: (deg) => latest.current.onHeading?.(deg),
+    onHover: (thing, at) => latest.current.onHover?.(thing, at),
   };
 }
 
@@ -202,6 +225,12 @@ function useViewportProps(viewport: RefObject<Viewport | null>, props: MapViewpo
     if (props.layers) viewport.current?.setLayers(props.layers);
   }, [viewport, props.layers]);
   useEffect(() => viewport.current?.setLines(props.lines ?? NO_LINES), [viewport, props.lines]);
+  const layers = props.picking?.layers.join("\n");
+  useEffect(
+    () =>
+      viewport.current?.setPicking(layers === undefined ? null : { layers: layers.split("\n") }),
+    [viewport, layers],
+  );
 }
 
 /**
@@ -212,12 +241,35 @@ function useThemeLooks(
   viewport: RefObject<Viewport | null>,
   box: RefObject<HTMLElement | null>,
   ghost: Ghost | null,
+  selected: readonly ThingRef[],
 ) {
   useLayoutEffect(() => {
     const el = box.current;
     if (el) viewport.current?.setAreaLook(areaLookOf(el));
     viewport.current?.setGhost(ghost, el ? ghostLookOf(el) : DEFAULT_GHOST_LOOK);
   });
+  useLayoutEffect(() => {
+    const el = box.current;
+    viewport.current?.setSelected(selected, el ? highlightLookOf(el) : DEFAULT_HIGHLIGHT_LOOK);
+  }, [viewport, box, selected]);
+}
+
+const NOTHING: readonly ThingRef[] = [];
+
+/** The viewport's canvases, once React has made them: a plan and a scene, and the ones on top. */
+function canvasesOf(
+  plan: RefObject<HTMLCanvasElement | null>,
+  scene: RefObject<HTMLCanvasElement | null>,
+  hover: RefObject<HTMLCanvasElement | null>,
+  marks: RefObject<HTMLCanvasElement | null>,
+): ViewportCanvases | null {
+  if (!plan.current || !scene.current) return null;
+  return {
+    plan: plan.current,
+    scene: scene.current,
+    hover: hover.current ?? undefined,
+    marks: marks.current ?? undefined,
+  };
 }
 
 export function MapViewport(props: MapViewportProps) {
@@ -225,17 +277,14 @@ export function MapViewport(props: MapViewportProps) {
   const plan = useRef<HTMLCanvasElement>(null);
   const scene = useRef<HTMLCanvasElement>(null);
   const hover = useRef<HTMLCanvasElement>(null);
+  const marks = useRef<HTMLCanvasElement>(null);
   const viewport = useRef<Viewport | null>(null);
   const latest = useLatest(props);
 
   // Make the viewport once, and size it with its box.
   useEffect(() => {
-    if (!box.current || !plan.current || !scene.current) return;
-    const canvases = {
-      plan: plan.current,
-      scene: scene.current,
-      hover: hover.current ?? undefined,
-    };
+    const canvases = canvasesOf(plan, scene, hover, marks);
+    if (!box.current || !canvases) return;
     const vp = createViewport(canvases, pageDeps(latest));
     viewport.current = vp;
     const el = box.current;
@@ -254,7 +303,7 @@ export function MapViewport(props: MapViewportProps) {
   }, [latest]);
 
   useViewportProps(viewport, props);
-  useThemeLooks(viewport, box, props.ghost ?? null);
+  useThemeLooks(viewport, box, props.ghost ?? null, props.selected ?? NOTHING);
   const pointer = usePointerAt(viewport, latest);
   const camera = useCameraInput(box, viewport, props);
 
@@ -279,6 +328,7 @@ export function MapViewport(props: MapViewportProps) {
       <canvas ref={plan} data-layer="plan" style={canvasStyle} aria-hidden="true" />
       <canvas ref={hover} data-layer="hover" style={hoverStyle} aria-hidden="true" />
       <canvas ref={scene} data-layer="scene" style={canvasStyle} aria-hidden="true" />
+      <canvas ref={marks} data-layer="marks" style={hoverStyle} aria-hidden="true" />
     </div>
   );
 }

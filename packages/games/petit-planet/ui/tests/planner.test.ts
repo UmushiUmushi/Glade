@@ -71,6 +71,13 @@ describe("the island's modes", () => {
     const snap = map.ui.grids().snap.map((g) => g.grid);
     for (const m of islandModes) expect(snap).toContain(m.grid);
   });
+
+  it("select things in Items only: the map's entity layers of items, things on them, plants", () => {
+    const selects = islandModes.map((m) => ("selects" in m ? m.selects : undefined));
+    expect(selects).toEqual([["items", "onSurfaces", "plants"], undefined, undefined, undefined]);
+    const doc = petitPlanet.maps.planet.newDoc("Test");
+    for (const layer of selects[0] ?? []) expect(doc.layers[layer]?.kind).toBe("entities");
+  });
 });
 
 describe("the island's areas", () => {

@@ -46,6 +46,12 @@ export interface MapUI {
   /** The map's layer toggles, in panel order (the host adds its grid and violations toggles). */
   layerNames(): LayerToggle[];
   grids(): ViewerGrids;
+  /**
+   * The layer toggle that hides a thing of `doc`'s entity layer `layer` (one of `layerNames`' ids),
+   * or "" for none. Left out: the entity layer's own id when it is a toggle, else none. A hidden
+   * thing can't be picked or outlined.
+   */
+  thingLayer?(doc: Doc, game: Bound, layer: string, thing: Entity): string;
   /** Hover readout for a world point (the same text in every view). */
   hover(doc: Doc, game: Bound, p: { x: number; y: number }, floor?: number): string;
   /** What a click selects (e.g. a connected region), or null. */

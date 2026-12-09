@@ -109,6 +109,9 @@ export function usePlacing(deps: PlacingDeps): Placing {
   });
 
   const onClick = (at: Point, pointerType: string) => {
+    // On touch the copy waits in the middle of the view for a tap or a drag (behaviour.md,
+    // Placing): that comes later. Until then a tap places nothing.
+    if (pointerType === "touch") return;
     const view = viewport.current?.state().view ?? "2d";
     void runAction(
       { at, pointerType, view },

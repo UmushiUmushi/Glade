@@ -1,8 +1,19 @@
 // The viewer's selection: world-unit boxes, optionally on a floor, plus the grid rects they were
-// snapped to and the exact cells of a flood selection. The game formats it in its own grids.
+// snapped to and the exact cells of a flood selection. The game formats it in its own grids. And a
+// thing on a map by its entity layer and id (ThingRef), which the planner's Pointer picks.
 
 import type { Box, Cell, Rect, Space } from "./space";
 import { rectToBox } from "./space";
+
+/** A thing a document holds, by its entity layer and its id there: `{ layer: "items", id: "i12" }`. */
+export interface ThingRef {
+  layer: string;
+  id: string;
+}
+
+/** Whether two refs name the same thing. */
+export const sameThing = (a: ThingRef | null, b: ThingRef | null): boolean =>
+  a === b || (!!a && !!b && a.layer === b.layer && a.id === b.id);
 
 export interface Selection {
   boxes: Box[];

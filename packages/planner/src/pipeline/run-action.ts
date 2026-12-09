@@ -2,8 +2,10 @@
 // Present, in order, for one action. Every run takes a new action id; each step's log line carries
 // it as its trace, with the step as its span, so Settings → Debugging shows the action's lines
 // together. Capture, Interpret and Plan are pure; Check is the editor worker's transaction; only
-// Present changes the screen. A step that fails goes straight to Present, with its error.
+// Present changes the screen. A step that fails goes straight to Present, with its error. Select
+// changes no map: Plan works out the new selection, Check has nothing to run, and Present shows it.
 
+import type { ThingRef } from "@glade/core";
 import type { PlaceOp, TxAnswer } from "@glade/edit";
 import { err, toGladeError, type GladeError, type Result } from "@glade/errors";
 import type { IntentName, Logger, plannerEvents } from "@glade/logging";
@@ -22,6 +24,8 @@ export type Outcome =
   | { action: string; result: "none" }
   /** The map changed (`answer.patch`), the copy has followed; or the rules refused (`answer.added`). */
   | { action: string; result: "committed" | "rejected" | "unchanged"; answer: TxAnswer }
+  /** A click with the Pointer: the selection after it (the same list when nothing changed). */
+  | { action: string; result: "selected"; selection: readonly ThingRef[] }
   | { action: string; result: "failed"; error: GladeError };
 
 export interface PipelineDeps {
@@ -32,6 +36,8 @@ export interface PipelineDeps {
   now(): number;
   /** The map point under a point of the map's box (Capture reads the screen with it). */
   pointAt(at: { x: number; y: number }): { x: number; y: number } | null;
+  /** The thing the Pointer picks there (Capture reads it too); left out: none. */
+  thingAt?(at: { x: number; y: number }, pointerType: string): ThingRef | null;
   /** The tool in hand, for Interpret. */
   hand(): ToolInHand;
   /** The map, its copy and the mode, for Plan: null while no map is loaded. */
@@ -123,11 +129,13 @@ export async function runAction(click: MapClick, deps: PipelineDeps): Promise<Ou
   const failed = (error: GladeError) => present({ action, result: "failed", error });
 
   // Step 1, Capture.
-  const input = capture(click, deps.pointAt);
+  const input = capture(click, { pointAt: deps.pointAt, thingAt: deps.thingAt });
   if (!input.ok) return failed(input.error);
-  const { pointer, view, point } = input.value;
+  const { pointer, view, point, thing } = input.value;
   const onMap = point !== null;
-  log.log("planner.action.captured", { input: "click", pointer, view, onMap }, at("capture"));
+  const onThing = thing !== null;
+  const captured = { input: "click", pointer, view, onMap, onThing } as const;
+  log.log("planner.action.captured", captured, at("capture"));
 
   // Step 2, Interpret.
   const hand = deps.hand();
@@ -141,10 +149,12 @@ export async function runAction(click: MapClick, deps: PipelineDeps): Promise<Ou
   // Step 3, Plan.
   const plan = planOps(intent.value, context);
   if (!plan.ok) return failed(plan.error);
-  const { ops, label } = plan.value;
+  const { ops, label, selection } = plan.value;
   const { mode } = context;
   const run = { intent: intent.value.kind, ops, mode };
   log.log("planner.action.planned", { ...run, ops: opCounts(ops) }, at("plan"));
+  // A selection is no map edit: there is nothing for Check to run.
+  if (selection) return present({ action, result: "selected", selection });
 
   // Step 4, Check.
   const checking = deps.now();
