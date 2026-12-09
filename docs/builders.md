@@ -264,3 +264,6 @@ Things the last builder learned that the code does not say. One line each; add y
 - **The undo list lives in the bridge, not in React state:** a `transact`, `undo` or `redo`
   changes it inside the bridge's answer handler, in the worker's order. Any new edit must go through
   `bridge.transact` with its `{ label, mode }`, or Undo won't know of it.
+- **An `expect` per loop step is slow on CI:** 900,000 of them took 4.5 s here and 26 s on CI with
+  coverage, past the unit tests' 20 s. Keep the worst case in plain code and expect it once
+  (`a tuft shrinks away…` in `packages/games/petit-planet/profile/tests/planet/lawn-look.test.ts`).
