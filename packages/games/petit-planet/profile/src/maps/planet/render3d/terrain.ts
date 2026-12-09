@@ -1561,7 +1561,12 @@ export function buildCushionChunk(
     }
   }
 
-  // Rows along the foot of every face whose low side is grass: the ground's own stamps.
+  // Rows along the foot of every face whose low side is grass: the ground's own stamps, on dry
+  // land only (a row may reach round a corner into a pond).
+  const dry = (x: number, z: number) => {
+    const [tx, ty] = [Math.floor(x / 2 + 0.5), Math.floor(z / 2 + 0.5)];
+    return sh.s.isLand(tx, ty) && !sh.s.isWater(tx, ty) && lawnAt(x, z);
+  };
   for (let ty = ty0; ty <= ty1; ty++) {
     for (let tx = tx0; tx <= tx1; tx++) {
       for (const w of walls(tx, ty)) {
@@ -1569,7 +1574,7 @@ export function buildCushionChunk(
         const lift = groundLift(land, w.low, g.heightScale, profile.land.defaultLevel);
         L.foot.forEach(([out, dy], i) => {
           const off = (p: XZ): [number, number] => [p[0] + w.n[0] * out, p[1] + w.n[2] * out];
-          pushLine(tufts, land, off(w.a), off(w.b), w.low + dy, 40 + i, lift, lawnAt);
+          pushLine(tufts, land, off(w.a), off(w.b), w.low + dy, 40 + i, lift, dry);
         });
       }
     }

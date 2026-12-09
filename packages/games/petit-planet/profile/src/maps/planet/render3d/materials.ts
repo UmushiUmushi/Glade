@@ -17,6 +17,8 @@ import type { Look } from "../style";
 import { STAMPS_ACROSS, stampTexture } from "./stamps";
 import { lawnColours } from "./greens";
 import {
+  capUnder,
+  capUniform,
   fieldTexture,
   HASH_PARS,
   LAND_PARS,
@@ -143,8 +145,10 @@ function landUniforms(look: Look, opts: Opts) {
     // The soft rim of a shadow on the lawn from afar: as wide as the sun's shadows' blur.
     uShadowSoft: sun.shadowBlur ?? 0.25,
     uCoreUnder: C.coreUnder,
-    // The pink haze sits just below the cushion's lowest leaves and its backing.
-    uHazeDepth: C.depth - C.coreInset + Math.max(L.size * 0.5 + L.layer + L.push, C.coreDrop),
+    // The pink haze sits just below the cushion's lowest leaves and its backing, where the face
+    // under the cap begins.
+    uHazeDepth: capUnder(C, L),
+    uCap: capUniform(C, L),
     ...refUniforms(look),
     uHeightScale: look.units.heightScale,
     uPlain: opts.layers.heights === false ? 1 : 0,
@@ -160,7 +164,7 @@ function landUniforms(look: Look, opts: Opts) {
  */
 const LAND_OUT: [string, string] = [
   "#include <opaque_fragment>",
-  `if (gladeOwn) outgoingLight = gladeHazed(gladeLandLit(gladeDay, gladeN, gladeL, gladeCloud(vGladeWorld), gladeShade, 1.0), vGladeWorld);
+  `if (gladeOwn) outgoingLight = gladeHazed(gladeLandLit(gladeDay, gladeN, gladeL, gladeCloud(vGladeWorld), max(gladeShade, gladeCapShade), gladeCrease), vGladeWorld);
 #include <opaque_fragment>`,
 ];
 
@@ -210,6 +214,7 @@ uniform float uFace[34];
 uniform vec3 uFaceShade;
 uniform float uFaceGain;
 uniform float uHeightScale, uHazeDepth, uWetWidth, uFlat, uPlain, uBaseLevel;
+uniform float uCap[5];
 varying float vLevel;
 varying float vFace;
 varying float vShore;
@@ -330,6 +335,15 @@ if (uPlain > 0.5) {
     // This hour's sun from the day's direction (face.follow 0), so the faces keep the day's
     // pattern of light and shade through the day, in this hour's color and strength.
     gladeL = normalize(mix(uRefSunDir, uSunDir, uFace[21]));
+    // Under a cliff's cap the face is in its shade: the sun the cap holds off, its edge following
+    // the leaves, and the fill of a crease.
+    if (vEdge.x > 0.5) {
+      float below = vLevel * uHeightScale - uCap[0] - vWorld.y;
+      vec2 nh = normalize(gladeN.xz + vec2(1e-5, 0.0));
+      float wave = gladeSbFbm(vec2((vWorld.x + vWorld.z) * 2.5, 5.0)) * 2.0 - 1.0;
+      gladeCapShade = uCap[2] * gladeCapShadow(uCap[1], below, dot(gladeL.xz, nh), gladeL.y, wave);
+      gladeCrease = gladeCapCrease(uCap[4], uCap[3], below);
+    }
   }
 } else if (vFace < 2.5) {
   gladeBase = mix(uSandWet, uSand, smoothstep(uWetWidth * 0.5, uWetWidth, vShore));

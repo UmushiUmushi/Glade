@@ -181,6 +181,9 @@ const shared = z.object({
         coreShade: num.min(0),
         coreUnder: num.min(0).max(1),
         coreDrop: num.min(0),
+        shade: z
+          .object({ sun: num.min(0).max(1), fill: num.min(0).max(1), width: num.positive() })
+          .optional(),
       }),
       leaves: z.object({
         size: num.positive(),
