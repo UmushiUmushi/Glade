@@ -500,7 +500,14 @@ The phone keeps its viewport menu on the right ([phone](#phone)).
 ### Hint, FPS and coordinates (bottom left)
 
 **The hint**: one line of quiet text in a dark pill that says what the tool in hand does. No pill
-when no line is given.
+when no line is given. It stands just over the FPS pill, 8 px above it, as the Studio canvas draws
+it. A hint too long for the room left of the view bar wraps onto a second line before it reaches
+the bar. In a window too narrow for a short hint or for the FPS pill left of the bar (a small
+laptop), the hint and the pills rise together to stand 8 px above the view bar.
+
+| 1440 × 900                                                       | 1280 × 800: the hint wraps                             | 900 × 600: the column rises                                           |
+| ---------------------------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------- |
+| ![A long hint just over the FPS pill at 1440](img/hint-1440.png) | ![A long hint on two lines at 1280](img/hint-1280.png) | ![The hint and the pills above the view bar at 900](img/hint-900.png) |
 
 | Tool in hand | Hint in Paths                                                                 | In Cliffs            | In Water                                 |
 | ------------ | ----------------------------------------------------------------------------- | -------------------- | ---------------------------------------- |
