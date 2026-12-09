@@ -21,6 +21,7 @@ import {
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useMemo } from "react";
 import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
+import { drawerPlace, pickView } from "./planner-steps";
 
 /** The planner never asks the server anything yet (only the home page does). */
 const api: ApiClient = { getJson: () => new Promise(() => {}) };
@@ -76,21 +77,12 @@ type Story = StoryObj<typeof meta>;
 /** The first picture takes a while in the test browser. */
 const SLOW = { timeout: 30_000 };
 
-/** Picks a view from the View control, as a person would. */
-async function showView(canvasElement: HTMLElement, name: "Plan" | "Iso") {
-  const canvas = within(canvasElement);
-  const view = await canvas.findByRole("button", { name: /^View: .*\. Change view$/ }, SLOW);
-  if (view.getAttribute("aria-label") === `View: ${name}. Change view`) return;
-  await userEvent.click(view);
-  const menu = await within(canvasElement.ownerDocument.body).findByRole("menu", {
-    name: /Change view$/,
-  });
-  await userEvent.click(within(menu).getByRole("menuitemradio", { name }));
-  await canvas.findByRole("button", { name: `View: ${name}. Change view` }, SLOW);
-}
+/** Picks a view, as a person would. */
+const showView = (canvasElement: HTMLElement, name: "Plan" | "Iso") =>
+  pickView(canvasElement, name);
 
-const toolbox = (canvasElement: HTMLElement) =>
-  within(within(canvasElement).getByRole("region", { name: "Toolbox" }));
+/** The item drawer: the desktop's Items panel. */
+const toolbox = (canvasElement: HTMLElement) => within(drawerPlace(canvasElement));
 
 /** A card in the drawer, by its item's name. */
 const card = (canvasElement: HTMLElement, name: string) =>

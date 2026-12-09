@@ -1,11 +1,11 @@
-// The Environment section with made-up stops: the sky dome over the time slider, and Snow. Play
+// The Environment panel's controls with made-up stops: the sky dome over the time slider, and Snow. Play
 // steps move the time with the keys (15 minutes, the next stop, the ends), check what screen
 // readers hear and the dome's name, and tick Snow; another story has no winter, so no Snow.
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useReducer } from "react";
 import { expect, fireEvent, userEvent, within } from "storybook/test";
-import { EnvironmentSection } from "./environment";
+import { EnvironmentControls } from "./environment";
 import { initialPlanner, plannerReducer } from "./state";
 import type { TimeStop } from "./time";
 
@@ -20,7 +20,7 @@ function Environment({ hasSnow }: { hasSnow: boolean }) {
   const [state, dispatch] = useReducer(plannerReducer, { hour: 12 }, initialPlanner);
   return (
     <div style={{ width: "calc(300 * var(--u))", background: "var(--paper)", padding: 16 }}>
-      <EnvironmentSection state={state} dispatch={dispatch} stops={STOPS} hasSnow={hasSnow} />
+      <EnvironmentControls state={state} dispatch={dispatch} stops={STOPS} hasSnow={hasSnow} />
       <p style={{ fontFamily: "var(--font-ui)" }}>
         {state.hour} h{state.snow ? ", snow" : ""}
       </p>

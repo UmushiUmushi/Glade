@@ -1,4 +1,4 @@
-/* The mode buttons (mode-buttons.tsx), from the design: each icon rises out of its pill; the chosen
+/* The phone's mode buttons (mode-buttons.tsx), from the design: each icon rises out of its pill; the chosen
    one sits in a pill of the selected colour, bigger, with its name in a dark pill below. */
 
 .glade-modes {
@@ -104,4 +104,57 @@
   padding: calc(1 * var(--u)) calc(8 * var(--u));
   font-size: calc(11 * var(--u));
   line-height: calc(15 * var(--u));
+}
+
+/* The desktop's tabs in the top bar (.glade-mode-tabs), from the Studio canvas: one inset pill
+   holding a tab per mode, each the mode's icon and its name; the chosen one filled with the
+   selected colour and the chunk shadow. A tab without its name (a tablet) is a round button. */
+.glade-mode-tabs {
+  display: flex;
+  gap: calc(2 * var(--u));
+  padding: calc(4 * var(--u));
+  border-radius: 999px;
+  background: var(--inset);
+}
+
+.glade-mode-tab {
+  height: calc(44 * var(--u));
+  min-width: calc(44 * var(--u));
+  flex: none;
+  box-sizing: border-box;
+  border: none;
+  border-radius: 999px;
+  padding: 0 calc(16 * var(--u)) 0 calc(10 * var(--u));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(6 * var(--u));
+  cursor: pointer;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: calc(15 * var(--u));
+  line-height: calc(20 * var(--u));
+  font-weight: var(--weight-strong);
+  white-space: nowrap;
+  outline: none;
+}
+
+.glade-mode-tab:not(:has(.glade-mode-tab-name)) {
+  padding: 0 calc(10 * var(--u));
+}
+
+.glade-mode-tab[data-hovered]:not([data-on]) {
+  background: var(--paper);
+}
+
+.glade-mode-tab[data-on] {
+  background: var(--selected);
+  color: var(--on-selected);
+  box-shadow: var(--shadow-chunk);
+}
+
+.glade-mode-tab[data-focus-visible] {
+  outline: calc(3 * var(--u)) solid var(--focus);
+  outline-offset: calc(2 * var(--u));
 }

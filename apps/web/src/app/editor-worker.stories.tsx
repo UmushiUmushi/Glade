@@ -133,7 +133,7 @@ export const MapCouldNotBeOpened: Story = {
     const alert = await canvas.findByRole("alert");
     await expect(alert).toHaveTextContent("Something went wrong. Your map is safe.");
     await expect(canvas.queryByRole("img", MAP)).toBeNull();
-    await expect(canvas.getByRole("heading", { level: 2, name: "Layers" })).toBeVisible();
+    await expect(canvas.getByRole("heading", { level: 2, name: /^Layers/ })).toBeVisible();
     await expect(codesOf(args.onError).at(-1)).toBe("GLD-WORKER-003");
   },
 };

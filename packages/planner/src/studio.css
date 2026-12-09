@@ -1,0 +1,258 @@
+/* The desktop's Studio layout (planner-layout.tsx and its parts). From the Studio canvas: the map
+   fills the window, and every part floats on it as a rounded card in the theme's paper colour
+   with the soft float shadow, 12 px from the window's edge and from its neighbours. The top bar
+   (56 px high) along the top; the tool rail (56 px wide) at the left under it; the options bar
+   right of the rail; the panels in a column at the right, 348 px wide. The map shows between them
+   and behind them: only the cards take the pointer. */
+
+.glade-planner-tray[data-studio] {
+  position: relative;
+  overflow: hidden;
+}
+
+.glade-planner-tray[data-studio] .glade-planner-viewport {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.glade-studio-card {
+  box-sizing: border-box;
+  background: var(--paper);
+  box-shadow: var(--shadow-float);
+}
+
+/* The top bar. */
+.glade-studio-bar {
+  position: absolute;
+  left: var(--gap);
+  right: var(--gap);
+  top: var(--gap);
+  height: calc(56 * var(--u));
+  padding: 0 calc(8 * var(--u)) 0 calc(6 * var(--u));
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  gap: calc(10 * var(--u));
+  z-index: 25;
+}
+
+.glade-top-start,
+.glade-top-end {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--u));
+}
+
+.glade-top-end {
+  justify-content: flex-end;
+}
+
+.glade-top-middle {
+  flex: none;
+  display: flex;
+}
+
+.glade-top-map {
+  min-width: 0;
+  margin-left: calc(4 * var(--u));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(15 * var(--u));
+  line-height: calc(20 * var(--u));
+  font-weight: var(--weight-strong);
+  color: var(--ink);
+}
+
+.glade-hud-history[data-bar] {
+  margin-top: 0;
+  gap: calc(2 * var(--u));
+}
+
+/* The problems chip in the top bar: centred in it, its tray dropping 12 px under the bar, over
+   the options bar and the panels. */
+.glade-studio-bar .glade-problems {
+  margin-top: 0;
+}
+
+.glade-studio-bar .glade-problems-tray {
+  top: calc(36 * var(--u) + 10 * var(--u) + var(--gap));
+}
+
+/* The tool rail. */
+.glade-studio-rail {
+  position: absolute;
+  left: var(--gap);
+  top: calc(2 * var(--gap) + 56 * var(--u));
+  width: calc(56 * var(--u));
+  padding: calc(6 * var(--u));
+  border-radius: 999px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  z-index: 20;
+}
+
+.glade-studio-rail .glade-tool-group {
+  gap: calc(4 * var(--u));
+}
+
+/* The options bar: as wide as what it holds, up to the panels. */
+.glade-studio-options {
+  position: absolute;
+  left: calc(2 * var(--gap) + 56 * var(--u));
+  top: calc(2 * var(--gap) + 56 * var(--u));
+  max-width: calc(100% - 3 * var(--gap) - 56 * var(--u) - 384 * var(--u));
+  min-height: calc(56 * var(--u));
+  padding: calc(6 * var(--u)) calc(18 * var(--u));
+  border-radius: calc(28 * var(--u));
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: calc(12 * var(--u));
+  z-index: 20;
+}
+
+.glade-options-title {
+  font-family: var(--font-title);
+  font-size: calc(19 * var(--u));
+  line-height: calc(24 * var(--u));
+  font-weight: var(--weight-title);
+  color: var(--ink-title);
+  white-space: nowrap;
+}
+
+.glade-options-split {
+  width: calc(2 * var(--u));
+  height: calc(26 * var(--u));
+  flex: none;
+  border-radius: calc(2 * var(--u));
+  background: var(--line);
+}
+
+.glade-options-word {
+  font-size: calc(12 * var(--u));
+  line-height: calc(16 * var(--u));
+  font-weight: var(--weight-strong);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.glade-options-item {
+  font-size: calc(16 * var(--u));
+  line-height: calc(20 * var(--u));
+  font-weight: var(--weight-strong);
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+/* The panels: a column at the right under the top bar. Only the cards take the pointer; a column
+   taller than the window scrolls. */
+.glade-studio-panels {
+  position: absolute;
+  right: 0;
+  top: calc(var(--gap) + 56 * var(--u));
+  bottom: 0;
+  width: calc(384 * var(--u));
+  box-sizing: border-box;
+  padding: var(--gap) var(--gap) var(--gap) calc(24 * var(--u));
+  display: flex;
+  flex-direction: column;
+  gap: calc(8 * var(--u));
+  overflow-y: auto;
+  scrollbar-width: none;
+  z-index: 20;
+  pointer-events: none;
+}
+
+.glade-fold {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  border-radius: calc(26 * var(--u));
+  box-shadow: var(--shadow-float);
+  pointer-events: auto;
+}
+
+/* The first panel takes the height that is left while open. */
+.glade-fold[data-grow] {
+  flex: 1 1 calc(320 * var(--u));
+  min-height: calc(260 * var(--u));
+}
+
+.glade-fold-heading {
+  margin: 0;
+  flex: none;
+  font: inherit;
+}
+
+.glade-fold-head {
+  width: 100%;
+  height: calc(52 * var(--u));
+  box-sizing: border-box;
+  border: none;
+  border-radius: calc(26 * var(--u));
+  background: transparent;
+  padding: 0 calc(16 * var(--u)) 0 calc(18 * var(--u));
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--u));
+  cursor: pointer;
+  color: var(--ink-muted);
+  font-family: var(--font-ui);
+  font-size: calc(13 * var(--u));
+  line-height: calc(18 * var(--u));
+  font-weight: var(--weight-ui);
+  text-align: left;
+  outline: none;
+}
+
+.glade-fold-head:focus-visible {
+  outline: calc(3 * var(--u)) solid var(--focus);
+  outline-offset: calc(-3 * var(--u));
+}
+
+.glade-fold-title {
+  flex: 1;
+  font-family: var(--font-title);
+  font-size: calc(19 * var(--u));
+  line-height: calc(24 * var(--u));
+  font-weight: var(--weight-title);
+  color: var(--ink-title);
+}
+
+.glade-fold-detail {
+  white-space: nowrap;
+}
+
+.glade-fold-body {
+  min-height: 0;
+}
+
+.glade-fold[data-grow] .glade-fold-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.glade-fold-layers {
+  padding: 0 calc(14 * var(--u)) calc(12 * var(--u));
+  display: flex;
+  flex-direction: column;
+  gap: calc(6 * var(--u));
+}
+
+.glade-fold-environment {
+  padding: calc(4 * var(--u)) calc(16 * var(--u)) calc(16 * var(--u));
+}
+
+/* Preview: only the map shows; the parts stay where they are, hidden. */
+.glade-planner-tray[data-studio][data-preview] .glade-studio-card,
+.glade-planner-tray[data-studio][data-preview] .glade-studio-panels {
+  display: none;
+}

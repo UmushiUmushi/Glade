@@ -20,6 +20,7 @@ import { browserEditor, type OpenEditor } from "@glade/web/src/platform/editor-b
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useMemo } from "react";
 import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
+import { drawerPlace, openPanel, pickView } from "./planner-steps";
 
 /** The planner never asks the server anything yet (only the home page does). */
 const api: ApiClient = { getJson: () => new Promise(() => {}) };
@@ -90,16 +91,9 @@ const EMPTY = { x: 67, y: 66, w: 1, h: 1, name: "" };
 type Spot = typeof CHAIR;
 const middle = (s: Spot) => ({ x: s.x + s.w / 2, y: s.y + s.h / 2 });
 
-/** Picks a view from the View control, as a person would. */
-async function showView(canvasElement: HTMLElement, name: "Plan" | "Iso") {
-  const canvas = within(canvasElement);
-  const view = await canvas.findByRole("button", { name: /^View: .*\. Change view$/ }, SLOW);
-  if (view.getAttribute("aria-label") === `View: ${name}. Change view`) return;
-  await userEvent.click(view);
-  const menu = await bodyOf(canvasElement).findByRole("menu", { name: /Change view$/ });
-  await userEvent.click(within(menu).getByRole("menuitemradio", { name }));
-  await canvas.findByRole("button", { name: `View: ${name}. Change view` });
-}
+/** Picks a view, as a person would. */
+const showView = (canvasElement: HTMLElement, name: "Plan" | "Iso") =>
+  pickView(canvasElement, name);
 
 /** The next frames, drawn. */
 async function frames(n = 3) {
@@ -215,13 +209,26 @@ async function opened(canvasElement: HTMLElement, tilePx?: number) {
   return map;
 }
 
-/** A button of the side panel. */
-const panelButton = (canvasElement: HTMLElement, name: string | RegExp) =>
-  within(within(canvasElement).getByRole("complementary")).getByRole("button", { name });
+/** A button of the options bar. */
+const optionsButton = (canvasElement: HTMLElement, name: string | RegExp) =>
+  within(within(canvasElement).getByRole("region", { name: "Tool options" })).getByRole("button", {
+    name,
+  });
 
-/** One of the side panel's selection modes: Set, Add or Subtract. */
-const selectMode = (canvasElement: HTMLElement, name: string) =>
-  within(within(canvasElement).getByRole("complementary")).getByRole("radio", { name });
+/** A row of the Layers panel, opened first. */
+const layerRow = async (canvasElement: HTMLElement, name: string) =>
+  within(await openPanel(canvasElement, "Layers")).getByRole("button", { name });
+
+/**
+ * Picks a selection mode, Set, Add or Subtract, in the options bar (they show with Select in
+ * hand), then takes the Pointer again: its clicks combine as the mode says.
+ */
+async function selectMode(canvasElement: HTMLElement, name: string) {
+  const canvas = within(canvasElement);
+  await userEvent.click(canvas.getByRole("radio", { name: "Select" }));
+  await userEvent.click(canvas.getByRole("radio", { name }));
+  await userEvent.click(canvas.getByRole("radio", { name: "Pointer" }));
+}
 
 /** Lets go of the focus, so the page's keys hear the next key. */
 const blur = (canvasElement: HTMLElement) =>
@@ -280,13 +287,13 @@ export const HoverAndClickInThePlan: Story = {
     await waitFor(async () => expect(await selection(map)).toEqual([MAPLE.name]));
 
     // The Add and Subtract buttons do what Shift and Alt do.
-    await userEvent.click(selectMode(canvasElement, "Add to the selection"));
+    await selectMode(canvasElement, "Add to the selection");
     await map.click(CHAIR);
     await waitFor(async () => expect(await selection(map)).toEqual([CHAIR.name, MAPLE.name]));
-    await userEvent.click(selectMode(canvasElement, "Subtract from the selection"));
+    await selectMode(canvasElement, "Subtract from the selection");
     await map.click(MAPLE);
     await waitFor(async () => expect(await selection(map)).toEqual([CHAIR.name]));
-    await userEvent.click(selectMode(canvasElement, "Set: replace the selection"));
+    await selectMode(canvasElement, "Set: replace the selection");
 
     // Empty ground, Esc and Clear Selection each clear it.
     await map.click(EMPTY);
@@ -298,7 +305,7 @@ export const HoverAndClickInThePlan: Story = {
     await waitFor(async () => expect(await selection(map)).toEqual([]));
     await map.click(BENCH);
     await waitFor(async () => expect(await selection(map)).toEqual([BENCH.name]));
-    await userEvent.click(panelButton(canvasElement, "Clear Selection"));
+    await userEvent.click(optionsButton(canvasElement, "Clear Selection"));
     await waitFor(async () => expect(await selection(map)).toEqual([]));
 
     // Each click is one action: Capture, Interpret, Plan, Present, and no map change.
@@ -332,7 +339,7 @@ export const HiddenLayersInThePlan: Story = {
     await waitFor(async () => expect(await selection(map)).toEqual([CHAIR.name, MAPLE.name]));
 
     // Furniture hidden: the chair is not outlined, not hovered, not named, and not selected.
-    await userEvent.click(panelButton(canvasElement, "Furniture"));
+    await userEvent.click(await layerRow(canvasElement, "Furniture"));
     await waitFor(async () => expect(await selection(map)).toEqual([MAPLE.name]));
     await map.hover(CHAIR);
     await frames();
@@ -342,7 +349,7 @@ export const HiddenLayersInThePlan: Story = {
     await waitFor(async () => expect(await selection(map)).toEqual([MAPLE.name]));
 
     // Plants hidden too: the maple goes; a click where it stood selects nothing.
-    await userEvent.click(panelButton(canvasElement, "Plants"));
+    await userEvent.click(await layerRow(canvasElement, "Plants"));
     await waitFor(async () => expect(await selection(map)).toEqual([]));
     await map.click(MAPLE);
     await map.hover(MAPLE);
@@ -350,8 +357,8 @@ export const HiddenLayersInThePlan: Story = {
     await expect(map.tip()).toBeNull();
 
     // Shown again, both can be selected as before.
-    await userEvent.click(panelButton(canvasElement, "Furniture"));
-    await userEvent.click(panelButton(canvasElement, "Plants"));
+    await userEvent.click(await layerRow(canvasElement, "Furniture"));
+    await userEvent.click(await layerRow(canvasElement, "Plants"));
     await map.click(CHAIR);
     await map.click(MAPLE, { shiftKey: true });
     await waitFor(async () => expect(await selection(map)).toEqual([CHAIR.name, MAPLE.name]));
@@ -361,7 +368,7 @@ export const HiddenLayersInThePlan: Story = {
 
 /** The chair's card in the drawer. */
 const chairCard = (canvasElement: HTMLElement) =>
-  within(within(canvasElement).getByRole("region", { name: "Toolbox" })).getByRole("button", {
+  within(drawerPlace(canvasElement)).getByRole("button", {
     name: /^Wooden Chair,/,
   });
 

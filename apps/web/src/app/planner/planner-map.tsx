@@ -1,5 +1,6 @@
-// The planner's map: the viewport and the controls over it (the mode buttons, undo and redo, the
-// viewport menu with its zoom buttons and compass, FPS and coordinates). The view, camera, look,
+// The planner's map: the viewport and the controls over it (on the desktop the view bar, the hint
+// and the FPS and coordinates; on a phone the mode buttons, undo and redo, and the viewport menu
+// with its zoom buttons and compass). The view, camera, look,
 // layers and the grid and area lines come from the planner's state, and so does what a left drag
 // does (with the Camera in hand it slides the map); the coordinates are the game's words for the
 // point under the pointer. Settings can hide the FPS counter and the coordinates. On a phone the
@@ -8,10 +9,17 @@
 // item card in hand the map shows its see-through copy and takes clicks (use-placing.ts); with the
 // Pointer in a mode that selects things it outlines and names the thing under the mouse, and a
 // click selects (use-selecting.ts). The selection is outlined in every mode. Undo and Redo name the
-// steps they would take back and bring again (use-undo.ts). The problems chip sits left of the
-// viewport menu.
+// steps they would take back and bring again (use-undo.ts). On a phone the problems chip sits
+// left of the viewport menu.
 
-import { activeTool, hostLines, ThingTip, ViewportHud, type UndoRedo } from "@glade/planner";
+import {
+  activeTool,
+  hostLines,
+  ThingTip,
+  toolHint,
+  ViewportHud,
+  type UndoRedo,
+} from "@glade/planner";
 import type { Doc } from "@glade/core";
 import { messageOf, type GladeError } from "@glade/errors";
 import { MapViewport, TURN_STEP_DEG, viewsOf, type MapLines, type Viewport } from "@glade/viewport";
@@ -40,7 +48,7 @@ export function PlannerMap(props: {
   phone?: boolean;
   /** The card in hand's copy and clicks. */
   placing?: Placing;
-  /** The problems chip, for the controls over the map. */
+  /** The problems chip, for the phone's controls over the map. */
   problems?: ReactNode;
   /** The Pointer's hover and clicks, and the selection's outlines. */
   selecting?: Selecting;
@@ -90,6 +98,7 @@ export function PlannerMap(props: {
         phone={props.phone}
         problems={props.problems}
         history={props.history}
+        hint={toolHint(plan.state)}
       />
     </div>
   );

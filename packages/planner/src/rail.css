@@ -1,13 +1,6 @@
-/* The rail (rail.tsx). From the design: a column of 44 px round buttons, centred, in sections split
+/* The phone's top bar's buttons (rail.tsx). From the design: 44 px round buttons in sections split
    by dotted lines; layers and "Always on" filled when on and an outlined disc when off; a small
    badge on the Select button for the mode. */
-
-.glade-rail-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-}
 
 .glade-rail-section {
   border-top: calc(2 * var(--u)) dotted var(--line);

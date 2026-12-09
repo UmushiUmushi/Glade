@@ -54,6 +54,25 @@ card frames the map: the sea runs to the window's edges, under every control.
   a part keeps going.
 - Each group of buttons is a **toolbar**: `Tab` enters it, arrow keys move inside it.
 - Preview hides every part ([Top bar](#top-bar)).
+- `Tab` goes through the parts in this order: the top bar, the tool rail, the options bar, the map
+  and its view controls, the panels.
+
+Built so far: the top bar with the Menu, the game picker, the map's name, the modes, Undo, Redo,
+the problems chip and Preview; the tool rail with Pointer and Select; the options bar for the
+Pointer, Select, Place and the Camera; the Items, Layers and Environment panels; the view controls;
+the hint, FPS and the coordinates. Not yet: the save status and Share in the top bar, the paint
+tools and their options, the Paths panel, the zoom number between **−** and **+**, and someone
+else's map. FPS and the coordinates are two pills.
+
+At 1440 × 900, in Items with the Pointer in hand, light and dark:
+
+| Light                                                    | Dark                                              |
+| -------------------------------------------------------- | ------------------------------------------------- |
+| ![The Studio layout at 1440 × 900](img/studio-light.png) | ![The Studio layout in dark](img/studio-dark.png) |
+
+Every panel folded to its heading, in Cliffs with Select in hand:
+
+![Every panel folded; the options bar with the four shapes and Set, Add, Subtract](img/studio-folded.png)
 
 ### Screen sizes
 
@@ -64,6 +83,10 @@ card frames the map: the sea runs to the window's edges, under every control.
 | Phone                 | Width < 900 px, or height < 500 px                      | Top bar and bottom sheet, as before. Redrawn later (Q-65)                            |
 
 The user can force a layout in Settings: **Auto**, **Desktop**, **Phone portrait**, **Phone landscape**.
+
+At 1100 px wide: every panel folded, and only the selected mode named.
+
+![The Studio layout at 1100 px wide](img/studio-1100.png)
 
 ### Phone
 
@@ -238,6 +261,7 @@ it holds. It changes the moment another tool is taken.
 | Fill           | "Fill"                                                                                                           |
 | Cut            | "Cut" · **Cut type** (Round, Clip)                                                                               |
 | Place (a card) | "Place" and the item's name (not drawn in the design)                                                            |
+| Camera         | "Camera" (`H`, or `Space` held; not drawn in the design)                                                         |
 
 The groups are split by short upright lines. **Shape** and **Trim** have their word before their
 buttons; the buttons are round icon buttons with their names as tooltips.

@@ -1,16 +1,15 @@
 // The planner's own state (not the map's): the active tool (and the Camera while Space is held, or
-// in Preview; the tool id stays "hand"), the item card in hand (Place), how a new selection combines with the old, the ruler, which layer rows are hidden,
-// the "Always on" ticks, the time of day and snow, the viewport's mode, view and camera, Preview,
-// whether the side panel and the viewport menu are open, the toolbox's height, whether the
-// phone's toolbox sheet is open, and the item drawer's tab, search and order in each mode; and the
-// lines the Grid and Area rows draw on the map. A pure reducer, so the rules in
-// docs/planner/screen.md are tested without a screen.
+// in Preview; the tool id stays "hand"), the item card in hand (Place), how a new selection
+// combines with the old, the ruler, which layer rows are hidden, the "Always on" ticks, the time of
+// day and snow, the viewport's mode, view and camera, Preview, which panels a person has folded or
+// opened, whether the phone's viewport menu and toolbox sheet are open, and the item drawer's tab,
+// search and order in each mode; and the lines the Grid and Area rows draw on the map. A pure
+// reducer, so the rules in docs/planner/screen.md are tested without a screen.
 
 import { DRAWER_START, type DrawerView } from "./drawer-items";
-import { TOOLBOX_MIN_HEIGHT, TOOLBOX_START_HEIGHT } from "./toolbox-size";
 
 /**
- * Tools that share the one "active tool" (paint tools join them with the toolbox). "place" is an
+ * Tools that share the one "active tool" (paint tools join them on the tool rail). "place" is an
  * item card that was clicked: the card is in hand (PlannerState.card).
  */
 export type ToolId =
@@ -18,7 +17,7 @@ export type ToolId =
 
 export const SELECT_TOOLS: readonly ToolId[] = ["lasso", "select-rect", "select-circle", "magic"];
 
-/** The two tools every mode has, in the side panel's Tools: the Camera ("hand") and the Pointer. */
+/** The two view tools the phone's tools button swaps: the Camera ("hand") and the Pointer. */
 export type ViewToolId = Extract<ToolId, "hand" | "pointer">;
 
 /** How a new selection combines with the old one. */
@@ -32,6 +31,12 @@ export type CameraKind = "iso" | "top" | "walk";
 
 /** The host's own layer rows, after a game's: grid lines and area lines. */
 export type HostLayer = "grid" | "area";
+
+/**
+ * The desktop's panels on the right (docs/planner/screen.md, Panels): the mode's own first panel
+ * (the item drawer in Items), Layers, and Environment.
+ */
+export type PanelId = "first" | "layers" | "environment";
 
 export interface PlannerState {
   tool: ToolId;
@@ -63,14 +68,13 @@ export interface PlannerState {
   camera: CameraKind;
   /** Preview: every panel and control hidden but a way back. */
   preview: boolean;
-  /** The viewport menu, or its slim tag. */
+  /** The phone's viewport menu, or its slim tag. */
   viewMenu: "open" | "closed";
-  panel: "open" | "rail";
   /**
-   * The toolbox's height in interface pixels, as last dragged. Preview hides the toolbox but keeps
-   * this, so it comes back the same; the layout keeps it under half the window.
+   * The panels a person has opened (true) or folded (false): each stays that way in every mode. A
+   * panel not here is as the mode starts it (panelOpen).
    */
-  toolboxHeight: number;
+  panels: Readonly<Partial<Record<PanelId, boolean>>>;
   /** On a phone: the toolbox sheet open, or closed to its top line. */
   sheetOpen: boolean;
   /**
@@ -97,17 +101,18 @@ export type PlannerAction =
   | { type: "preview"; on: boolean }
   | { type: "view-menu"; open: boolean }
   | { type: "snow"; on: boolean }
-  | { type: "panel"; panel: "open" | "rail" }
-  | { type: "toolbox-height"; height: number }
+  /** A click on a panel's heading line: it folds the panel, or opens it again. */
+  | { type: "fold"; panel: PanelId; open: boolean }
   | { type: "sheet"; open: boolean }
   | { type: "drawer"; mode: string; change: Partial<DrawerView> };
 
 /**
  * A new planner: the Pointer, Set, no ruler, every layer shown, the grid always on, no snow, at
- * `hour` (the look's default time), the phone's toolbox sheet open.
+ * `hour` (the look's default time), every panel as its mode starts it, the phone's toolbox sheet
+ * open.
  */
 export function initialPlanner(
-  start: { panel?: "open" | "rail"; hour?: number; mode?: string; view?: ViewKind } = {},
+  start: { hour?: number; mode?: string; view?: ViewKind } = {},
 ): PlannerState {
   return {
     tool: "pointer",
@@ -126,8 +131,7 @@ export function initialPlanner(
     camera: "iso",
     preview: false,
     viewMenu: "open",
-    panel: start.panel ?? "open",
-    toolboxHeight: TOOLBOX_START_HEIGHT,
+    panels: {},
     sheetOpen: true,
     drawers: {},
   };
@@ -197,12 +201,10 @@ export function plannerReducer(state: PlannerState, action: PlannerAction): Plan
       const viewMenu = action.open ? "open" : "closed";
       return state.viewMenu === viewMenu ? state : { ...state, viewMenu };
     }
-    case "panel":
-      return state.panel === action.panel ? state : { ...state, panel: action.panel };
-    case "toolbox-height": {
-      const toolboxHeight = Math.max(TOOLBOX_MIN_HEIGHT, Math.round(action.height));
-      return state.toolboxHeight === toolboxHeight ? state : { ...state, toolboxHeight };
-    }
+    case "fold":
+      return state.panels[action.panel] === action.open
+        ? state
+        : { ...state, panels: { ...state.panels, [action.panel]: action.open } };
     case "sheet":
       return state.sheetOpen === action.open ? state : { ...state, sheetOpen: action.open };
     case "drawer": {
