@@ -1144,21 +1144,27 @@ export function cushionProfile(
   const span = Math.max(crest - bottom, 1e-3);
   const rb = Math.max(1e-3, Math.min(C.tuck, span / 2));
   const rt = Math.max(1e-3, Math.min(C.radius, span / 2));
+  // The top rounding reaches back at least to the face's top (overhang in from the outline), so
+  // on a cap cut short over water, whose rounding is low, no gap opens between it and the lawn.
+  const rtx = Math.max(rt, C.overhang);
   /** The outline as points at most `res` apart along it. */
   const outline = (res: number): ProfilePoint[] => {
     const out: ProfilePoint[] = [];
-    const arc = (cd: number, cy: number, r: number, q0: number, q1: number) => {
-      const n = Math.max(2, Math.ceil((Math.abs(q1 - q0) * r) / res));
+    /** A quarter of an ellipse round (cd, cy), rx across and ry up. */
+    const arc = (cd: number, cy: number, rx: number, ry: number, q0: number, q1: number) => {
+      const n = Math.max(2, Math.ceil((Math.abs(q1 - q0) * Math.max(rx, ry)) / res));
       for (let i = out.length ? 1 : 0; i <= n; i++) {
         const q = q0 + ((q1 - q0) * i) / n;
-        out.push([cd + r * Math.cos(q), cy + r * Math.sin(q), Math.cos(q), Math.sin(q)]);
+        const [nd, ny] = [ry * Math.cos(q), rx * Math.sin(q)];
+        const l = Math.hypot(nd, ny);
+        out.push([cd + rx * Math.cos(q), cy + ry * Math.sin(q), nd / l, ny / l]);
       }
     };
-    arc(-rb, bottom + rb, rb, -Math.PI / 2, 0);
+    arc(-rb, bottom + rb, rb, rb, -Math.PI / 2, 0);
     const side = crest - rt - (bottom + rb);
     const ns = Math.max(1, Math.ceil(side / res));
     for (let i = 1; i < ns && side > 0; i++) out.push([0, bottom + rb + (side * i) / ns, 1, 0]);
-    arc(-rt, crest - rt, rt, 0, Math.PI / 2);
+    arc(-rtx, crest - rt, rtx, rt, 0, Math.PI / 2);
     return out;
   };
   // Rows from a fine outline; the core (under the leaves) needs far fewer points.

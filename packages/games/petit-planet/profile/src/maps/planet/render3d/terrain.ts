@@ -20,7 +20,8 @@
 // Attributes: level (the block's integer height, the high side's for a face), face (0 grass top,
 // 1 side, 2 sand top, 3 riverbed), shore (sand: distance to the map edge in tiles, for the wet
 // band; side: height above the face's foot), edge (lawn: inward, direction x, z; side: 1 where
-// the high side is grass, so a cushion hangs over it).
+// the high side is grass, so a cushion hangs over it, then 1 where water lies at its foot and that
+// water's surface, so the part under it is seen through the water).
 
 import type { GridSpec } from "../space";
 import { cornerGrid, pathAt, pathGrid, terrainGrid, type MapDoc, type TerrainCell } from "../model";
@@ -38,6 +39,7 @@ import { isLandTerrain, type Profile } from "../profile";
 import type { Look } from "../style";
 import { QuadBuilder, type MeshArrays, type V3 } from "@glade/render";
 import {
+  capUnder,
   cornerRadius,
   cushionProfile,
   groundLift,
@@ -59,6 +61,8 @@ export interface GeomLook {
   foamSpread: number;
   /** Radius of the rounded edge where water tips over into a fall (world units). */
   fallLip: number;
+  /** The face that shows between a cap and water below it (world units; style water.face). */
+  waterFace: number;
   contactWidth: number;
   /** World units a path stops short of a different path type beside it. */
   pathGap: number;
@@ -78,6 +82,7 @@ export function geomLook(look: Look): GeomLook {
     foamHeight: look.water.fall.foam.height,
     foamSpread: look.water.fall.foam.spread,
     fallLip: look.water.fall.lip ?? 0,
+    waterFace: look.water.face,
     contactWidth: look.terrain.contact?.width ?? 0,
     pathGap: 2 * (look.paths?.gap ?? 0),
     pathCorner: look.paths?.corner ?? 0,
@@ -705,6 +710,8 @@ export interface TerrainChunk extends MeshArrays {
 
 /** Rows a level is cut into on a cliff face, and the fine columns' width near its corners. */
 const FACE_ROWS = 4;
+/** How far a face under water reaches below the bed (world units). */
+const SEAM = 0.03;
 const FINE = 0.1;
 const FINE_SPAN = 0.4;
 /** How far from a fall's sheet the faces' dents fade back in. */
@@ -794,12 +801,15 @@ export function buildTerrainChunk(
     }
     return k;
   };
-  const dented = (x: number, y: number, z: number, under = Infinity): V3 => {
+  const dented = (x: number, y: number, z: number, under = Infinity, foot = -Infinity): V3 => {
     if (F.dent <= 0) return [x, y, z];
     const f = y / hs - Math.floor(y / hs);
-    // None under a cushion (from `under` up), so the face never pokes through it.
+    // None under a cushion (from `under` up), so the face never pokes through it, and none at a
+    // foot that is not a level boundary (a pond's bed), so the face never parts from it.
     const free =
-      Math.min(1, Math.max(0, (under - y) / 0.15)) * (falls.length ? fallFree(x, y, z) : 1);
+      Math.min(1, Math.max(0, (under - y) / 0.15)) *
+      Math.min(1, Math.max(0, (y - foot) / 0.15)) *
+      (falls.length ? fallFree(x, y, z) : 1);
     const env = Math.sin(Math.PI * f) * F.dent * 2 * free;
     if (env === 0) return [x, y, z];
     const [kx, ky, kz] = [x * dentK, y * dentK, z * dentK];
@@ -952,8 +962,10 @@ export function buildTerrainChunk(
         if (fineA) for (let u = colStep; u < span + 1e-6; u += colStep) cols.push(u);
         if (fineB) for (let u = len - span; u < len - 1e-6; u += colStep) cols.push(u);
         cols.push(len);
-        // Rows on the world's grid (four a level), so neighbors share every vertex.
-        const rows = [w.low];
+        // Rows on the world's grid (four a level), so neighbors share every vertex. Under water
+        // the face reaches a little below the bed, so no pinhole opens along their seam where
+        // see-through water would show it.
+        const rows = [w.lowWater ? w.low - SEAM : w.low];
         const step = hs / FACE_ROWS;
         for (let k = Math.floor(w.low / step) + 1; k * step < w.top - 1e-6; k++) {
           if (k * step > w.low + 1e-6) rows.push(k * step);
@@ -972,6 +984,7 @@ export function buildTerrainChunk(
         rows.sort((p, q) => p - q);
         // A grass face is under its cushion from the core's foot up.
         const under = w.grass ? w.top + C.coreInset - C.depth - C.coreDrop : Infinity;
+        const foot = w.lowWater ? w.low : -Infinity;
         // Under a fillet's lowest row, its half of the square corner the round gave up is open
         // (no top there): a floor closes it, lawn level with the ground below, or bed at the water's
         // surface.
@@ -1003,7 +1016,7 @@ export function buildTerrainChunk(
         });
         const t: XZ = [(w.b[0] - w.a[0]) / len, (w.b[1] - w.a[1]) / len];
         const straight = (u: number, y: number) =>
-          dented(w.a[0] + t[0] * u, y, w.a[1] + t[1] * u, under);
+          dented(w.a[0] + t[0] * u, y, w.a[1] + t[1] * u, under, foot);
         for (let j = 0; j + 1 < rows.length; j++) {
           const [y0, y1] = [rows[j], rows[j + 1]];
           // Rounded only where both of the corner's walls stand.
@@ -1015,7 +1028,7 @@ export function buildTerrainChunk(
             level: w.level,
             face: FACE.side,
             shore: [y1 - w.low, y1 - w.low, y0 - w.low, y0 - w.low],
-            edge: [w.grass ? 1 : 0, 0, 0],
+            edge: [w.grass ? 1 : 0, w.lowWater ? 1 : 0, w.lowWater ? w.lowSurface : 0],
           };
           for (let i = 0; i + 1 < cols.length; i++) {
             const [u0, u1] = [cols[i], cols[i + 1]];
@@ -1036,7 +1049,7 @@ export function buildTerrainChunk(
               [u0, y0],
             ]) {
               const [[x, z], [nx, nz]] = filletPoint(w, f, u, 0);
-              ps.push(dented(x, y, z, under));
+              ps.push(dented(x, y, z, under, foot));
               ns.push([nx, 0, nz]);
             }
             b.quad(ps as [V3, V3, V3, V3], w.n, attrs, ns as [V3, V3, V3, V3]);
@@ -1208,16 +1221,21 @@ function turn(d1: XZ, d2: XZ): number {
   return Math.max(-2.5, Math.min(2.5, t));
 }
 
-/** Where a wall's cushion stands: its crest (the lawn plus coreInset) and its foot. */
-export function cushionSpan(w: Wall, g: GeomLook): { crest: number; bottom: number } {
+/**
+ * Where a wall's cushion stands: its crest (the lawn plus coreInset) and its foot. Over water its
+ * lowest leaves (capUnder) end at least `waterFace` above the surface, so the face shows between
+ * the cap and the water, as round a pit in shot 8: the cap is cut short for that, down to a sixth
+ * of its depth. `full` is where a whole cap's foot would be: a cap's tone counts up from there,
+ * so one cut short keeps the light upper part of a cap, not a dark underside squeezed thin.
+ */
+export function cushionSpan(w: Wall, g: GeomLook): { crest: number; bottom: number; full: number } {
   const C = g.land.cushion;
   const crest = w.top + C.coreInset;
-  let bottom = crest - C.depth;
-  // Over water it reaches down to just above the surface (a strip of wall between them reads
-  // as a gap).
-  if (w.lowWater) bottom = Math.max(bottom, w.lowSurface + 0.04);
-  bottom = Math.max(bottom, w.low + 0.01);
-  return { crest, bottom };
+  const full = Math.max(crest - C.depth, w.low + 0.01);
+  if (!w.lowWater) return { crest, bottom: full, full };
+  const hang = capUnder(C, g.land.leaves) - C.depth + C.coreInset;
+  const bottom = Math.min(Math.max(full, w.lowSurface + g.waterFace + hang), crest - C.depth / 6);
+  return { crest, bottom: Math.max(bottom, full), full };
 }
 
 /** Arc segments in a rounded corner of the swept core. */
@@ -1311,8 +1329,9 @@ export function buildCushionChunk(
           ];
           return [[c[0] + dir[0] * rb, c[1] + dir[1] * rb], dir];
         };
-        const { crest, bottom } = cushionSpan(w, g);
-        const span = crest - bottom;
+        const { crest, bottom, full } = cushionSpan(w, g);
+        // Up the cushion (its tone, how far its rows stand out) counts from a whole cap's foot.
+        const span = crest - full;
         const groundTone = groundLift(land, w.top, g.heightScale, profile.land.defaultLevel);
         const prof = cushionProfile(C, bottom, crest, L.rowStep);
         const convexB = !!succ && tb > 0;
@@ -1331,7 +1350,7 @@ export function buildCushionChunk(
           y: py - ny * C.coreInset,
           nd,
           ny,
-          h: Math.max(0, (py - bottom) / span),
+          h: Math.max(0, (py - full) / span),
           inward: -pd,
         }));
         // lip: h up the cushion, inward, the ground's tone lift.
@@ -1402,7 +1421,7 @@ export function buildCushionChunk(
             }
             us.push(len);
             us.sort((x, y) => x - y);
-            const hOf = (y: number) => Math.max(0, (y - bottom) / span);
+            const hOf = (y: number) => Math.max(0, (y - full) / span);
             const at = (u: number, y: number): [V3, V3] => {
               const [[x, z], [nx, nz]] = filletPoint(w, fillets, u, e);
               return [
@@ -1445,7 +1464,7 @@ export function buildCushionChunk(
           const lineKey = Math.round((w.a[0] * n[0] + w.a[1] * n[1] + s) * 64) * 211 + line;
           const phase = hashI(lineKey, r, 11);
           const [p1, p2] = [hashI(lineKey, r, 12) * 6.283, hashI(lineKey, r, 13) * 6.283];
-          const hh = (py - bottom) / span;
+          const hh = (py - full) / span;
           const lift = Math.min(1, Math.max(0, hh / 0.4));
           const place = (xz: XZ, dir: XZ, uw: number, hs: number[]) => {
             const [, h2, h3, h4, h5, h6] = hs;

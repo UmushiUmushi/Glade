@@ -19,6 +19,7 @@ import {
   demoCatalog,
   homeCatalog,
   islandCatalog,
+  LAWN_SHOT_10,
   lawnCatalog,
   lawnMap,
   maps,
@@ -26,7 +27,7 @@ import {
   modelsCatalog,
   showroomMap,
 } from "@glade/petit-planet-profile/samples";
-import type { RenderableMap, Style } from "@glade/render";
+import type { ReferencePose, RenderableMap, Style } from "@glade/render";
 import { islandRuleText, petitPlanetIcons, petitPlanetTheme } from "@glade/petit-planet-ui";
 import type { RuleTextTable } from "@glade/planner";
 import type { GameIcons, Theme } from "@glade/ui";
@@ -56,6 +57,11 @@ export interface MapSamples {
     items: CatalogItem[];
     map: () => Doc;
     test?: (style: Style, elevation?: number) => Style;
+    /**
+     * Where reference shots were taken that Walk's own camera cannot frame (it does not tilt), as
+     * poses for a capture, by the shot's number.
+     */
+    poses?: Record<number, ReferencePose>;
   };
 }
 
@@ -95,6 +101,7 @@ export const games: Record<string, GameSamples> = {
           items: lawnCatalog.entries,
           map: () => lawnMap(LAWN_DATE),
           test: (style, elevation) => testLawnStyle(style as never, elevation) as Style,
+          poses: { 10: LAWN_SHOT_10 },
         },
       },
       interior_home_1_10: {

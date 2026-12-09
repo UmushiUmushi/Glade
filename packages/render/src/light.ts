@@ -65,6 +65,16 @@ export interface CloudStyle {
   hours: { hour: number; share: number }[];
 }
 
+/**
+ * The sky dome by the hour: how much of the sun shows (0..1: none at night), and how much of the
+ * haze's far colour the sky takes at the horizon (0..1), fading out by `reach` degrees up. So at
+ * dusk the sky low down is the haze's orange, and far land meets it in one colour.
+ */
+export interface ChainDome {
+  reach: number;
+  hours: { hour: number; sun: number; haze: number }[];
+}
+
 /** The tone curve: a light value x becomes (a·x² + b·x) / (x² + c·x + d), for red, green and blue alike. */
 export type ToneCurve = [a: number, b: number, c: number, d: number];
 
@@ -104,6 +114,7 @@ export interface ChainStyle {
   glow?: ChainGlow;
   clouds?: CloudStyle;
   haze?: HazeStyle;
+  dome?: ChainDome;
   asLit?: AsLit;
 }
 
@@ -122,6 +133,8 @@ export interface ChainLight {
   clouds?: { size: number; speed: number; heading: number; strength: number };
   /** The haze at this hour, with its three colours. */
   haze?: Omit<HazeStyle, "hours"> & { colors: [string, string, string] };
+  /** The sky dome at this hour: how much of the sun shows, and the haze it takes at the horizon. */
+  dome?: { sun: number; haze: number; reach: number };
   /** The light colours are written in (AsLit), with the table's colours at its hour. */
   asLit?: AsLit & { sun: string; sky: string; side: string; below: string };
 }
@@ -239,6 +252,10 @@ export function chainAt(chain: ChainStyle, hour: number): ChainLight {
   if (chain.haze) {
     const { hours, ...haze } = chain.haze;
     out.haze = { ...haze, colors: rowAt(hours, hour).colors };
+  }
+  if (chain.dome) {
+    const { sun, haze } = rowAt(chain.dome.hours, hour);
+    out.dome = { sun, haze, reach: chain.dome.reach };
   }
   if (chain.asLit) {
     const ref = rowAt(chain.hours, chain.asLit.hour);
