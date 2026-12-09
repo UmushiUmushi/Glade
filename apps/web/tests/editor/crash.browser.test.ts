@@ -140,9 +140,10 @@ describe("the app's own editor worker", () => {
     const loaded = await bridge.load(island, NO_ITEMS);
     expect(loaded).toMatchObject({ ok: true, value: { game: "petit-planet", name: "Island" } });
     expect(Object.isFrozen(bridge.doc())).toBe(true);
-    // No game has ops yet, so there is nothing to undo and nothing an op could run.
+    // Nothing was done, so there is nothing to undo; the island has the shared ops for things,
+    // and none that paints.
     expect(await bridge.undo()).toEqual({ ok: true, value: null });
-    expect(await bridge.transact([{ op: "place" }], "Place")).toMatchObject({
+    expect(await bridge.transact([{ op: "paint" }], "Paint")).toMatchObject({
       ok: false,
       error: { code: "GLD-CHECK-001", detail: { reason: "no such op" } },
     });

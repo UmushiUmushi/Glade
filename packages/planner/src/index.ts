@@ -8,6 +8,7 @@ export * from "./item-drawer";
 export * from "./keys";
 export * from "./main-menu";
 export * from "./mode-buttons";
+export * from "./pipeline";
 export * from "./planner-layout";
 export * from "./rail";
 export * from "./screen-size";

@@ -1,12 +1,13 @@
 // Starts logging for the page (docs/logging/README.md): a logger writing to the memory ring at once
-// and to browser storage once it opens (the page doesn't wait for it), a session.started line with
+// and to browser storage once it opens (the page doesn't wait for it), with the planner's events
+// and one count of action ids for the visit, a session.started line with
 // the device class, global catchers for errors that escape everything, and saves every 2 seconds
 // and when the page is hidden. `pageLog` hands the log to Settings → Debugging: its lines, Copy
 // (the clipboard), Download (a .gladelog file) and Clear (memory and browser storage).
 
 import { toGladeError } from "@glade/errors";
 import {
-  appEvents,
+  actionIds,
   browserOf,
   createLogger,
   createRing,
@@ -14,6 +15,7 @@ import {
   GLADELOG_VERSION,
   newSessionId,
   openIdbSink,
+  plannerEvents,
   screenBucket,
   type Clock,
   type GladelogHeader,
@@ -25,6 +27,7 @@ import {
   type Timers,
   writeGladelog,
 } from "@glade/logging";
+import type { ActionLog } from "../app/action-log";
 import { browserName, type BrowserLog } from "../app/settings/browser-log";
 
 /** What logging needs from the page, so tests can pass fakes. */
@@ -42,10 +45,10 @@ export interface LoggingDeps {
   strict: boolean;
 }
 
-export interface Logging {
+export interface Logging extends ActionLog {
   /** This tab's session id. */
   session: string;
-  logger: Logger<typeof appEvents>;
+  logger: Logger<typeof plannerEvents>;
   ring: Ring;
   /** The first line of this session's .gladelog file. */
   header: GladelogHeader;
@@ -109,7 +112,7 @@ export function startLogging(deps: LoggingDeps): Logging {
   const session = newSessionId(deps.rng);
   const ring = createRing();
   const later = laterSink();
-  const logger = createLogger(appEvents, {
+  const logger = createLogger(plannerEvents, {
     clock: deps.clock,
     session,
     sinks: [ring, later],
@@ -150,6 +153,7 @@ export function startLogging(deps: LoggingDeps): Logging {
   return {
     session,
     logger,
+    newAction: actionIds(),
     ring,
     header: head,
     flush,

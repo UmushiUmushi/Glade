@@ -1,7 +1,8 @@
 // Settings → Debugging (docs/logging/README.md, The log list in Settings): this browser's log.
 // A filter (All, Info, Warnings, Errors), then Copy (it reads "Copied" for a moment), Download and
 // Clear. Under them the log itself, in a box that scrolls: one line per entry, with its time, its
-// level on a small coloured chip and a message. Under the box the switch that sends the log with
+// level on a small coloured chip, the action it belongs to (its id, on every line of one action)
+// and a message. Under the box the switch that sends the log with
 // an issue report, and the line naming this Glade and the browser.
 
 import type { LogLine } from "@glade/logging";
@@ -46,7 +47,7 @@ function useCopied(): [boolean, () => void] {
   return [copied, show];
 }
 
-/** The log in a box that scrolls: time, level and message, one entry per line. */
+/** The log in a box that scrolls: time, level, action id and message, one entry per line. */
 function LogList(props: { lines: readonly LogLine[] }) {
   return (
     // Focusable, so the keyboard can scroll it.
@@ -58,6 +59,7 @@ function LogList(props: { lines: readonly LogLine[] }) {
             <span className="glade-settings-log-level" data-level={levelOf(line)}>
               {levelWord(line)}
             </span>
+            {line.trace && <span className="glade-settings-log-action">{line.trace}</span>}
             <span className="glade-settings-log-text">{logMessage(line)}</span>
           </div>
         ))

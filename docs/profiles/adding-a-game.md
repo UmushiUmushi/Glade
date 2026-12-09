@@ -163,7 +163,9 @@ viewport draws grid lines, violations, highlights, selection, ruler and hover. A
 `color` and `alpha` are its lines' colour, and the ground the 3D lines lie on is `ground`'s, so
 the ground's height may change only on the finest grid's cell edges.
 
-**Plan** (`views.plan`): `draw` gets a canvas already transformed to world units.
+**Plan** (`views.plan`): `draw` gets a canvas already transformed to world units. `drawThing`
+(optional) draws one thing that is not on the map, as `draw` draws such a thing, with no shadow: the
+see-through copy placing carries. Without it the copy is the thing's footprint.
 
 **Scene** (`views.scene`, 3D): no three.js in the profile. Chunks are string ids; `buildChunk`
 returns mesh specs (typed arrays from `QuadBuilder`, a layer toggle, a material name) and instance
@@ -174,7 +176,9 @@ instance them. `materials(look, opts)` returns material specs: `toon` or `basic`
 patches, or `shader` with full sources; `opts` has the document and map being drawn, for materials
 that depend on them (a room's wallpaper). Specs with the same `key` are updated in place when the
 look changes. `ground(x, y)` gives the 3D height at a world point, `pick` maps a raycast hit to a
-world point, and `scale` is 3D units per world unit. Set `capabilities.floors` to get a floor clip,
+world point, and `scale` is 3D units per world unit. `buildThing` (optional) builds one thing that
+is not on the map, standing where it would stand, as `buildChunk` builds it: the copy placing
+carries in 3D (Petit Planet builds an item or a plant alone, with its own instance formula). Set `capabilities.floors` to get a floor clip,
 and `capabilities.curvature` to `false` for a map that never curves.
 
 Keep how one item looks (the item formula, game-wide) apart from what a map does to it (the map

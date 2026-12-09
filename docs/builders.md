@@ -65,6 +65,14 @@ Things the last builder learned that the code does not say. One line each; add y
   `window.__STORYBOOK_PREVIEW__.currentRender.phase` is `"finished"`: the play steps are done. Add
   `&globals=theme:petit-planet;mode:dark` for a game's look. Storybook frames every story with
   24 px, so clip it off. This is how the Menu and Settings pictures were taken, logged in too.
+- **Pointing at a story's picture:** the 24 px frame clipped off a picture moves it: a point in
+  the picture is the page's point less 24 px on each axis. Aim the mouse in page points (the map's
+  box from `getBoundingClientRect`), or a copy under the pointer looks off by 24 px. In the Plan, a
+  world point is on the page where `fitPlan` and `planToScreen` say, until the view is zoomed or
+  slid (`.storybook/stories/petit-planet-placing.stories.tsx`).
+- **3D picking and the world's curve:** the meshes are picked as built, flat; the picture bends
+  them down away from the middle. `MapScene.pickAt` finds the ground where the picture shows it
+  (`rayBentGround`); near the horizon the flat hit is tiles off.
 - **React Aria's `Switch` drops `data-*` props** it doesn't know, so style a variant by its
   `className` (`glade-switch-lg`).
 - **`textContent` joins spans without spaces:** "Library" and "Maps · Packs" read

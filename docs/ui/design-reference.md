@@ -79,6 +79,7 @@ useful the button.
 | Settings → Keybindings          | 24 shortcuts in four groups, with the design's keys                                 | Glade's keys, in the groups of the [full key map](../planner/behaviour.md#full-key-map) | The keys were changed on purpose.                                                     |
 | Settings → Debugging            | "Logs never include your password."                                                 | The sentence is left out                                                                | Glade has no passwords.                                                               |
 | Settings → Debugging, ERROR     | The level chip in pink                                                              | The chip in the delete colour (`danger`)                                                | Errors use the alert colour everywhere else in Glade.                                 |
+| Settings → Debugging, a line    | Time, level and message                                                             | Time, level, the **action id** (`a_0003`) on an action's lines, and message             | An action's lines (its five steps) read together, as a report's log shows them.       |
 | Settings, more options          | Not drawn                                                                           | Not placed yet (Q-30)                                                                   | Still open.                                                                           |
 
 ### Sharing and accounts

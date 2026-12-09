@@ -42,6 +42,7 @@ if (root) {
         settings={browserSettings(window)}
         build={glade}
         log={log}
+        actions={logging}
         onError={(error) => logging.logger.error(error)}
       />
     </StrictMode>,

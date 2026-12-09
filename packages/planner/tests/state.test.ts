@@ -390,3 +390,58 @@ describe("the item drawer", () => {
     expect(plannerReducer(t, { type: "drawer", mode: "items", change: { query: "a" } })).toBe(t);
   });
 });
+
+describe("the item card in hand (Place)", () => {
+  const take = { type: "card", card: "chair" } as const;
+
+  it("is taken by a click on a card: Place is in hand, nothing else", () => {
+    const s = run(take);
+    expect(s.tool).toBe("place");
+    expect(s.card).toBe("chair");
+    expect(activeTool(s)).toBe("place");
+    expect(toolInHandName(s)).toBe("Place");
+    expect(railViewTool(s)).toBe("pointer");
+  });
+
+  it("is put down by a second click on it: the Pointer is in hand", () => {
+    const s = run(take, take);
+    expect(s.tool).toBe("pointer");
+    expect(s.card).toBeNull();
+  });
+
+  it("is swapped for another card by a click on that one", () => {
+    const s = run(take, { type: "card", card: "lamp" });
+    expect(s.tool).toBe("place");
+    expect(s.card).toBe("lamp");
+  });
+
+  it("is put down when another tool is picked", () => {
+    for (const tool of ["pointer", "hand", "lasso"] as const) {
+      const s = run(take, { type: "tool", tool });
+      expect(s.tool).toBe(tool);
+      expect(s.card).toBeNull();
+    }
+  });
+
+  it("can't be picked as a tool without a card", () => {
+    expect(run({ type: "tool", tool: "place" })).toEqual(initialPlanner());
+  });
+
+  it("stays in hand under the held Camera, and comes back when Space is let go", () => {
+    const held = run(take, { type: "hold-hand", on: true });
+    expect(activeTool(held)).toBe("hand");
+    const back = plannerReducer(held, { type: "hold-hand", on: false });
+    expect(activeTool(back)).toBe("place");
+    expect(back.card).toBe("chair");
+  });
+
+  it("stays in a mode with the item drawer, and is put down in one without it", () => {
+    const start = plannerReducer(initialPlanner({ mode: "items" }), take);
+    const kept = plannerReducer(start, { type: "mode", mode: "more-items", drawer: true });
+    expect(kept.card).toBe("chair");
+    const down = plannerReducer(start, { type: "mode", mode: "paths" });
+    expect(down.mode).toBe("paths");
+    expect(down.tool).toBe("pointer");
+    expect(down.card).toBeNull();
+  });
+});

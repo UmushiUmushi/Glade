@@ -28,7 +28,9 @@ import {
   plantRect,
   plantsOf,
   terrainGrid,
+  type Item,
   type MapDoc,
+  type Plant,
 } from "./model";
 import {
   gridSpec,
@@ -605,6 +607,27 @@ export const plan: PlanView = {
       vis,
       scale,
     );
+    ctx.restore();
+  },
+
+  /**
+   * A thing that is not on the map (the copy placing carries), drawn as the map draws its kind:
+   * a plant on its tile, an item on its turned footprint, each from its model, with no shadow.
+   */
+  drawThing(ctx, _doc, g, layer, thing, pxPerUnit) {
+    const game = g as Planet;
+    const px = 2 / pxPerUnit;
+    const model = appModel(game as Planet & RenderableMap, thing);
+    ctx.save();
+    ctx.scale(0.5, 0.5);
+    if (layer === "plants") {
+      const r = plantRect(thing as Plant);
+      drawItem2D(ctx, game.catalog, thing.type as string, r, 0, px, { as: "plant", model });
+    } else if (layer === "items") {
+      const item = thing as Item;
+      const r = itemRect(game.catalog, item);
+      drawItem2D(ctx, game.catalog, item.type, r, item.rot ?? 0, px, { as: "item", model });
+    }
     ctx.restore();
   },
 

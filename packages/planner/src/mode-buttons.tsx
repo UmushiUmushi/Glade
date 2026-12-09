@@ -76,7 +76,7 @@ function ModeButton(props: {
         data-id={mode.id}
         excludeFromTabOrder={!props.tabbable}
         data-on={on ? "" : undefined}
-        onPress={() => props.dispatch({ type: "mode", mode: mode.id })}
+        onPress={() => props.dispatch({ type: "mode", mode: mode.id, drawer: !!mode.drawer })}
       >
         <span className="glade-mode-base">
           <span className="glade-mode-icon">

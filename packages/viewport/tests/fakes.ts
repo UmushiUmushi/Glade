@@ -22,6 +22,8 @@ export const planCalls: { visible: unknown; pxPerUnit: number; layers: Record<st
   [];
 /** Calls the plan view's hover marks get: the point under the pointer. */
 export const hoverCalls: { x: number; y: number }[] = [];
+/** Calls the plan view's one-thing drawing gets: the layer, the thing, and how see-through. */
+export const thingCalls: { layer: string; thing: Record<string, unknown>; alpha: number }[] = [];
 
 /** The yard's grids, when a test asks for them: tiles, blocks half a tile off, and 16 x 16 areas. */
 const yardGrids = {
@@ -45,6 +47,8 @@ export function fakeMap(views: {
   scene: boolean;
   curvature?: boolean;
   grids?: boolean;
+  /** Whether its plan view draws one thing (the ghost) itself. */
+  things?: boolean;
 }): ShownMap {
   return {
     game: "toy",
@@ -75,11 +79,28 @@ export function fakeMap(views: {
             drawHover: (_ctx: unknown, _doc: unknown, _g: unknown, p: { x: number; y: number }) => {
               hoverCalls.push(p);
             },
+            ...(views.things
+              ? {
+                  drawThing: (
+                    ctx: { globalAlpha: number },
+                    _doc: unknown,
+                    _g: unknown,
+                    layer: string,
+                    thing: Record<string, unknown>,
+                  ) => {
+                    thingCalls.push({ layer, thing, alpha: ctx.globalAlpha });
+                  },
+                }
+              : {}),
           }
         : undefined,
       scene: views.scene ? { capabilities: { curvature: views.curvature ?? false } } : undefined,
     },
     catalog: { entries: [] },
+    // A thing stands on the cell its x and y name, 2 × 1 cells of a tile each.
+    locate: (_g: unknown, _d: unknown, _layer: string, t: { x: number; y: number }) => [
+      { grid: "tile", x: t.x, y: t.y, w: 2, h: 1 },
+    ],
   } as unknown as ShownMap & RenderableMap;
 }
 
@@ -112,8 +133,14 @@ export function fakeCanvas() {
     clearRect() {
       this.clears++;
     },
-    save() {},
-    restore() {},
+    saved: [] as { globalAlpha: number; fillStyle: string; strokeStyle: string }[],
+    save() {
+      const { globalAlpha, fillStyle, strokeStyle } = this;
+      this.saved.push({ globalAlpha, fillStyle, strokeStyle });
+    },
+    restore() {
+      Object.assign(this, this.saved.pop() ?? {});
+    },
     beginPath() {
       this.ops.push("beginPath");
     },
@@ -137,6 +164,14 @@ export function fakeCanvas() {
     },
     fillText(text: string) {
       this.ops.push(`fillText ${text}`);
+    },
+    globalAlpha: 1,
+    fillRect(x: number, y: number, w: number, h: number) {
+      this.ops.push(`fillRect ${x},${y},${w},${h} ${this.fillStyle} ${this.globalAlpha}`);
+    },
+    strokeRect(x: number, y: number, w: number, h: number) {
+      const r = (v: number) => Math.round(v * 1000) / 1000;
+      this.ops.push(`strokeRect ${r(x)},${r(y)},${r(w)},${r(h)} ${this.strokeStyle}`);
     },
     measureText: (text: string) => ({ width: text.length * 6 }),
   };
@@ -232,6 +267,12 @@ export class FakeScene {
   setLines(lines: SceneLines) {
     this.lines = lines;
     this.calls.push("lines");
+  }
+  /** The ghost it was last told to show. */
+  ghost: { layer: string; thing: unknown; tint: string } | null = null;
+  setGhost(ghost: { layer: string; thing: unknown; tint: string } | null) {
+    this.ghost = ghost;
+    this.calls.push(ghost ? `ghost ${ghost.tint}` : "no ghost");
   }
   /** The ground under a canvas point: a tenth of its CSS px, as if the map lay flat. */
   pickAt(x: number, y: number) {

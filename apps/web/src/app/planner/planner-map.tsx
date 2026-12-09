@@ -4,7 +4,8 @@
 // does (with the Camera in hand it slides the map); the coordinates are the game's words for the
 // point under the pointer. Settings can hide the FPS counter and the coordinates. On a phone the
 // controls take the phone's places. The map it draws is the page's read-only copy; until the
-// editor worker has sent one there is no map to draw, and if it never can, a line says so.
+// editor worker has sent one there is no map to draw, and if it never can, a line says so. With an
+// item card in hand the map shows its see-through copy and takes clicks (use-placing.ts).
 
 import { activeTool, hostLines, ViewportHud } from "@glade/planner";
 import type { Doc } from "@glade/core";
@@ -12,6 +13,7 @@ import { messageOf, type GladeError } from "@glade/errors";
 import { MapViewport, TURN_STEP_DEG, viewsOf, type MapLines, type Viewport } from "@glade/viewport";
 import { useMemo, useRef, useState } from "react";
 import type { GamePlanner } from "../games";
+import type { Placing } from "./use-placing";
 import type { Plan } from "./use-planner";
 
 export function PlannerMap(props: {
@@ -31,6 +33,8 @@ export function PlannerMap(props: {
   onNorthUp: () => void;
   /** The phone's places for the controls over the map. */
   phone?: boolean;
+  /** The card in hand's copy and clicks. */
+  placing?: Placing;
 }) {
   const { planner, plan, doc } = props;
   const [fps, setFps] = useState<number | null>(null);
@@ -88,8 +92,9 @@ function MapCopy(props: {
   onPointer: (point: { x: number; y: number } | null) => void;
   onHeading: (degrees: number) => void;
   onReady: (viewport: Viewport) => void;
+  placing?: Placing;
 }) {
-  const { planner, plan } = props;
+  const { planner, plan, placing } = props;
   return (
     <MapViewport
       map={planner.map}
@@ -106,6 +111,11 @@ function MapCopy(props: {
       onView={(view) => plan.dispatch({ type: "view", view })}
       onHeading={props.onHeading}
       onReady={props.onReady}
+      ghost={placing?.ghost}
+      onMapPoint={placing?.onMapPoint}
+      onClick={placing?.onClick}
+      onRightClick={placing?.onRightClick}
+      cursor={placing?.cursor}
     />
   );
 }

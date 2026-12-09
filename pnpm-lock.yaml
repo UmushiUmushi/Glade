@@ -295,6 +295,18 @@ importers:
 
   packages/planner:
     dependencies:
+      '@glade/core':
+        specifier: workspace:*
+        version: link:../core
+      '@glade/edit':
+        specifier: workspace:*
+        version: link:../edit
+      '@glade/errors':
+        specifier: workspace:*
+        version: link:../errors
+      '@glade/logging':
+        specifier: workspace:*
+        version: link:../logging
       '@glade/render':
         specifier: workspace:*
         version: link:../render

@@ -33,7 +33,12 @@ describe("keys", () => {
   });
 
   it("pick the map's modes by number, and nothing past the last", () => {
-    expect(press("2")).toEqual({ type: "mode", mode: "second" });
+    expect(press("2")).toEqual({ type: "mode", mode: "second", drawer: false });
+    expect(keyAction({ key: "1" }, s, { ...MAP, drawers: ["first"] })).toEqual({
+      type: "mode",
+      mode: "first",
+      drawer: true,
+    });
     expect(press("4")).toBeNull();
   });
 
@@ -218,5 +223,23 @@ describe("the search key", () => {
     expect(keyAction({ key: "/" }, preview, map)).toBeNull();
     expect(keyAction({ key: "/", typing: true }, s, map)).toBeNull();
     expect(keyAction({ key: "/", ctrlKey: true }, s, map)).toBeNull();
+  });
+});
+
+describe("Esc with a card in hand", () => {
+  const holding = plannerReducer(s, { type: "card", card: "chair" });
+
+  it("puts the card down before it clears the selection", () => {
+    const key = keyAction({ key: "Escape" }, holding, MAP, true);
+    expect(key).toEqual({ type: "tool", tool: "pointer" });
+    const down = after(holding, key);
+    expect(down.tool).toBe("pointer");
+    expect(down.card).toBeNull();
+    expect(keyAction({ key: "Escape" }, down, MAP, true)).toEqual({ type: "clear-selection" });
+  });
+
+  it("leaves Preview first", () => {
+    const preview = plannerReducer(holding, { type: "preview", on: true });
+    expect(keyAction({ key: "Escape" }, preview, MAP)).toEqual({ type: "preview", on: false });
   });
 });

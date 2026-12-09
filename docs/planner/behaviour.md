@@ -119,8 +119,9 @@ a paint tool in the [toolbox](screen.md#toolbox), a card in the item drawer.
   hand. Clicking the Pointer, the Camera or a select tool in hand again does nothing.
 - **`Esc` steps back one thing at a time:** it cancels what is under way (a drag, a stroke, a
   half-made shape, a carried thing); else it closes what is open (a menu, a flyout, the tray, a
-  dialog); else it leaves Preview; else it clears the selection; else it puts the tool down. Enough
-  presses always end at the Pointer with nothing selected.
+  dialog); else it leaves Preview; else it puts the card in hand down; else it clears the
+  selection; else it puts the tool down. Enough presses always end at the Pointer with nothing
+  selected.
 - A button acts when it is let go. Sliding off it before letting go does nothing.
 
 **Cursors** show what a press will do.
@@ -227,7 +228,8 @@ way.
 4. Place keeps the card in hand, so the next click places another. Paste and Move end with the
    click.
 5. A drag with a carried thing slides the map, as with the Pointer.
-6. `Esc`, or a right click, stops. A moved thing goes back where it was.
+6. `Esc`, or a right click, stops. A moved thing goes back where it was. A mode without the item
+   drawer puts the card down too.
 7. With a mouse, a card can also be dragged from the drawer straight onto the map. Letting go on a
    red spot places nothing: the card stays in hand, as after a click on it.
 
@@ -752,18 +754,18 @@ it uses (`Ctrl + D`, `/`, `F6`). Every key goes by the letter printed on it. On 
 
 ### Editing
 
-| Key                              | Action                                                                                                                                 |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `Ctrl + Z`                       | Undo                                                                                                                                   |
-| `Ctrl + Y` or `Ctrl + Shift + Z` | Redo                                                                                                                                   |
-| `Ctrl + C` / `X` / `V` / `D`     | Copy / cut / paste / duplicate                                                                                                         |
-| `Delete` / `Backspace`           | Delete the selection                                                                                                                   |
-| `R` / `Shift + R`                | Rotate right / left: the selection, or the thing being carried                                                                         |
-| `Page Up` / `Page Down`          | Raise / Lower: the selection goes one level up / down (Cliffs, Water)                                                                  |
-| `Enter`                          | Confirm: put down what is carried; a click at the keyboard cursor                                                                      |
-| `Esc`                            | Step back: cancel what is under way → else close what is open → else leave Preview → else clear the selection → else put the tool down |
-| `Shift + F10` or Menu key        | Actions menu. On a keyboard without them: `Tab` to **•••**.                                                                            |
-| `/`                              | Search items (Items mode)                                                                                                              |
+| Key                              | Action                                                                                                                                                                  |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Ctrl + Z`                       | Undo                                                                                                                                                                    |
+| `Ctrl + Y` or `Ctrl + Shift + Z` | Redo                                                                                                                                                                    |
+| `Ctrl + C` / `X` / `V` / `D`     | Copy / cut / paste / duplicate                                                                                                                                          |
+| `Delete` / `Backspace`           | Delete the selection                                                                                                                                                    |
+| `R` / `Shift + R`                | Rotate right / left: the selection, or the thing being carried                                                                                                          |
+| `Page Up` / `Page Down`          | Raise / Lower: the selection goes one level up / down (Cliffs, Water)                                                                                                   |
+| `Enter`                          | Confirm: put down what is carried; a click at the keyboard cursor                                                                                                       |
+| `Esc`                            | Step back: cancel what is under way → else close what is open → else leave Preview → else put the card in hand down → else clear the selection → else put the tool down |
+| `Shift + F10` or Menu key        | Actions menu. On a keyboard without them: `Tab` to **•••**.                                                                                                             |
+| `/`                              | Search items (Items mode)                                                                                                                                               |
 
 ### Getting around the screen
 

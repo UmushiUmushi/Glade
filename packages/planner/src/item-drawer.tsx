@@ -3,7 +3,9 @@
 // field), the category tabs (All, then the game's), Sort, and the item count. Under it: the New
 // Item tile (greyed until the builder exists), then a card for each item, with a picture drawn
 // from its model, its name, and its name and footprint on hover. Only the catalog's items the open map
-// takes come here (the game's ui package asks the profile).
+// takes come here (the game's ui package asks the profile). A click on a card takes it in hand
+// (Place: each click on the map places one), and a click on the card in hand puts it down; the
+// card in hand is highlighted, pressed, in the selected colour.
 //
 // Keys: `/` opens the search from anywhere (keys.ts; the page calls `openSearch`). `↓` in the
 // field goes to the first card, `↑` from a card back to the field. The cards are one toolbar: Tab
@@ -28,7 +30,7 @@ import {
   type Ref,
   type RefObject,
 } from "react";
-import { Button as AriaButton } from "react-aria-components";
+import { Button as AriaButton, ToggleButton } from "react-aria-components";
 import {
   ALL_TAB,
   DRAWER_SORTS,
@@ -61,6 +63,10 @@ export interface ItemDrawerProps {
   onView: (change: Partial<DrawerView>) => void;
   /** On a phone: the count is on the sheet's top line, and the tiles are smaller. */
   phone?: boolean;
+  /** The card in hand (Place), by its item's id; null or left out for none. */
+  inHand?: string | null;
+  /** A click on a card: takes it in hand, or puts it down when it is the one in hand. */
+  onCard?: (id: string) => void;
   ref?: Ref<ItemDrawerHandle>;
 }
 
@@ -171,23 +177,31 @@ function SortMenu(props: { sort: DrawerSort; onSort: (sort: DrawerSort) => void 
 
 /**
  * One item's card: its picture on a tile, its name under it (cut short with "…" if it is too
- * long), and on hover its whole name and its footprint: "Sofa · 2 × 1 tiles".
+ * long), and on hover its whole name and its footprint: "Sofa · 2 × 1 tiles". Pressed while it is
+ * in hand.
  */
-function ItemCard(props: { item: DrawerItem; tabbable: boolean }) {
-  const { item } = props;
+function ItemCard(props: {
+  item: DrawerItem;
+  tabbable: boolean;
+  inHand: boolean;
+  onCard?: (id: string) => void;
+}) {
+  const { item, onCard } = props;
   return (
     <Tooltip text={`${item.name} · ${item.footprint}`} placement="top">
-      <AriaButton
+      <ToggleButton
         className="glade-card"
         data-card={item.id}
         aria-label={`${item.name}, ${item.kind}`}
         excludeFromTabOrder={!props.tabbable}
+        isSelected={props.inHand}
+        onChange={() => onCard?.(item.id)}
       >
         <span className="glade-card-tile">
           <ItemPicture picture={item.picture} />
         </span>
         <span className="glade-card-name">{item.name}</span>
-      </AriaButton>
+      </ToggleButton>
     </Tooltip>
   );
 }
@@ -196,7 +210,7 @@ function ItemCard(props: { item: DrawerItem; tabbable: boolean }) {
 const NEW_ITEM = "\u0000new";
 
 export function ItemDrawer(props: ItemDrawerProps) {
-  const { items, categories, view, onView, phone = false, ref } = props;
+  const { items, categories, view, onView, phone = false, inHand = null, onCard, ref } = props;
   const field = useRef<HTMLInputElement>(null);
   const button = useRef<HTMLSpanElement>(null);
   const cards = useRef<HTMLDivElement>(null);
@@ -334,7 +348,13 @@ export function ItemDrawer(props: ItemDrawerProps) {
               <span className="glade-card-name">New Item</span>
             </button>
             {shown.map((item) => (
-              <ItemCard key={item.id} item={item} tabbable={tabbable === item.id} />
+              <ItemCard
+                key={item.id}
+                item={item}
+                tabbable={tabbable === item.id}
+                inHand={inHand === item.id}
+                onCard={onCard}
+              />
             ))}
             {searching && !shown.length && (
               <p className="glade-drawer-empty">

@@ -3,7 +3,13 @@
 // post-processing, lays the host's grid and area lines on the ground, and captures images. No UI
 // and no game: apps build their own 3D view around it.
 
-export { MapScene, type CaptureLooks, type LookOptions } from "./map-scene";
+export {
+  GHOST_OPACITY,
+  MapScene,
+  type CaptureLooks,
+  type LookOptions,
+  type SceneGhost,
+} from "./map-scene";
 export { DEFAULT_WALK, Stage, type CameraKind } from "./stage";
 export { curved, curvedLine, lit, MaterialSet, shared, texturesReady } from "./materials";
 export { GroundLines, type LinesHost, type SceneLines } from "./ground-lines";

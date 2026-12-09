@@ -2,13 +2,17 @@
   "name": "@glade/planner",
   "version": "0.0.0",
   "private": true,
-  "description": "The planner's screens: its layout, side panel, rail, viewport controls and toolbox, the same for every game",
+  "description": "The planner: its action pipeline and its screens (layout, side panel, rail, viewport controls and toolbox), the same for every game",
   "license": "MIT",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@glade/core": "workspace:*",
+    "@glade/edit": "workspace:*",
+    "@glade/errors": "workspace:*",
+    "@glade/logging": "workspace:*",
     "@glade/render": "workspace:*",
     "@glade/ui": "workspace:*",
     "react-aria-components": "^1.22.1"
