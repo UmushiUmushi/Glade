@@ -193,7 +193,7 @@ describe("item models in 3D", () => {
 
   it("puts a door on a building with a model made of groups", () => {
     const inst = instancesOf(item("sample-cottage", 80, 80));
-    expect(inst.items.box.colors).toContain("#3b2a1c");
+    expect(inst.buildings.box.colors).toContain("#3b2a1c");
   });
 
   it("links fences whose posts are groups, one post per end", () => {

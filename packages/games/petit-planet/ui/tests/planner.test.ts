@@ -26,6 +26,12 @@ describe("the island's layer rows", () => {
     }
   });
 
+  it("hide the houses with Buildings and every other item with Furniture", () => {
+    const row = (id: string) => islandLayers.find((r) => r.id === id)?.layers;
+    expect(row("buildings")).toEqual(["buildings"]);
+    expect(row("furniture")).toEqual(["items"]);
+  });
+
   it("end with the host's grid and area rows, which hide no map layer", () => {
     const hosts = islandLayers.filter((r) => "host" in r);
     expect(hosts.map((r) => r.id)).toEqual(["grid", "area"]);

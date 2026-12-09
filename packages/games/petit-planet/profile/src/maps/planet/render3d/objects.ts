@@ -48,6 +48,7 @@ import {
 } from "../../../items/instances";
 import { onSurfaceBox, onSurfaces } from "../../../surfaces";
 import { armBacks, fenceArms, type Arm } from "../fences";
+import { itemLayer } from "../layers";
 import { chunkKey, chunkOfBlock, type TerrainSampler } from "./terrain";
 import type { GridSpec } from "../space";
 import { groundLift, pushLine, pushRing, type LandLook, type LeafList } from "./land";
@@ -356,7 +357,10 @@ function pushLinked(
   }
 }
 
-/** Instances for every plant and item on the map. Pure. */
+/**
+ * Instances for every plant and item on the map, buildings apart from the other items so each
+ * hides by its own layer toggle (layers.ts). Pure.
+ */
 export function buildInstances(
   map: MapDoc,
   catalog: Catalog,
@@ -368,13 +372,18 @@ export function buildInstances(
 ): {
   plants: LayerInstances;
   items: LayerInstances;
+  buildings: LayerInstances;
   plantLeaves: LeafList;
   itemLeaves: LeafList;
+  buildingLeaves: LeafList;
 } {
   const plants = emptyInstances();
-  const items = emptyInstances();
+  const byLayer = { items: emptyInstances(), buildings: emptyInstances() };
   const plantLeaves: LeafList = { matrices: [], colors: [] };
-  const itemLeaves: LeafList = { matrices: [], colors: [] };
+  const leavesBy: Record<keyof typeof byLayer, LeafList> = {
+    items: { matrices: [], colors: [] },
+    buildings: { matrices: [], colors: [] },
+  };
   const inst = new Instancer(heightScale / 2);
   for (const p of plantsOf(map)) {
     const r = plantRect(p);
@@ -391,6 +400,8 @@ export function buildInstances(
     const g = groundUnder(s, r);
     const { w, d } = itemSize(e);
     const own = modelOf(i);
+    const layer = itemLayer(catalog, i.type);
+    const items = byLayer[layer];
     if (baseOf(catalog, i.type) === "incline" && e) {
       // Stands on the low ground and climbs to the cliff top (rule I6).
       const low = groundBelow(s, r);
@@ -405,10 +416,10 @@ export function buildInstances(
       continue;
     }
     inst.model(items, full, placement(r.x, g, r.y, i.rot, w, d));
-    if (feet) footRing(itemLeaves, feet, map, s, under, full, w, d, i.rot, r, g);
+    if (feet) footRing(leavesBy[layer], feet, map, s, under, full, w, d, i.rot, r, g);
   }
   // Things on surfaces stand on the top of their item's model, at their own size, centered on
-  // their place in the surface's grid.
+  // their place in the surface's grid, and go with that item's layer.
   const hosts = surfaceHosts(map, catalog);
   for (const t of onSurfaces(map)) {
     const host = hosts.get(t.on);
@@ -420,7 +431,15 @@ export function buildInstances(
     const [tw, td] = b.rot === 90 || b.rot === 270 ? [d, w] : [w, d];
     const [cx, cz] = [b.x + b.w / 2, b.y + b.h / 2];
     const model = itemModel(catalog, t.type, { model: modelOf(t) });
+    const items = byLayer[itemLayer(catalog, host.type)];
     inst.model(items, model, placement(cx - tw, g, cz - td, b.rot, w, d));
   }
-  return { plants, items, plantLeaves, itemLeaves };
+  return {
+    plants,
+    items: byLayer.items,
+    buildings: byLayer.buildings,
+    plantLeaves,
+    itemLeaves: leavesBy.items,
+    buildingLeaves: leavesBy.buildings,
+  };
 }
