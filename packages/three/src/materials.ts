@@ -32,11 +32,13 @@ import {
   UniformsLib,
   UniformsUtils,
   Vector2,
+  Vector3,
+  Vector4,
   ZeroFactor,
   type WebGLProgramParametersWithUniforms,
 } from "three";
 import type { MaterialSpec, TextureValue, UniformValue } from "@glade/render";
-import type { Look } from "@glade/render";
+import { skyHaze, skyHazeColor, STAR_POINTS, sunShows, type Look } from "@glade/render";
 import { light, withChain, withShown } from "./light";
 import { shown, type PostLook } from "./post";
 
@@ -355,9 +357,11 @@ export class MaterialSet {
 }
 
 /**
- * The sky dome: a gradient from horizon through an optional middle stop to top (by degrees above
- * the horizon), white dot stars and yellow five-pointed stars down to the horizon, shooting
- * stars, glowing glyphs, and drifting clouds.
+ * The sky dome (docs/look/README.md, The sky; the formulas are @glade/render's sky.ts, here in
+ * GLSL): a gradient from horizon through an optional middle stop to top (by degrees above the
+ * horizon the viewer sees), four-pointed stars down to the horizon, the sun with its glow, small
+ * flat clouds low over the horizon, and the haze's far colour low down by the hour. Also, for a
+ * look that asks, shooting stars and glowing glyphs.
  */
 export function skyMaterial(): ShaderMaterial {
   const m = new ShaderMaterial({
@@ -365,14 +369,28 @@ export function skyMaterial(): ShaderMaterial {
       uTop: { value: new Color() },
       uMid: { value: new Color() },
       uHorizon: { value: new Color() },
-      uClouds: { value: new Color() },
-      uStarColor: { value: new Color() },
-      uSparkColor: { value: new Color() },
       uMidAt: { value: 0 },
       uTopAt: { value: 90 },
-      uStarAlpha: { value: 0.5 },
-      uSparkles: { value: 0 },
-      uCloudAlpha: { value: 0.6 },
+      /** Stars: their colour; how strongly they show, the patch (degrees), the share with a star. */
+      uStarColor: { value: new Color() },
+      uStars: { value: new Vector3() },
+      /** Across, degrees: the smallest star and the largest. */
+      uStarSize: { value: new Vector2() },
+      /** The sun: azimuth and elevation (radians), its radius (degrees), how much of it shows. */
+      uSun: { value: new Vector4() },
+      uSunCore: { value: new Color() },
+      uSunRim: { value: new Color() },
+      uSunGlow: { value: new Color() },
+      /** Its glow's strength at the rim, and how far past the rim it reaches (degrees). */
+      uSunGlowAt: { value: new Vector2(0, 1) },
+      /** Clouds: how much shows, how many round the sky, their band (degrees up). */
+      uCloudColor: { value: new Color() },
+      uClouds: { value: new Vector4() },
+      /** Across, degrees: the smallest cloud and the largest; their drift, degrees a second. */
+      uCloudSize: { value: new Vector3() },
+      /** The haze's far colour (light values), and how much of it the horizon takes, fading by `y` degrees up. */
+      uSkyHaze: { value: new Color() },
+      uSkyHazeAt: { value: new Vector2(0, 1) },
       uMeteors: { value: 0 },
       uGlyphs: { value: 0 },
       uGlyphShape: { value: 0 },
@@ -395,25 +413,43 @@ void main() {
 }`,
     fragmentShader: /* glsl */ `
 ${NOISE}
-uniform vec3 uTop, uMid, uHorizon, uClouds, uStarColor, uSparkColor;
-uniform float uMidAt, uTopAt, uStarAlpha, uSparkles, uCloudAlpha, uTime, uCurve, uCurveGround;
+#define STAR_POINTS ${STAR_POINTS.toFixed(4)}
+uniform vec3 uTop, uMid, uHorizon, uStarColor, uSunCore, uSunRim, uSunGlow, uCloudColor, uSkyHaze;
+uniform float uMidAt, uTopAt, uTime, uCurve, uCurveGround;
+uniform vec3 uStars, uCloudSize;
+uniform vec4 uSun, uClouds;
+uniform vec2 uStarSize, uSunGlowAt, uSkyHazeAt;
 uniform float uMeteors, uGlyphs, uGlyphShape, uGlyphSize;
 uniform vec3 uGlyphColor;
 varying vec3 vDir;
-// Signed distance to a glyph (unit size, centered): 0 paw, 1 heart, 2 crescent moon.
-// A five-pointed star of outer radius r, inner radius ratio rf (Inigo Quilez's sdStar5).
-float gladeStar5(vec2 p, float r, float rf) {
-  const vec2 k1 = vec2(0.809016994375, -0.587785252292);
-  const vec2 k2 = vec2(-0.809016994375, -0.587785252292);
-  p.x = abs(p.x);
-  p -= 2.0 * max(dot(k1, p), 0.0) * k1;
-  p -= 2.0 * max(dot(k2, p), 0.0) * k2;
-  p.x = abs(p.x);
-  p.y -= r;
-  vec2 ba = rf * vec2(-k1.y, k1.x) - vec2(0.0, 1.0);
-  float hh = clamp(dot(p, ba) / dot(ba, ba), 0.0, r);
-  return length(p - ba * hh) * sign(p.y * ba.x - p.x * ba.y);
+// 0..1 from a point, by chance but always the same, with no sine so every graphics card agrees
+// (sky.ts skyHash): where the stars and clouds stand.
+float gladeSkyHash(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
 }
+// A four-pointed star size degrees across at p (degrees from its middle): how far outside its
+// edge, in degrees. Its sides curve in between the points (sky.ts starEdge).
+float gladeStar4(vec2 p, float size) {
+  float r = 0.5 * size;
+  vec2 q = abs(p) / r;
+  float f = pow(q.x, STAR_POINTS) + pow(q.y, STAR_POINTS);
+  return (pow(f, 1.0 / STAR_POINTS) - 1.0) * r;
+}
+float gladeSmin(float a, float b, float k) {
+  float h = max(k - abs(a - b), 0.0) / k;
+  return min(a, b) - h * h * k * 0.25;
+}
+// A small flat cloud w degrees across at p (degrees from its middle): how far outside its edge,
+// in degrees. A long rounded base, two puffs on top, flat underneath (sky.ts cloudEdge).
+float gladeCloudEdge(vec2 p, float w) {
+  vec2 q = p / w;
+  float base = length(vec2(max(abs(q.x) - 0.36, 0.0), q.y)) - 0.12;
+  float puffs = min(length(q - vec2(-0.12, 0.07)) - 0.17, length(q - vec2(0.15, 0.04)) - 0.13);
+  return max(gladeSmin(base, puffs, 0.08), -q.y - 0.1) * w;
+}
+// Signed distance to a glyph (unit size, centered): 0 paw, 1 heart, 2 crescent moon.
 float gladeGlyph(vec2 p, float shape) {
   if (shape < 0.5) {
     float pad = length((p - vec2(0.0, -0.14)) / vec2(0.26, 0.2)) - 1.0;
@@ -454,29 +490,35 @@ void main() {
   } else {
     col = mix(uHorizon, uTop, pow(uTopAt >= 90.0 ? t : clamp(deg / uTopAt, 0.0, 1.0), 0.55));
   }
+  // Where on the sky: compass degrees round (0 north, 90 east), degrees up from the horizon. One
+  // pixel in degrees keeps every edge clean at every zoom.
+  float az = degrees(atan(d.x, -d.z));
+  float up = degrees(el);
+  float px = clamp(fwidth(up), 1e-4, 1.0);
+  float lift = cos(radians(up));
+  // Stars: patches uStars.y degrees on a side in rows up the sky, as many round each row as fit;
+  // uStars.z of them hold a four-pointed star at a chance place, of a chance size, a little turned.
+  if (uStars.x > 0.0) {
+    float cell = uStars.y;
+    float row = floor(up / cell);
+    float rowUp = (row + 0.5) * cell;
+    float n = max(1.0, floor(360.0 * cos(radians(min(rowUp, 89.0))) / cell));
+    float w = 360.0 / n;
+    float k = floor((az + 180.0) / w);
+    vec2 id = vec2(k, row + below * 1000.0);
+    if (gladeSkyHash(id + 0.37) < uStars.z) {
+      vec2 j = vec2(gladeSkyHash(id + 5.1), gladeSkyHash(id + 8.3)) - 0.5;
+      float size = mix(uStarSize.x, uStarSize.y, pow(gladeSkyHash(id + 2.9), 2.0));
+      vec2 p = vec2((az - ((k + 0.5 + 0.5 * j.x) * w - 180.0)) * lift, up - (rowUp + 0.5 * j.y * cell));
+      float r = (gladeSkyHash(id + 4.4) - 0.5) * 0.4;
+      p = vec2(p.x * cos(r) - p.y * sin(r), p.x * sin(r) + p.y * cos(r));
+      float on = 1.0 - smoothstep(-0.5 * px, 0.5 * px, gladeStar4(p, size));
+      col = mix(col, uStarColor, on * uStars.x * smoothstep(0.0, 1.5, up));
+    }
+  }
+  // The old low-sky fade, for shooting stars and glyphs.
+  float low = smoothstep(-0.005, 0.03, t);
   vec2 sp = vec2(atan(d.z, d.x) * 60.0, el * 60.0 + below * 1000.0);
-  vec2 cell = floor(sp);
-  float h = gladeHash(cell);
-  vec2 f = fract(sp) - 0.5;
-  // Stars reach down to the horizon (only the last sliver fades), so a camera that sees just
-  // the low sky, as the iso and top views do on a flat world, still sees them.
-  float up = smoothstep(-0.005, 0.03, t);
-  float star = step(0.985, h) * smoothstep(0.18, 0.0, length(f)) * up;
-  col = mix(col, uStarColor, clamp(star * uStarAlpha * (0.6 + 0.4 * sin(uTime * 2.0 + h * 40.0)), 0.0, 1.0));
-  // Bigger stars: warm yellow five-pointed stars in some cells, turned at random, twinkling, with
-  // a soft glow that grows with uSparkles (night).
-  vec2 sq = sp / 2.2;
-  vec2 sc = floor(sq);
-  float h2 = gladeHash(sc + 91.7);
-  vec2 g = fract(sq) - 0.5 - 0.3 * (vec2(gladeHash(sc + 5.1), gladeHash(sc + 8.3)) - 0.5);
-  float rs = gladeHash(sc + 2.2) * 6.2832;
-  g = vec2(g.x * cos(rs) - g.y * sin(rs), g.x * sin(rs) + g.y * cos(rs));
-  float sd = gladeStar5(g, 0.06 + 0.07 * gladeHash(sc + 3.3), 0.42);
-  float body = 1.0 - smoothstep(-0.005, 0.02, sd);
-  float glow = exp(-max(sd, 0.0) * 30.0) * 0.6 * uSparkles;
-  float twinkle = 0.75 + 0.25 * sin(uTime * 1.3 + h2 * 50.0);
-  float spark = step(0.9, h2) * (body + glow) * up;
-  col = mix(col, uSparkColor, clamp(spark * uSparkles * uStarAlpha * twinkle, 0.0, 1.0));
   // Shooting stars: parallel streaks rising to the right, each a thin line with a bright head
   // fading along its tail, drifting slowly along itself.
   if (uMeteors > 0.0) {
@@ -493,7 +535,7 @@ void main() {
     float tail = smoothstep(head - len, head, along) * step(along, head);
     float width = 0.02 + 0.035 * tail;
     float line = (1.0 - smoothstep(width * 0.3, width, abs(across))) * tail;
-    col = mix(col, vec3(1.0), clamp(line * step(1.0 - uMeteors * 0.6, hm) * up, 0.0, 1.0));
+    col = mix(col, vec3(1.0), clamp(line * step(1.0 - uMeteors * 0.6, hm) * low, 0.0, 1.0));
   }
   // Glyphs: rare glowing shapes, each with a soft halo.
   if (uGlyphs > 0.0) {
@@ -504,16 +546,43 @@ void main() {
     float rot = (gladeHash(gc + 1.7) - 0.5) * 0.9;
     gp = vec2(gp.x * cos(rot) - gp.y * sin(rot), gp.x * sin(rot) + gp.y * cos(rot));
     float sd = gladeGlyph(gp, uGlyphShape);
-    float on = step(1.0 - uGlyphs * 0.12, hg) * up;
+    float on = step(1.0 - uGlyphs * 0.12, hg) * low;
     float body = 1.0 - smoothstep(-0.01, 0.02, sd);
     float halo = exp(-max(sd, 0.0) * 14.0) * 0.45;
     vec3 gcol = mix(uGlyphColor, vec3(1.0, 0.97, 0.8), smoothstep(0.0, -0.12, sd) * 0.5);
     col = mix(col, uGlyphColor, clamp(halo * on, 0.0, 1.0));
     col = mix(col, gcol, clamp(body * on, 0.0, 1.0));
   }
-  vec2 cp = d.xz / max(t + 0.25, 0.08) * 1.4 + vec2(uTime * 0.01, 0.0);
-  float c = smoothstep(0.7, 0.82, gladeFbm(cp)) * smoothstep(0.0, 0.06, t) * uCloudAlpha;
-  col = mix(col, uClouds, c);
+  // The sun: a round disc, its core turning to its rim, with a glow round it that adds its light
+  // to the sky (sky.ts sunAt). Only above the horizon: the land stands in front of it.
+  if (uSun.w > 0.0 && below < 0.5) {
+    float azr = radians(az);
+    vec3 v = vec3(cos(raw) * sin(azr), sin(raw), -cos(raw) * cos(azr));
+    vec3 s = vec3(cos(uSun.y) * sin(uSun.x), sin(uSun.y), -cos(uSun.y) * cos(uSun.x));
+    float a = degrees(2.0 * asin(clamp(0.5 * length(v - s), 0.0, 1.0)));
+    float r = uSun.z;
+    float glow = uSunGlowAt.x * exp(-3.0 * max(a - r, 0.0) / max(uSunGlowAt.y, 1e-3));
+    col += uSunGlow * glow * uSun.w;
+    vec3 face = mix(uSunCore, uSunRim, smoothstep(0.35, 1.0, a / r));
+    col = mix(col, face, (1.0 - smoothstep(r - 0.5 * px, r + 0.5 * px, a)) * uSun.w);
+  }
+  // Clouds: one in each of uClouds.y equal slices round the sky, at a chance place in it, in the
+  // band uClouds.zw degrees up, of a chance width, drifting round; some face the other way.
+  if (uClouds.x > 0.0 && below < 0.5) {
+    float n = max(1.0, floor(uClouds.y + 0.5));
+    float w = 360.0 / n;
+    float drifted = mod(az - uCloudSize.z * uTime + 180.0, 360.0) - 180.0;
+    float k = floor((drifted + 180.0) / w);
+    vec2 id = vec2(k, 17.0);
+    float azc = (k + 0.5 + 0.5 * (gladeSkyHash(id + 1.3) - 0.5)) * w - 180.0;
+    vec2 p = vec2((drifted - azc) * lift, up - mix(uClouds.z, uClouds.w, gladeSkyHash(id + 2.7)));
+    if (gladeSkyHash(id + 6.1) < 0.5) p.x = -p.x;
+    float e = gladeCloudEdge(p, mix(uCloudSize.x, uCloudSize.y, gladeSkyHash(id + 3.9)));
+    col = mix(col, uCloudColor, (1.0 - smoothstep(-0.5 * px, 0.5 * px, e)) * uClouds.x);
+  }
+  // The haze low down: the haze's far colour at the horizon, as much as the hour says, fading
+  // out uSkyHazeAt.y degrees up (sky.ts skyHaze). Far land in the haze meets it in one colour.
+  col = mix(col, uSkyHaze, uSkyHazeAt.x * (1.0 - smoothstep(0.0, max(uSkyHazeAt.y, 1e-3), up)));
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
 }`,
@@ -522,23 +591,50 @@ void main() {
   return m;
 }
 
-/** `post`: the look's post when it runs; the sky's colors are undone against it (post.ts shown). */
+/**
+ * `post`: the look's post when it runs; the sky's colors are undone against it (post.ts shown).
+ * With the light chain (the post's tone curve) the sun shows and the horizon takes the haze as the
+ * chain's hour says.
+ */
 export function applySky(m: ShaderMaterial, look: Look, post: PostLook | null = null): void {
   const u = m.uniforms;
-  u.uTop.value.copy(shown(look.sky.top, post));
-  u.uMid.value.copy(shown(look.sky.mid ?? look.sky.top, post));
-  u.uMidAt.value = look.sky.mid ? (look.sky.midAt ?? 10) : 0;
-  u.uTopAt.value = look.sky.topAt ?? 90;
-  u.uSparkles.value = look.sky.sparkles ?? 0;
-  u.uHorizon.value.copy(shown(look.sky.horizon, post));
-  u.uClouds.value.copy(shown(look.sky.clouds ?? look.sky.horizon, post));
-  // Stars are white and warm yellow at every hour: undo the post (a night tint) for them too.
-  u.uStarColor.value.copy(shown("#ffffff", post));
-  u.uSparkColor.value.copy(shown("#ffe080", post));
-  u.uStarAlpha.value = look.sky.stars ? (look.sky.starAlpha ?? 1) : 0;
-  u.uCloudAlpha.value = look.sky.clouds ? 0.7 : 0;
-  u.uMeteors.value = look.sky.meteors ?? 0;
-  const g = look.sky.glyphs;
+  const sky = look.sky;
+  u.uTop.value.copy(shown(sky.top, post));
+  u.uMid.value.copy(shown(sky.mid ?? sky.top, post));
+  u.uMidAt.value = sky.mid ? (sky.midAt ?? 10) : 0;
+  u.uTopAt.value = sky.topAt ?? 90;
+  u.uHorizon.value.copy(shown(sky.horizon, post));
+  const chain = post?.tone ? look.light.chain : undefined;
+  const stars = sky.stars;
+  u.uStars.value.set(stars?.amount ?? 0, stars?.cell ?? 1, stars?.share ?? 0);
+  u.uStarSize.value.set(...(stars?.size ?? [0, 0]));
+  u.uStarColor.value.copy(shown(stars?.color ?? "#ffffff", post));
+  const sun = sky.sun;
+  const rad = Math.PI / 180;
+  u.uSun.value.set(
+    (sun?.azimuth ?? 0) * rad,
+    (sun?.elevation ?? 0) * rad,
+    (sun?.size ?? 0) / 2,
+    sun ? sunShows(chain) : 0,
+  );
+  u.uSunCore.value.copy(shown(sun?.core ?? "#ffffff", post));
+  u.uSunRim.value.copy(shown(sun?.rim ?? "#ffffff", post));
+  u.uSunGlow.value.copy(shown(sun?.glow.color ?? "#ffffff", post));
+  u.uSunGlowAt.value.set(sun?.glow.strength ?? 0, sun?.glow.reach ?? 1);
+  const clouds = sky.clouds;
+  u.uClouds.value.set(
+    clouds?.amount ?? 0,
+    clouds?.count ?? 1,
+    clouds?.band[0] ?? 0,
+    clouds?.band[1] ?? 0,
+  );
+  u.uCloudSize.value.set(clouds?.size[0] ?? 0, clouds?.size[1] ?? 0, clouds?.speed ?? 0);
+  u.uCloudColor.value.copy(shown(clouds?.color ?? "#ffffff", post));
+  // The haze's colour is a light value already, as the chain mixes it on far land.
+  u.uSkyHaze.value.setRGB(...(chain ? skyHazeColor(chain) : ([0, 0, 0] as const)));
+  u.uSkyHazeAt.value.set(chain ? skyHaze(chain, 0) : 0, chain?.dome?.reach ?? 1);
+  u.uMeteors.value = sky.meteors ?? 0;
+  const g = sky.glyphs;
   u.uGlyphs.value = g?.amount ?? 0;
   u.uGlyphShape.value = ["paw", "heart", "moon"].indexOf(g?.shape ?? "paw");
   u.uGlyphSize.value = g?.size ?? 3;

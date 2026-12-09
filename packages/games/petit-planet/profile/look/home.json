@@ -23,7 +23,6 @@
       "sky": {
         "top": "#000000",
         "horizon": "#000000",
-        "stars": false,
         "fog": { "color": "#000000", "near": 400, "far": 900 }
       },
       "light": {
