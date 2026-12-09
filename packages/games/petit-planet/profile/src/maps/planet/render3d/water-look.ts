@@ -145,15 +145,25 @@ float gladeWaterLow(float up) { return 1.0 - smoothstep(uLow[0], uLow[1], up); }
  */
 export const toBed = (W: WaterLook, above: number) => 1 - sstep(0, W.foot, above);
 
+/**
+ * How much a wall `depth` under the surface and `above` its foot is lit as the bed is, 0..1: the
+ * water spreads the light, so from above and with no sun's shadow, as much as the deep colour or
+ * the bed's covers it. All of it at its foot, so there it is the bed's colour as the bed is drawn
+ * and no light line runs along the bank. GLSL gladeUnderLight.
+ */
+export const underLight = (W: WaterLook, depth: number, above: number) =>
+  Math.max(underWater(W, depth), toBed(W, above));
+
 /** What lies under the water, for the land's shader (uUnder): clear, foot. */
 export const underUniform = (W: WaterLook) => [W.clear, W.foot];
 
 /**
- * What lies under the water in GLSL: how much of the deep colour covers it (underWater), and of
- * the bed's toward a wall's foot (toBed).
+ * What lies under the water in GLSL: how much of the deep colour covers it (underWater), of the
+ * bed's toward a wall's foot (toBed), and how much it is lit as the bed is (underLight).
  */
 export const UNDER_PARS = /* glsl */ `
 uniform float uUnder[2];
 uniform vec3 uWaterDeep;
 float gladeUnderWater(float depth) { return depth <= 0.0 ? 0.0 : 1.0 - exp(-depth / max(uUnder[0], 1e-6)); }
-float gladeToBed(float above) { return 1.0 - smoothstep(0.0, uUnder[1], above); }`;
+float gladeToBed(float above) { return 1.0 - smoothstep(0.0, uUnder[1], above); }
+float gladeUnderLight(float depth, float above) { return max(gladeUnderWater(depth), gladeToBed(above)); }`;

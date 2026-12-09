@@ -183,6 +183,23 @@ const BED_SHADOW = /* glsl */ `
 #endif
 `;
 
+/**
+ * The land's own out (LAND_OUT), and under water the water's light (docs/look/README.md, Water):
+ * a face under the surface is lit as the bed is (three's lights through the chain: its colour
+ * worked back to a base, the sun from above, no shadow), as much as gladeUnder says
+ * (water-look.ts underLight). So where it takes the bed's colour at its foot it is the bed as
+ * drawn, with no light line along the bank where a sunlit wall would be lighter than the bed.
+ */
+const TERRAIN_OUT: [string, string] = [
+  "#include <opaque_fragment>",
+  `if (gladeOwn) {
+  vec3 gladeLitHere = gladeLandLit(gladeDay, gladeN, gladeL, gladeCloud(vGladeWorld), max(gladeShade, gladeCapShade), gladeCrease);
+  vec3 gladeAsBed = gladeBaseOf(gladeToLinear(gladeDay)) * gladeLight(vec3(0.0, 1.0, 0.0), vGladeWorld, 0.0, 1.0);
+  outgoingLight = gladeHazed(mix(gladeLitHere, gladeAsBed, gladeUnder), vGladeWorld);
+}
+#include <opaque_fragment>`,
+];
+
 const TERRAIN_FRAGMENT: [string, string][] = [
   ["#include <shadowmap_pars_fragment>", `#include <shadowmap_pars_fragment>\n${BED_SHADOW}`],
   [
@@ -243,6 +260,7 @@ vec3 gladeDay = vec3(1.0);
 vec3 gladeN = vec3(0.0, 1.0, 0.0);
 vec3 gladeL = uSunDir;
 vec3 gladeBase = uBed;
+float gladeUnder = 0.0;
 if (uPlain > 0.5) {
   gladeBase = vFace > 1.5 && vFace < 2.5 ? uSand : vec3(0.78, 0.84, 0.72);
 } else if (vFace < 1.5) {
@@ -253,10 +271,12 @@ if (uPlain > 0.5) {
     gladeDay = gladeFaceColor(gladeN) * uFaceGain;
     // A face with water at its foot (vEdge.y), under the surface (vEdge.z): seen through the
     // water, it fades into the deep colour by its depth, and into the bed's toward its foot
-    // (vShore: height above it), so it meets the bed softly (water-look.ts underWater, toBed).
+    // (vShore: height above it), so it meets the bed softly (water-look.ts underWater, toBed);
+    // and it is lit as the bed is, as much as those cover it (underLight, TERRAIN_OUT).
     if (vEdge.y > 0.5) {
       gladeDay = mix(gladeDay, gladeToSRGB(uWaterDeep), gladeUnderWater(vEdge.z - vWorld.y));
       gladeDay = mix(gladeDay, gladeToSRGB(uBed), gladeToBed(vShore));
+      gladeUnder = gladeUnderLight(vEdge.z - vWorld.y, vShore);
     }
     // This hour's sun from the day's direction (face.follow 0), so the faces keep the day's
     // pattern of light and shade through the day, in this hour's color and strength.
@@ -279,7 +299,7 @@ if (uPlain > 0.5) {
 gladeOwnLight = gladeOwn;
 vec4 diffuseColor = vec4( gladeBase, opacity );`,
   ],
-  LAND_OUT,
+  TERRAIN_OUT,
 ];
 
 // ---- the lawn: grass tops, the sandbox's stamps traced in the shader ----

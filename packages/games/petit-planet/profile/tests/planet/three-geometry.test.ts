@@ -4,7 +4,9 @@
 import { describe, expect, it } from "vitest";
 import { gridSpec } from "../../src/maps/planet/profile";
 import { catalogEntry, pathEntry } from "../../src/catalog";
-import { resolveLook } from "@glade/render";
+import { bind } from "@glade/core";
+import { resolveLook, type MeshSpec } from "@glade/render";
+import { planet } from "../../src";
 import type { Look, Style } from "../../src/maps/planet/style";
 import styleJson from "../../look/planet.json" with { type: "json" };
 import { buildInstances } from "../../src/maps/planet/render3d/objects";
@@ -518,6 +520,32 @@ describe("water", () => {
     const a = buildTerrainChunk(map, profile, g, spec, chunk);
     const flat = buildTerrainChunk(blankMap(), profile, g, spec, chunk);
     expect(a.stats.sides - flat.stats.sides).toBe(4); // the 4 bank faces
+  });
+});
+
+describe("the sea", () => {
+  it("starts under the beach's sand: in from the map's edge, short of the land", () => {
+    const game = bind(planet, catalog);
+    const look = resolveLook(style, "midday") as Look;
+    const [sea] = game.views.scene!.buildChunk(blankMap(), game, look, "sea") as MeshSpec[];
+    const [W, H] = [spec.majorW * 2, spec.majorH * 2];
+    // How far each of its points lies in from the map's edge (below 0: out past it).
+    const inside: number[] = [];
+    for (let i = 0; i < sea.arrays.vertexCount; i++) {
+      const [x, z] = [sea.arrays.position[3 * i], sea.arrays.position[3 * i + 2]];
+      inside.push(Math.min(x, W - x, z, H - z));
+    }
+    const deepest = Math.max(...inside);
+    // Under the island's skirt at the map's edge, so no seam opens between them...
+    expect(deepest).toBeCloseTo(profile.beach.width);
+    expect(deepest).toBeGreaterThan(1);
+    // ...and short of the land (a block is 2 units, its middle at 2 tx), where a river's
+    // see-through water would show it; over it the beach's sand, above the sea.
+    const land = Math.min(2 * profile.land.x[0] - 1, 2 * profile.land.y[0] - 1);
+    expect(deepest).toBeLessThan(land);
+    expect(profile.beach.level).toBeGreaterThan(look.world.sea?.level ?? -0.35);
+    // Out well past the map.
+    expect(Math.min(...inside)).toBeLessThan(-W / 4);
   });
 });
 

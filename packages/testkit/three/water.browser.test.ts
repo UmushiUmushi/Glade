@@ -119,6 +119,8 @@ const isWater = ([r, g, b]: Rgb) => g > r + 15 && b > r - 35 && b < g;
 const isLawn = ([r, g, b]: Rgb) => g > r + 15 && b < r - 50;
 /** Rock, not leaves: red over green. */
 const isFace = ([r, g, b]: Rgb) => r > g + 15 && b < r + 10;
+/** The water's deep colour: dark slate, its blue not under its red, its green not far over it. */
+const isDeep = (c: Rgb) => luma(c) < 95 && c[2] > c[0] - 10 && c[1] < c[0] + 30;
 const median = (cs: Rgb[]): Rgb =>
   [0, 1, 2].map((k) => cs.map((c) => c[k]).sort((a, b) => a - b)[cs.length >> 1]) as Rgb;
 
@@ -212,23 +214,26 @@ describe("water at noon in spring, as drawn", () => {
     let faceEnd = face;
     while (isFace(rs[faceEnd + 1])) faceEnd++;
     expect(faceEnd - face + 1, "rows of face").toBeGreaterThanOrEqual(3);
-    // The water right under the face, with no leaves between them.
-    const top = rs.findIndex((c, y) => y > faceEnd && isWater(c));
+    // The water right under the face, with no leaves between them: its deep colour, then green.
+    const wet = (c: Rgb) => isWater(c) || isDeep(c);
+    const top = rs.findIndex((c, y) => y > faceEnd && wet(c));
     expect(top - faceEnd, `${hex(rs[faceEnd])} then ${hex(rs[faceEnd + 1])}`).toBeLessThan(8);
     let end = top;
-    while (isWater(rs[end + 1])) end++;
+    while (wet(rs[end + 1])) end++;
     const water = rs.slice(top, end + 1);
     expect(water.length, "rows of water").toBeGreaterThan(30);
-    // Green all the way down (from just under its edge, where it blends with the face).
-    for (const c of water.slice(2)) {
+    // See-through: the wall going down under the water is a dark band, the deep colour, as in
+    // shot 8 (slate, its green not far over its red), far darker than the bed further on...
+    const q = water.length >> 2;
+    const dark = water.slice(0, 2 * q).reduce((a, c) => (luma(c) < luma(a) ? c : a));
+    const bed = luma(median(water.slice(-q)));
+    expect(luma(dark) / bed, `band ${hex(dark)}, bed ${bed}`).toBeLessThan(0.6);
+    expect(isDeep(dark), hex(dark)).toBe(true);
+    // ...and below it the green bed seen through the water, down to the near side.
+    for (const c of water.slice(-q)) {
       expect(hue(c), hex(c)).toBeGreaterThan(90);
       expect(hue(c), hex(c)).toBeLessThan(140);
     }
-    // See-through: the wall going down under the water is a darker band than the bed further on.
-    const q = water.length >> 2;
-    const band = Math.min(...water.slice(0, 2 * q).map(luma));
-    const bed = luma(median(water.slice(-q)));
-    expect(band / bed, `band ${band}, bed ${bed}`).toBeLessThan(0.88);
     // Soft round lighter patches: here and there a good few steps over their row's middle.
     let [lighter, all] = [0, 0];
     for (let y = top; y <= end; y++) {

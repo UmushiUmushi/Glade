@@ -269,21 +269,27 @@ at 83 tiles and 90 % at 167 tiles, by day.
 Ponds, rivers and the water in a pit (line 9). Like the lawn, the colours are written as they
 look in the noon sun. The rules are code in Petit Planet's `render3d/water-look.ts`, with tests.
 
-- **Green and see-through.** From above, the water's own colour covers a fifth of what lies under
-  it (`opacity` 0.2). Most of its green is its green bed seen through it. Its own colour is a
-  lighter green than the bed's, `#a8da98` over `#6a9e58`.
-- **Soft round lighter patches.** The surface is cut into squares 1.3 units across; four in five
-  hold one round patch, at a chance place in its square, 0.2 to 0.65 units from its middle to its
-  rim. A patch is full in its middle and fades out over the outer 85 % of it, at a chance 40 to
-  100 % of its strength. Under a full patch the water covers 60 % of what lies under it instead
-  of 20 %. So a patch is lighter, and shows most where the water lies over something dark. The
-  patches drift 0.04 units a second, all one way.
+- **Green and see-through.** From above, the water's own colour covers a twenty-fifth of what
+  lies under it (`opacity` 0.04). So its green is its bed's green seen through it, `#629c66`, a
+  little bluer than the lawn and about as light. Its own colour, `#a8da98`, shows in its patches.
+  Colours mix as light, not as paint, so a little of a light colour lifts a dark one a lot: with a
+  fifth of its own colour, the dark under a pit's face was mid-green.
+- **Soft round lighter patches.** The surface is cut into squares 1 unit across; four in five
+  hold one round patch, at a chance place in its square, 0.15 to 0.4 units from its middle to its
+  rim. A patch is full in its middle and fades out over the outer 60 % of it, at a chance 40 to
+  100 % of its strength. Under a full patch the water covers 25 % of what lies under it instead
+  of 4 %. So a patch is lighter, and shows most where the water lies over something dark, as on
+  the band under a pit's face in shot 8. The patches drift 0.04 units a second, all one way.
 - **No lines.** No light lines, glints or sparkles on the surface.
-- **What lies under the surface fades into the deep colour `#2a3436` by its depth:** two thirds of
-  it 0.12 units down, nearly all of it 0.4 units down. So a cliff's face going down into the water
-  is a dark band under the strip that shows above the water. Over the last 0.6 units to the bed it
-  turns to the bed's colour, so the band meets the bed softly.
-- **No sun's shadow falls on the bed.** The water spreads the light, as on its own surface.
+- **What lies under the surface fades into the deep colour `#30343f`, a dark slate, by its
+  depth:** two thirds of it 0.12 units down, nearly all of it 0.4 units down. So a cliff's face
+  going down into the water is a dark band under the strip that shows above the water, as in
+  shots 4 and 8. Over the last 0.4 units to the bed it turns to the bed's colour, so the band meets
+  the bed softly.
+- **Under the surface the water spreads the light.** No sun's shadow falls on the bed. A face
+  under the water is lit as the bed is, from above and with no shadow, as much as the deep colour
+  or the bed's covers it. So at its foot it is the bed's colour as the bed is drawn: a sunlit wall
+  there would be lighter than the bed and show a light line along the bank.
 - **Seen from low down the water is the deep colour.** It hides what lies under it. Below a view
   0.35 up (the sine of the angle the view meets the water) it is all deep colour; from 0.6 up it
   is all see-through. Shot 8 is seen from about 0.86 up and shot 4 from about 0.62 up, so both see

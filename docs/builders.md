@@ -299,10 +299,12 @@ Things the last builder learned that the code does not say. One line each; add y
   `yaw` swings the camera round it and the rest of the picture slides the other way. To bring
   something nearer the middle, move `at`.
 - **See-through water shows what was hidden under it.** Petit Planet's sea was one disc under the
-  whole island, a little under a river's surface, so it showed blue through the river; it now stops
-  at the map's edge. A cliff's shadow stops a little short of the wall's foot (the shadow's
-  `normalBias`), which showed as a thin light line along a bank; no shadow falls on the bed now.
-  Pinholes where a face meets the bed showed the sky; a face under water now reaches below the bed.
+  whole island, a little under a river's surface, so it showed blue through the river; it now starts
+  under the beach's sand, half the beach's width in from the map's edge. Cut exactly at the map's
+  edge, it left a thin dark seam along the coast where it met the island's skirt. A cliff's shadow
+  stops a little short of the wall's foot (the shadow's `normalBias`), which showed as a thin light
+  line along a bank; no shadow falls on the bed now. Pinholes where a face meets the bed showed the
+  sky; a face under water now reaches below the bed.
 - **Many 3D scenes in one browser test:** the test browser draws in software, and from the third
   `MapScene` in one file the land was missing from the picture. Draw all views from one scene
   (`packages/testkit/three/water.browser.test.ts`).
@@ -310,3 +312,11 @@ Things the last builder learned that the code does not say. One line each; add y
   (`packages/testkit/render/page`) with Playwright and a GPU (`--use-angle=gl-egl`), with
   `?sample=lawn&capture=[...]`, and catch the posts to `/api/capture`. The test browser frames a
   pose differently (it draws in software), so compare pictures from one place only.
+- **See-through surfaces mix as light, not as paint.** The renderer blends in linear values, so 20 %
+  of a light green over a dark slate came out mid-green, not darkish: Petit Planet's water covers
+  4 % with its own colour. Measure the drawn picture, don't work it out in sRGB.
+- **A wall and a floor that meet under water must be lit alike.** A cliff face is lit by the land's
+  own light (its normal, the sun from the side); the bed by three's through the chain (from above).
+  Where the face takes the bed's colour at its foot, a sunlit face was lighter than the bed and made
+  a light line along the bank. Under water the face is now lit as the bed (`TERRAIN_OUT` in
+  `render3d/materials.ts`). The runs check in `water.browser.test.ts` finds such lines.

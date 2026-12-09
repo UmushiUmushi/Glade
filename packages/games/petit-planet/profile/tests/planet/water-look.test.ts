@@ -12,6 +12,7 @@ import {
   patchUniform,
   toBed,
   UNDER_PARS,
+  underLight,
   underUniform,
   underWater,
   WATER_PARS,
@@ -88,10 +89,16 @@ describe("the patches on water", () => {
         if (v > f[bj][bi]) [bi, bj] = [i, j];
       }),
     );
-    // Its middle: the middle of where it is all but full.
+    // Its middle: the middle of where it is all but full (itself only: another patch as strong
+    // may lie further off).
     const top = f[bj][bi];
+    const reach = P.radius[1] / 0.02;
     const near: [number, number][] = [];
-    f.forEach((row, j) => row.forEach((v, i) => v > top * 0.999 && near.push([i, j])));
+    f.forEach((row, j) =>
+      row.forEach(
+        (v, i) => v > top * 0.999 && Math.hypot(i - bi, j - bj) < reach && near.push([i, j]),
+      ),
+    );
     const cx = 3 + (near.reduce((s, [i]) => s + i, 0) / near.length) * 0.02;
     const cz = 7 + (near.reduce((s, [, j]) => s + j, 0) / near.length) * 0.02;
     const half = (a: number) => {
@@ -152,6 +159,44 @@ describe("seeing into water", () => {
     expect(toBed(W, W.foot / 2)).toBeCloseTo(0.5);
     // Not so far up that the dark under a pit's wall is gone (a level is 1.65 units).
     expect(W.foot).toBeLessThan(look.units.heightScale / 2);
+  });
+
+  it("a wall under water is lit as the bed is, the deeper the more, wholly at its foot", () => {
+    // Above the surface: its own light. At its foot: the bed's, whatever its depth.
+    expect(underLight(W, -0.2, 2)).toBe(0);
+    expect(underLight(W, 0.3, 0)).toBe(1);
+    expect(underLight(W, 0.05, 0)).toBe(1);
+    // In between: as much as the deep colour covers it, so the light turns where the colour does.
+    expect(underLight(W, W.clear, 1)).toBeCloseTo(underWater(W, W.clear));
+    let last = 0;
+    for (let d = 0; d <= 1; d += 0.05) {
+      expect(underLight(W, d, 2)).toBeGreaterThanOrEqual(last);
+      last = underLight(W, d, 2);
+    }
+  });
+});
+
+describe("the water's look as drawn needs little of its own colour", () => {
+  // Colours add as light (linear values): the water's own colour over its deep colour, from above.
+  const lin = (hex: string) =>
+    rgb(hex).map((v) => {
+      const c = v / 255;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+  const srgb = (l: number) => 255 * (l <= 0.0031308 ? l * 12.92 : 1.055 * l ** (1 / 2.4) - 0.055);
+  const over = (a: number) => {
+    const [w, d] = [lin(look.colors.water), lin(look.colors.deep)];
+    return w.map((v, k) => srgb(a * v + (1 - a) * d[k]));
+  };
+
+  it("so the band under a pit's face stays dark and slate, as in shot 8, not mid-green", () => {
+    const [r, g, b] = over(W.opacity);
+    expect(0.2126 * r + 0.7152 * g + 0.0722 * b).toBeLessThan(80);
+    expect(g - r).toBeLessThan(15);
+    expect(b).toBeGreaterThan(r - 5);
+    // A fifth of its own colour, as the water had before, turned it mid-green.
+    const [r5, g5] = over(0.2);
+    expect(g5 - r5).toBeGreaterThan(20);
   });
 });
 
@@ -230,6 +275,20 @@ describe("the shaders", () => {
       "return 1.0 - smoothstep(0.0, uUnder[1], above);",
     ]) {
       expect(UNDER_PARS).toContain(line);
+    }
+  });
+
+  it("the land's lights a face under water as the bed, as much as underLight says", () => {
+    expect(UNDER_PARS).toContain(
+      "float gladeUnderLight(float depth, float above) { return max(gladeUnderWater(depth), gladeToBed(above)); }",
+    );
+    const fragment = m.terrain.fragmentPatches?.map(([, code]) => code).join("\n") ?? "";
+    for (const line of [
+      "gladeUnder = gladeUnderLight(vEdge.z - vWorld.y, vShore);",
+      "vec3 gladeAsBed = gladeBaseOf(gladeToLinear(gladeDay)) * gladeLight(vec3(0.0, 1.0, 0.0), vGladeWorld, 0.0, 1.0);",
+      "outgoingLight = gladeHazed(mix(gladeLitHere, gladeAsBed, gladeUnder), vGladeWorld);",
+    ]) {
+      expect(fragment).toContain(line);
     }
   });
 });
