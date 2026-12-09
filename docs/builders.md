@@ -231,3 +231,8 @@ Things the last builder learned that the code does not say. One line each; add y
   (`.storybook/stories/petit-planet-layers.stories.tsx`). For pixels, `MapScene.capture` in a
   `*.browser.test.ts` is still: a picture with a layer hidden equals, pixel for pixel, the map
   without those things (`packages/testkit/three/layers.browser.test.ts`).
+- **A story on the 3D island is slow because of its frames, not its size.** In the test browser each
+  frame of the island costs about a second of the page's time, back to back, whatever the canvas
+  size, so every click waits for several frames: a story with four clicks ran past 90 s in CI. When
+  a story reads the scene, not its picture, slow the page's frames down while it reads (`frameEvery`
+  in `.storybook/stories/petit-planet-layers.stories.tsx`): the 3D stories there went from 90 s to 4 s.

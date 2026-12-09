@@ -120,6 +120,10 @@ const meta = {
   args: { layout: "desktop", onError: fn() },
   parameters: { frame: false, layout: "fullscreen", viewport: { options: VIEWPORTS } },
   globals: { viewport: { value: "small", isRotated: false } },
+  // The scenes of the stories before this one are not on this page.
+  beforeEach: () => {
+    scenes.length = 0;
+  },
 } satisfies Meta<typeof IslandPlanner>;
 
 export default meta;
@@ -151,8 +155,11 @@ interface Picture {
 /** The map's picture once the next frames are drawn: the plan's canvas, or the 3D one. */
 async function picture(canvasElement: HTMLElement, layer: "plan" | "scene"): Promise<Picture> {
   for (let i = 0; i < 3; i++) await new Promise((done) => requestAnimationFrame(done));
-  const canvas = canvasElement.querySelector<HTMLCanvasElement>(`canvas[data-layer="${layer}"]`);
-  if (!canvas) throw new Error(`the map has a ${layer} canvas`);
+  const find = () =>
+    canvasElement.querySelector<HTMLCanvasElement>(`canvas[data-layer="${layer}"]`);
+  // The first story of the file may get here before the map is on the page.
+  await waitFor(() => expect(find(), `the map has a ${layer} canvas`).not.toBeNull(), SLOW);
+  const canvas = find() as HTMLCanvasElement;
   const copy = new OffscreenCanvas(canvas.width, canvas.height);
   const g = copy.getContext("2d", { willReadFrequently: true });
   if (!g) throw new Error("no 2D canvas");
@@ -244,6 +251,42 @@ MapScene.prototype.setLayers = function (this: MapScene, layers: Record<string, 
   setLayers.call(this, layers);
 };
 
+/**
+ * How often the page draws, in ms between frames: 0 for every frame the browser offers. The test
+ * browser draws 3D in software, about a second of the page's time per frame of the island, back to
+ * back, so a click waits several frames and a 3D story ran past its 90 s in CI. The 3D checks read
+ * the scene, not its picture, so while they run the page draws one frame every few seconds.
+ */
+let frameEvery = 0;
+{
+  const raf = window.requestAnimationFrame.bind(window);
+  const caf = window.cancelAnimationFrame.bind(window);
+  /** Each slowed frame (a negative id, never the browser's): its timer, then its real frame. */
+  const slowed = new Map<number, { timer: number; frame?: number }>();
+  let last = 0;
+  window.requestAnimationFrame = (run) => {
+    if (frameEvery === 0) return raf(run);
+    const id = --last;
+    const wait: { timer: number; frame?: number } = {
+      timer: window.setTimeout(() => {
+        wait.frame = raf((now) => {
+          slowed.delete(id);
+          run(now);
+        });
+      }, frameEvery),
+    };
+    slowed.set(id, wait);
+    return id;
+  };
+  window.cancelAnimationFrame = (id) => {
+    const wait = slowed.get(id);
+    if (!wait) return caf(id);
+    slowed.delete(id);
+    window.clearTimeout(wait.timer);
+    if (wait.frame !== undefined) caf(wait.frame);
+  };
+}
+
 /** Whether the 3D scene on screen shows each of its layer groups, and what each holds. */
 function sceneGroups() {
   const scene = scenes.at(-1);
@@ -317,7 +360,14 @@ function layersStory(where: Where, view: "Plan" | "Iso" | "Walk"): Story {
       await pickView(canvasElement, view);
       const toggle = await rowsIn(canvasElement, where);
       if (view === "Plan") await planHidesEachOwn(canvasElement, toggle);
-      else await sceneHidesEachOwn(canvasElement, toggle);
+      else {
+        frameEvery = 5_000;
+        try {
+          await sceneHidesEachOwn(canvasElement, toggle);
+        } finally {
+          frameEvery = 0;
+        }
+      }
       await expect(args.onError).not.toHaveBeenCalled();
     },
   };
