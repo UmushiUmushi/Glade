@@ -1,0 +1,17 @@
+{
+  "name": "@glade/petit-planet-catalog",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Petit Planet's base items: Glade's own models from plain shapes, with their names, categories and tags",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./showcase": "./showcase/index.ts"
+  },
+  "dependencies": {
+    "@glade/core": "workspace:*",
+    "@glade/petit-planet-profile": "workspace:*",
+    "@glade/render": "workspace:*"
+  }
+}

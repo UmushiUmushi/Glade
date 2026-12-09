@@ -11,6 +11,7 @@
     "@glade/fixture-profile": "workspace:*",
     "@glade/fixture-ui": "workspace:*",
     "@glade/formats": "workspace:*",
+    "@glade/petit-planet-catalog": "workspace:*",
     "@glade/petit-planet-profile": "workspace:*",
     "@glade/petit-planet-ui": "workspace:*",
     "@glade/planner": "workspace:*",

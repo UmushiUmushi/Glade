@@ -17,7 +17,8 @@ imports them (`tests/boundaries.test.ts`).
 
 Add samples to the profile's `samples/` folder, then add the game to `games` in `src/games.ts`,
 with samples for each of its maps (a new map needs its own). The contract tests and the goldens
-pick it up from there.
+pick it up from there. Once the game has a catalog package, add its base catalog too (`catalog`):
+the contract checks it on every map of the game.
 
 ## Running
 

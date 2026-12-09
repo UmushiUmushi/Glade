@@ -212,7 +212,9 @@ and `style.defaults` is the style used when the file is missing.
 ## 9. Bring it into Glade
 
 1. **Catalog** (`@glade/<id>-catalog`): base items with their models (original work, built from
-   the model format) and categories. Every entry passes `entryProblems`.
+   the model format) and categories. Every entry passes `entryProblems`. Add it to the game in
+   `packages/testkit/src/games.ts` (`catalog`): the contract checks it on every map. Petit
+   Planet's (`packages/games/petit-planet/catalog`) is the example.
 2. **Edit** (`@glade/<id>-edit`): the ops each map uses. Use the shared ops in `@glade/edit` and
    add only what no other game has.
 3. **UI** (`@glade/<id>-ui`): theme, icons and fonts, and for each map you support: modes, layers,

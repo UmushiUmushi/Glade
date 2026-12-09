@@ -346,8 +346,9 @@ little smaller (76 px, not 96).
 
 Built so far: search, the tabs, Sort, the count, and the cards with their pictures, names and
 footprints. **New Item** shows greyed until the builder exists. Filter, the card's `•••`, Search
-Similar and placing come later. Petit Planet's drawer reads "0 items" until its base catalog
-exists; Storybook's **Petit Planet → Item drawer** shows it with the sample island catalog.
+Similar come later. Petit Planet's drawer offers its base catalog's 20 items
+(`@glade/petit-planet-catalog`); Storybook's **Petit Planet → Base catalog** shows them, and
+**Petit Planet → Item drawer** shows the drawer with the sample island catalog's 80 made-up items.
 
 On a phone:
 
