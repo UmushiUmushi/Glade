@@ -1,6 +1,6 @@
 // Petit Planet's item drawer in the whole planner, as the app opens it at /petit-planet/planner,
-// with the sample island catalog in place of the game's (which arrives with its catalog package):
-// on a desktop and on a phone. The catalog also has the sample home's wall and ceiling items,
+// with the sample island catalog (80 made-up items) in place of the game's base catalog: on a
+// desktop and on a phone. The catalog also has the sample home's wall and ceiling items,
 // wallpaper and flooring, which the island doesn't take: they get no card. The map is shown in the
 // Plan first: the test browser draws 3D in software, which holds the page up.
 

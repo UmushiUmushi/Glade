@@ -16,6 +16,10 @@ import {
   cellTimeStops,
   title as fixtureTitle,
 } from "@glade/fixture-ui";
+import {
+  catalog as petitPlanetCatalog,
+  items as petitPlanetItems,
+} from "@glade/petit-planet-catalog";
 import { petitPlanet } from "@glade/petit-planet-profile";
 import {
   islandAreaLabel,
@@ -104,10 +108,8 @@ export function listed(games: readonly GladeGame[]): GladeGame[] {
   return games.filter((g) => !g.test);
 }
 
-const island = bind(petitPlanet.maps[petitPlanet.defaultMap], {
-  // The game's catalog package arrives in Phase 2; until then the planner opens with no items.
-  entries: [],
-});
+/** The island, bound to the game's base catalog: the worker's rules and the drawer read it. */
+const island = bind(petitPlanet.maps[petitPlanet.defaultMap], petitPlanetCatalog);
 
 /** One of the test game's maps in the planner: both share its layer rows, look and coordinates. */
 function fixturePlanner(renderable: RenderableMap, name: string): GamePlanner {
@@ -150,8 +152,7 @@ export const games: readonly GladeGame[] = [
       coords: islandCoords,
       areaLabel: islandAreaLabel,
       ruleText: islandRuleText,
-      // No items until the catalog package arrives: the drawer reads "0 items".
-      drawer: { categories: islandCategories, items: islandDrawerItems(island, []) },
+      drawer: { categories: islandCategories, items: islandDrawerItems(island, petitPlanetItems) },
     },
   },
   { id: "palworld", title: "Palworld", theme: null, planner: null },
