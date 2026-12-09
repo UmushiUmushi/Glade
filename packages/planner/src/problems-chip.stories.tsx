@@ -139,7 +139,12 @@ const chipOf = (canvasElement: HTMLElement) =>
 
 const showing = (chip: HTMLElement) => chip.hasAttribute("data-showing");
 
-const status = (canvasElement: HTMLElement) => within(canvasElement).getByRole("status");
+/** The chip's own live region: Undo and Redo over the map have theirs too. */
+const status = (canvasElement: HTMLElement) => {
+  const problems = canvasElement.querySelector<HTMLElement>(".glade-problems");
+  if (!problems) throw new Error("no problems chip");
+  return within(problems).getByRole("status");
+};
 
 const trayOf = (canvasElement: HTMLElement) =>
   within(canvasElement).findByRole("dialog", { name: "Problems" });
