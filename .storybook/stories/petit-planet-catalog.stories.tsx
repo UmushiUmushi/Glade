@@ -170,8 +170,13 @@ export const TwentyItems: Story = {
       await expect(within(button).getByText(item.name)).toBeInTheDocument();
     }
     await userEvent.hover(card(canvasElement, "Small House"));
+    // The name shows after the tooltip's delay; a busy test browser can hold it past findBy's 1 s.
     await expect(
-      await within(canvasElement.ownerDocument.body).findByText("Small House · 4 × 3 tiles"),
+      await within(canvasElement.ownerDocument.body).findByText(
+        "Small House · 4 × 3 tiles",
+        undefined,
+        SLOW,
+      ),
     ).toBeVisible();
     await expect(args.onError).not.toHaveBeenCalled();
   },
