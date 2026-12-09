@@ -305,43 +305,37 @@
           "gone": 22
         },
         "face": {
-          "topLine": 0.06,
-          "bandAt": 0.12,
-          "bandWidth": 0.24,
-          "soft": 0.04,
-          "wobble": 0.05,
+          "tallFrom": 1.5,
+          "bandAt": 0.34,
+          "bandWidth": 0.07,
+          "bandSoft": 0.08,
+          "bandBreaks": 0.5,
+          "bandBreakSize": 0.6,
+          "period": 2,
+          "roseAt": 0.78,
+          "lavenderAt": 1.36,
+          "purpleFrom": 1.62,
+          "purpleTo": 1.9,
+          "edge": 0.015,
+          "line": 0.25,
+          "wobble": 0.03,
           "wobbleScale": 5,
           "streaks": 0.015,
           "streakScale": 7,
+          "blotch": 0.05,
+          "blotchSize": 0.7,
+          "vStreaks": 0.03,
           "haze": 0.5,
           "hazeWidth": 0.1,
           "hazeWave": 0.06,
           "ambient": 0.86,
           "sun": 0.3,
           "shade": 1,
-          "shadeTint": "#c1bef3",
+          "shadeTint": "#c4bed2",
           "follow": 0,
           "round": 0.4,
-          "period": 3,
-          "lightTo": 1.25,
-          "seamDepth": 1.48,
-          "seamSpread": 0.07,
-          "lavenderAt": 1.57,
-          "pinkFrom": 1.8,
-          "pinkTo": 2.1,
-          "lowAt": 2.3,
-          "line": 0.3,
-          "blend": 0.4,
-          "bandSoft": 0.1,
           "dent": 0.05,
-          "dentSize": 0.5,
-          "blotch": 0.06,
-          "blotchSize": 0.7,
-          "vStreaks": 0.03,
-          "topLight": 0.1,
-          "seam": 0.8,
-          "seamAt": 0.27,
-          "seamWidth": 0.07
+          "dentSize": 0.5
         }
       },
       "sand": {
@@ -452,8 +446,9 @@
         "sea": "#4fb8d0",
         "snow": "#f6f3ea",
         "land": {
-          "face": ["#d6b6bd", "#ae796e", "#926a6c", "#986f6c", "#775655"],
-          "upper": ["#e5b1ae", "#c98f83", "#916562", "#cfb3c1", "#b88779"],
+          "haze": "#dbc8dc",
+          "low": ["#ca9680", "#866564", "#8d6764"],
+          "tall": ["#ddada9", "#b68588", "#8a6a77", "#ad9ab7", "#816b7f"],
           "faceGain": 1.08
         }
       }
@@ -519,8 +514,9 @@
         "sea": "#4fb8d0",
         "snow": "#f6f3ea",
         "land": {
-          "face": ["#c3908c", "#9e6051", "#855450", "#8a5850", "#6c443f"],
-          "upper": ["#fbc0b7", "#de9a8a", "#b07870", "#e0c1c7", "#cc917f"],
+          "haze": "#c89ea3",
+          "low": ["#b7775e", "#7a504a", "#80524a"],
+          "tall": ["#f2bcb2", "#c98f8f", "#a87e88", "#bba6bd", "#8f7385"],
           "faceGain": 1
         }
       }
@@ -586,8 +582,9 @@
         "sea": "#4fb8d0",
         "snow": "#f6f3ea",
         "land": {
-          "face": ["#c3908c", "#9e6051", "#855450", "#8a5850", "#6c443f"],
-          "upper": ["#fbc0b7", "#de9a8a", "#b07870", "#e0c1c7", "#cc917f"],
+          "haze": "#c89ea3",
+          "low": ["#b7775e", "#7a504a", "#80524a"],
+          "tall": ["#f2bcb2", "#c98f8f", "#a87e88", "#bba6bd", "#8f7385"],
           "faceGain": 1
         }
       }
@@ -653,8 +650,9 @@
         "sea": "#4fb8d0",
         "snow": "#f6f3ea",
         "land": {
-          "face": ["#c3908c", "#9e6051", "#855450", "#8a5850", "#6c443f"],
-          "upper": ["#fbc0b7", "#de9a8a", "#b07870", "#e0c1c7", "#cc917f"],
+          "haze": "#c89ea3",
+          "low": ["#b7775e", "#7a504a", "#80524a"],
+          "tall": ["#f2bcb2", "#c98f8f", "#a87e88", "#bba6bd", "#8f7385"],
           "faceGain": 1
         }
       }

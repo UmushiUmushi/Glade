@@ -61,11 +61,6 @@ pnpm lint
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## AI use
-
-The code was written with the help of AI. All design and artwork in Glade is made by people, not
-by AI.
-
 ## License
 
 [MIT](LICENSE). Glade is a fan project and is not affiliated with the makers of any game it

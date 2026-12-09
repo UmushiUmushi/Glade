@@ -326,7 +326,7 @@ same spot passes a line when a person can see the same thing in it.
 | 3   | Top of a cliff  | A thick, rounded cap of grass, like a trimmed hedge. Big round leaves hang over the face. The cap is dark underneath. From far its edge is a sharp, small leaf line. Cap and lawn are one green. | 6, 10, 13, 15 | A thick, round cap, its leaves over the face, dark low down. The face is in its shade under it. From far a small leaf line. Cap and lawn are one green.            |
 | 4   | Foot of a cliff | Leaves of the lawn stand in front of the foot of the face.                                                                                                                                       | 1, 10         | Two rows of the lawn's leaves stand over the foot of the face. Compared with shot 13.                                                                              |
 | 5   | Shadows         | The lit colour without the sun: on grass a deeper, cooler green, never grey and never near black. Small, at the foot of the thing. Soft at the rim.                                              | 2, 8, 12, 15  | The lit colour without the sun, on everything. On grass soft at the rim from far. The rim is not softer far from its thing yet.                                    |
-| 6   | Face of a cliff | A low cliff: light salmon with soft bands. A tall cliff: stripes of pink, lavender and purple. The bands have clean edges.                                                                       | 3, 10, 15     | A low cliff: dark red-brown with hard dark lines.                                                                                                                  |
+| 6   | Face of a cliff | A low cliff: light salmon with soft bands. A tall cliff: stripes of pink, lavender and purple. The bands have clean edges.                                                                       | 3, 10, 15     | A low cliff: light salmon, one soft band low down, no hard lines. A tall cliff: stripes of pink, rose, lavender and purple, clean edges. Compared with 3, 10, 13.  |
 | 7   | Distance        | Sharp all over, in Iso and in Walk. Far cliffs fade into haze: blue by day, orange at dusk.                                                                                                      | 1, 3, 15      | Sharp all over. Far things fade into the haze of the table. The thin low haze, and haze on the sky, are not built.                                                 |
 | 8   | Sky             | A few small gold stars with four points. A glowing sun in the shape of a paw. Small flat clouds.                                                                                                 | 3, 10         | Many grey stars with five points. No sun. One large blurred cloud.                                                                                                 |
 | 9   | Water           | Green and see-through, with soft round lighter patches. In a pit, the cliff's face shows above the water.                                                                                        | 4, 8          | The colour is close. A net of sharp light lines instead of soft patches.                                                                                           |
@@ -375,6 +375,18 @@ above behind the figure ([picture](media/look-3-shot-13.png)); and Iso, the Peti
 story ([picture](media/look-3-iso.png)). The cap is about as tall as the face left under it, as in
 shot 10. From Iso it keeps the lawn's green over its top and darkens only low down, so its edge is
 a thin leaf line.
+
+Then Look 3 gave a cliff's face the game's colours (line 6). Before on the left and after on the
+right, at noon in spring: the spot of shot 10 ([picture](media/look-3-face-shot-10.png)) and the
+block's face nearer, without the figure ([picture](media/look-3-face-close.png)); the spot of
+shot 13 ([picture](media/look-3-face-shot-13.png)); the spot of shot 3
+([picture](media/look-3-face-shot-03.png)); and the tall wall north of the lawn
+([picture](media/look-3-face-tall.png)). A face one level tall is a low cliff: salmon, with one
+soft darker band about a third of the way up, broken up a little along the face. A face two levels
+tall or more is a tall cliff. Its stripes go by height, the same on every tall face: a set every two
+levels up from the lawn, top down pink, rose deepening to mauve, a thin light line, lavender, then
+purple. Below the lawn, down to a river, it is purple. Like the lawn, the colours are written as
+they look in the noon sun. A face turned from the sun is deeper and a little cooler, never grey.
 
 Not compared yet: paths and roads, items.
 
