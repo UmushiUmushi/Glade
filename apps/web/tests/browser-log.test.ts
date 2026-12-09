@@ -122,6 +122,15 @@ describe("an action's lines", () => {
     expect(step("planned", { intent: "Place", ops: { place: 1 }, mode: "items" })).toBe(
       "Plan: place 1 in items mode",
     );
+    // A click with the Pointer: it picked a thing, and selecting changes no map.
+    const onThing = { input: "click", pointer: "touch", view: "3d", onMap: true, onThing: true };
+    expect(step("captured", onThing)).toBe("Capture: a touch click in 3D, on a thing");
+    expect(step("planned", { intent: "Select", ops: {}, mode: "items" })).toBe(
+      "Plan: no map change in items mode",
+    );
+    expect(step("presented", { result: "selected", ms: 1.5 })).toBe(
+      "Present: selected, 1.5 ms in all",
+    );
     const done = { intent: "Place", ops: { place: 1 }, changes: 1, mode: "items", ms: 4.2 };
     expect(step("committed", done)).toBe("Check: done, 1 change (4.2 ms)");
     expect(step("committed", { ...done, changes: 3 })).toBe("Check: done, 3 changes (4.2 ms)");

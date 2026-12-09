@@ -158,8 +158,11 @@ A map lists the views it can be seen in (`views`): `plan` (from straight above, 
 
 **UI** (`ui`), shared by every view: name your layer toggles, the grids the viewport snaps to
 (`snap`), the finest grid (`fine`: zoom limits and 3D draping) and an optional area grid. `hover`
-returns the cursor text (`"off map"` outside), and `clickSelect` what a click selects. The
-viewport draws grid lines, violations, highlights, selection, ruler and hover. A snap grid's
+returns the cursor text (`"off map"` outside), and `clickSelect` what a click selects.
+`thingLayer` (optional) names the toggle that hides one thing (Petit Planet: a house hides with
+Buildings, a cup with its table); left out, an entity layer that is itself a toggle hides its
+things. A hidden thing can't be picked or outlined. The viewport draws grid lines, violations,
+highlights, selection, ruler and hover. A snap grid's
 `color` and `alpha` are its lines' colour, and the ground the 3D lines lie on is `ground`'s, so
 the ground's height may change only on the finest grid's cell edges.
 
@@ -178,7 +181,9 @@ that depend on them (a room's wallpaper). Specs with the same `key` are updated 
 look changes. `ground(x, y)` gives the 3D height at a world point, `pick` maps a raycast hit to a
 world point, and `scale` is 3D units per world unit. `buildThing` (optional) builds one thing that
 is not on the map, standing where it would stand, as `buildChunk` builds it: the copy placing
-carries in 3D (Petit Planet builds an item or a plant alone, with its own instance formula). Set `capabilities.floors` to get a floor clip,
+carries in 3D (Petit Planet builds an item or a plant alone, with its own instance formula). The
+Pointer picks and outlines a thing in 3D by the same triangles, so build all of it there (sprites,
+quads a material turns to the camera, are left out of its shape). Set `capabilities.floors` to get a floor clip,
 and `capabilities.curvature` to `false` for a map that never curves.
 
 Keep how one item looks (the item formula, game-wide) apart from what a map does to it (the map
@@ -214,7 +219,8 @@ and `style.defaults` is the style used when the file is missing.
    environment, rule text and screen reader text. Data only, no React (lint refuses it).
    - Each mode names the snap grid whose lines the Grid row shows in it (`grid`; the map's first
      snap grid when left out), and a map with areas may name them (`areaLabel`, "Area C3" when
-     left out).
+     left out). A mode may name the entity layers whose things the Pointer selects in it
+     (`selects`; Petit Planet's Items mode: its items, the things on them and its plants).
    - The theme fills in `@glade/ui`'s tokens (`Theme`) and must pass `contrastProblems`.
    - Draw only the icons the game wants as its own, as SVG files in `theme/icons/`. Every other
      icon comes from the shared set.

@@ -107,15 +107,30 @@ function useEscEnds(on: boolean, end: () => void) {
   }, [on, end]);
 }
 
+/** The keys held at a click: `Shift` means more, `Alt` means less. */
+export interface ClickKeys {
+  shift: boolean;
+  alt: boolean;
+}
+
+const NO_KEYS: ClickKeys = { shift: false, alt: false };
+
+/** The keys an event says are held. */
+const keysOf = (e: { shiftKey: boolean; altKey: boolean }): ClickKeys => ({
+  shift: e.shiftKey,
+  alt: e.altKey,
+});
+
 /** What a click on the map is for: the left button's (the tool's), or the right's (the menu's). */
 export interface MapClicks {
   /** A right press that moved less than a drag: the actions menu opens there. */
   onRightClick?: (at: { x: number; y: number }) => void;
   /**
-   * A left press that moved less than a drag, with a tool that takes clicks: the tool's. With it,
-   * a left drag that moves DRAG_START_PX slides the map (a carried thing's drag does).
+   * A left press that moved less than a drag, or a finger's tap, with a tool that takes clicks:
+   * the tool's, with the keys held. With it, a left drag that moves DRAG_START_PX slides the map (a
+   * carried thing's drag does), and so does one finger once it moves FINGER_DRAG_START_PX.
    */
-  onClick?: (at: { x: number; y: number }, pointerType: string) => void;
+  onClick?: (at: { x: number; y: number }, pointerType: string, keys: ClickKeys) => void;
 }
 
 /**
@@ -182,7 +197,8 @@ export function useCameraDrag(
     stop();
     if (!click) return;
     if (d.kind === "turn") onRightClick?.(pointIn(e.currentTarget, e));
-    else if (d.button === 0 && !hand) onClick?.(pointIn(e.currentTarget, e), e.pointerType);
+    else if (d.button === 0 && !hand)
+      onClick?.(pointIn(e.currentTarget, e), e.pointerType, keysOf(e));
   };
   return { dragging, start, move, end };
 }
@@ -202,12 +218,17 @@ function stepView(vp: Viewport | null, steps: FingerStep[]): void {
 }
 
 /**
- * Fingers on the map: one finger slides the ground with the Camera (`hand`) once it has moved
- * FINGER_DRAG_START_PX; two fingers slide, pinch and twist, with any tool (fingers.ts). The browser
- * holds each finger for the map while it is down, so the map hears it go up, wherever that is.
- * Gives the handlers for finger events on the map's box, and how many fingers are on it.
+ * Fingers on the map: one finger slides the ground with the Camera (`hand`), or with a tool that
+ * takes taps (`onTap`), once it has moved FINGER_DRAG_START_PX, and one that lifts before is a tap
+ * (the tool's, not the Camera's); two fingers slide, pinch and twist, with any tool (fingers.ts).
+ * The browser holds each finger for the map while it is down, so the map hears it go up, wherever
+ * that is. Gives the handlers for finger events on the map's box, and how many fingers are on it.
  */
-export function useFingers(viewport: RefObject<Viewport | null>, hand: boolean) {
+export function useFingers(
+  viewport: RefObject<Viewport | null>,
+  hand: boolean,
+  onTap?: (at: { x: number; y: number }, pointerType: string, keys: ClickKeys) => void,
+) {
   const fingers = useRef<Fingers | null>(null);
   const on = () => (fingers.current ??= createFingers());
   return {
@@ -215,14 +236,16 @@ export function useFingers(viewport: RefObject<Viewport | null>, hand: boolean) 
     down(e: PointerEvent<HTMLElement>) {
       // The first finger of a touch: none is down, whatever went missing before.
       if (e.isPrimary) fingers.current = createFingers();
-      on().down(e.pointerId, pointIn(e.currentTarget, e), hand);
+      on().down(e.pointerId, pointIn(e.currentTarget, e), hand, !!onTap);
     },
     move(e: PointerEvent<HTMLElement>) {
       stepView(viewport.current, on().move(e.pointerId, pointIn(e.currentTarget, e)));
     },
     up(e: PointerEvent<HTMLElement>) {
       // A finger always ends with pointerup or pointercancel; the capture it loses after is no news.
-      if (e.type !== "lostpointercapture") on().up(e.pointerId);
+      if (e.type === "lostpointercapture") return;
+      const tap = on().up(e.pointerId);
+      if (tap && e.type === "pointerup" && !hand) onTap?.(tap, "touch", NO_KEYS);
     },
   };
 }
@@ -343,7 +366,7 @@ export function useCameraInput(
   options: MapClicks & { handDrag?: boolean; cameraKeys?: boolean },
 ) {
   const { dragging, start, move, end } = useCameraDrag(viewport, !!options.handDrag, options);
-  const fingers = useFingers(viewport, !!options.handDrag);
+  const fingers = useFingers(viewport, !!options.handDrag, options.onClick);
   useCameraWheel(box, viewport, fingers.count);
   useCameraKeys(viewport, options.cameraKeys !== false);
   const cursor = dragging ? "grabbing" : options.handDrag ? "grab" : undefined;

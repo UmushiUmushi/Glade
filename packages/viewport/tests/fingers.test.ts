@@ -1,6 +1,7 @@
 // What fingers on the map ask of the camera, with made-up fingers: one finger slides the map with
-// the Camera once it has moved 8 px, and the ground under it follows it; two fingers slide with any
-// tool, a pinch zooms on their middle and a twist turns the view once it has turned 10°.
+// the Camera, or with a tool that takes taps, once it has moved 8 px, and the ground under it
+// follows it; one that lifts before is a tap. Two fingers slide with any tool, a pinch zooms on
+// their middle and a twist turns the view once it has turned 10°.
 
 import { describe, expect, it } from "vitest";
 import {
@@ -72,6 +73,29 @@ describe("one finger", () => {
     expect(f.move(1, p(105, 105))).toEqual([]);
     f.up(1);
     expect(f.move(1, p(200, 200))).toEqual([]);
+  });
+
+  it("is a tap where it lifts, when it moved under 8 px and was the only finger", () => {
+    const f = createFingers();
+    f.down(1, p(100, 100), false, true);
+    f.move(1, p(104, 103));
+    expect(f.up(1)).toEqual(p(104, 103));
+    f.down(2, p(100, 100), false, true);
+    f.move(2, p(100, 108));
+    expect(f.up(2)).toBeNull();
+    // Two fingers are never a tap, nor what is left of them.
+    f.down(3, p(100, 100), false, true);
+    f.down(4, p(200, 100), false, true);
+    expect(f.up(4)).toBeNull();
+    expect(f.up(3)).toBeNull();
+  });
+
+  it("with a tool that takes taps (the Pointer), slides the map once it has moved 8 px", () => {
+    const f = createFingers();
+    f.down(1, p(100, 100), false, true);
+    expect(f.move(1, p(105, 100))).toEqual([]);
+    expect(f.move(1, p(110, 100))).toEqual([{ kind: "pan", dx: 10, dy: 0, at: p(110, 100) }]);
+    expect(f.up(1)).toBeNull();
   });
 });
 
@@ -217,6 +241,13 @@ describe("two fingers", () => {
     camera.up(1);
     expect(camera.moving()).toBe(true);
     expect(camera.move(2, p(303, 200))).toEqual([{ kind: "pan", dx: 3, dy: 0, at: p(303, 200) }]);
+    // The same with a tool that takes taps: a slide is only ever one finger's from the start.
+    const taps = createFingers();
+    taps.down(1, p(100, 200), false, true);
+    taps.down(2, p(300, 200), false, true);
+    taps.up(1);
+    expect(taps.moving()).toBe(false);
+    expect(taps.move(2, p(320, 200))).toEqual([]);
     const tool = two(false);
     tool.up(2);
     expect(tool.moving()).toBe(false);

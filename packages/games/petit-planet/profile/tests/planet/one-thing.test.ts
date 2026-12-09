@@ -45,6 +45,15 @@ describe("one thing in 3D (buildThing)", () => {
     expect(alone).toEqual(things(scene.buildChunk(placed, game, look, "objects")));
   });
 
+  it("builds a house in the buildings' layer", () => {
+    const house = item("house", 40, 40);
+    const alone = things(scene.buildThing!(blankMap(), game, look, "items", house));
+    expect(alone.length).toBeGreaterThan(0);
+    expect(alone.every((s) => s.layer === "buildings")).toBe(true);
+    const placed = addItems(blankMap(), house);
+    expect(alone).toEqual(things(scene.buildChunk(placed, game, look, "objects")));
+  });
+
   it("builds nothing for a layer that holds no things", () => {
     expect(scene.buildThing!(blankMap(), game, look, "terrain", item("rock", 70, 70))).toEqual([]);
   });

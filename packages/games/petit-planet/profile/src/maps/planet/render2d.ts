@@ -1,7 +1,7 @@
 // The planet from straight above (its plan view) on a 2D canvas, in the planner's flat colors lit
 // like the 3D view (plan-style.ts): the sea, terrain, ponds and waterfalls, paths, the shadows
 // raised ground casts, landmarks, plants and items; and what every view of it shares (its UI: layer toggles,
-// grids, hover text, click selection). The host draws the grid lines, violations, flashes,
+// the toggle that hides each thing, grids, hover text, click selection). The host draws the grid lines, violations, flashes,
 // selection, ruler and hover on top. Internally everything is drawn in minor cells (half a world
 // tile), so the host's world transform is scaled by 1/2 here.
 
@@ -45,7 +45,7 @@ import { profileOf } from "./data";
 import { appModel, drawItem2D, itemSize } from "../../items";
 import { drawFrontArrow } from "../../items/draw2d";
 import { BASE_LEVEL, DROP, dropDepth, levelColor, PLAN, POND_DROP } from "../../plan-style";
-import { onSurfaceBox, onSurfaces } from "../../surfaces";
+import { ON_SURFACES, onSurfaceBox, onSurfaces, type OnSurface } from "../../surfaces";
 import { armBacks, fenceArms, type Arm } from "./fences";
 import { itemLayer } from "./layers";
 import { floodRegion } from "./select";
@@ -506,6 +506,21 @@ const toMinor = (p: { x: number; y: number }) => ({ x: p.x * 2, y: p.y * 2 });
 /** What every view of the planet shares: layer toggles, grids, hover text, click selection. */
 export const ui: MapUI = {
   layerNames: () => LAYERS.map((l) => ({ ...l, default: true })),
+
+  /**
+   * Plants hide with "plants"; an item with "buildings" or "items" by its kind (layers.ts); a thing
+   * on a surface with the item it stands on.
+   */
+  thingLayer(doc, g, layer, thing) {
+    const catalog = (g as Planet).catalog;
+    if (layer === "plants") return "plants";
+    if (layer === "items") return itemLayer(catalog, thing.type);
+    if (layer === ON_SURFACES) {
+      const host = surfaceHosts(doc as MapDoc, catalog).get((thing as OnSurface).on);
+      return host ? itemLayer(catalog, host.type) : "items";
+    }
+    return "";
+  },
 
   grids: () => ({
     // Base cells start at even minor lines; terrain blocks at odd ones (block t spans 2t-1..2t).

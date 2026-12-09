@@ -105,6 +105,19 @@ describe("the layer an item hides with", () => {
     }
   });
 
+  it("is what the map's UI says hides each thing (thingLayer), a cup with its table", () => {
+    const map = everything();
+    const of = (layer: string, id: string) =>
+      planet.ui.thingLayer!(map, game, layer, entityLayer(map, layer).items[id]);
+    expect(of("items", "h1")).toBe("buildings");
+    expect(of("items", "h2")).toBe("buildings");
+    expect(of("items", "b1")).toBe("items");
+    expect(of("onSurfaces", "c1")).toBe("items");
+    const plant = { id: "p1", type: "bush", X: 3, Y: 3 };
+    expect(planet.ui.thingLayer!(map, game, "plants", plant)).toBe("plants");
+    expect(planet.ui.thingLayer!(map, game, "terrain", plant)).toBe("");
+  });
+
   it("is a toggle the map has, on at the start", () => {
     const toggles = planet.ui.layerNames();
     expect(toggles.find((l) => l.id === "buildings")).toMatchObject({ default: true });

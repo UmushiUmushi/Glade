@@ -10,7 +10,8 @@
 // its top line naming the mode and the tool in hand, or the item count in the drawer's modes; a tap
 // or a drag on that line opens or closes it. A click on an item card takes it in hand: a
 // see-through copy follows the pointer over the map, and each click on the map places one
-// (planner/use-placing.ts), through the action pipeline, logging to `actions`.
+// (planner/use-placing.ts), through the action pipeline, logging to `actions`. With the Pointer in
+// Items mode a click selects (planner/use-selecting.ts); Esc and Clear Selection clear it.
 
 import {
   drawerCount,
@@ -35,6 +36,7 @@ import { PlannerPanel } from "./planner/planner-panel";
 import { useMapCopy } from "./planner/use-map-copy";
 import { usePlacing } from "./planner/use-placing";
 import { usePlanner } from "./planner/use-planner";
+import { useSelecting, type Selecting } from "./planner/use-selecting";
 import {
   SettingsWindow,
   type BrowserLog,
@@ -65,10 +67,6 @@ export interface PlannerPageProps {
   /** Where the planner's actions log, with their ids. */
   actions: ActionLog;
 }
-
-/** Selections arrive in Phase 3; until then nothing is selected and there is nothing to clear. */
-const clearSelection = () => {};
-const hasSelection = () => false;
 
 /**
  * Whether the Settings window is open, and on which tab. The tab stays chosen while the page is
@@ -140,9 +138,17 @@ export function PlannerPage(props: PlannerPageProps) {
     if (!plan.state.sheetOpen) plan.dispatch({ type: "sheet", open: true });
     itemDrawer.current?.openSearch();
   };
+  // The keys need the selection, which needs the planner's state: they read it when a key comes.
+  const selection = useRef<Selecting | null>(null);
+  const clearSelection = () => selection.current?.clear();
+  const hasSelection = () => selection.current?.has() ?? false;
   const plan = usePlanner(planner, layout, { fit, northUp, clearSelection, hasSelection, search });
   const { doc, failed, editor } = useMapCopy(props.openEditor, planner);
   const placing = usePlacing({ planner, plan, doc, editor, actions: props.actions, viewport });
+  const selecting = useSelecting({ planner, plan, doc, editor, actions: props.actions, viewport });
+  useEffect(() => {
+    selection.current = selecting;
+  });
   const mode = planner.modes.find((m) => m.id === plan.state.mode);
   const phone = plan.screen === "phone";
   const drawer = drawerOf(planner, mode);
@@ -185,6 +191,7 @@ export function PlannerPage(props: PlannerPageProps) {
             onNorthUp={northUp}
             phone={phone}
             placing={placing}
+            selecting={selecting}
           />
         }
         toolbox={

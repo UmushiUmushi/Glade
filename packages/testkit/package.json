@@ -15,6 +15,7 @@
     "@glade/render": "workspace:*",
     "@glade/three": "workspace:*",
     "@glade/ui": "workspace:*",
+    "@glade/viewport": "workspace:*",
     "three": "^0.186.1"
   },
   "devDependencies": {
