@@ -6,18 +6,18 @@
 
 ## UX principles
 
-| #   | Principle                     | What it means in Glade                                                                                                                                                                                                                                                                                          |
-| --- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | **Direct**                    | Select a thing and drag it; with a mouse, drag an item straight away. No extra step before editing.                                                                                                                                                                                                             |
-| 2   | **Always visible state**      | The mode is always highlighted at the top left of the map. The tool in hand is highlighted where it lives: in the side panel (the Camera, the Pointer, the select tools), in the toolbox (a paint tool) or in the item drawer (a card). How selections combine always shows in the side panel's Select section. |
-| 3   | **Forgiving**                 | Everything can be undone. Bad drops snap back. `Esc` cancels.                                                                                                                                                                                                                                                   |
-| 4   | **Explain, don't just block** | Every violation says what broke, where, and how to fix it, in plain words.                                                                                                                                                                                                                                      |
-| 5   | **Everything has a name**     | Hover or focus any control and its name shows. On touch, a long press shows it.                                                                                                                                                                                                                                 |
-| 6   | **Same feel in every game**   | Same places, same keys. Only the look and the game tools change.                                                                                                                                                                                                                                                |
-| 7   | **Progressive**               | Simple first. Extra options sit in menus and flyouts.                                                                                                                                                                                                                                                           |
-| 8   | **Every input**               | Mouse, touch, pen and keyboard can do every task.                                                                                                                                                                                                                                                               |
-| 9   | **Fast feedback**             | Visual reply within 100 ms. Longer work shows progress.                                                                                                                                                                                                                                                         |
-| 10  | **Never lose work**           | Autosave, always: to the server, with the browser keeping unsent edits. Warn before anything is lost.                                                                                                                                                                                                           |
+| #   | Principle                     | What it means in Glade                                                                                                                                                                                                                                  |
+| --- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | **Direct**                    | Select a thing and drag it; with a mouse, drag an item straight away. No extra step before editing.                                                                                                                                                     |
+| 2   | **Always visible state**      | The mode is always highlighted in the top bar. The tool in hand is highlighted where it lives: on the tool rail, or in the item drawer (a card), and the options bar names it. How selections combine shows in the options bar while Select is in hand. |
+| 3   | **Forgiving**                 | Everything can be undone. Bad drops snap back. `Esc` cancels.                                                                                                                                                                                           |
+| 4   | **Explain, don't just block** | Every violation says what broke, where, and how to fix it, in plain words.                                                                                                                                                                              |
+| 5   | **Everything has a name**     | Hover or focus any control and its name shows. On touch, a long press shows it.                                                                                                                                                                         |
+| 6   | **Same feel in every game**   | Same places, same keys. Only the look and the game tools change.                                                                                                                                                                                        |
+| 7   | **Progressive**               | Simple first. Extra options sit in menus and flyouts.                                                                                                                                                                                                   |
+| 8   | **Every input**               | Mouse, touch, pen and keyboard can do every task.                                                                                                                                                                                                       |
+| 9   | **Fast feedback**             | Visual reply within 100 ms. Longer work shows progress.                                                                                                                                                                                                 |
+| 10  | **Never lose work**           | Autosave, always: to the server, with the browser keeping unsent edits. Warn before anything is lost.                                                                                                                                                   |
 
 ## Game theme
 
@@ -26,12 +26,12 @@ colours, shapes, fonts). Shared screens only use tokens, never raw colours, so e
 own look with the same controls. Token names say what a colour is **for**, not what it looks like,
 so they fit every game: `--selected`, not "sun". The names live in `packages/ui/src/theme/tokens.ts`.
 
-| Token group | Examples                                                | Petit Planet                                                                                                         |
-| ----------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Colours     | `--ground`, `--paper`, `--ink`, `--selected`, `--alert` | Warm cream cards on a tan tray. Cocoa is the one dark fill. Sun yellow means "selected". Light and dark.             |
-| Fonts       | `--font-title`, `--font-ui`, `--weight-ui`              | Baloo 2 (titles, weight 800) and Nunito (UI, 700–900). Nothing lighter than 700.                                     |
-| Shape       | `--radius-card`, `--border-card`, `--lip`, `--gap`      | Three cards (panel, viewport, toolbox) on the tray: 28 px corners, 3 px border, a solid 5 px bottom lip, 12 px gaps. |
-| Icons       | Icon map: the icons the game draws itself               | Hand-drawn complex icons ([icons](#icons-and-cursors)); generic icons from the shared open-source set                |
+| Token group | Examples                                                | Petit Planet                                                                                                                                                                                                                                     |
+| ----------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Colours     | `--ground`, `--paper`, `--ink`, `--selected`, `--alert` | Warm cream cards on a tan tray. Cocoa is the one dark fill. Sun yellow means "selected". Light and dark.                                                                                                                                         |
+| Fonts       | `--font-title`, `--font-ui`, `--weight-ui`              | Baloo 2 (titles, weight 800) and Nunito (UI, 700–900). Nothing lighter than 700.                                                                                                                                                                 |
+| Shape       | `--radius-card`, `--border-card`, `--lip`, `--gap`      | Floating parts on the map (top bar, tool rail, options bar, panels, view controls): rounded ends or 26 px corners, no frame line, a soft shadow, 12 px gaps. Buttons and tiles keep the solid bottom lip. The phone's sheet keeps the card look. |
+| Icons       | Icon map: the icons the game draws itself               | Hand-drawn complex icons ([icons](#icons-and-cursors)); generic icons from the shared open-source set                                                                                                                                            |
 
 Glade also has its own plain theme (`gladeTheme` in `@glade/ui`): calm greys and the system's
 fonts, for screens where no game is picked (the home page).
@@ -135,11 +135,11 @@ A new game gets its own group, named after the game.
 
 ## Where UI code lives
 
-| What                                                     | Package          |
-| -------------------------------------------------------- | ---------------- |
-| Tokens, controls (buttons, sliders, menus), shared icons | `@glade/ui`      |
-| The planner's screens (side panel, rail, problems chip)  | `@glade/planner` |
-| The builder's screens                                    | `@glade/builder` |
-| One game's theme, icons and words                        | `@glade/<id>-ui` |
+| What                                                              | Package          |
+| ----------------------------------------------------------------- | ---------------- |
+| Tokens, controls (buttons, sliders, menus), shared icons          | `@glade/ui`      |
+| The planner's screens (top bar, tool rail, panels, problems chip) | `@glade/planner` |
+| The builder's screens                                             | `@glade/builder` |
+| One game's theme, icons and words                                 | `@glade/<id>-ui` |
 
 See also [accessibility](accessibility.md).
