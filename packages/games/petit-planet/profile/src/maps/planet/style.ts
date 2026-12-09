@@ -7,6 +7,7 @@
 import { z } from "zod";
 import type { Look as CoreLook, Style as CoreStyle } from "@glade/render";
 import { TUFT_STEPS, type LandLook } from "./render3d/land";
+import type { PatchLook } from "./render3d/water-look";
 
 export interface ColorStyle {
   /**
@@ -47,7 +48,13 @@ export interface ColorStyle {
   sandWet: string;
   /** Earth under water. Defaults to the darkest stratum. */
   bed?: string;
+  /** Water seen from high up, in the sun: its own green. */
   water: string;
+  /**
+   * Deep water: what lies under the surface fades to it by its depth, and the water turns to it
+   * seen from low down.
+   */
+  deep: string;
   fall: string;
   foam: string;
   /** Sea around the island. Defaults to water. */
@@ -83,17 +90,28 @@ export interface SharedStyle {
     inset: number;
     /** Riverbed below the surface, in levels. */
     bed?: number;
+    /**
+     * The water's look (render3d/water-look.ts, docs/look/README.md, Water): `opacity` how much
+     * its own colour covers what lies under it from straight above, `clear` how far one sees into
+     * it, `foot` how far up a wall under it turns from the bed's colour, `low` the view heights
+     * from which it turns to its deep colour, `patches` its soft round lighter patches.
+     */
     opacity: number;
+    clear: number;
+    foot: number;
+    low: [number, number];
+    patches: PatchLook;
+    /**
+     * The face that shows between a cliff's cap and water below it (3D units): over water a cap's
+     * hanging leaves end at least this far above the surface.
+     */
+    face: number;
     /** 0..1 lighter tint in the two blocks next to the shore. */
     shallow?: number;
     /** 0..1 foam ring strength right at the shore. */
     shoreFoam?: number;
-    /** 0..1 soft lighter patches drifting on the surface (the ground's stamps, stretched). */
-    patches?: number;
     /** 0..1 darker toward the banks (their shade on the water). */
     edgeDark?: number;
-    /** Brightness of the caustic lines on the bed (0 none). */
-    caustics?: number;
     waves: { amplitude: number; speed: number; scale: number };
     /**
      * `streaks`: broad bands across the sheet; `white` 0..1 thin white streaks; `edge` 0..1
@@ -289,12 +307,29 @@ const shared = z.object({
   water: z.object({
     inset: num,
     bed: num.optional(),
-    opacity: num,
+    opacity: num.min(0).max(1),
+    clear: num.positive(),
+    foot: num.positive(),
+    low: z
+      .tuple([num.min(0).max(1), num.min(0).max(1)])
+      .refine(([a, b]) => b > a, "low ends above where it starts"),
+    patches: z
+      .object({
+        strength: num.min(0).max(1),
+        size: num.positive(),
+        share: num.min(0).max(1),
+        radius: z.tuple([num.positive(), num.positive()]),
+        soft: num.min(0).max(1),
+        drift: num.min(0),
+      })
+      .refine(
+        (p) => p.radius[0] <= p.radius[1] && p.radius[1] <= 0.5 * p.size,
+        "a patch reaches no further than the cells next to its own: radius small to large, at most half a cell",
+      ),
+    face: num.min(0),
     shallow: num.optional(),
     shoreFoam: num.optional(),
-    patches: num.min(0).max(1).optional(),
     edgeDark: num.min(0).max(1).optional(),
-    caustics: num.min(0).optional(),
     waves: z.object({ amplitude: num, speed: num, scale: num }),
     fall: z.object({
       streaks: num,
@@ -334,6 +369,7 @@ const colors = z.object({
   sandWet: color,
   bed: color.optional(),
   water: color,
+  deep: color,
   fall: color,
   foam: color,
   sea: color.optional(),

@@ -4,7 +4,9 @@
 import { describe, expect, it } from "vitest";
 import { gridSpec } from "../../src/maps/planet/profile";
 import { catalogEntry, pathEntry } from "../../src/catalog";
-import { resolveLook } from "@glade/render";
+import { bind } from "@glade/core";
+import { resolveLook, type MeshSpec } from "@glade/render";
+import { planet } from "../../src";
 import type { Look, Style } from "../../src/maps/planet/style";
 import styleJson from "../../look/planet.json" with { type: "json" };
 import { buildInstances } from "../../src/maps/planet/render3d/objects";
@@ -23,6 +25,7 @@ import {
   sampler,
 } from "../../src/maps/planet/render3d/terrain";
 import {
+  capUnder,
   FIELD_CELLS,
   fieldAt,
   fieldPixels,
@@ -31,7 +34,6 @@ import {
 } from "../../src/maps/planet/render3d/land";
 import { buildWaterChunk, WATER_KIND } from "../../src/maps/planet/render3d/water";
 import { materials } from "../../src/maps/planet/render3d/materials";
-import { STAMP_TEXELS, stampPixels, stampTexture } from "../../src/maps/planet/render3d/stamps";
 import {
   addItems,
   addPlants,
@@ -296,11 +298,35 @@ describe("cushions, leaves and contact shading", () => {
     expect(reach).toBeCloseTo(2 * (81 + s - r) + r * Math.SQRT2, 1);
   });
 
-  it("over water reaches down to just above the surface", () => {
+  it("over a pit's water stops so the face shows between its leaves and the surface (shot 8)", () => {
+    // The game's own heights: water at the lawn's level, its surface a third of a level down.
+    const g0 = geomLook(resolveLook(style, "midday") as Look);
+    const hs = g0.heightScale;
+    const f = buildCushionChunk(stamp(blankMap(), 40, 40, ["1~"]), profile, g0, spec, chunk);
+    const low = Math.min(...core(f, 80, 80, 3).map((p) => p[1]));
+    // The core's foot is coreDrop under the cap's foot, coreInset in from it.
+    const capFoot = low + C.coreDrop - C.coreInset;
+    // Its lowest leaves (capUnder from the lawn on a whole cap) end `face` over the water.
+    const hang = capUnder(C, g0.land.leaves) - C.depth + C.coreInset;
+    const surface = (1 - g0.inset) * hs;
+    expect(capFoot - hang - surface).toBeCloseTo(g0.waterFace, 2);
+    expect(g0.waterFace).toBeGreaterThan(0.2);
+    // Cut short for it, but never thinner than a sixth of a cap.
+    expect(hs + C.coreInset - capFoot).toBeLessThan(C.depth);
+    expect(hs + C.coreInset - capFoot).toBeGreaterThan(C.depth / 6 - 1e-6);
+  });
+
+  it("over water close under the lawn is never thinner than a sixth of a cap", () => {
+    // Unit heights: the surface a third of a unit down, too close for the face's full strip.
     const f = buildCushionChunk(stamp(blankMap(), 40, 40, ["1~"]), profile, g, spec, chunk);
-    const ys = core(f, 80, 80, 3).map((p) => p[1]);
-    const surface = 1 - g.inset;
-    expect(Math.min(...ys)).toBeCloseTo(surface + 0.04 - C.coreDrop + C.coreInset);
+    const low = Math.min(...core(f, 80, 80, 3).map((p) => p[1]));
+    expect(low).toBeCloseTo(1 + C.coreInset - C.depth / 6 + C.coreInset - C.coreDrop);
+  });
+
+  it("over dry ground is a whole cap", () => {
+    const f = buildCushionChunk(stamp(blankMap(), 40, 40, ["0"]), profile, g, spec, chunk);
+    const low = Math.min(...core(f, 80, 80, 3).map((p) => p[1]));
+    expect(low).toBeCloseTo(1 + C.coreInset - C.depth + C.coreInset - C.coreDrop);
   });
 
   it("leaves: rows on every edge, agreeing across a chunk border with none twice", () => {
@@ -497,6 +523,32 @@ describe("water", () => {
   });
 });
 
+describe("the sea", () => {
+  it("starts under the beach's sand: in from the map's edge, short of the land", () => {
+    const game = bind(planet, catalog);
+    const look = resolveLook(style, "midday") as Look;
+    const [sea] = game.views.scene!.buildChunk(blankMap(), game, look, "sea") as MeshSpec[];
+    const [W, H] = [spec.majorW * 2, spec.majorH * 2];
+    // How far each of its points lies in from the map's edge (below 0: out past it).
+    const inside: number[] = [];
+    for (let i = 0; i < sea.arrays.vertexCount; i++) {
+      const [x, z] = [sea.arrays.position[3 * i], sea.arrays.position[3 * i + 2]];
+      inside.push(Math.min(x, W - x, z, H - z));
+    }
+    const deepest = Math.max(...inside);
+    // Under the island's skirt at the map's edge, so no seam opens between them...
+    expect(deepest).toBeCloseTo(profile.beach.width);
+    expect(deepest).toBeGreaterThan(1);
+    // ...and short of the land (a block is 2 units, its middle at 2 tx), where a river's
+    // see-through water would show it; over it the beach's sand, above the sea.
+    const land = Math.min(2 * profile.land.x[0] - 1, 2 * profile.land.y[0] - 1);
+    expect(deepest).toBeLessThan(land);
+    expect(profile.beach.level).toBeGreaterThan(look.world.sea?.level ?? -0.35);
+    // Out well past the map.
+    expect(Math.min(...inside)).toBeLessThan(-W / 4);
+  });
+});
+
 describe("paths and objects", () => {
   it("a path cell is one quad at its ground level + 0.02", () => {
     const map = fillTerrain(blankMap(), 40, 40, 2, 2, 2);
@@ -651,26 +703,4 @@ describe("chunk rebuilds", () => {
       expect(best).toBeLessThan(50);
     },
   );
-});
-
-describe("water stamps", () => {
-  it("the texture is seeded, covered, and its heights leave room for the shadow cut", () => {
-    const px = stampPixels();
-    expect(px.length).toBe(STAMP_TEXELS * STAMP_TEXELS * 4);
-    expect(stampPixels()).toEqual(px);
-    let covered = 0;
-    let hMin = 255;
-    let hMax = 0;
-    for (let i = 0; i < px.length; i += 4) {
-      if (px[i + 2] > 0) covered++;
-      hMin = Math.min(hMin, px[i + 1]);
-      hMax = Math.max(hMax, px[i + 1]);
-      expect(px[i + 3]).toBe(255);
-    }
-    expect(covered / (STAMP_TEXELS * STAMP_TEXELS)).toBeGreaterThan(0.98);
-    // Heights stay inside 0.2..0.85 so a full shadow and full light are never cut.
-    expect(hMin).toBeGreaterThanOrEqual(0.2 * 255);
-    expect(hMax).toBeLessThanOrEqual(0.85 * 255);
-    expect(stampTexture()).toBe(stampTexture());
-  });
 });

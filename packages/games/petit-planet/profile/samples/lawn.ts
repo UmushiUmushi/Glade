@@ -156,10 +156,11 @@ export function lawnMap(now?: Date): MapDoc {
   terrain(west + 1, -19, -21, south - 1, 5);
   // The river below the lawn, west of the dirt path, from the north cliffs south.
   terrain(-16, -12, -21, south, 0, true);
-  // The two raised blocks, the pit, and the second big block east.
+  // The two raised blocks, the pit with water at its bottom (shots 4, 5, 7 and 8), and the second
+  // big block east.
   terrain(2, 5, -3, 0, 2);
   terrain(4, 5, -7, -6, 2);
-  terrain(8, 10, -6, -5, 0);
+  terrain(8, 10, -6, -5, 1, true);
   terrain(9, 12, -2, 5, 2);
 
   // The slab under the figure; the road ahead and the one south on the east; the dirt path.

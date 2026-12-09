@@ -66,26 +66,44 @@ function alone(map: MapDoc, layer: string, thing: Entity): MapDoc {
   return { ...map, layers };
 }
 
-/** A flat plane around the island, fine enough to bend with curvature (6000 x 6000, 150 x 150). */
 /**
  * The sea: a disc around the island, centered on the map and reaching well past the beach, so that
- * on a flat world the sky shows beyond it (on a curved one it bends away first).
+ * on a flat world the sky shows beyond it (on a curved one it bends away first). Fine enough to
+ * bend with curvature. It starts `inset` inside the map's edge, under the beach's sand: so it meets
+ * the island's skirt with no seam between them, and it never lies under the land, where a river's
+ * see-through water would show the sea a little under its surface instead of its own bed.
  */
-function seaPlane(level: number, w: number, h: number): MeshArrays {
+function seaPlane(level: number, w: number, h: number, inset: number): MeshArrays {
   const b = new QuadBuilder({});
   const [cx, cz] = [w / 2, h / 2];
   const radius = Math.hypot(w, h) * 0.75;
   const rings = 24;
   const segs = 96;
-  const at = (r: number, k: number): V3 => {
-    const a = (k / segs) * Math.PI * 2;
+  // Round the circle, with the inner edge's four corners among the angles, so each inner edge lies
+  // on one side of it.
+  const corner = Math.atan2(h - 2 * inset, w - 2 * inset);
+  const angles = [
+    ...Array.from({ length: segs }, (_, k) => (k / segs) * Math.PI * 2),
+    corner,
+    Math.PI - corner,
+    Math.PI + corner,
+    2 * Math.PI - corner,
+  ].sort((p, q) => p - q);
+  /** How far from the middle a ray at angle a reaches the sea's inner edge, `inset` in the map's. */
+  const edge = (a: number) =>
+    Math.min(
+      Math.abs(Math.cos(a)) > 1e-9 ? (w / 2 - inset) / Math.abs(Math.cos(a)) : Infinity,
+      Math.abs(Math.sin(a)) > 1e-9 ? (h / 2 - inset) / Math.abs(Math.sin(a)) : Infinity,
+    );
+  const at = (i: number, a: number): V3 => {
+    const r = edge(a) + ((radius - edge(a)) * i) / rings;
     return [cx + Math.cos(a) * r, level, cz + Math.sin(a) * r];
   };
   for (let i = 0; i < rings; i++) {
-    const [r0, r1] = [(radius * i) / rings, (radius * (i + 1)) / rings];
-    for (let k = 0; k < segs; k++) {
-      b.quad([at(r0, k), at(r1, k), at(r1, k + 1), at(r0, k + 1)], [0, 1, 0], {});
-    }
+    angles.forEach((a, k) => {
+      const next = k + 1 < angles.length ? angles[k + 1] : angles[0] + Math.PI * 2;
+      b.quad([at(i, a), at(i + 1, a), at(i + 1, next), at(i, next)], [0, 1, 0], {});
+    });
   }
   return b.finish();
 }
@@ -208,10 +226,12 @@ export const render3d: Render3D = {
     if (chunk === "sea") {
       const sea = l.world.sea;
       if (!sea?.enabled) return [];
+      // Half the beach's width in (a block is 2 units): under its sand, short of the land.
       const arrays = seaPlane(
         (sea.level ?? -0.35) * l.units.heightScale,
         spec.majorW * 2,
         spec.majorH * 2,
+        profileOf(game).beach.width,
       );
       return [{ kind: "mesh", layer: "", material: "sea", arrays, receiveShadow: true }];
     }

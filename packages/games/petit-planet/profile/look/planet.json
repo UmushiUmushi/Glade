@@ -350,11 +350,22 @@
     "water": {
       "inset": 0.33,
       "bed": 0.7,
-      "opacity": 0.8,
+      "opacity": 0.04,
+      "clear": 0.12,
+      "foot": 0.4,
+      "low": [0.35, 0.6],
+      "patches": {
+        "strength": 0.22,
+        "size": 1,
+        "share": 0.8,
+        "radius": [0.15, 0.4],
+        "soft": 0.6,
+        "drift": 0.04
+      },
+      "face": 0.25,
       "shallow": 0,
       "shoreFoam": 0,
-      "edgeDark": 0.3,
-      "caustics": 0.05,
+      "edgeDark": 0,
       "waves": {
         "amplitude": 0.005,
         "speed": 0.3,
@@ -370,8 +381,7 @@
           "height": 0.6,
           "spread": 1.1
         }
-      },
-      "patches": 0.25
+      }
     },
     "objects": {
       "toonSteps": 3,
@@ -439,8 +449,9 @@
         ],
         "sand": "#f0e2b6",
         "sandWet": "#d9c79a",
-        "bed": "#2d5a3a",
-        "water": "#379868",
+        "bed": "#629c66",
+        "water": "#a8da98",
+        "deep": "#30343f",
         "fall": "#2e5a48",
         "foam": "#ddecda",
         "sea": "#4fb8d0",
@@ -507,8 +518,9 @@
         ],
         "sand": "#f0e2b6",
         "sandWet": "#d9c79a",
-        "bed": "#2d5a3a",
-        "water": "#379868",
+        "bed": "#629c66",
+        "water": "#a8da98",
+        "deep": "#30343f",
         "fall": "#2e5a48",
         "foam": "#ddecda",
         "sea": "#4fb8d0",
@@ -575,8 +587,9 @@
         ],
         "sand": "#f0e2b6",
         "sandWet": "#d9c79a",
-        "bed": "#2d5a3a",
-        "water": "#379868",
+        "bed": "#629c66",
+        "water": "#a8da98",
+        "deep": "#30343f",
         "fall": "#2e5a48",
         "foam": "#ddecda",
         "sea": "#4fb8d0",
@@ -643,8 +656,9 @@
         ],
         "sand": "#f0e2b6",
         "sandWet": "#d9c79a",
-        "bed": "#2d5a3a",
-        "water": "#379868",
+        "bed": "#629c66",
+        "water": "#a8da98",
+        "deep": "#30343f",
         "fall": "#2e5a48",
         "foam": "#ddecda",
         "sea": "#4fb8d0",
@@ -688,7 +702,6 @@
         },
         "midday": {
           "colors": {
-            "water": "#3a8a78",
             "bed": "#34584a",
             "grassTop": ["#efece2", "#f3f0e6", "#f6f3ea"],
             "grassShade": "#d9dcd6",
@@ -699,7 +712,6 @@
         },
         "afternoon": {
           "colors": {
-            "water": "#3a8a78",
             "bed": "#34584a",
             "grassTop": ["#efece2", "#f3f0e6", "#f6f3ea"],
             "grassShade": "#d9dcd6",
@@ -710,7 +722,6 @@
         },
         "night": {
           "colors": {
-            "water": "#3a8a78",
             "bed": "#34584a",
             "grassTop": ["#efece2", "#f3f0e6", "#f6f3ea"],
             "grassShade": "#d9dcd6",
