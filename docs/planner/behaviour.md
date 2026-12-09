@@ -163,8 +163,11 @@ connected:
   the one under it, click a part of it that shows, or hide the layer of the thing on top.
 - `Shift` + click adds the clicked thing to the selection. `Alt` + click takes it out. Without a
   held key: the **Add** and **Subtract** buttons in the side panel's Select section.
-- A click on empty ground clears the selection.
-- **A hidden layer can't be selected**, by any tool, and the paint tools don't change it.
+- A click on empty ground clears the selection. With `Shift` or `Alt` held, or Add or Subtract on,
+  it leaves the selection as it is.
+- In the Plan a thing is picked by its footprint; where footprints overlap, the smaller is on top.
+- **A hidden layer can't be selected**, by any tool, and the paint tools don't change it. A
+  selected thing whose layer is hidden is no longer selected or outlined.
   Example: hide Plants to click the bench behind the trees. The rules still count hidden things, and
   hidden things that stand on land still come along when the land moves or is deleted; a note counts
   them.

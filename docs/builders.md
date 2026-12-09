@@ -253,6 +253,20 @@ Things the last builder learned that the code does not say. One line each; add y
   size, so every click waits for several frames: a story with four clicks ran past 90 s in CI. When
   a story reads the scene, not its picture, slow the page's frames down while it reads (`frameEvery`
   in `.storybook/stories/petit-planet-layers.stories.tsx`): the 3D stories there went from 90 s to 4 s.
+- **Zoom in in Iso, from where the view starts:** in the test browser the first presses of the
+  Zoom in button moved the view out, not in (a zoom step keeps the camera within the zoom limits,
+  and the Iso framing seems to start outside them). For a close 3D picture press it many times
+  (14 for the selecting picture in `docs/planner/img`).
+- **Reading outlines in a story:** the hover and selection outlines are on their own canvas over the
+  map (`canvas[data-layer="marks"]`), in Glade's own colours, so count the pixels of a colour round
+  a spot there (`.storybook/stories/petit-planet-selecting.stories.tsx`). Move the mouse to empty
+  ground first: the hover's yellow line is wider than the selection's blue and covers it.
+- **The game-word check reads tests too:** `tests/boundaries.test.ts` fails a shared package's test
+  file that says "plants" or another game word, not only its source. Make up neutral layer names
+  there ("lights").
+- **What the Pointer sees of a thing in 3D** is its `buildThing` triangles; instances drawn as
+  quads that turn to the camera (leaves, lawn tufts) are left out. A game whose thing is mostly
+  sprites gets a thin shape: give it a solid part to be picked by.
 - **React's hook rules in lint are stricter than they look** (`react-hooks/refs`,
   `react-hooks/set-state-in-effect`): no `setState` straight inside an effect, and no ref read in a
   function that render might call, even one made in `useMemo` for later. Keep state you can derive

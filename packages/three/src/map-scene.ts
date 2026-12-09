@@ -5,7 +5,9 @@
 // sky, light, fog, curvature and post-processing. No UI: apps add their own overlays to
 // `overlays`, and drive the cameras and input themselves. It lays the host's lines on the ground
 // when asked (a grid's cell lines and areas, setLines), with the overlays; the areas' labels are
-// drawn over the finished frame.
+// drawn over the finished frame. For the planner's Pointer it shows where things are on the canvas
+// (thingShapes): each thing's triangles as the map builds it alone, bent and projected as drawn,
+// and whether a point of one is in front of the ground there (inFront).
 
 import {
   Color,
@@ -22,7 +24,7 @@ import {
   type BufferGeometry,
   type Object3D,
 } from "three";
-import type { Bound, Doc, Entity } from "@glade/core";
+import { rectToWorld, type Bound, type Doc, type Entity } from "@glade/core";
 import type {
   InstancesSpec,
   Look,
@@ -38,6 +40,22 @@ import { GroundLines, type SceneLines } from "./ground-lines";
 import { lit, MaterialSet, shared, texturesReady } from "./materials";
 import { rayBentGround, rayPlaneY, type V3 } from "./pick";
 import { Stage } from "./stage";
+import {
+  arraysBox,
+  boxOf,
+  distanceToBox,
+  flatRect,
+  projectBox,
+  projectPoint,
+  projectTriangles,
+  specBox,
+  specTriangles,
+  type Box3,
+  type Projector,
+  type ScreenTriangles,
+  type Shape,
+  type Triangles,
+} from "./things";
 
 /** How to draw a look: flat colors or shaded, and whether the world curves. */
 export interface LookOptions {
@@ -68,6 +86,15 @@ const GHOST_DRAW = {
   polygonOffsetFactor: -2,
   polygonOffsetUnits: -8,
 };
+
+/** A thing a document holds, by its entity layer: what the planner's Pointer picks. */
+export interface SceneThing {
+  layer: string;
+  thing: Entity;
+}
+
+/** How many things keep their triangles between picks (the rest keep only their box). */
+const KEPT_SHAPES = 48;
 
 /** For a capture: the look for a preset, season or time, and how to put the live look back. */
 export interface CaptureLooks {
@@ -126,6 +153,11 @@ export class MapScene {
     new MeshToonMaterial({ ...GHOST_DRAW, opacity: GHOST_TINTED_OPACITY, emissiveIntensity: 0.55 }),
     "ghost-tinted",
   );
+
+  /** Each thing's box in the world, and the triangles of the things picked or outlined lately. */
+  private thingBoxes = new WeakMap<Entity, Box3 | null>();
+  private readonly thingTris = new Map<Entity, Triangles>();
+  private readonly shapeBoxes = new Map<string, Box3 | null>();
 
   constructor(readonly canvas: HTMLCanvasElement) {
     this.stage = new Stage(canvas);
@@ -282,6 +314,192 @@ export class MapScene {
     const clamp = (v: number, lo: number, len: number) =>
       Math.min(lo + len - 1e-6, Math.max(lo, v));
     return { x: clamp(p[0] / this.r3.scale, B.x, B.w), y: clamp(p[2] / this.r3.scale, B.y, B.h) };
+  }
+
+  /**
+   * Where things show on the canvas now: for each, its triangles as the map builds it alone
+   * (Render3D.buildThing; for a map without it, its footprint flat on the ground), bent with the
+   * world and projected, as ScreenTriangles (CSS px from the canvas's top left, and the depth).
+   * With `near`, a thing whose box on the canvas stays farther than `radius` px from `at` gets
+   * null, so only the few near the pointer are projected.
+   */
+  thingShapes(
+    things: readonly SceneThing[],
+    near?: { at: { x: number; y: number }; radius: number },
+  ): (ScreenTriangles | null)[] {
+    const proj = this.projector();
+    if (!proj) return things.map(() => null);
+    return things.map((t) => {
+      if (near) {
+        const box = this.boxOfThing(t);
+        if (!box) return null;
+        // A box partly behind the camera can't be put on screen: its triangles are looked at.
+        const onScreen = projectBox(proj, box);
+        if (onScreen && distanceToBox(onScreen, near.at.x, near.at.y) > near.radius) return null;
+      }
+      return projectTriangles(proj, this.trianglesOf(t));
+    });
+  }
+
+  /**
+   * Whether a point at canvas point (x, y), at a depth as thingShapes gives it, is in front of the
+   * ground drawn there (a tenth of a world unit behind it still counts): the sky hides nothing.
+   */
+  inFront(x: number, y: number, depth: number): boolean {
+    const proj = this.projector();
+    const ground = this.groundUnder(x, y);
+    if (!proj || !ground) return true;
+    const at = projectPoint(proj, ground[0], ground[1], ground[2]);
+    if (!at) return true;
+    const ndc = [(x / proj.width) * 2 - 1, 1 - (y / proj.height) * 2];
+    const far = (d: number) =>
+      -new Vector3(ndc[0], ndc[1], d).applyMatrix4(this.stage.camera.projectionMatrixInverse).z;
+    return far(depth) <= far(at[2]) + 0.1 * this.scale;
+  }
+
+  /**
+   * Numbers that change whenever things move on the canvas: the camera, the canvas's size and the
+   * world's bend. Shapes from thingShapes hold until they change.
+   */
+  viewKey(): number[] {
+    const cam = this.stage.camera;
+    cam.updateMatrixWorld();
+    const size = this.stage.renderer.getSize(new Vector2());
+    const c = shared.uCurveCenter.value;
+    return [
+      ...cam.matrixWorld.elements,
+      ...cam.projectionMatrix.elements,
+      size.x,
+      size.y,
+      shared.uCurve.value,
+      c.x,
+      c.y,
+    ];
+  }
+
+  /** The camera, the canvas and the bend, as the things' maths takes them; null before a size. */
+  private projector(): Projector | null {
+    const cam = this.stage.camera;
+    cam.updateMatrixWorld();
+    const size = this.stage.renderer.getSize(new Vector2());
+    if (!size.x || !size.y) return null;
+    const matrix = new Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    const c = shared.uCurveCenter.value;
+    return {
+      matrix: matrix.elements,
+      width: size.x,
+      height: size.y,
+      curve: shared.uCurve.value,
+      center: [c.x, c.y],
+    };
+  }
+
+  /** The ground drawn under a canvas point, unbent (where it really is), or null for the sky. */
+  private groundUnder(x: number, y: number): V3 | null {
+    const size = this.stage.renderer.getSize(new Vector2());
+    this.ndc.set((x / size.x) * 2 - 1, -(y / size.y) * 2 + 1);
+    this.ray.setFromCamera(this.ndc, this.stage.camera);
+    const hit = this.ray.intersectObjects([...this.pickables], false)[0];
+    if (!hit) return null;
+    const curve = shared.uCurve.value;
+    if (!curve) return [hit.point.x, hit.point.y, hit.point.z];
+    const { origin, direction } = this.ray.ray;
+    const c = shared.uCurveCenter.value;
+    const groundAt = this.ground
+      ? (gx: number, gz: number) => this.groundAt(gx, gz)
+      : () => hit.point.y;
+    return rayBentGround(
+      origin.toArray() as V3,
+      direction.toArray() as V3,
+      hit.point.y,
+      [c.x, c.y],
+      curve,
+      groundAt,
+    );
+  }
+
+  /** What the map builds for a thing alone, standing on the document shown. */
+  private specsOf(t: SceneThing) {
+    const { map, r3, look, doc } = this;
+    if (!map || !r3?.buildThing || !look || !doc) return [];
+    return r3.buildThing(doc, map, look, t.layer, t.thing);
+  }
+
+  /** A unit primitive's corners, as instances are built from them. */
+  private unitShape(p: Primitive): Shape {
+    const g = this.unit(p);
+    return { position: g.getAttribute("position").array, index: g.getIndex()?.array ?? null };
+  }
+
+  /** An instance spec's own shape box: its primitive's, or its geometry's (kept by its key). */
+  private shapeBox(spec: {
+    primitive?: Primitive;
+    geometry?: { key: string; arrays: { position: Float32Array } };
+  }): Box3 | null {
+    const key = spec.geometry ? `g:${spec.geometry.key}` : `p:${spec.primitive ?? ""}`;
+    if (this.shapeBoxes.has(key)) return this.shapeBoxes.get(key) ?? null;
+    const box = spec.geometry
+      ? arraysBox(spec.geometry.arrays)
+      : spec.primitive
+        ? boxOf(Float32Array.from(this.unitShape(spec.primitive).position))
+        : null;
+    this.shapeBoxes.set(key, box);
+    return box;
+  }
+
+  /**
+   * A thing's footprint, flat on the ground under its middle, for a map that can't build one
+   * thing: two triangles per rect of it.
+   */
+  private footprintOf(t: SceneThing): Triangles {
+    const { map, doc } = this;
+    if (!map || !doc) return new Float32Array();
+    const k = this.scale;
+    const parts = map.locate(map, doc, t.layer, t.thing).map((r) => {
+      const b = rectToWorld(map.space, r);
+      const y = this.ground ? this.ground(b.x + b.w / 2, b.y + b.h / 2) : 0;
+      return flatRect(b.x * k, b.y * k, (b.x + b.w) * k, (b.y + b.h) * k, y);
+    });
+    return Float32Array.from(parts.flatMap((p) => [...p]));
+  }
+
+  /** A thing's triangles in the world: kept for the things asked about lately. */
+  private trianglesOf(t: SceneThing): Triangles {
+    const kept = this.thingTris.get(t.thing);
+    if (kept) {
+      this.thingTris.delete(t.thing);
+      this.thingTris.set(t.thing, kept);
+      return kept;
+    }
+    const specs = this.specsOf(t);
+    let tris = specTriangles(specs, (p) => this.unitShape(p));
+    if (!tris.length) tris = this.footprintOf(t);
+    this.thingTris.set(t.thing, tris);
+    if (this.thingTris.size > KEPT_SHAPES) {
+      const oldest = this.thingTris.keys().next().value;
+      if (oldest) this.thingTris.delete(oldest);
+    }
+    return tris;
+  }
+
+  /** A thing's box in the world, kept while the thing and the ground under it stay the same. */
+  private boxOfThing(t: SceneThing): Box3 | null {
+    if (this.thingBoxes.has(t.thing)) return this.thingBoxes.get(t.thing) ?? null;
+    const specs = this.specsOf(t);
+    const box = specs.length
+      ? specBox(specs, (spec) => this.shapeBox(spec))
+      : boxOf(this.footprintOf(t));
+    this.thingBoxes.set(t.thing, box);
+    return box;
+  }
+
+  /**
+   * Forget what was worked out about things: their boxes and triangles stand on the ground, on
+   * other things and on the look, so a new document, map or look makes them again.
+   */
+  private forgetThings(): void {
+    this.thingBoxes = new WeakMap();
+    this.thingTris.clear();
   }
 
   /** 3D units per world unit. */
@@ -503,6 +721,8 @@ export class MapScene {
     // Materials first: chunks name them, and a document may bring new ones (a room's wallpaper).
     const programs = this.applyMaterials(look, this.options.flat);
     const all = !this.built || programs;
+    // A thing stands on the ground and on others (a cup on its table): worked out again.
+    this.forgetThings();
     // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- not all means built is set
     const ids = all ? r3.chunks(doc, map) : r3.chunksTouched(this.built!, doc, map);
     if (all) for (const id of [...this.chunks.keys()]) this.dropChunk(id);

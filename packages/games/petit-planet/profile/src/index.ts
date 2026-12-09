@@ -78,7 +78,7 @@ export {
 } from "./maps/home/model";
 
 // Things on surfaces, on any map.
-export { onSurfaceBox, onSurfaces, type OnSurface } from "./surfaces";
+export { ON_SURFACES, onSurfaceBox, onSurfaces, type OnSurface } from "./surfaces";
 
 // The planet: its map, world, params and rules, and facts about its world that tools need.
 export { lookFile, planet, type PlanetMap } from "./maps/planet";

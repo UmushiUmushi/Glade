@@ -353,6 +353,14 @@ phones the pill sits just above the toolbox sheet, on the right.
 
 Settings has 2 extra colour sets for colour blindness (deuteranopia, tritanopia).
 
+Hover and Selected go round what shows of the thing: its footprint in the Plan, its shape on
+screen in 3D (round a tree's crown and trunk). The hovered thing's name shows in the dark tooltip
+pill just below and right of the pointer.
+
+![The Plan: a bench and a chair selected in blue, the pointer on a maple, outlined in yellow and named](img/selecting-plan.png)
+
+![Iso: the same bench and chair selected, the pointer on an oak, outlined round its crown and trunk](img/selecting-iso.jpg)
+
 Every selection also gets the [selection bar](#selection-bar-and-actions-menu).
 
 ## Problems

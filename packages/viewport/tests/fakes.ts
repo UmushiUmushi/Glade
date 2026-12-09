@@ -133,10 +133,12 @@ export function fakeCanvas() {
     clearRect() {
       this.clears++;
     },
-    saved: [] as { globalAlpha: number; fillStyle: string; strokeStyle: string }[],
+    saved: [] as Record<string, unknown>[],
     save() {
-      const { globalAlpha, fillStyle, strokeStyle } = this;
-      this.saved.push({ globalAlpha, fillStyle, strokeStyle });
+      const { globalAlpha, fillStyle, strokeStyle, lineWidth, shadowBlur, shadowColor } = this;
+      const { globalCompositeOperation, lineJoin } = this;
+      this.saved.push({ globalAlpha, fillStyle, strokeStyle, lineWidth, shadowBlur, shadowColor });
+      Object.assign(this.saved.at(-1)!, { globalCompositeOperation, lineJoin });
     },
     restore() {
       Object.assign(this, this.saved.pop() ?? {});
@@ -156,11 +158,23 @@ export function fakeCanvas() {
     setLineDash(d: number[]) {
       this.dash = d;
     },
-    stroke() {
-      this.ops.push(`stroke ${this.strokeStyle} ${this.lineWidth} [${this.dash.join(",")}]`);
+    stroke(path?: { ops: string[] }) {
+      const shape = path ? ` [${path.ops.join(" ")}]` : "";
+      this.ops.push(
+        `stroke ${this.strokeStyle} ${this.lineWidth} [${this.dash.join(",")}]${shape}`,
+      );
     },
-    fill() {
-      this.ops.push(`fill ${this.fillStyle}`);
+    shadowBlur: 0,
+    shadowColor: "",
+    lineJoin: "",
+    globalCompositeOperation: "source-over",
+    /** A fill, with the glow round it and how it is laid on when not plain. */
+    fill(path?: { ops: string[] }) {
+      const glow = this.shadowBlur ? ` glow ${this.shadowBlur}` : "";
+      const how =
+        this.globalCompositeOperation === "source-over" ? "" : ` ${this.globalCompositeOperation}`;
+      const shape = path ? ` [${path.ops.join(" ")}]` : "";
+      this.ops.push(`fill ${this.fillStyle}${glow}${how}${shape}`);
     },
     fillText(text: string) {
       this.ops.push(`fillText ${text}`);
@@ -191,16 +205,31 @@ export function fakeCanvases(withHover = true) {
   const plan = fakeCanvas();
   const scene = fakeCanvas();
   const hover = fakeCanvas();
+  const marks = fakeCanvas();
   return {
     plan,
     scene,
     hover,
+    marks,
     canvases: {
       plan: plan.canvas,
       scene: scene.canvas,
       hover: withHover ? hover.canvas : undefined,
+      marks: marks.canvas,
     } as unknown as ViewportCanvases,
   };
+}
+
+/** A path that records how it is drawn, rounded to a thousandth: "M 1,2 L 3,4 Z". */
+export function fakePath() {
+  const r = (v: number) => Math.round(v * 1000) / 1000;
+  const ops: string[] = [];
+  return {
+    ops,
+    moveTo: (x: number, y: number) => ops.push(`M ${r(x)},${r(y)}`),
+    lineTo: (x: number, y: number) => ops.push(`L ${r(x)},${r(y)}`),
+    closePath: () => ops.push("Z"),
+  } as unknown as Path2D & { ops: string[] };
 }
 
 /** A 3D scene that records what the viewport asks of it. Its view looks north-east (heading 30). */
@@ -278,6 +307,27 @@ export class FakeScene {
   pickAt(x: number, y: number) {
     this.calls.push(`pick ${x},${y}`);
     return { x: x / 10, y: y / 10 };
+  }
+  /** Where things show on the canvas, by id: what thingShapes gives (none for the rest). */
+  shapes = new Map<string, Float32Array>();
+  /** What thingShapes was asked: the things' ids and how near the pointer. */
+  shapeAsks: { ids: string[]; near?: { at: { x: number; y: number }; radius: number } }[] = [];
+  thingShapes(
+    things: { layer: string; thing: { id: string } }[],
+    near?: { at: { x: number; y: number }; radius: number },
+  ) {
+    this.shapeAsks.push({ ids: things.map((t) => t.thing.id), near });
+    return things.map((t) => this.shapes.get(t.thing.id) ?? null);
+  }
+  /** Points deeper than this are behind the ground. */
+  groundDepth = Infinity;
+  inFront(_x: number, _y: number, depth: number) {
+    return depth <= this.groundDepth;
+  }
+  /** Changes when the camera moves (the test moves it). */
+  view = 0;
+  viewKey() {
+    return [this.view];
   }
   setLook(look: unknown, opts: { curvature: boolean }) {
     this.looks.push(look);

@@ -12,8 +12,9 @@
 // see-through copy follows the pointer over the map, and each click on the map places one
 // (planner/use-placing.ts), through the action pipeline, logging to `actions`. A placing the rules
 // refuse adds a message to the problems chip at the top right of the map (planner/use-problems.ts),
-// which F8 opens at its newest message. Undo and Redo, by their buttons over the map or their keys,
-// take a change back and bring it again (planner/use-undo.ts).
+// which F8 opens at its newest message. With the Pointer in Items mode a click selects
+// (planner/use-selecting.ts); Esc and Clear Selection clear it. Undo and Redo, by their buttons over
+// the map or their keys, take a change back and bring it again (planner/use-undo.ts).
 
 import {
   drawerCount,
@@ -41,6 +42,7 @@ import { useMapCopy } from "./planner/use-map-copy";
 import { usePlacing } from "./planner/use-placing";
 import { usePlanner } from "./planner/use-planner";
 import { useProblems } from "./planner/use-problems";
+import { useSelecting, type Selecting } from "./planner/use-selecting";
 import { useUndo } from "./planner/use-undo";
 import {
   SettingsWindow,
@@ -72,10 +74,6 @@ export interface PlannerPageProps {
   /** Where the planner's actions log, with their ids. */
   actions: ActionLog;
 }
-
-/** Selections arrive in Phase 3; until then nothing is selected and there is nothing to clear. */
-const clearSelection = () => {};
-const hasSelection = () => false;
 
 /**
  * Whether the Settings window is open, and on which tab. The tab stays chosen while the page is
@@ -149,6 +147,10 @@ export function PlannerPage(props: PlannerPageProps) {
     itemDrawer.current?.openSearch();
   };
   const problems = useProblems(planner);
+  // The keys need the selection, which needs the planner's state: they read it when a key comes.
+  const selection = useRef<Selecting | null>(null);
+  const clearSelection = () => selection.current?.clear();
+  const hasSelection = () => selection.current?.has() ?? false;
   // The keys reach Undo and Redo once the page has rendered.
   const undo = () => history.onUndo();
   const redo = () => history.onRedo();
@@ -172,7 +174,11 @@ export function PlannerPage(props: PlannerPageProps) {
     viewport,
     onRefused: problems.refused,
   });
+  const selecting = useSelecting({ planner, plan, doc, editor, actions: props.actions, viewport });
   const history = useUndo(editor, planner, plan);
+  useEffect(() => {
+    selection.current = selecting;
+  });
   const mode = planner.modes.find((m) => m.id === plan.state.mode);
   const phone = plan.screen === "phone";
   const drawer = drawerOf(planner, mode);
@@ -224,6 +230,7 @@ export function PlannerPage(props: PlannerPageProps) {
                 phone={phone}
               />
             }
+            selecting={selecting}
             history={history}
           />
         }

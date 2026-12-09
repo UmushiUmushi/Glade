@@ -74,7 +74,7 @@ export const SELECT_TOOL_DEFS: ToolDef[] = [
 
 export const MODE_DEFS: ToolDef[] = [
   { id: "set", label: "Set: replace the selection", icon: "select-set" },
-  { id: "add", label: "Add to the selection", icon: "select-add", shortcut: "Ctrl" },
+  { id: "add", label: "Add to the selection", icon: "select-add", shortcut: "Shift" },
   {
     id: "subtract",
     label: "Subtract from the selection",

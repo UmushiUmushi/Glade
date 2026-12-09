@@ -1,6 +1,7 @@
 // What fingers on the map ask of the camera, as plain state with no screen, so the touch rules in
 // docs/planner/behaviour.md (Moving the view, Touch) are tested with made-up fingers. One finger
-// slides the map with the Camera after 8 px; two fingers slide, pinch and twist with any tool.
+// slides the map after 8 px with the Camera, or with a tool that takes taps; one that lifts before
+// is a tap. Two fingers slide, pinch and twist with any tool.
 
 /** A finger that moves this far (CSS px) is a drag; one that moves less is a tap. */
 export const FINGER_DRAG_START_PX = 8;
@@ -39,12 +40,18 @@ interface Finger {
 type Gesture = "none" | "press" | "slide" | "pair" | "spent";
 
 export interface Fingers {
-  /** A finger went down at `p`. `hand`: the Camera is in hand, so one finger slides the map. */
-  down(id: number, p: ScreenPoint, hand: boolean): void;
+  /**
+   * A finger went down at `p`. `hand`: the Camera is in hand. `taps`: the tool in hand takes taps
+   * (the Pointer). With either, one finger slides the map once it has moved 8 px.
+   */
+  down(id: number, p: ScreenPoint, hand: boolean, taps?: boolean): void;
   /** A finger moved to `p`: the view's steps, in the order to take them. */
   move(id: number, p: ScreenPoint): FingerStep[];
-  /** A finger went up, or the browser took it (pointercancel). */
-  up(id: number): void;
+  /**
+   * A finger went up, or the browser took it (pointercancel). When it was a tap (the only finger,
+   * lifted before it moved 8 px), where it lifted; else null. A cancelled finger is no tap.
+   */
+  up(id: number): ScreenPoint | null;
   /** How many fingers are on the map. */
   count(): number;
   /** Whether the fingers are moving the view (sliding, or two of them). */
@@ -140,6 +147,7 @@ export function createFingers(): Fingers {
   const on = new Map<number, Finger>();
   let gesture: Gesture = "none";
   let hand = false;
+  let slides = false;
   const twist = createTwist();
   /** The first two fingers down: the pair that moves the view. */
   const pair = () => [...on.values()].slice(0, 2);
@@ -149,8 +157,11 @@ export function createFingers(): Fingers {
   };
 
   return {
-    down(id, p, camera) {
-      if (on.size === 0) hand = camera;
+    down(id, p, camera, taps = false) {
+      if (on.size === 0) {
+        hand = camera;
+        slides = camera || taps;
+      }
       on.set(id, { from: p, last: p });
       if (on.size === 1) gesture = "press";
       else if (on.size === 2) startPair();
@@ -160,7 +171,7 @@ export function createFingers(): Fingers {
       if (!f) return [];
       if (gesture === "pair" && pair().includes(f)) return pairStep(pair(), f, p, twist);
       if (gesture === "slide") return slideStep(f, p);
-      if (gesture === "press" && hand && isFingerDrag(p.x - f.from.x, p.y - f.from.y)) {
+      if (gesture === "press" && slides && isFingerDrag(p.x - f.from.x, p.y - f.from.y)) {
         gesture = "slide";
         // The ground that was under the finger when it went down comes under it.
         f.last = f.from;
@@ -172,14 +183,19 @@ export function createFingers(): Fingers {
     },
     up(id) {
       const f = on.get(id);
-      if (!f) return;
+      if (!f) return null;
+      const tap =
+        gesture === "press" &&
+        on.size === 1 &&
+        !isFingerDrag(f.last.x - f.from.x, f.last.y - f.from.y);
       const paired = gesture === "pair" && pair().includes(f);
       on.delete(id);
       if (on.size === 0) gesture = "none";
-      else if (!paired) return;
+      else if (!paired) return null;
       else if (on.size >= 2) startPair();
       // A finger left over from two slides on at once with the Camera, from where it is now.
       else gesture = hand ? "slide" : "spent";
+      return tap ? f.last : null;
     },
     count: () => on.size,
     moving: () => gesture === "slide" || gesture === "pair",

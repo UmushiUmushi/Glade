@@ -364,6 +364,9 @@ importers:
       '@glade/ui':
         specifier: workspace:*
         version: link:../ui
+      '@glade/viewport':
+        specifier: workspace:*
+        version: link:../viewport
       three:
         specifier: ^0.186.1
         version: 0.186.1

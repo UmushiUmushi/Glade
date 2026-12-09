@@ -3,11 +3,13 @@
 // sky colour for each preset of the look; the hours come from the look). Buildings hides the houses
 // (the map's `buildings` toggle) and Furniture every other item (`items`). Also the modes,
 // each with the grid it works on (tiles, or terrain blocks), the coordinates readout in each mode's
-// words, and an area's name. Items mode's toolbox holds the item drawer (drawer.ts).
+// words, and an area's name. Items mode's toolbox holds the item drawer (drawer.ts), and there the
+// Pointer selects the items, the things on them and the plants.
 
 import type { Doc } from "@glade/core";
 import {
   gridSpec,
+  ON_SURFACES,
   profile,
   terrainAtPoint,
   terrainGrid,
@@ -43,6 +45,7 @@ export const islandModes = [
     tip: "Items mode: place and move items",
     grid: "major",
     drawer: true,
+    selects: ["items", ON_SURFACES, "plants"],
   },
   {
     id: "paths",
