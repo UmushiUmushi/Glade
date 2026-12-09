@@ -84,8 +84,6 @@ Rules:
 
 ## Icons and cursors
 
-All icons, cursors and artwork in Glade are drawn by people, not by AI.
-
 Icons come from two places:
 
 1. **The shared set.** `@glade/ui` holds a standard open-source icon set. It has an icon for every
