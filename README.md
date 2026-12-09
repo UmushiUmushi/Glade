@@ -63,8 +63,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## AI use
 
-The code was written with the help of AI. All design and artwork in Glade is made by people, not
-by AI.
+The code, the design and the artwork were made with the help of AI.
 
 ## License
 
