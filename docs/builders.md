@@ -262,3 +262,6 @@ Things the last builder learned that the code does not say. One line each; add y
 - **A popup inside the map that should be as wide as the map** (the phone's problems tray) uses
   `100cqw`: the map viewport is an inline-size container for that. `100vw` is the window, wrong in
   a story's frame and beside a desktop's side panel.
+- **A test that calls `expect` a million times** runs out of time in CI: coverage and a busy runner
+  made the lawn's tuft test (`lawn-look.test.ts`) take 27 s against 6 s at home. Compare in plain
+  code, keep the first few failures, and `expect` once: it went to 0.1 s.
