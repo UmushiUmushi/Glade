@@ -1,8 +1,9 @@
 // The planner's keys (docs/planner/behaviour.md, Full key map): one key per tool, mode and view
 // command, as plain functions from a key press to what it does, so the table is tested without a
 // screen. Z goes from the Plan to the last 3D view used (Iso or Walk) and back, on a map that has
-// both. Keys pressed while typing in a field, or with Ctrl, Cmd or Alt, are left alone (those are
-// the browser's, or undo and redo's, later). Tab is never taken: it moves the keyboard between
+// both. Ctrl + Z undoes, and Ctrl + Y or Ctrl + Shift + Z redo (⌘ in place of Ctrl on a Mac). Keys
+// pressed while typing in a field are left alone, and so are other keys with Ctrl, ⌘ or Alt (those
+// are the browser's, or copy and paste's, later). Tab is never taken: it moves the keyboard between
 // controls. Holding Space gives the Hand, and Esc steps back one thing at a time. `/` opens the
 // item drawer's search in a mode that has the drawer, and F8 the problems tray at its newest
 // message. The camera's own held keys (W A S D, the
@@ -27,13 +28,18 @@ export type PlannerKey =
   | { type: "north" }
   | { type: "clear-selection" }
   | { type: "search" }
-  | { type: "problems" };
+  | { type: "problems" }
+  | { type: "undo" }
+  | { type: "redo" };
 
 export interface KeyPress {
   key: string;
   ctrlKey?: boolean;
   metaKey?: boolean;
   altKey?: boolean;
+  shiftKey?: boolean;
+  /** On a Mac, where ⌘ (the meta key) does what Ctrl does elsewhere. */
+  mac?: boolean;
   /** Whether the key went to a field that takes typing (an input, a text area). */
   typing?: boolean;
   /** Whether the key went to a control that has the keyboard (a button, a slider). */
@@ -87,6 +93,28 @@ function switchView(state: PlannerState, views: readonly ViewKind[]): PlannerAct
   return { type: "view", view: state.view === "2d" ? "3d" : "2d" };
 }
 
+/** Whether a platform name (`navigator.platform`, or `userAgentData.platform`) is Apple's. */
+export function isMacPlatform(platform: string): boolean {
+  return /mac|iphone|ipad|ipod/i.test(platform);
+}
+
+/** Undo's and Redo's keys as their tooltips show them: Ctrl+Z and Ctrl+Y, or ⌘Z and ⇧⌘Z. */
+export function historyShortcuts(mac = false): { undo: string; redo: string } {
+  return mac ? { undo: "⌘Z", redo: "⇧⌘Z" } : { undo: "Ctrl+Z", redo: "Ctrl+Y" };
+}
+
+/**
+ * Ctrl + Z undoes; Ctrl + Y and Ctrl + Shift + Z redo. On a Mac ⌘ takes Ctrl's place, and Ctrl
+ * + Z does nothing there. With Alt it is another chord. A field keeps its own undo (`typing`).
+ */
+function historyKey(press: KeyPress): PlannerKey | null {
+  const { ctrlKey, metaKey, mac } = press;
+  if (press.altKey || !(mac ? metaKey && !ctrlKey : ctrlKey && !metaKey)) return null;
+  const key = press.key.toLowerCase();
+  if (key === "z") return { type: press.shiftKey ? "redo" : "undo" };
+  return key === "y" ? { type: "redo" } : null;
+}
+
 /**
  * The key's action, given the planner's state, the map's modes and views, and whether anything is
  * selected.
@@ -97,7 +125,11 @@ export function keyAction(
   map: MapKeys,
   selected = false,
 ): PlannerKey | null {
-  if (press.typing || press.ctrlKey || press.metaKey || press.altKey) return null;
+  if (press.typing) return null;
+  // Undo and Redo change the map: not in Preview, where nothing can be changed.
+  const history = historyKey(press);
+  if (history) return state.preview ? null : history;
+  if (press.ctrlKey || press.metaKey || press.altKey) return null;
   const key = press.key.length === 1 ? press.key.toLowerCase() : press.key;
   if (key === "Escape") return stepBack(state, selected);
   // The view moves in Preview too: Fit, north up and Z work there.

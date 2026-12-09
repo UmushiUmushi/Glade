@@ -12,7 +12,8 @@
 // see-through copy follows the pointer over the map, and each click on the map places one
 // (planner/use-placing.ts), through the action pipeline, logging to `actions`. A placing the rules
 // refuse adds a message to the problems chip at the top right of the map (planner/use-problems.ts),
-// which F8 opens at its newest message.
+// which F8 opens at its newest message. Undo and Redo, by their buttons over the map or their keys,
+// take a change back and bring it again (planner/use-undo.ts).
 
 import {
   drawerCount,
@@ -40,6 +41,7 @@ import { useMapCopy } from "./planner/use-map-copy";
 import { usePlacing } from "./planner/use-placing";
 import { usePlanner } from "./planner/use-planner";
 import { useProblems } from "./planner/use-problems";
+import { useUndo } from "./planner/use-undo";
 import {
   SettingsWindow,
   type BrowserLog,
@@ -147,6 +149,9 @@ export function PlannerPage(props: PlannerPageProps) {
     itemDrawer.current?.openSearch();
   };
   const problems = useProblems(planner);
+  // The keys reach Undo and Redo once the page has rendered.
+  const undo = () => history.onUndo();
+  const redo = () => history.onRedo();
   const plan = usePlanner(planner, layout, {
     fit,
     northUp,
@@ -154,6 +159,8 @@ export function PlannerPage(props: PlannerPageProps) {
     hasSelection,
     search,
     problems: () => problemsChip.current?.openAtNewest(),
+    undo,
+    redo,
   });
   const { doc, failed, editor } = useMapCopy(props.openEditor, planner);
   const placing = usePlacing({
@@ -165,6 +172,7 @@ export function PlannerPage(props: PlannerPageProps) {
     viewport,
     onRefused: problems.refused,
   });
+  const history = useUndo(editor, planner, plan);
   const mode = planner.modes.find((m) => m.id === plan.state.mode);
   const phone = plan.screen === "phone";
   const drawer = drawerOf(planner, mode);
@@ -216,6 +224,7 @@ export function PlannerPage(props: PlannerPageProps) {
                 phone={phone}
               />
             }
+            history={history}
           />
         }
         toolbox={

@@ -3,7 +3,8 @@
 // map's first view, the look's starting time; the map layer toggles the layer rows give the
 // viewport, the time stops, and the look the time and snow ask for. Space, held, gives the Hand,
 // Z switches between the Plan and 3D on a map that has both, `/` opens the item drawer's search
-// in a mode that has the drawer, and F8 the problems tray at its newest message.
+// in a mode that has the drawer, F8 the problems tray at its newest message, and Ctrl + Z, Ctrl + Y
+// and Ctrl + Shift + Z undo and redo (⌘ in place of Ctrl on a Mac).
 
 import {
   initialPlanner,
@@ -30,6 +31,7 @@ import {
   type Environment,
 } from "@glade/viewport";
 import { useEffect, useMemo, useReducer, useRef } from "react";
+import { onMac } from "../../platform/keyboard";
 import type { GamePlanner } from "../games";
 
 type Commands = {
@@ -42,12 +44,15 @@ type Commands = {
   search: () => void;
   /** Opens the problems tray and puts the keyboard on the newest message: F8. */
   problems: () => void;
+  /** Ctrl + Z, and Ctrl + Y or Ctrl + Shift + Z. */
+  undo: () => void;
+  redo: () => void;
 };
 
 /** What a key event says, for the key tables. */
-function pressOf(e: KeyboardEvent) {
-  const { key, ctrlKey, metaKey, altKey } = e;
-  return { key, ctrlKey, metaKey, altKey, typing: typingIn(e.target) };
+function pressOf(e: KeyboardEvent, mac = false) {
+  const { key, ctrlKey, metaKey, altKey, shiftKey } = e;
+  return { key, ctrlKey, metaKey, altKey, shiftKey, mac, typing: typingIn(e.target) };
 }
 
 /**
@@ -96,6 +101,7 @@ function usePlannerKeys(
   dispatch: (action: PlannerAction) => void,
   planner: GamePlanner,
   commands: Commands,
+  mac: boolean,
 ) {
   const latest = useRef({ state, planner, commands });
   useEffect(() => {
@@ -111,7 +117,8 @@ function usePlannerKeys(
         views: viewsOf(p.map),
         drawers: p.drawer ? p.modes.filter((m) => m.drawer).map((m) => m.id) : [],
       };
-      const action: PlannerKey | null = keyAction(pressOf(e), now, map, run.hasSelection());
+      const press = pressOf(e, mac);
+      const action: PlannerKey | null = keyAction(press, now, map, run.hasSelection());
       if (!action) return;
       e.preventDefault();
       if (action.type === "fit") run.fit();
@@ -119,11 +126,13 @@ function usePlannerKeys(
       else if (action.type === "clear-selection") run.clearSelection();
       else if (action.type === "search") run.search();
       else if (action.type === "problems") run.problems();
+      else if (action.type === "undo") run.undo();
+      else if (action.type === "redo") run.redo();
       else dispatch(action);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [dispatch]);
+  }, [dispatch, mac]);
 }
 
 export function usePlanner(
@@ -148,7 +157,8 @@ export function usePlanner(
     [screen],
   );
 
-  usePlannerKeys(state, dispatch, planner, commands);
+  const mac = useMemo(() => onMac(), []);
+  usePlannerKeys(state, dispatch, planner, commands, mac);
   useSpaceKey(dispatch);
   const defaults = useMemo(
     () => Object.fromEntries(planner.map.ui.layerNames().map((l) => [l.id, l.default])),
@@ -170,7 +180,7 @@ export function usePlanner(
     }),
     [state.hour, state.snow, planner, start],
   );
-  return { state, dispatch, layers, time, environment, screen };
+  return { state, dispatch, layers, time, environment, screen, mac };
 }
 
 export type Plan = ReturnType<typeof usePlanner>;

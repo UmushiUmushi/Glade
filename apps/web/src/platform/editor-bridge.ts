@@ -8,11 +8,17 @@
 // last committed map. Undo history starts again, and GLD-WORKER-001 (silent) or GLD-WORKER-002
 // (an error) is logged. A worker with nothing to do is asked "are you there?" every 5 s, so one
 // that died quietly is replaced before the next edit needs it.
+//
+// It keeps the page's list of undo steps beside the worker's (docs/edit/README.md, Undo and redo):
+// each step's label and the mode it was made in, newest last. The list follows the worker's answers
+// in the order they come, as the copy does: a committed change adds a step and empties Redo, an
+// undo or a redo moves one across, and a load, a replaced worker or closing empties both.
 
 import type { Catalog, Doc } from "@glade/core";
 import {
   applyPatch,
   freezeDoc,
+  HISTORY_LIMIT,
   type EditorAnswers,
   type EditorAsk,
   type EditorAsks,
@@ -65,22 +71,49 @@ export interface EditorBridgeDeps {
 
 type Answered<T> = Promise<Result<T, GladeError>>;
 
+/** An undo step as the page knows it. The worker keeps its patch. */
+export interface StepNote {
+  /** What it did, for "Undo: place 1 item". */
+  label: string;
+  /** The planner's mode it was made in: Undo and Redo go back to it. */
+  mode?: string;
+}
+
+/** The page's undo steps, matching the worker's history: the newest of each list last. */
+export interface UndoSteps {
+  undo: readonly StepNote[];
+  redo: readonly StepNote[];
+}
+
+/** An undo or a redo as it answers: the patch the copy followed, with the step's label and mode. */
+export type SteppedNote = Stepped & StepNote;
+
+const NO_STEPS: UndoSteps = { undo: [], redo: [] };
+
 export interface EditorBridge {
   /** The read-only copy of the map; null until one is loaded. A new object after every change. */
   doc(): Doc | null;
   /** How often the worker was replaced: each time, undo history started again. */
   restarts(): number;
-  /** Hear of a new copy or a replaced worker. Returns how to stop hearing. */
+  /**
+   * What Undo and Redo would take back and bring again: the same object until it changes. Empty
+   * after a load and after a replaced worker, whose history started again.
+   */
+  history(): UndoSteps;
+  /** Hear of a new copy, a new undo step or a replaced worker. Returns how to stop hearing. */
   subscribe(listener: () => void): () => void;
   /** Load a map into the worker (starting one if none runs) and make it the copy. */
   load(source: MapSource, catalog: Catalog): Answered<Doc>;
-  /** Run ops as one transaction. When it commits, the copy has followed before this answers. */
-  transact(ops: readonly Op[], label: string, mode?: TxMode): Answered<TxAnswer>;
+  /**
+   * Run ops as one transaction: `step` names it ("place 1 item"), with the mode it was made in.
+   * When it commits, the copy has followed and the step is on the undo list before this answers.
+   */
+  transact(ops: readonly Op[], step: string | StepNote, tx?: TxMode): Answered<TxAnswer>;
   /** A dry run. Of two previews, only the newest answers; the older gets "superseded". */
   preview(ops: readonly Op[]): Answered<PreviewAnswer>;
   /** Undo a step: the copy has followed. Null when there was nothing to undo. */
-  undo(): Answered<Stepped | null>;
-  redo(): Answered<Stepped | null>;
+  undo(): Answered<SteppedNote | null>;
+  redo(): Answered<SteppedNote | null>;
   /** New packs: the worker binds its map type again and keeps the undo history. */
   setCatalog(catalog: Catalog): Answered<null>;
   /** Stop the worker and forget the copy. A later `load` starts again. */
@@ -162,6 +195,8 @@ export function createEditorBridge(deps: EditorBridgeDeps): EditorBridge {
   let nextToken = 1;
   /** The newest preview, while it waits. */
   let previewing: number | null = null;
+  /** The page's undo steps, beside the worker's history. */
+  let steps: UndoSteps = NO_STEPS;
   const listeners = new Set<() => void>();
   const emit = () => listeners.forEach((hear) => hear());
 
@@ -256,6 +291,8 @@ export function createEditorBridge(deps: EditorBridgeDeps): EditorBridge {
     deps.onError(error);
     worker?.terminate();
     worker = null;
+    // The new worker's undo history is empty: so is the page's.
+    steps = NO_STEPS;
     const were = [...waiting.values()];
     waiting.clear();
     previewing = null;
@@ -276,8 +313,11 @@ export function createEditorBridge(deps: EditorBridgeDeps): EditorBridge {
     emit();
   }
 
-  /** Move the copy along a patch from the worker. */
-  function follow(patch: Patch): GladeError | null {
+  /**
+   * Move the copy along a patch from the worker, with the undo steps as they now are, and tell the
+   * listeners once.
+   */
+  function follow(patch: Patch, later: UndoSteps): GladeError | null {
     const next = copy ? applyPatch(copy, patch) : err(notRunning("no map loaded"));
     if (!next.ok) {
       // The copy and the worker's map differ, which only a bug does. The copy is what the user
@@ -285,20 +325,40 @@ export function createEditorBridge(deps: EditorBridgeDeps): EditorBridge {
       replace(next.error);
       return next.error;
     }
-    if (next.value !== copy) {
-      copy = next.value;
-      emit();
-    }
+    const changed = next.value !== copy || later !== steps;
+    copy = next.value;
+    steps = later;
+    if (changed) emit();
     return null;
   }
 
-  const stepped = (step: Stepped | null): Result<Stepped | null, GladeError> => {
-    const failed = step && follow(step.patch);
-    return failed ? err(failed) : ok(step);
-  };
+  /**
+   * An undo (`from` "undo") or a redo answered: its step moves to the other list and the copy
+   * follows. Nothing to undo means the worker's list is empty, and so the page's is too.
+   */
+  function stepped(from: keyof UndoSteps) {
+    return (step: Stepped | null): Result<SteppedNote | null, GladeError> => {
+      if (!step) {
+        if (steps[from].length > 0) {
+          steps = { ...steps, [from]: [] };
+          emit();
+        }
+        return ok(null);
+      }
+      const note = steps[from].at(-1) ?? { label: step.label };
+      const { undo, redo } = steps;
+      const later: UndoSteps =
+        from === "undo"
+          ? { undo: undo.slice(0, -1), redo: [...redo, note] }
+          : { undo: [...undo, note], redo: redo.slice(0, -1) };
+      const failed = follow(step.patch, later);
+      return failed ? err(failed) : ok({ ...note, ...step });
+    };
+  }
 
   return {
     doc: () => copy,
+    history: () => steps,
     restarts: () => restarts,
     subscribe(listener) {
       listeners.add(listener);
@@ -315,15 +375,23 @@ export function createEditorBridge(deps: EditorBridgeDeps): EditorBridge {
         if (!doc)
           return err(gladeError("GLD-CHECK-001", { detail: { reason: "no map came back" } }));
         copy = freezeDoc(doc);
+        // The worker's undo history started again with the map.
+        steps = NO_STEPS;
         emit();
         return ok(copy);
       });
     },
-    transact: (ops, label, mode) =>
-      ask("transact", mode ? { ops, label, mode } : { ops, label }, (answer) => {
-        const failed = answer.status === "committed" ? follow(answer.patch) : null;
+    transact(ops, step, tx) {
+      const note = typeof step === "string" ? { label: step } : step;
+      const { label } = note;
+      return ask("transact", tx ? { ops, label, mode: tx } : { ops, label }, (answer) => {
+        if (answer.status !== "committed") return ok(answer);
+        // As the worker's history does: the new step goes last, Redo empties, the oldest goes.
+        const later = { undo: [...steps.undo, note].slice(-HISTORY_LIMIT), redo: [] };
+        const failed = follow(answer.patch, later);
         return failed ? err(failed) : ok(answer);
-      }),
+      });
+    },
     preview(ops) {
       const older = previewing === null ? undefined : waiting.get(previewing);
       previewing = nextId;
@@ -334,8 +402,8 @@ export function createEditorBridge(deps: EditorBridgeDeps): EditorBridge {
       if (older && waiting.delete(older.request.id)) older.settle(ok({ status: "superseded" }));
       return answer;
     },
-    undo: () => ask("undo", {}, stepped),
-    redo: () => ask("redo", {}, stepped),
+    undo: () => ask("undo", {}, stepped("undo")),
+    redo: () => ask("redo", {}, stepped("redo")),
     setCatalog(next) {
       catalog = next;
       return ask("setCatalog", { catalog }, ok);
@@ -349,6 +417,7 @@ export function createEditorBridge(deps: EditorBridgeDeps): EditorBridge {
       previewing = null;
       for (const entry of were) entry.settle(err(notRunning("closed")));
       copy = null;
+      steps = NO_STEPS;
       emit();
     },
   };

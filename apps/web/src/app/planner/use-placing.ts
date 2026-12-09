@@ -124,7 +124,8 @@ export function usePlacing(deps: PlacingDeps): Placing {
           const now = editor.doc();
           return now ? { game: planner.map, doc: now, mode: latest.current.plan.state.mode } : null;
         },
-        transact: (ops, label) => editor.transact(ops, label),
+        // One undo step, which goes back to the mode it was made in.
+        transact: (ops, label, mode) => editor.transact(ops, { label, mode }),
         // The copy has followed a placing already; a refusal makes the spot red at once, and the
         // problems chip says which rules refused it.
         present: (outcome) => {
