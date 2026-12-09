@@ -61,10 +61,6 @@ pnpm lint
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## AI use
-
-The code, the design and the artwork were made with the help of AI.
-
 ## License
 
 [MIT](LICENSE). Glade is a fan project and is not affiliated with the makers of any game it
