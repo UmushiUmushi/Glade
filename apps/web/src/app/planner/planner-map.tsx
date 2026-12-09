@@ -5,9 +5,10 @@
 // point under the pointer. Settings can hide the FPS counter and the coordinates. On a phone the
 // controls take the phone's places. The map it draws is the page's read-only copy; until the
 // editor worker has sent one there is no map to draw, and if it never can, a line says so. With an
-// item card in hand the map shows its see-through copy and takes clicks (use-placing.ts).
+// item card in hand the map shows its see-through copy and takes clicks (use-placing.ts). Undo and
+// Redo name the steps they would take back and bring again (use-undo.ts).
 
-import { activeTool, hostLines, ViewportHud } from "@glade/planner";
+import { activeTool, hostLines, ViewportHud, type UndoRedo } from "@glade/planner";
 import type { Doc } from "@glade/core";
 import { messageOf, type GladeError } from "@glade/errors";
 import { MapViewport, TURN_STEP_DEG, viewsOf, type MapLines, type Viewport } from "@glade/viewport";
@@ -35,6 +36,8 @@ export function PlannerMap(props: {
   phone?: boolean;
   /** The card in hand's copy and clicks. */
   placing?: Placing;
+  /** Undo and Redo; left out, both are greyed. */
+  history?: UndoRedo;
 }) {
   const { planner, plan, doc } = props;
   const [fps, setFps] = useState<number | null>(null);
@@ -76,6 +79,7 @@ export function PlannerMap(props: {
         fps={props.showFps ? fps : null}
         coords={props.showCoords ? coords : null}
         phone={props.phone}
+        history={props.history}
       />
     </div>
   );
