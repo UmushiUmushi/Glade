@@ -291,8 +291,20 @@ nothing else.
 ### Undo and redo
 
 - Desktop: top left of the map, next to the mode buttons. The [save status](#save-status-and-sharing) sits right of them.
-- Phone: on the right, under the viewport menu. The save status sits under them.
-- Disabled (greyed) when there is nothing to undo or redo. The tooltip says what will be undone: "Undo: move 3 chairs".
+- Phone: on the right, under the viewport menu. The save status sits under them. A tap uses them.
+- Each is named after the step it would take back or bring again, and its tooltip says so, with
+  its key: "Undo: place 1 item" `Ctrl+Z`, "Redo: place 1 item" `Ctrl+Y`. On a Mac the keys read
+  `⌘Z` and `⇧⌘Z`.
+- Disabled (greyed) when there is nothing to undo or redo: "Nothing to undo", "Nothing to redo".
+  A new change empties Redo. After the editor worker was replaced both are greyed: its history
+  is gone, the map is not.
+- Undo and Redo switch back to the mode the step was made in.
+- Keys: `Ctrl + Z` undoes, `Ctrl + Y` or `Ctrl + Shift + Z` redo (`⌘` on a Mac); never while typing
+  in a field (the field's own undo) and not in Preview. A screen reader hears "Undid: place 1 item".
+
+| Two chairs placed, the pointer on Undo                     | On a phone: one chair undone, so both are lit   |
+| ---------------------------------------------------------- | ----------------------------------------------- |
+| ![Undo, its tooltip naming the step](img/undo-tooltip.png) | ![Undo and Redo on a phone](img/undo-phone.png) |
 
 ### Viewport menu (top right)
 

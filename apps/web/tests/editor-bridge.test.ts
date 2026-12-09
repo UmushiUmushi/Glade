@@ -2,10 +2,13 @@
 // behind messages copied the way threads copy them, and a clock the test moves. The copy follows
 // each patch as a new object sharing what didn't change; of two previews only the newest answers;
 // a worker that reports an error, is killed or hangs is replaced and loaded from the copy, with
-// the error logged and the undo history gone; a new catalog keeps the history.
+// the error logged and the undo history gone; a new catalog keeps the history. Beside the worker's
+// history the bridge keeps the page's undo steps (label and mode), in the order the worker answered:
+// a change adds one and empties Redo, Undo and Redo move one across, and a load, a replaced worker
+// or closing empties both.
 
 import { entityLayer, gridLayer, type Doc } from "@glade/core";
-import { createEditorHost, type EditorReply, type EditorRequest } from "@glade/edit";
+import { createEditorHost, HISTORY_LIMIT, type EditorReply, type EditorRequest } from "@glade/edit";
 import type { GladeError } from "@glade/errors";
 import { describe, expect, it } from "vitest";
 import {
@@ -13,6 +16,7 @@ import {
   SILENCE_MS,
   type EditorBridgeDeps,
   type EditorWorker,
+  type StepNote,
 } from "../src/platform/editor-bridge";
 import { findWithOps, ground, NEW_BOARD, NO_ITEMS, put } from "./editor/board";
 
@@ -294,6 +298,164 @@ describe("a transaction, an undo and a redo", () => {
     });
     expect(logged).toEqual([]);
     expect((await bridge.transact([ground(0, 0, 1)], "Paint")).ok).toBe(true);
+  });
+});
+
+describe("the undo steps", () => {
+  const labels = (steps: { undo: readonly StepNote[]; redo: readonly StepNote[] }) => ({
+    undo: steps.undo.map((n) => n.label),
+    redo: steps.redo.map((n) => n.label),
+  });
+
+  it("start empty, and a committed change adds one with its label and mode", async () => {
+    const { bridge } = await loaded();
+    expect(bridge.history()).toEqual({ undo: [], redo: [] });
+    await bridge.transact([ground(0, 0, 1)], { label: "paint 1 cell", mode: "ground" });
+    await bridge.transact([put("a", 1, 1)], "put 1 thing");
+    expect(bridge.history()).toEqual({
+      undo: [{ label: "paint 1 cell", mode: "ground" }, { label: "put 1 thing" }],
+      redo: [],
+    });
+  });
+
+  it("Undo moves the newest to Redo and Redo brings it back, each answering with its mode", async () => {
+    const { bridge, worker } = await loaded();
+    await bridge.transact([ground(0, 0, 1)], { label: "One", mode: "first" });
+    await bridge.transact([ground(1, 0, 2)], { label: "Two", mode: "second" });
+
+    const undone = await bridge.undo();
+    expect(undone).toMatchObject({ ok: true, value: { label: "Two", mode: "second" } });
+    expect(labels(bridge.history())).toEqual({ undo: ["One"], redo: ["Two"] });
+    expect(await bridge.undo()).toMatchObject({ value: { label: "One", mode: "first" } });
+    expect(labels(bridge.history())).toEqual({ undo: [], redo: ["Two", "One"] });
+    expect(rows(copyOf(bridge))[0]).toEqual([0, 0, 0]);
+
+    expect(await bridge.redo()).toMatchObject({ value: { label: "One", mode: "first" } });
+    expect(labels(bridge.history())).toEqual({ undo: ["One"], redo: ["Two"] });
+    expect(rows(copyOf(bridge))[0]).toEqual([1, 0, 0]);
+    // The worker was asked for its own undo and redo: the page's list only names them.
+    expect(worker().types()).toEqual(["load", "transact", "transact", "undo", "undo", "redo"]);
+  });
+
+  it("a new change empties Redo", async () => {
+    const { bridge } = await loaded();
+    await bridge.transact([ground(0, 0, 1)], "One");
+    await bridge.transact([ground(0, 0, 2)], "Two");
+    await bridge.undo();
+    expect(labels(bridge.history())).toEqual({ undo: ["One"], redo: ["Two"] });
+    await bridge.transact([ground(0, 0, 3)], "Three");
+    expect(labels(bridge.history())).toEqual({ undo: ["One", "Three"], redo: [] });
+    expect(await bridge.redo()).toEqual({ ok: true, value: null });
+  });
+
+  it("a change that is rejected, changes nothing or can't be sent adds no step", async () => {
+    const { bridge } = await loaded();
+    await bridge.transact([put("a", 0, 0)], "Put");
+    await bridge.undo();
+    await bridge.transact([put("b", 1, 1)], "Put");
+    const before = bridge.history();
+    await bridge.transact([put("c", 1, 1)], "Crowd");
+    await bridge.transact([ground(0, 0, 0)], "Same");
+    await bridge.transact([{ op: "setGround", x: () => 0 }], "Bad");
+    expect(bridge.history()).toBe(before);
+    expect(labels(before)).toEqual({ undo: ["Put"], redo: [] });
+  });
+
+  it("follow the worker's answers in order, however they were asked", async () => {
+    const { bridge } = await loaded();
+    await Promise.all([
+      bridge.transact([ground(0, 0, 1)], "One"),
+      bridge.transact([ground(0, 0, 2)], "Two"),
+      bridge.undo(),
+      bridge.undo(),
+      bridge.redo(),
+      bridge.undo(),
+      bridge.undo(),
+    ]);
+    expect(labels(bridge.history())).toEqual({ undo: [], redo: ["Two", "One"] });
+  });
+
+  it("are the same object until they change, and each change is heard once", async () => {
+    const { bridge } = await loaded();
+    let heard = 0;
+    bridge.subscribe(() => heard++);
+    const empty = bridge.history();
+    await bridge.transact([ground(0, 0, 0)], "Same");
+    expect(bridge.history()).toBe(empty);
+    expect(heard).toBe(0);
+    await bridge.transact([ground(0, 0, 1)], "Paint");
+    expect(heard).toBe(1);
+    const one = bridge.history();
+    expect(one).not.toBe(empty);
+    await bridge.undo();
+    expect(heard).toBe(2);
+    expect(await bridge.undo()).toEqual({ ok: true, value: null });
+    expect(heard).toBe(2);
+  });
+
+  it("keep at most as many steps as the worker does", async () => {
+    const { bridge } = await loaded();
+    for (let i = 1; i <= HISTORY_LIMIT + 2; i++) {
+      await bridge.transact([ground(i % 3, 0, i)], `Paint ${i}`);
+    }
+    const { undo } = labels(bridge.history());
+    expect(undo).toHaveLength(HISTORY_LIMIT);
+    expect(undo[0]).toBe("Paint 3");
+    expect(undo.at(-1)).toBe(`Paint ${HISTORY_LIMIT + 2}`);
+  });
+
+  it("are emptied when the worker has nothing to undo or redo after all", async () => {
+    const { bridge, worker } = await loaded();
+    await bridge.transact([ground(0, 0, 1)], "One");
+    await bridge.undo();
+    await bridge.transact([ground(0, 0, 2)], "Two");
+    // The worker answers as if it had no steps (only a bug in Glade could make the two differ).
+    const w = worker();
+    const ask = w.postMessage.bind(w);
+    w.postMessage = (request) => {
+      if (request.type !== "undo") return ask(request);
+      queueMicrotask(() => w.say({ id: request.id, result: { ok: true, value: null } }));
+    };
+    expect(await bridge.undo()).toEqual({ ok: true, value: null });
+    expect(labels(bridge.history())).toEqual({ undo: [], redo: [] });
+  });
+
+  it("start again with a load, a replaced worker and closing", async () => {
+    const s = await loaded();
+    const { bridge } = s;
+    let paint = 0;
+    /** Two new values on a cell, so both are changes; the second undone. */
+    const twoSteps = async () => {
+      await bridge.transact([ground(0, 0, ++paint)], "One");
+      await bridge.transact([ground(0, 0, ++paint)], "Two");
+      await bridge.undo();
+      expect(labels(bridge.history())).toEqual({ undo: ["One"], redo: ["Two"] });
+    };
+    await twoSteps();
+    await bridge.load(NEW_BOARD, NO_ITEMS);
+    expect(bridge.history()).toEqual({ undo: [], redo: [] });
+
+    await twoSteps();
+    let heard = 0;
+    bridge.subscribe(() => heard++);
+    s.worker().crash();
+    expect(bridge.history()).toEqual({ undo: [], redo: [] });
+    expect(heard).toBe(1);
+    await settle();
+    // The new worker has no steps either.
+    expect(await bridge.undo()).toEqual({ ok: true, value: null });
+    expect(await bridge.redo()).toEqual({ ok: true, value: null });
+
+    await twoSteps();
+    bridge.close();
+    expect(bridge.history()).toEqual({ undo: [], redo: [] });
+  });
+
+  it("are kept with a new catalog, as the worker keeps its history", async () => {
+    const { bridge } = await loaded();
+    await bridge.transact([ground(0, 0, 1)], "Paint");
+    await bridge.setCatalog({ entries: [{ type: "rock", kind: "thing" }] });
+    expect(labels(bridge.history())).toEqual({ undo: ["Paint"], redo: [] });
   });
 });
 

@@ -11,7 +11,9 @@
 // or a drag on that line opens or closes it. A click on an item card takes it in hand: a
 // see-through copy follows the pointer over the map, and each click on the map places one
 // (planner/use-placing.ts), through the action pipeline, logging to `actions`. With the Pointer in
-// Items mode a click selects (planner/use-selecting.ts); Esc and Clear Selection clear it.
+// Items mode a click selects (planner/use-selecting.ts); Esc and Clear Selection clear it. Undo and
+// Redo, by their buttons over the map or their keys, take a change back and bring it again
+// (planner/use-undo.ts).
 
 import {
   drawerCount,
@@ -37,6 +39,7 @@ import { useMapCopy } from "./planner/use-map-copy";
 import { usePlacing } from "./planner/use-placing";
 import { usePlanner } from "./planner/use-planner";
 import { useSelecting, type Selecting } from "./planner/use-selecting";
+import { useUndo } from "./planner/use-undo";
 import {
   SettingsWindow,
   type BrowserLog,
@@ -142,10 +145,15 @@ export function PlannerPage(props: PlannerPageProps) {
   const selection = useRef<Selecting | null>(null);
   const clearSelection = () => selection.current?.clear();
   const hasSelection = () => selection.current?.has() ?? false;
-  const plan = usePlanner(planner, layout, { fit, northUp, clearSelection, hasSelection, search });
+  // The keys reach Undo and Redo once the page has rendered.
+  const undo = () => history.onUndo();
+  const redo = () => history.onRedo();
+  const commands = { fit, northUp, clearSelection, hasSelection, search, undo, redo };
+  const plan = usePlanner(planner, layout, commands);
   const { doc, failed, editor } = useMapCopy(props.openEditor, planner);
   const placing = usePlacing({ planner, plan, doc, editor, actions: props.actions, viewport });
   const selecting = useSelecting({ planner, plan, doc, editor, actions: props.actions, viewport });
+  const history = useUndo(editor, planner, plan);
   useEffect(() => {
     selection.current = selecting;
   });
@@ -192,6 +200,7 @@ export function PlannerPage(props: PlannerPageProps) {
             phone={phone}
             placing={placing}
             selecting={selecting}
+            history={history}
           />
         }
         toolbox={

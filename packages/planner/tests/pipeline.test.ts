@@ -1,10 +1,11 @@
 // The action pipeline, with a card in hand: a click on the map runs Capture, Interpret, Plan,
 // Check and Present in order, every log line under the action's one id with its step; the thing
 // stands with its footprint's middle under the pointer, snapped to the layer's grid (half units
-// here); where it can't stand (on another thing, in the pond) nothing is placed. Without a card,
-// or off the ground, nothing is planned. With the Pointer in a mode that selects things, a click
-// selects what it picks (Shift adds, Alt takes out) and changes no map. A step that fails ends in
-// Present with its error.
+// here); where it can't stand (on another thing, in the pond) nothing is placed. Each placing is
+// one undo step, "place 1 item", made in the mode the planner is in. Without a card, or off the
+// ground, nothing is planned. With the Pointer in a mode that selects things, a click selects what
+// it picks (Shift adds, Alt takes out) and changes no map. A step that fails ends in Present with
+// its error.
 
 import { entityLayer, type Doc } from "@glade/core";
 import { createEditor, objectOps, type Editor, type TxAnswer } from "@glade/edit";
@@ -141,6 +142,21 @@ describe("a click with a card in hand", () => {
       { result: "committed" },
     ]);
     expect(s.presented).toEqual([outcome]);
+  });
+
+  it("is one undo step, named for Undo's tooltip, in the mode the planner is in", async () => {
+    const asked: [string, string][] = [];
+    const transact = s.deps.transact;
+    s.deps.transact = (ops, label, mode) => {
+      asked.push([label, mode]);
+      return transact(ops, label, mode);
+    };
+    await runAction(click(2.3, 1.1), s.deps);
+    expect(asked).toEqual([["place 1 item", "items"]]);
+    expect(s.editor.history().labels()).toEqual({ undo: ["place 1 item"], redo: [] });
+    // Undone, the map is as it was.
+    s.editor.undo();
+    expect(placed(s.editor.doc())).toHaveLength(0);
   });
 
   it("logs no place and no item: only structure", async () => {

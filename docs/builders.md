@@ -267,3 +267,17 @@ Things the last builder learned that the code does not say. One line each; add y
 - **What the Pointer sees of a thing in 3D** is its `buildThing` triangles; instances drawn as
   quads that turn to the camera (leaves, lawn tufts) are left out. A game whose thing is mostly
   sprites gets a thin shape: give it a solid part to be picked by.
+- **A tooltip on hover in a story:** React Aria opens one on hover only once the page has had a
+  pointer press (until then it can't tell a mouse from a screen reader), and its shared warm-up
+  timers make a hover right after another story's flaky. Reach the control with Tab instead: its
+  tooltip shows at once (`tipOf` in `packages/planner/src/viewport-hud.stories.tsx`).
+- **A worker that fails at once, in a story:** `worker.dispatchEvent(new ErrorEvent("error"))` on
+  the real `Worker` makes the bridge replace it straight away, as a crash would; a `terminate()`
+  takes up to 10 s to be found (`AfterTheWorkerWasReplaced` in
+  `.storybook/stories/petit-planet-undo.stories.tsx`).
+- **The undo list lives in the bridge, not in React state:** a `transact`, `undo` or `redo`
+  changes it inside the bridge's answer handler, in the worker's order. Any new edit must go through
+  `bridge.transact` with its `{ label, mode }`, or Undo won't know of it.
+- **An `expect` per loop step is slow on CI:** 900,000 of them took 4.5 s here and 26 s on CI with
+  coverage, past the unit tests' 20 s. Keep the worst case in plain code and expect it once
+  (`a tuft shrinks away…` in `packages/games/petit-planet/profile/tests/planet/lawn-look.test.ts`).

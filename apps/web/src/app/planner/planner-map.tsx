@@ -7,9 +7,10 @@
 // editor worker has sent one there is no map to draw, and if it never can, a line says so. With an
 // item card in hand the map shows its see-through copy and takes clicks (use-placing.ts); with the
 // Pointer in a mode that selects things it outlines and names the thing under the mouse, and a
-// click selects (use-selecting.ts). The selection is outlined in every mode.
+// click selects (use-selecting.ts). The selection is outlined in every mode. Undo and Redo name the
+// steps they would take back and bring again (use-undo.ts).
 
-import { activeTool, hostLines, ThingTip, ViewportHud } from "@glade/planner";
+import { activeTool, hostLines, ThingTip, ViewportHud, type UndoRedo } from "@glade/planner";
 import type { Doc } from "@glade/core";
 import { messageOf, type GladeError } from "@glade/errors";
 import { MapViewport, TURN_STEP_DEG, viewsOf, type MapLines, type Viewport } from "@glade/viewport";
@@ -40,6 +41,8 @@ export function PlannerMap(props: {
   placing?: Placing;
   /** The Pointer's hover and clicks, and the selection's outlines. */
   selecting?: Selecting;
+  /** Undo and Redo; left out, both are greyed. */
+  history?: UndoRedo;
 }) {
   const { planner, plan, doc } = props;
   const [fps, setFps] = useState<number | null>(null);
@@ -82,6 +85,7 @@ export function PlannerMap(props: {
         fps={props.showFps ? fps : null}
         coords={props.showCoords ? coords : null}
         phone={props.phone}
+        history={props.history}
       />
     </div>
   );

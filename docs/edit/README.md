@@ -167,7 +167,7 @@ undo history. The page holds a read-only copy (the **mirror**) and reaches the w
 | ---------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
 | `load(source, catalog)`      | UI → worker | Makes a new map of a map type (and returns it), or takes a map the page holds. Binds the catalog. Undo history starts again                     | ✓                             |
 | `load(file, packs)`          | UI → worker | Loads a map file (`loadMap`), binds the catalog, returns the map                                                                                | Later, with Open              |
-| `transact(ops, label)`       | UI → worker | Runs a strict transaction. Returns status, violations, patch, changed box                                                                       | ✓                             |
+| `transact(ops, label)`       | UI → worker | Runs a strict transaction: one undo step named `label`. Returns status, violations, patch, changed box                                          | ✓                             |
 | `preview(ops, token)`        | UI → worker | Dry run: check only, no commit. Newer tokens cancel older ones                                                                                  | ✓                             |
 | `undo()` / `redo()`          | UI → worker | Returns the patch to apply, with the step's label; nothing when there is no step                                                                | ✓                             |
 | `validateAll()`              | UI → worker | All violations in the map (on load)                                                                                                             | Later, with the problems chip |
@@ -240,13 +240,34 @@ until a map is loaded again. This keeps a worker that can't run from restarting 
 ## Undo and redo
 
 - The editor's `history` (in the worker) stores patches. It keeps up to 200 steps.
-- The planner keeps a matching list with a **label** ("Move 3 chairs"), the **mode**, and the
-  **selection before and after**.
+- The page keeps a matching list with a **label** ("place 1 item"), the **mode**, and, once things
+  can be selected, the **selection before and after**. The worker bridge keeps it
+  (`history()`, `StepNote`), because it hears every answer in the order the worker gave them:
+  a committed `transact` adds a step and empties Redo, an `undo` or `redo` moves one across
+  (its answer carries the step's label and mode), and a load, a replaced worker or `close`
+  empties both. An undo the worker has nothing for empties the page's list too, so the two never
+  drift apart.
 - One user action = one transaction = one undo step. A whole drag is one step. A whole brush
   stroke is one step.
-- Undo restores the map **and** the selection, and switches back to the mode it happened in.
+- Undo restores the map **and** the selection, and switches back to the mode it happened in. Redo
+  goes to that mode too.
 - Selection changes alone are not undo steps.
-- Loading or creating a map clears the history.
+- Loading or creating a map clears the history. So does a replaced worker: its history is gone.
+
+```text
+ page               bridge              worker
+┌──────────┐ undo  ┌──────────┐ undo  ┌─────────┐
+│ use-undo │ ────► │ steps:   │ ────► │ editor  │
+│ buttons, │ ◄──── │ label,   │ ◄──── │ history │
+│ keys     │ step  │ mode     │ patch │         │
+└──────────┘       │ + copy   │       └─────────┘
+                   └──────────┘
+```
+
+On the page (`apps/web/src/app/planner/use-undo.ts`): the buttons over the map and the keys
+(`Ctrl + Z`; `Ctrl + Y` or `Ctrl + Shift + Z`; `⌘` on a Mac, never while typing in a field) ask
+the bridge. The copy follows the patch, so the Plan and 3D both show it; the step's mode is picked
+again, and a screen reader hears "Undid: place 1 item".
 
 ## Testing
 

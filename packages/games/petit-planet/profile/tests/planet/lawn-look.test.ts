@@ -153,23 +153,24 @@ describe("tufts by their distance from the camera", () => {
   });
 
   it("a tuft shrinks away as the camera goes, never pops, and never comes back", () => {
-    // 900 000 sizes: kept as plain numbers and checked once, because an expect per size takes
-    // longer than the test may under coverage.
     const step = 0.01;
-    let grows = 0;
-    let jump = 0;
+    // The largest growth and the largest drop over every step, checked once at the end: an
+    // expect per step (900,000 of them) took over 20 s on CI with coverage on.
+    let grew = { by: 0, at: "" };
+    let dropped = { by: 0, at: "" };
     for (const rank of RANKS.filter((_, k) => k % 10 === 0)) {
       let before = tuftSize(T2, 0, rank);
       for (let d = step; d <= 45; d += step) {
         const size = tuftSize(T2, d, rank);
-        grows = Math.max(grows, size - before);
-        jump = Math.max(jump, before - size);
+        const at = () => `rank ${rank}, ${d.toFixed(2)} tiles`;
+        if (size - before > grew.by) grew = { by: size - before, at: at() };
+        if (before - size > dropped.by) dropped = { by: before - size, at: at() };
         before = size;
       }
     }
-    expect(grows).toBe(0);
+    expect(grew.by, grew.at).toBe(0);
     // Within 1.5 % of its size for a hundredth of a tile: no jump anywhere.
-    expect(jump).toBeLessThan((1.5 / T2.shrink) * step + 1e-9);
+    expect(dropped.by, dropped.at).toBeLessThan((1.5 / T2.shrink) * step + 1e-9);
   });
 
   it("depends on the distance alone: Walk's zoom narrows the lens and leaves the camera", () => {

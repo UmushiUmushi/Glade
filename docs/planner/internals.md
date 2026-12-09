@@ -88,9 +88,11 @@ React components **read** stores. They never write them directly; they send even
 
 Today the map mirror is held by the worker bridge (`apps/web/src/platform/editor-bridge.ts`); the
 planner page reads it with `useMapCopy` and draws it. The page shows no map until the worker has
-sent one. The selection is, for now, the things selected one by one (a list of `ThingRef`, layer
-and id), held by `use-selecting.ts`; only the ones on the map copy whose layer shows count. The
-mask arrives with the select tools. The other stores arrive with the pipeline.
+sent one. The bridge also holds the `history` labels and modes (`history()`), which the page reads
+with `useUndo` (`apps/web/src/app/planner/use-undo.ts`). The selection is, for now, the things
+selected one by one (a list of `ThingRef`, layer and id), held by `use-selecting.ts`; only the ones
+on the map copy whose layer shows count. The mask arrives with the select tools. The other stores
+arrive with the pipeline.
 
 ## The selection mask
 

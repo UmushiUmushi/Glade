@@ -115,7 +115,8 @@ export function useSelecting(deps: SelectingDeps): Selecting {
           const { plan: p, selected: s } = latest.current;
           return now ? { game: planner.map, doc: now, mode: p.state.mode, selected: s } : null;
         },
-        transact: (ops, label) => editor.transact(ops, label),
+        // A selection never reaches Check, so it is never an undo step.
+        transact: (ops, label, mode) => editor.transact(ops, { label, mode }),
         present: (outcome) => {
           if (outcome.result === "selected") setSelected(outcome.selection);
         },
