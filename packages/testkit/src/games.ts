@@ -13,6 +13,7 @@ import {
 import { fixture } from "@glade/fixture-profile";
 import { maps as fixtureMaps, things } from "@glade/fixture-profile/samples";
 import { cellRuleText } from "@glade/fixture-ui";
+import { catalog as petitPlanetCatalog } from "@glade/petit-planet-catalog";
 import { petitPlanet, type Catalog } from "@glade/petit-planet-profile";
 import {
   demoCatalog,
@@ -63,6 +64,8 @@ export interface GameSamples {
   game: GameProfile<RenderableMap>;
   /** How the game looks in Glade (its ui package), once it has one. */
   ui?: { theme: Theme; icons: GameIcons };
+  /** The items Glade ships for the game (its catalog package), once it has one. */
+  catalog?: { entries: CatalogItem[] };
   /**
    * Each map's rules in plain words (its ui package), by map id: every map the planner opens has
    * them (the default map at least), for the problems chip.
@@ -76,6 +79,7 @@ export const games: Record<string, GameSamples> = {
   "petit-planet": {
     game: petitPlanet,
     ui: { theme: petitPlanetTheme, icons: petitPlanetIcons },
+    catalog: petitPlanetCatalog,
     // Homes come after 1.0: the planner opens the island only.
     ruleText: { planet: islandRuleText },
     maps: {

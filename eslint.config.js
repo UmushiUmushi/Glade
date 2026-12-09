@@ -48,6 +48,29 @@ const profileOnly = {
 };
 
 /**
+ * A game's catalog holds its items: it builds on its profile, core and render, and never on its
+ * game's ui, edit or builder, another game, or React.
+ */
+const catalogOnly = {
+  "no-restricted-imports": [
+    "error",
+    {
+      paths: ["react", "react-dom", "three"].map((name) => ({
+        name,
+        message: "a catalog is data: items and their models",
+      })),
+      patterns: [
+        noApps,
+        {
+          group: ["@glade/*-ui", "@glade/*-edit", "@glade/*-builder"],
+          message: "a game's catalog never imports its ui, edit or builder",
+        },
+      ],
+    },
+  ],
+};
+
+/**
  * A game's ui package is data and plain functions, never React: the shared screens draw every game
  * with the same components. It may use @glade/ui's types (Theme, GameIcons), not its components.
  */
@@ -217,6 +240,10 @@ export default tseslint.config(
   {
     files: ["packages/games/*/ui/src/**/*.ts"],
     rules: uiDataOnly,
+  },
+  {
+    files: ["packages/games/*/catalog/**/*.ts"],
+    rules: catalogOnly,
   },
   {
     files: ["apps/web/**/*.{ts,tsx}"],

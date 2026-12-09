@@ -318,10 +318,10 @@ async function modeShows(canvasElement: HTMLElement, name: string) {
   const title = within(card).getByRole("heading", { level: 2 });
   await expect(title).toHaveTextContent(name);
   if (name === "Items") {
-    // Items holds the item drawer, with no items until the game's catalog arrives; the mode's
-    // name is there for screen readers.
+    // Items holds the item drawer, with the game's base catalog; the mode's name is there for
+    // screen readers.
     await expect(within(card).getByRole("tablist", { name: "Catalog categories" })).toBeVisible();
-    await expect(within(card).getByRole("status")).toHaveTextContent("0 items");
+    await expect(within(card).getByRole("status")).toHaveTextContent("20 items");
   } else {
     const below = title.getBoundingClientRect().top - card.getBoundingClientRect().top;
     await expect(below).toBeLessThan(40 * unit(card));

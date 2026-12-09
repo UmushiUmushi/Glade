@@ -298,3 +298,7 @@ Things the last builder learned that the code does not say. One line each; add y
 - **A reference pose turns round the figure:** its camera always looks at the figure, so a new
   `yaw` swings the camera round it and the rest of the picture slides the other way. To bring
   something nearer the middle, move `at`.
+- **A new island is flat:** no gap and no cliff, so the rules refuse a bridge (I4) and a ramp
+  (I6) anywhere on it until the Cliffs and Water tools exist. To place or show them, open the
+  planner on `showcaseGround()` from `@glade/petit-planet-catalog/showcase` (a stream and a raised
+  bank), the way `.storybook/stories/petit-planet-catalog.stories.tsx` does.
