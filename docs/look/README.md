@@ -245,10 +245,51 @@ varies by about 6 % in brightness, as in reference 15).
 - A second, thin haze lies low over the ground and is seen only far away and toward the horizon.
   It is ten times thicker at dusk than by day, and its colour differs toward the sun and away
   from the sun.
-- The sky itself takes only the second haze.
+- The sky itself takes only the second haze. Until that haze is built, the sky takes this haze's
+  far colour low down at dusk ([the sky](#the-sky)).
 
 Not yet measured: how fast the haze thickens. Proposed, from shot 3: about 40 % at 67 tiles, 55 %
 at 83 tiles and 90 % at 167 tiles, by day.
+
+### The sky
+
+Glade draws the sky's stars, sun and clouds as its own shapes, made by formulas: no pictures. The
+formulas are in `packages/render/src/sky.ts`, and the sky's shader is the same, line for line.
+Angles are degrees, up from the horizon the viewer sees (on the curved world it lies a little below
+level) and round it by the compass. The numbers are Petit Planet's (`look/planet.json`, each
+preset's `sky`).
+
+- **Colour.** From the horizon up, the sky goes from a pale cyan through a middle blue to a deep
+  blue, each shown as written: the chain leaves the sky's own colours as they are.
+
+  | Stop of the day        | At the horizon | Middle             | Top                         |
+  | ---------------------- | -------------- | ------------------ | --------------------------- |
+  | 07:00, 12:00 and 16:30 | `#b5e7f1`      | `#2893c9`, 9.5° up | `#1a6fb0`, 30° up and above |
+  | 21:00                  | `#4dacf6`      | `#2887dd`, 4° up   | `#0e153f`, 22° up and above |
+
+  Between the stops the colours blend by the hour, as the rest of the look does.
+
+- **Haze on the sky, by the hour.** Low down the sky takes the far colour of the
+  [haze](#haze) (its last stop), all of it at the horizon and none 10° up. How much goes by the
+  hour: none from 19:00 to 14:00, then more each hour to all of it from 17:00 to 18:00, and none
+  again by 19:00. So at dusk far land in the haze and the sky over it meet in one orange, and there
+  is no orange rim under a blue sky.
+- **Stars.** Small gold four-pointed stars, `#f6d38a`, by day and night. The sky is cut into
+  patches 6° on a side, in rows up from the horizon; 45 % of them hold a star, at a chance place
+  in the patch, a little turned. A star is 0.35° to 0.9° across, most of them small. Its four
+  points are straight up, down and to the sides; between them its sides curve in, to about a
+  third of the points' reach on the diagonals.
+- **The sun.** A round disc 2.4° across, from `#fff7dc` in its middle to `#ffd48f` at its rim. A
+  glow of `#ffe9b8` is added to the sky round it: 0.55 of that colour at the rim, a twentieth of
+  it 3.5° past the rim. It stands at 13° by the compass, 9° up: the sky's own place for it, not
+  where the light comes from (see [the sun's path](#open)). It shows from 06:00 to 18:00, and
+  fades out between 18:00 and 19:00 and in between 05:00 and 06:00.
+- **The sun's shape** is one setting, `sky.sun.shape`. It is `round`, the only shape today. In
+  the game the paw of shot 10 is a cosmetic option; it can be added as one more shape.
+- **Clouds.** Twelve small flat clouds round the sky, one in each slice of 30°, at a chance place
+  in it, 8° to 14° up: over the far cliffs. Each is 1.4° to 2.6° across and about a third as tall,
+  flat underneath with two puffs on top, `#eef6fa` at 60 % cover (by night `#8a96cc` at 50 %).
+  They drift round the sky 3° a minute.
 
 ### Glow and the tone curve
 
@@ -319,18 +360,18 @@ deviation over its mean.
 Each line is what the game shows, with the reference pictures that show it. Glade's picture of the
 same spot passes a line when a person can see the same thing in it.
 
-| #   | Part            | The game shows                                                                                                                                                                                   | Pictures      | Glade today                                                                                                                                                        |
-| --- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1   | Lawn            | Two greens by season and hour, mixed in soft areas. Deeper near the camera, light and even far away. Leaf tufts near the camera only, in the lawn's own colour.                                  | 2, 3, 11, 15  | Two greens by season and hour, mixed in soft areas about 8 tiles across. Tufts by distance from the camera: all to 15 tiles, none past 42. Deeper near the camera. |
-| 2   | Light patches   | Soft cloud shadows drift over everything; between them the ground is slightly brighter. No dark patches.                                                                                         | 15            | Soft cloud shadows drift over lawn, cliffs, paths, items and the sea. Their strength is proposed.                                                                  |
-| 3   | Top of a cliff  | A thick, rounded cap of grass, like a trimmed hedge. Big round leaves hang over the face. The cap is dark underneath. From far its edge is a sharp, small leaf line. Cap and lawn are one green. | 6, 10, 13, 15 | A thick, round cap, its leaves over the face, dark low down. The face is in its shade under it. From far a small leaf line. Cap and lawn are one green.            |
-| 4   | Foot of a cliff | Leaves of the lawn stand in front of the foot of the face.                                                                                                                                       | 1, 10         | Two rows of the lawn's leaves stand over the foot of the face. Compared with shot 13.                                                                              |
-| 5   | Shadows         | The lit colour without the sun: on grass a deeper, cooler green, never grey and never near black. Small, at the foot of the thing. Soft at the rim.                                              | 2, 8, 12, 15  | The lit colour without the sun, on everything. On grass soft at the rim from far. The rim is not softer far from its thing yet.                                    |
-| 6   | Face of a cliff | A low cliff: light salmon with soft bands. A tall cliff: stripes of pink, lavender and purple. The bands have clean edges.                                                                       | 3, 10, 15     | A low cliff: light salmon, one soft band low down, no hard lines. A tall cliff: stripes of pink, rose, lavender and purple, clean edges. Compared with 3, 10, 13.  |
-| 7   | Distance        | Sharp all over, in Iso and in Walk. Far cliffs fade into haze: blue by day, orange at dusk.                                                                                                      | 1, 3, 15      | Sharp all over. Far things fade into the haze of the table. The thin low haze, and haze on the sky, are not built.                                                 |
-| 8   | Sky             | A few small gold stars with four points. A glowing sun in the shape of a paw. Small flat clouds.                                                                                                 | 3, 10         | Many grey stars with five points. No sun. One large blurred cloud.                                                                                                 |
-| 9   | Water           | Green and see-through, with soft round lighter patches. In a pit, the cliff's face shows above the water.                                                                                        | 4, 8          | The colour is close. A net of sharp light lines instead of soft patches.                                                                                           |
-| 10  | Night           | Moonlight is blue-grey and about half as bright as the sun. The lawn turns blue-green. Cliff faces turn purple. Shadows stay.                                                                    | 14            | The moon's light is the table's. The lawn turns a dark green, cliff faces a dull pink. Shadows stay. Not compared with shot 14 yet.                                |
+| #   | Part            | The game shows                                                                                                                                                                                   | Pictures      | Glade today                                                                                                                                                                                                                                       |
+| --- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Lawn            | Two greens by season and hour, mixed in soft areas. Deeper near the camera, light and even far away. Leaf tufts near the camera only, in the lawn's own colour.                                  | 2, 3, 11, 15  | Two greens by season and hour, mixed in soft areas about 8 tiles across. Tufts by distance from the camera: all to 15 tiles, none past 42. Deeper near the camera.                                                                                |
+| 2   | Light patches   | Soft cloud shadows drift over everything; between them the ground is slightly brighter. No dark patches.                                                                                         | 15            | Soft cloud shadows drift over lawn, cliffs, paths, items and the sea. Their strength is proposed.                                                                                                                                                 |
+| 3   | Top of a cliff  | A thick, rounded cap of grass, like a trimmed hedge. Big round leaves hang over the face. The cap is dark underneath. From far its edge is a sharp, small leaf line. Cap and lawn are one green. | 6, 10, 13, 15 | A thick, round cap, its leaves over the face, dark low down. The face is in its shade under it. From far a small leaf line. Cap and lawn are one green.                                                                                           |
+| 4   | Foot of a cliff | Leaves of the lawn stand in front of the foot of the face.                                                                                                                                       | 1, 10         | Two rows of the lawn's leaves stand over the foot of the face. Compared with shot 13.                                                                                                                                                             |
+| 5   | Shadows         | The lit colour without the sun: on grass a deeper, cooler green, never grey and never near black. Small, at the foot of the thing. Soft at the rim.                                              | 2, 8, 12, 15  | The lit colour without the sun, on everything. On grass soft at the rim from far. The rim is not softer far from its thing yet.                                                                                                                   |
+| 6   | Face of a cliff | A low cliff: light salmon with soft bands. A tall cliff: stripes of pink, lavender and purple. The bands have clean edges.                                                                       | 3, 10, 15     | A low cliff: light salmon, one soft band low down, no hard lines. A tall cliff: stripes of pink, rose, lavender and purple, clean edges. Compared with 3, 10, 13.                                                                                 |
+| 7   | Distance        | Sharp all over, in Iso and in Walk. Far cliffs fade into haze: blue by day, orange at dusk.                                                                                                      | 1, 3, 15      | Sharp all over. Far things fade into the haze of the table. At dusk the sky takes the haze's orange low down. The thin low haze is not built.                                                                                                     |
+| 8   | Sky             | A few small gold stars with four points. A glowing sun in the shape of a paw. Small flat clouds.                                                                                                 | 3, 10         | A few small gold stars with four points. A round sun that glows; the paw is a cosmetic option in the game, not drawn. Small flat clouds over the far cliffs. Deep blue above, light at the horizon, orange there at dusk. Compared with 3 and 10. |
+| 9   | Water           | Green and see-through, with soft round lighter patches. In a pit, the cliff's face shows above the water.                                                                                        | 4, 8          | The colour is close. A net of sharp light lines instead of soft patches.                                                                                                                                                                          |
+| 10  | Night           | Moonlight is blue-grey and about half as bright as the sun. The lawn turns blue-green. Cliff faces turn purple. Shadows stay.                                                                    | 14            | The moon's light is the table's. The lawn turns a dark green, cliff faces a dull pink. Shadows stay. Not compared with shot 14 yet.                                                                                                               |
 
 How the lawn got here. Lines 1, 2 and 5 were first built to shots 2, 4, 11 and 12 alone (Look 2),
 and compared near the spots of those shots: shot 2 ([picture](media/look-2-shot-02.png), the "Shot
@@ -387,6 +428,13 @@ tall or more is a tall cliff. Its stripes go by height, the same on every tall f
 levels up from the lawn, top down pink, rose deepening to mauve, a thin light line, lavender, then
 purple. Below the lawn, down to a river, it is purple. Like the lawn, the colours are written as
 they look in the noon sun. A face turned from the sun is deeper and a little cooler, never grey.
+
+Look 4 drew the sky (line 8, [the sky](#the-sky)). Before on the left and after on the right: the
+spot of shot 10 at noon in spring, the camera low behind the figure and level
+([picture](media/look-4-sky-shot-10.png), the calibration lawn's `LAWN_SHOT_10` pose); the spot of
+shot 3 at noon ([picture](media/look-4-sky-shot-03.png)); and Iso at 17:30, the Petit Planet / Lawn
+story with its hour at 17.5 ([picture](media/look-4-sky-iso-1730.png)). The grey five-pointed
+stars, the blurred cloud and the blue sky over an orange rim are gone.
 
 Not compared yet: paths and roads, items.
 
@@ -468,6 +516,8 @@ steps; the names of the steps in Settings (Auto, High, Medium, Low, Lowest).
 | "Quality before exact colour" was a step on the way, not a rule. The five qualities stay as checks.                             | The fault at the time was quality, so colour waited. The goal was always the game's exact look, quality included.                                                                                         |
 | Until a part has its base colours, Glade reads its colour as how the part looks in the noon sun, and works the base colour out. | Glade's colours for cliffs, sand, water, paths and items were picked off pictures taken in the sun. Read this way they stay as they are at noon, and every shadow and every other hour follows the chain. |
 | In Iso the haze begins behind what the camera looks at.                                                                         | Iso's camera stands far from the island. Measured from the camera, the whole island would lie in haze.                                                                                                    |
+| The sky's stars, sun and clouds are Glade's own shapes, made by formulas. The sun is round, and its shape is one setting.       | No game files. The game's paw sun is a cosmetic option: a later shape is one more name for the setting, not a new sky.                                                                                    |
+| Until the thin low haze is built, the sky takes the haze's far colour low down, as much as the hour says.                       | Far land fades into that colour. A sky of another colour over it draws a rim the game does not show (Iso at 17:30).                                                                                       |
 
 ## Open
 
@@ -481,15 +531,16 @@ steps; the names of the steps in Settings (Auto, High, Medium, Low, Lowest).
   [shadows](#shadows-cloud-shadows-and-creases), and Glade draws them since Look 2.7. Also
   proposed there: high ground takes half the haze 8 tiles up, and at dawn and dusk the cloud
   shadows are 0.4 times as strong. Settled on pair pictures with shot 3 and reference 15.
-- **Haze and sky at dusk.** The haze turns orange toward 17:00, and Glade's sky stays blue until
-  the sky is worked on. In Iso the far sea then shows an orange rim under a blue sky.
+- **The thin low haze.** Not built. Until it is, the sky takes the first haze's far colour low
+  down at dusk ([the sky](#the-sky)), so there is no orange rim under a blue sky in Iso.
 - **How deep a shadow is.** The rules give a shadow on the spring lawn 34 to 37 % darker than the
   lawn in sun; reference 15 shows 20 to 33 %. Proposed: keep the rules, and look at the fill's
   strength on a pair picture with reference 15. Glade's shadows on the lawn are 35 to 45 % darker
   since Look 2.8: as the rules on its light green, deeper on its deep green.
 - **The sun's path.** How high the sun stands at each hour, and from which side it shines.
   Proposed: keep Glade's angles of today until the path is measured from the shadows in the
-  reference shots.
+  reference shots. The sun drawn on the sky stands in one place until then, where shots 3 and 10
+  show it.
 - **Which evening.** Two sets of dusk colours are known for the island; this page holds the warmer
   one. A pair picture at 17:30 decides. With the warmer one, the spring lawn turns golden from
   17:30 to 18:00: in the sun `#bfbe1e`, in shadow an olive `#8a8209`, its red level with its green.
@@ -503,8 +554,8 @@ steps; the names of the steps in Settings (Auto, High, Medium, Low, Lowest).
 - **The pass mark.** Proposed: a person who knows the game judges. A builder who works on a line
   hands in a pair: the reference picture and Glade's picture from the same spot, hour and camera.
   The line passes on a yes. Tests guard what a machine can check, such as the check values.
-- **Cliffs, sky and water by the same method.** Their rules are not written yet; lines 3, 4, 6, 8
-  and 9 still stand on the reference shots alone.
+- **Cliffs and water by the same method.** Their rules are not written yet; lines 3, 4, 6 and 9
+  still stand on the reference shots alone. The sky's are in [the sky](#the-sky).
 - **Other painted detail.** Whether people paint Glade's own pictures for rock and wood, or formulas stay.
 - **Items.** How far the light of this page lifts items built from simple parts.
 - **Cost on real devices.** No phone is measured yet (risk R2). Until one is, nobody knows which

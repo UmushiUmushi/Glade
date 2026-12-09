@@ -10,6 +10,11 @@ import type { ZodType } from "zod";
 import type { Rect } from "@glade/core";
 import { chainAt, type ChainLight, type ChainStyle } from "./light";
 
+/**
+ * The sky dome. Angles are degrees above the horizon the viewer sees (on a curved world it dips
+ * below level) and compass degrees round it (0 north, 90 east). The shapes on it are Glade's own,
+ * drawn by formulas (sky.ts), with no pictures.
+ */
 export interface SkyStyle {
   top: string;
   horizon: string;
@@ -18,16 +23,73 @@ export interface SkyStyle {
   midAt?: number;
   /** Degrees above the horizon where the sky reaches `top` (default 90). */
   topAt?: number;
-  /** Yellow five-pointed stars among the dot stars, 0..1: how strongly they show and glow. */
-  sparkles?: number;
-  stars?: boolean;
-  starAlpha?: number;
-  clouds?: string;
+  /** Stars over the whole sky, down to the horizon; none when absent. */
+  stars?: SkyStars;
+  /** The sun; none when absent. */
+  sun?: SkySun;
+  /** Small flat clouds low over the horizon; none when absent. */
+  clouds?: SkyClouds;
   /** Shooting stars: long parallel streaks with bright heads, 0..1 how many. */
   meteors?: number;
   /** Glowing shapes scattered in the sky: `amount` 0..1 how many, `size` in degrees. */
   glyphs?: SkyGlyphs;
   fog: { color: string; near: number; far: number };
+}
+
+/**
+ * Stars: four-pointed, of one colour, scattered by chance. The sky is cut into patches `cell`
+ * degrees on a side, and `share` of them (0..1) hold one star, so a patch of sky A square degrees
+ * holds about A · share / cell² of them.
+ */
+export interface SkyStars {
+  color: string;
+  /** 0..1, how strongly they show. */
+  amount: number;
+  cell: number;
+  share: number;
+  /** Across, in degrees: the smallest star and the largest. Most are small. */
+  size: [number, number];
+}
+
+/** The sun's shapes. One setting, so a game can offer another one (a paw, say) as an option. */
+export const SUN_SHAPES = ["round"] as const;
+export type SunShape = (typeof SUN_SHAPES)[number];
+
+/**
+ * The sun in the sky: a disc with a glow round it, `elevation` degrees above the horizon the
+ * viewer sees, at compass `azimuth`. Where it stands is the sky's own setting, not where the light
+ * comes from (LightStyle.sun). With a light chain, how much of it shows goes by the hour (ChainDome).
+ */
+export interface SkySun {
+  shape: SunShape;
+  azimuth: number;
+  elevation: number;
+  /** Across, in degrees. */
+  size: number;
+  /** Its colour in the middle, and at its rim; it turns from one to the other towards the rim. */
+  core: string;
+  rim: string;
+  /**
+   * The glow round it, a light it adds to the sky: its colour, how much of it the sky takes at the
+   * rim (0..1), and how far past the rim it reaches (degrees), where a twentieth of it is left.
+   */
+  glow: { color: string; strength: number; reach: number };
+}
+
+/**
+ * Small flat clouds standing low over the horizon: `count` of them round the whole sky, one in
+ * each equal slice of it, at a chance place in its slice and `band` degrees above the horizon. One
+ * flat colour, of which `amount` (0..1) shows over the sky. They drift round the sky, `speed`
+ * degrees a second.
+ */
+export interface SkyClouds {
+  color: string;
+  amount: number;
+  count: number;
+  band: [number, number];
+  /** Across, in degrees: the smallest and the largest. A cloud is about a third as tall as wide. */
+  size: [number, number];
+  speed: number;
 }
 
 export interface SkyGlyphs {
@@ -417,6 +479,7 @@ export function styleProblems(style: Style, hooks?: StyleHooks): string[] {
     if (p.hour !== undefined && !(typeof p.hour === "number" && p.hour >= 0 && p.hour < 24)) {
       out.push(`presets.${name}.hour must be a number in 0..24`);
     }
+    out.push(...skyProblems(p.sky, `presets.${name}.sky`));
   }
   out.push(...chainProblems(style.chain));
   const seasons = style.seasons ?? {};
@@ -450,6 +513,36 @@ export function styleProblems(style: Style, hooks?: StyleHooks): string[] {
         }
       }
     }
+  }
+  return out;
+}
+
+/** Problems in a preset's stars, sun and clouds. */
+function skyProblems(sky: SkyStyle | undefined, path: string): string[] {
+  const out: string[] = [];
+  const share = (v: unknown) => typeof v === "number" && v >= 0 && v <= 1;
+  const range = (v: unknown) =>
+    Array.isArray(v) &&
+    v.length === 2 &&
+    v.every((x) => typeof x === "number" && x >= 0) &&
+    v[0] <= v[1];
+  const { stars, sun, clouds } = sky ?? {};
+  if (stars) {
+    if (!(stars.cell > 0)) out.push(`${path}.stars.cell must be > 0`);
+    if (!share(stars.share)) out.push(`${path}.stars.share must be in 0..1`);
+    if (!range(stars.size)) out.push(`${path}.stars.size must be [smallest, largest]`);
+  }
+  if (sun) {
+    if (!(SUN_SHAPES as readonly string[]).includes(sun.shape)) {
+      out.push(`${path}.sun.shape: "${sun.shape}" is not one of ${SUN_SHAPES.join(", ")}`);
+    }
+    if (!(sun.size > 0)) out.push(`${path}.sun.size must be > 0`);
+    if (!(sun.glow?.reach > 0)) out.push(`${path}.sun.glow.reach must be > 0`);
+  }
+  if (clouds) {
+    if (!(clouds.count >= 1)) out.push(`${path}.clouds.count must be 1 or more`);
+    if (!range(clouds.band)) out.push(`${path}.clouds.band must be [lowest, highest]`);
+    if (!range(clouds.size)) out.push(`${path}.clouds.size must be [smallest, largest]`);
   }
   return out;
 }
@@ -491,6 +584,18 @@ function chainProblems(chain: ChainStyle | undefined): string[] {
     if (!(chain.haze.from <= a && a < b && b < c)) {
       out.push("chain.haze.stops must go farther, stop by stop, from chain.haze.from on");
     }
+  }
+  if (chain.dome) {
+    if (!(chain.dome.reach > 0)) out.push("chain.dome.reach must be > 0");
+    hours(chain.dome.hours, "chain.dome.hours");
+    (Array.isArray(chain.dome.hours) ? chain.dome.hours : []).forEach((r, i) => {
+      for (const k of ["sun", "haze"] as const) {
+        const v: unknown = r?.[k];
+        if (!(typeof v === "number" && v >= 0 && v <= 1)) {
+          out.push(`chain.dome.hours[${i}].${k} must be in 0..1`);
+        }
+      }
+    });
   }
   if (chain.clouds) {
     if (!(chain.clouds.size > 0)) out.push("chain.clouds.size must be > 0");
