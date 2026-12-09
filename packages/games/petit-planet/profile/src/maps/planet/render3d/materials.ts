@@ -19,6 +19,8 @@ import { lawnColours } from "./greens";
 import {
   capUnder,
   capUniform,
+  FACE_PARS,
+  faceUniform,
   fieldTexture,
   HASH_PARS,
   LAND_PARS,
@@ -90,44 +92,11 @@ function landUniforms(look: Look, opts: Opts) {
     // them: the ground, its tufts and a cliff's cap take one colour from them.
     uGreens: lawnColours(look),
     uPattern: patternUniform(land.lawn.pattern),
-    uLandFace: look.colors.land.face,
-    uLandUpper: look.colors.land.upper,
-    uFace: [
-      F.topLine,
-      F.bandAt,
-      F.bandWidth,
-      F.soft,
-      F.wobble,
-      F.wobbleScale,
-      F.streaks,
-      F.streakScale,
-      F.haze,
-      F.hazeWidth,
-      F.hazeWave,
-      F.ambient,
-      F.sun,
-      F.shade,
-      F.blotch,
-      F.blotchSize,
-      F.vStreaks,
-      F.topLight,
-      F.seam,
-      F.seamAt,
-      F.seamWidth,
-      F.follow,
-      F.period,
-      F.lightTo,
-      F.seamDepth,
-      F.seamSpread,
-      F.lavenderAt,
-      F.pinkFrom,
-      F.pinkTo,
-      F.lowAt,
-      F.line,
-      F.blend,
-      F.bandSoft,
-      0,
-    ],
+    // A cliff's face: the haze under a cap, a low face's colours and a tall face's stripes.
+    uLandHaze: look.colors.land.haze,
+    uLandLow: look.colors.land.low,
+    uLandTall: look.colors.land.tall,
+    uFace: faceUniform(F),
     uFaceShade: F.shadeTint,
     uFaceGain: look.colors.land.faceGain,
     uLawn: [
@@ -208,10 +177,8 @@ const TERRAIN_FRAGMENT: [string, string][] = [
 ${LAND_PARS}
 ${SANDBOX_FBM}
 uniform vec3 uSand, uSandWet, uBed;
-uniform vec3 uLandFace[5];
-uniform vec3 uLandUpper[5];
-uniform float uFace[34];
-uniform vec3 uFaceShade;
+${FACE_PARS}
+uniform vec3 uLandHaze;
 uniform float uFaceGain;
 uniform float uHeightScale, uHazeDepth, uWetWidth, uFlat, uPlain, uBaseLevel;
 uniform float uCap[5];
@@ -221,100 +188,36 @@ varying float vShore;
 varying vec3 vEdge;
 varying vec3 vWorld;
 varying vec3 vWorldN;
-// The face's day color in sRGB: the sandbox's brick on the base level and below
-//, the game's band column by absolute height above it (§14).
+// The face's day colour in sRGB (docs/look/README.md, line 6): a low face salmon with a soft band
+// near its foot, a tall one in stripes by height (land.ts lowColour, tallColour), with the haze
+// under a cap, faint texture and the face's own light.
 vec3 gladeFaceColor(vec3 n) {
   float hs = uHeightScale;
   float y = vWorld.y;
   float u = vWorld.x + vWorld.z;
-  vec3 cTop = gladeToSRGB(uLandFace[0]), cUpper = gladeToSRGB(uLandFace[1]);
-  vec3 cBand = gladeToSRGB(uLandFace[2]), cLower = gladeToSRGB(uLandFace[3]);
-  vec3 cSeam = gladeToSRGB(uLandFace[4]);
-  float topLine = uFace[0], bandAt = uFace[1], bandWidth = uFace[2], soft = uFace[3];
-  float wobble = uFace[4], wobbleScale = uFace[5], streaks = uFace[6], streakScale = uFace[7];
-  float haze = uFace[8], hazeWidth = uFace[9], hazeWave = uFace[10];
-  float fAmb = uFace[11], fSun = uFace[12], fShade = uFace[13];
-  float blotch = uFace[14], blotchSize = uFace[15], vStreaks = uFace[16], topLight = uFace[17];
-  float seam = uFace[18], seamAt = uFace[19], seamWidth = uFace[20];
-  float period = uFace[22], lightTo = uFace[23], seamDepth = uFace[24], seamSpread = uFace[25];
-  float lavAt = uFace[26], pinkFrom = uFace[27], pinkTo = uFace[28], lowAt = uFace[29];
-  float lineK = uFace[30];
-  float wob = (gladeSbFbm(vec2(u * wobbleScale, y * 3.0)) - 0.5) * 2.0 * wobble;
-  float f = fract(y / hs - 1e-4) + wob;
-  // The game paints its strata by height: the same band at the same height on every face, a
-  // tall cliff and the steps beside it alike ("morning wide shot" and the eco-tank hill: the top
-  // step light salmon, the next lavender, the base level salmon). The base level and below keep
-  // the sandbox's brick (the calibration blocks).
-  bool upper = floor(y / hs - 1e-4) >= uBaseLevel + 0.5;
-  // Where a wall goes on above the base level, the column fades into the brick over the top
-  // face.blend of the base level (pink, the light line, the lower salmon, then brick), no seam.
-  float baseTop = (uBaseLevel + 1.0) * hs;
-  float wCol = upper ? 1.0
-    : vLevel > uBaseLevel + 1.5 ? smoothstep(baseTop - uFace[31] * hs, baseTop, y + wob * hs) : 0.0;
-  vec3 cB = vec3(0.0), cC = vec3(0.0);
-  if (wCol < 1.0) {
-    float lo = bandAt - bandWidth * 0.5, hi = bandAt + bandWidth * 0.5;
-    float bs = uFace[32];
-    vec3 c = cLower;
-    c = mix(c, cBand, smoothstep(lo - bs, lo + bs, f));
-    c = mix(c, cUpper, smoothstep(hi - bs, hi + bs, f));
-    // The top line only under the face's own top (where the cushion is), not at every level.
-    if (y > vLevel * hs - hs + 1e-3) {
-      c = mix(c, cTop, smoothstep(1.0 - topLine - soft * 0.5, 1.0 - topLine + soft * 0.5, f));
-    }
-    c *= 1.0 + topLight * (fract(y / hs) - 0.5);
-    // The seam: two rows of broken dark dashes seamAt up each level, wandering a little.
-    float ys = (floor(y / hs) + seamAt) * hs + (gladeSbFbm(vec2(u * 1.5, 4.0)) - 0.5) * 0.08
-      + (gladeSbFbm(vec2(u * 6.0, 2.0)) - 0.5) * 0.05;
-    float line = exp(-pow((y - ys) / max(seamWidth, 1e-3), 2.0));
-    float dash = smoothstep(0.3, 0.62, gladeSbFbm(vec2(u * 2.5, 3.1)))
-      * (0.45 + 0.55 * gladeSbFbm(vec2(u * 9.0, 1.3)));
-    float line2 = exp(-pow((y - ys + seamWidth * 1.6) / max(seamWidth * 0.8, 1e-3), 2.0));
-    float dash2 = smoothstep(0.45, 0.7, gladeSbFbm(vec2(u * 3.3, 8.7)));
-    c = mix(c, cSeam, seam * max(line * dash, 0.5 * line2 * dash2));
-    // The haze under a cushion's lowest leaves, its lower edge scalloped.
-    if (vEdge.x > 0.5) {
-      float at = vLevel * hs - uHazeDepth;
-      float yh = y + (gladeSbFbm(vec2(u * 4.0, 7.0)) - 0.5) * 2.0 * hazeWave;
-      c = mix(c, cTop, haze * smoothstep(at - hazeWidth, at - hazeWidth * 0.4, yh));
-    }
-    cB = c;
+  float wob = (gladeSbFbm(vec2(u * gladeFace_wobbleScale, y * 3.0)) - 0.5) * 2.0 * gladeFace_wobble;
+  // The face's foot (vShore: height above it) and its height in levels up to its high side's.
+  float foot = y - vShore;
+  vec3 c;
+  if (gladeFaceTall(vLevel - foot / hs)) {
+    c = gladeTallColour(gladeStripeDepth(y / hs - 1e-4, uBaseLevel) + wob);
+  } else {
+    float smudge = smoothstep(0.3, 0.7, gladeSbFbm(vec2(u / max(gladeFace_bandBreakSize, 1e-3), 3.7)));
+    c = gladeLowColour(vShore / hs + wob, smudge);
   }
-  if (wCol > 0.0) {
-    // d: levels down the column from its top (base + period, base + 2 period, ...). Soft,
-    // wavering edges; no dashes.
-    vec3 uLight = gladeToSRGB(uLandUpper[0]), uSalmon = gladeToSRGB(uLandUpper[1]);
-    vec3 uSeamC = gladeToSRGB(uLandUpper[2]), uLav = gladeToSRGB(uLandUpper[3]);
-    vec3 uLow = gladeToSRGB(uLandUpper[4]);
-    float d = mod(uBaseLevel + period - y / hs + wob, period);
-    float s = soft * 2.0;
-    vec3 c = mix(uLight, uSalmon, smoothstep(0.3, lightTo, d));
-    c = mix(c, uLav, smoothstep(lavAt - s, lavAt + s, d));
-    c = mix(c, mix(uLav, uSalmon, 0.6), smoothstep(pinkFrom, pinkTo, d));
-    c = mix(c, uLow, smoothstep(lowAt - s * 0.5, lowAt + s, d));
-    c = mix(c, uLight, lineK * exp(-pow((d - lowAt) / 0.03, 2.0)));
-    float seamL = exp(-pow((d - seamDepth) / max(seamSpread, 1e-3), 2.0));
-    c = mix(c, uSeamC, 0.85 * seamL);
-    vec2 pc = vec2(u * 6.0, d * 60.0);
-    float peb = smoothstep(0.82, 0.9, gladeSbFbm(floor(pc) * 0.37 + 2.0)) * seamL;
-    c = mix(c, vec3(0.93, 0.86, 0.8), 0.5 * peb);
-    // The lower salmon only mottles, a little darker in its middle.
-    c *= 1.0 - 0.06 * smoothstep(lowAt, lowAt + 0.4, d) * (1.0 - smoothstep(period - 0.3, period, d));
-    cC = c;
+  // The haze under a cushion's lowest leaves, its lower edge scalloped.
+  if (vEdge.x > 0.5) {
+    float at = vLevel * hs - uHazeDepth;
+    float yh = y + (gladeSbFbm(vec2(u * 4.0, 7.0)) - 0.5) * 2.0 * gladeFace_hazeWave;
+    float w = gladeFace_hazeWidth;
+    c = mix(c, gladeToSRGB(uLandHaze), gladeFace_haze * smoothstep(at - w, at - w * 0.4, yh));
   }
-  vec3 c = mix(cB, cC, wCol);
-  c *= 1.0 + (gladeSbFbm(vec2(u * 0.8, y * streakScale)) - 0.5) * 2.0 * streaks;
-  // Blotches, faint vertical streaks.
-  c *= 1.0 + (gladeSbFbm(vec2(u, y) / max(blotchSize, 1e-3)) - 0.5) * 2.0 * blotch;
-  c *= 1.0 + (gladeSbFbm(vec2(u * 5.0, y * 0.6) + 9.0) - 0.5) * 2.0 * vStreaks;
+  // Faint level streaks, soft blotches, faint vertical streaks.
+  c *= 1.0 + (gladeSbFbm(vec2(u * 0.8, y * gladeFace_streakScale)) - 0.5) * 2.0 * gladeFace_streaks;
+  c *= 1.0 + (gladeSbFbm(vec2(u, y) / max(gladeFace_blotchSize, 1e-3)) - 0.5) * 2.0 * gladeFace_blotch;
+  c *= 1.0 + (gladeSbFbm(vec2(u * 5.0, y * 0.6) + 9.0) - 0.5) * 2.0 * gladeFace_vStreaks;
   // The face's own light in the day; faces turned away a cooler mauve, easing in round corners.
-  // The shade goes by the sun's bearing, so it turns over the whole round of a corner.
-  float lit = max(dot(n, uRefSunDir), 0.0);
-  vec2 sunH = normalize(uRefSunDir.xz + vec2(1e-5, 0.0));
-  float facing = dot(normalize(n.xz + vec2(1e-5, 0.0)), sunH);
-  c *= fAmb + fSun * lit;
-  c *= mix(fShade * gladeToSRGB(uFaceShade), vec3(1.0), smoothstep(-0.45, 0.65, facing));
-  return c;
+  return c * gladeFaceDay(n, uRefSunDir);
 }`,
   ],
   [
@@ -327,14 +230,14 @@ vec3 gladeBase = uBed;
 if (uPlain > 0.5) {
   gladeBase = vFace > 1.5 && vFace < 2.5 ? uSand : vec3(0.78, 0.84, 0.72);
 } else if (vFace < 1.5) {
-  if (uFlat > 0.5) gladeBase = uLandFace[1];
+  if (uFlat > 0.5) gladeBase = uLandLow[0];
   else {
     gladeOwn = true;
     gladeN = normalize(vWorldN);
     gladeDay = gladeFaceColor(gladeN) * uFaceGain;
     // This hour's sun from the day's direction (face.follow 0), so the faces keep the day's
     // pattern of light and shade through the day, in this hour's color and strength.
-    gladeL = normalize(mix(uRefSunDir, uSunDir, uFace[21]));
+    gladeL = normalize(mix(uRefSunDir, uSunDir, gladeFace_follow));
     // Under a cliff's cap the face is in its shade: the sun the cap holds off, its edge following
     // the leaves, and the fill of a crease.
     if (vEdge.x > 0.5) {

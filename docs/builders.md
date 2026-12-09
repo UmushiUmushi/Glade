@@ -281,3 +281,11 @@ Things the last builder learned that the code does not say. One line each; add y
 - **An `expect` per loop step is slow on CI:** 900,000 of them took 4.5 s here and 26 s on CI with
   coverage, past the unit tests' 20 s. Keep the worst case in plain code and expect it once
   (`a tuft shrinks away…` in `packages/games/petit-planet/profile/tests/planet/lawn-look.test.ts`).
+- **Tuning a colour against a shot without pictures:** work it through the chain as the shader
+  does, in a unit test (`shown` in Petit Planet's `tests/planet/cliff-face.test.ts`: the written
+  colour untoned, over the noon light on its face, then `chainColor` at the hour with the cap's
+  shade). It lands within about 8 steps of 255 of the drawn picture, and a run takes a second
+  instead of a minute.
+- **A reference pose turns round the figure:** its camera always looks at the figure, so a new
+  `yaw` swings the camera round it and the rest of the picture slides the other way. To bring
+  something nearer the middle, move `at`.

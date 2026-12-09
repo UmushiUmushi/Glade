@@ -11,9 +11,8 @@ import { TUFT_STEPS, type LandLook } from "./render3d/land";
 export interface ColorStyle {
   /**
    * The land in this preset, as it looks in the noon sun (the style's chain.asLit; the light chain
-   * works back to its base colours and lights them by the hour): `face` the cliff faces (top line
-   * and haze, upper, band, lower, seam). The lawn's greens are the land's
-   * (shared.terrain.land.lawn), by season and hour.
+   * works back to its base colours and lights them by the hour): a cliff's face (FaceLook). The
+   * lawn's greens are the land's (shared.terrain.land.lawn), by season and hour.
    */
   land: {
     /**
@@ -21,12 +20,12 @@ export interface ColorStyle {
      * its greens (snow keeps its white lawn).
      */
     snow?: [string, string];
-    face: [string, string, string, string, string];
-    /**
-     * Levels above the base: light salmon, salmon, seam, lavender, lower
-     *.
-     */
-    upper: [string, string, string, string, string];
+    /** The light pink haze on a face just under a cap's lowest leaves. */
+    haze: string;
+    /** A low face (one level): salmon, its soft band, and the salmon below the band. */
+    low: [string, string, string];
+    /** A tall face's stripes, top down: pink, rose, mauve (rose deepens to it), lavender, purple. */
+    tall: [string, string, string, string, string];
     /**
      * The faces' exposure in this preset (1 = as lit). The game's faces stay as bright in the
      * morning as at noon while its lawn darkens ("morning wide shot"), beyond what a color can
@@ -241,45 +240,48 @@ const shared = z.object({
       near: z
         .object({ tint: color, full: num.min(0), gone: num.min(0) })
         .refine((n) => n.gone > n.full, "fades out farther than it is full"),
-      face: z.object({
-        topLine: num.min(0),
-        bandAt: num,
-        bandWidth: num.min(0),
-        soft: num.min(0),
-        wobble: num.min(0),
-        wobbleScale: num.positive(),
-        streaks: num.min(0),
-        streakScale: num.positive(),
-        haze: num.min(0).max(1),
-        hazeWidth: num.min(0),
-        hazeWave: num.min(0),
-        ambient: num.min(0),
-        sun: num.min(0),
-        shade: num.min(0),
-        shadeTint: color,
-        follow: num.min(0).max(1),
-        round: num.min(0),
-        period: num.positive(),
-        lightTo: num,
-        seamDepth: num,
-        seamSpread: num.positive(),
-        lavenderAt: num,
-        pinkFrom: num,
-        pinkTo: num,
-        lowAt: num,
-        line: num.min(0).max(1),
-        blend: num.min(0),
-        bandSoft: num.min(0),
-        dent: num.min(0),
-        dentSize: num.positive(),
-        blotch: num.min(0),
-        blotchSize: num.positive(),
-        vStreaks: num.min(0),
-        topLight: num,
-        seam: num.min(0).max(1),
-        seamAt: num,
-        seamWidth: num.positive(),
-      }),
+      face: z
+        .object({
+          tallFrom: num.positive(),
+          bandAt: num,
+          bandWidth: num.positive(),
+          bandSoft: num.positive(),
+          bandBreaks: num.min(0).max(1),
+          bandBreakSize: num.positive(),
+          period: num.positive(),
+          roseAt: num.min(0),
+          lavenderAt: num.min(0),
+          purpleFrom: num.min(0),
+          purpleTo: num.min(0),
+          edge: num.positive(),
+          line: num.min(0).max(1),
+          wobble: num.min(0),
+          wobbleScale: num.positive(),
+          streaks: num.min(0),
+          streakScale: num.positive(),
+          blotch: num.min(0),
+          blotchSize: num.positive(),
+          vStreaks: num.min(0),
+          haze: num.min(0).max(1),
+          hazeWidth: num.min(0),
+          hazeWave: num.min(0),
+          ambient: num.min(0),
+          sun: num.min(0),
+          shade: num.min(0),
+          shadeTint: color,
+          follow: num.min(0).max(1),
+          round: num.min(0),
+          dent: num.min(0),
+          dentSize: num.positive(),
+        })
+        .refine(
+          (f) => f.roseAt < f.lavenderAt && f.lavenderAt <= f.purpleFrom,
+          "has its stripes in order: pink, rose, lavender, purple",
+        )
+        .refine(
+          (f) => f.purpleTo > f.purpleFrom && f.purpleTo <= f.period,
+          "turns purple within a set",
+        ),
     }),
     sand: z.object({ wetWidth: num, grassBorder: z.boolean().optional() }),
     contact: z.object({ width: num, strength: num }).optional(),
@@ -319,8 +321,9 @@ const shared = z.object({
 const colors = z.object({
   land: z.object({
     snow: z.tuple([color, color]).optional(),
-    face: z.tuple([color, color, color, color, color]),
-    upper: z.tuple([color, color, color, color, color]),
+    haze: color,
+    low: z.tuple([color, color, color]),
+    tall: z.tuple([color, color, color, color, color]),
     faceGain: num.positive(),
   }),
   grassTop: z.array(color).min(1, "is empty"),
