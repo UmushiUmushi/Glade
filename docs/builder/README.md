@@ -30,7 +30,7 @@ step shows every template field; it doesn't know what water is.
 | Way in                                                     | What happens                                                                           |
 | ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | `/<game>/builder`                                          | Full page builder. Its [title bar](#the-title-bar-and-the-step-bar) has a game picker. |
-| The **New Item** tile, first in the planner toolbox's list | Builder window opens on Define, empty, over the planner.                               |
+| The **New Item** tile, first in the planner's item drawer  | Builder window opens on Define, empty, over the planner.                               |
 | **Create New** in an item's menu (drawer card or map item) | Builder window opens on Build with a copy of that item.                                |
 | Phones                                                     | Builder always opens full screen ([the builder on a phone](#the-builder-on-a-phone)).  |
 
@@ -637,7 +637,7 @@ fields:
 | Description | No                     | A text box, three lines high                                                                                                               | A folding lounger with a pillow |
 
 Kind, fields and markings come from Define and Build. Saving puts the item in its pack, and it
-appears in the planner's toolbox under its category. Water decor items get the wavy water badge in
+appears in the planner's item drawer under its category. Water decor items get the wavy water badge in
 the planner and can be filtered.
 
 On the page, the preview is at the right of the form. The preview is the item in a frame. Under the
