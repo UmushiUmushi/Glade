@@ -253,3 +253,12 @@ Things the last builder learned that the code does not say. One line each; add y
   size, so every click waits for several frames: a story with four clicks ran past 90 s in CI. When
   a story reads the scene, not its picture, slow the page's frames down while it reads (`frameEvery`
   in `.storybook/stories/petit-planet-layers.stories.tsx`): the 3D stories there went from 90 s to 4 s.
+- **React's hook rules in lint are stricter than they look** (`react-hooks/refs`,
+  `react-hooks/set-state-in-effect`): no `setState` straight inside an effect, and no ref read in a
+  function that render might call, even one made in `useMemo` for later. Keep state you can derive
+  (a count you have seen up to, not a "showing" flag set by an effect), make timers in an effect,
+  and hand a ref's change out of a custom hook as a function, not the ref
+  (`packages/planner/src/problems-chip.tsx`).
+- **A popup inside the map that should be as wide as the map** (the phone's problems tray) uses
+  `100cqw`: the map viewport is an inline-size container for that. `100vw` is the window, wrong in
+  a story's frame and beside a desktop's side panel.

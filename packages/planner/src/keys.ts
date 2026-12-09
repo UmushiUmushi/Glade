@@ -4,7 +4,8 @@
 // both. Keys pressed while typing in a field, or with Ctrl, Cmd or Alt, are left alone (those are
 // the browser's, or undo and redo's, later). Tab is never taken: it moves the keyboard between
 // controls. Holding Space gives the Hand, and Esc steps back one thing at a time. `/` opens the
-// item drawer's search in a mode that has the drawer. The camera's own held keys (W A S D, the
+// item drawer's search in a mode that has the drawer, and F8 the problems tray at its newest
+// message. The camera's own held keys (W A S D, the
 // arrows, Q, E, + and -) are the viewport's.
 
 import type { PlannerAction, PlannerState, ToolId, ViewKind } from "./state";
@@ -25,7 +26,8 @@ export type PlannerKey =
   | { type: "fit" }
   | { type: "north" }
   | { type: "clear-selection" }
-  | { type: "search" };
+  | { type: "search" }
+  | { type: "problems" };
 
 export interface KeyPress {
   key: string;
@@ -103,6 +105,7 @@ export function keyAction(
   if (key === "n") return { type: "north" };
   if (key === "z") return switchView(state, map.views);
   if (state.preview) return key === "p" ? { type: "preview", on: false } : null;
+  if (key === "F8") return { type: "problems" };
   const tool = TOOL_KEYS[key];
   if (tool) return { type: "tool", tool };
   if (/^[1-9]$/.test(key)) {

@@ -10,17 +10,21 @@
 // its top line naming the mode and the tool in hand, or the item count in the drawer's modes; a tap
 // or a drag on that line opens or closes it. A click on an item card takes it in hand: a
 // see-through copy follows the pointer over the map, and each click on the map places one
-// (planner/use-placing.ts), through the action pipeline, logging to `actions`.
+// (planner/use-placing.ts), through the action pipeline, logging to `actions`. A placing the rules
+// refuse adds a message to the problems chip at the top right of the map (planner/use-problems.ts),
+// which F8 opens at its newest message.
 
 import {
   drawerCount,
   drawerView,
   ItemDrawer,
   PlannerLayout,
+  ProblemsChip,
   Toolbox,
   toolInHandName,
   type Account,
   type ItemDrawerHandle,
+  type ProblemsChipHandle,
   type LayoutSetting,
   type ModeDef,
 } from "@glade/planner";
@@ -35,6 +39,7 @@ import { PlannerPanel } from "./planner/planner-panel";
 import { useMapCopy } from "./planner/use-map-copy";
 import { usePlacing } from "./planner/use-placing";
 import { usePlanner } from "./planner/use-planner";
+import { useProblems } from "./planner/use-problems";
 import {
   SettingsWindow,
   type BrowserLog,
@@ -134,15 +139,32 @@ export function PlannerPage(props: PlannerPageProps) {
   const menuAnchor = useRef<HTMLSpanElement>(null);
   const viewport = useRef<Viewport | null>(null);
   const itemDrawer = useRef<ItemDrawerHandle>(null);
+  const problemsChip = useRef<ProblemsChipHandle>(null);
   const fit = () => viewport.current?.fit();
   const northUp = () => viewport.current?.northUp();
   const search = () => {
     if (!plan.state.sheetOpen) plan.dispatch({ type: "sheet", open: true });
     itemDrawer.current?.openSearch();
   };
-  const plan = usePlanner(planner, layout, { fit, northUp, clearSelection, hasSelection, search });
+  const problems = useProblems(planner);
+  const plan = usePlanner(planner, layout, {
+    fit,
+    northUp,
+    clearSelection,
+    hasSelection,
+    search,
+    problems: () => problemsChip.current?.openAtNewest(),
+  });
   const { doc, failed, editor } = useMapCopy(props.openEditor, planner);
-  const placing = usePlacing({ planner, plan, doc, editor, actions: props.actions, viewport });
+  const placing = usePlacing({
+    planner,
+    plan,
+    doc,
+    editor,
+    actions: props.actions,
+    viewport,
+    onRefused: problems.refused,
+  });
   const mode = planner.modes.find((m) => m.id === plan.state.mode);
   const phone = plan.screen === "phone";
   const drawer = drawerOf(planner, mode);
@@ -185,6 +207,15 @@ export function PlannerPage(props: PlannerPageProps) {
             onNorthUp={northUp}
             phone={phone}
             placing={placing}
+            problems={
+              <ProblemsChip
+                ref={problemsChip}
+                problems={problems.problems}
+                onDismiss={problems.dismiss}
+                onDismissAll={problems.dismissAll}
+                phone={phone}
+              />
+            }
           />
         }
         toolbox={

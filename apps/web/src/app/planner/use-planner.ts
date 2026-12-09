@@ -2,8 +2,8 @@
 // a tablet and behind the phone's top bar, which screen it is, the first of the game's modes, the
 // map's first view, the look's starting time; the map layer toggles the layer rows give the
 // viewport, the time stops, and the look the time and snow ask for. Space, held, gives the Hand,
-// Z switches between the Plan and 3D on a map that has both, and `/` opens the item drawer's search
-// in a mode that has the drawer.
+// Z switches between the Plan and 3D on a map that has both, `/` opens the item drawer's search
+// in a mode that has the drawer, and F8 the problems tray at its newest message.
 
 import {
   initialPlanner,
@@ -40,6 +40,8 @@ type Commands = {
   hasSelection: () => boolean;
   /** Opens the item drawer's search, and the phone's sheet if it is closed: the `/` key. */
   search: () => void;
+  /** Opens the problems tray and puts the keyboard on the newest message: F8. */
+  problems: () => void;
 };
 
 /** What a key event says, for the key tables. */
@@ -116,6 +118,7 @@ function usePlannerKeys(
       else if (action.type === "north") run.northUp();
       else if (action.type === "clear-selection") run.clearSelection();
       else if (action.type === "search") run.search();
+      else if (action.type === "problems") run.problems();
       else dispatch(action);
     };
     window.addEventListener("keydown", onKey);

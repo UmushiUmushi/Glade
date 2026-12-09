@@ -9,6 +9,8 @@ export * from "./keys";
 export * from "./main-menu";
 export * from "./mode-buttons";
 export * from "./pipeline";
+export * from "./problems";
+export * from "./problems-chip";
 export * from "./planner-layout";
 export * from "./rail";
 export * from "./screen-size";

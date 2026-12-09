@@ -5,13 +5,14 @@
 // point under the pointer. Settings can hide the FPS counter and the coordinates. On a phone the
 // controls take the phone's places. The map it draws is the page's read-only copy; until the
 // editor worker has sent one there is no map to draw, and if it never can, a line says so. With an
-// item card in hand the map shows its see-through copy and takes clicks (use-placing.ts).
+// item card in hand the map shows its see-through copy and takes clicks (use-placing.ts). The
+// problems chip sits left of the viewport menu.
 
 import { activeTool, hostLines, ViewportHud } from "@glade/planner";
 import type { Doc } from "@glade/core";
 import { messageOf, type GladeError } from "@glade/errors";
 import { MapViewport, TURN_STEP_DEG, viewsOf, type MapLines, type Viewport } from "@glade/viewport";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import type { GamePlanner } from "../games";
 import type { Placing } from "./use-placing";
 import type { Plan } from "./use-planner";
@@ -35,6 +36,8 @@ export function PlannerMap(props: {
   phone?: boolean;
   /** The card in hand's copy and clicks. */
   placing?: Placing;
+  /** The problems chip, for the controls over the map. */
+  problems?: ReactNode;
 }) {
   const { planner, plan, doc } = props;
   const [fps, setFps] = useState<number | null>(null);
@@ -76,6 +79,7 @@ export function PlannerMap(props: {
         fps={props.showFps ? fps : null}
         coords={props.showCoords ? coords : null}
         phone={props.phone}
+        problems={props.problems}
       />
     </div>
   );

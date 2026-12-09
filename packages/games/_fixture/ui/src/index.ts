@@ -1,7 +1,8 @@
 // @glade/fixture-ui: what the made-up test game's planner shows, for both its maps (the board and
 // the sheet share it). It wears Glade's own look, so it has no theme, fonts or drawn icons: its
 // layer rows use Glade's icons. Its look is fixed (one time of day, no seasons) and its maps have
-// no modes, so the planner shows no Environment section and no mode buttons. Data and plain
+// no modes, so the planner shows no Environment section and no mode buttons. Its one rule, in plain
+// words, is what the problems chip says when it refuses a change. Data and plain
 // functions, never React. The app's registry opens the test game at /_fixture/planner, but the
 // home page and the game picker never offer it.
 
@@ -32,3 +33,12 @@ export function cellCoords(_mode: string, doc: Doc, p: { x: number; y: number })
   if (x < 0 || y < 0 || y >= cells.length || x >= (cells[0]?.length ?? 0)) return null;
   return `Cell ${x}, ${y}`;
 }
+
+/** The maps' one rule in plain words, for the problems chip: its title, explanation and fix tip. */
+export const cellRuleText = {
+  F1: {
+    title: "Cell is taken",
+    explanation: "A cell holds one thing at most.",
+    fix: "Move it to a free cell.",
+  },
+} as const;

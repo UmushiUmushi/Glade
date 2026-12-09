@@ -1,0 +1,267 @@
+/* The problems chip and its tray (problems-chip.tsx). From the design's CliffsAlerts screen: a
+   cream chip 36 px tall with the chunk shadow, a red alert disc and the count; it widens with the
+   newest title (up to 260 px) and the count turns into a dark pill; sun yellow while the tray is
+   open. The tray drops 46 px under the chip, 380 px wide: a popover card with "Problems",
+   Dismiss all and a dark round X, then each message on a paper pill with its disc, its title and
+   round inset buttons; Details opens the explanation and fix tip under the title. Nothing counts
+   down (Q-37). On a phone the chip sits left of the viewport menu's column, and the tray spans the
+   map less its margins. */
+
+.glade-problems {
+  position: relative;
+  margin-top: calc(8 * var(--u));
+}
+
+.glade-problems-chip {
+  height: calc(36 * var(--u));
+  box-sizing: border-box;
+  border: none;
+  border-radius: 999px;
+  padding: 0 calc(12 * var(--u)) 0 calc(5 * var(--u));
+  display: flex;
+  align-items: center;
+  gap: calc(6 * var(--u));
+  cursor: pointer;
+  background: var(--float);
+  color: var(--on-float);
+  box-shadow: var(--shadow-chunk);
+  font-family: var(--font-ui);
+  font-size: calc(15 * var(--u));
+  line-height: calc(18 * var(--u));
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  outline: none;
+  pointer-events: auto;
+  transition: padding 280ms ease;
+}
+
+.glade-problems-chip[data-showing] {
+  padding-right: calc(6 * var(--u));
+}
+
+.glade-problems-chip[data-open] {
+  background: var(--selected);
+  color: var(--on-selected);
+}
+
+.glade-problems-disc {
+  width: calc(26 * var(--u));
+  height: calc(26 * var(--u));
+  flex: none;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: var(--danger);
+  color: var(--on-danger);
+}
+
+.glade-problems-peek {
+  display: block;
+  min-width: 0;
+  max-width: 0;
+  margin-right: 0;
+  opacity: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: calc(14 * var(--u));
+  font-weight: var(--weight-ui);
+  transition:
+    max-width 280ms ease,
+    opacity 200ms ease,
+    margin 280ms ease;
+}
+
+.glade-problems-chip[data-showing] .glade-problems-peek {
+  max-width: calc(260 * var(--u));
+  margin-right: calc(4 * var(--u));
+  opacity: 1;
+}
+
+.glade-problems-count {
+  min-width: calc(12 * var(--u));
+  display: grid;
+  place-items: center;
+}
+
+.glade-problems-chip[data-showing] .glade-problems-count {
+  min-width: calc(24 * var(--u));
+  height: calc(24 * var(--u));
+  box-sizing: border-box;
+  padding: 0 calc(7 * var(--u));
+  border-radius: 999px;
+  background: var(--strong);
+  color: var(--on-strong);
+  font-size: calc(13 * var(--u));
+  line-height: calc(16 * var(--u));
+}
+
+.glade-problems-tray {
+  position: absolute;
+  top: calc(46 * var(--u));
+  right: 0;
+  width: calc(380 * var(--u));
+  box-sizing: border-box;
+  padding: calc(8 * var(--u));
+  background: var(--pop);
+  border: var(--border-pop) solid var(--pop-line);
+  border-radius: calc(26 * var(--u));
+  box-shadow: var(--shadow-float);
+  display: flex;
+  flex-direction: column;
+  gap: calc(8 * var(--u));
+  z-index: 1;
+  pointer-events: auto;
+}
+
+.glade-problems-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(8 * var(--u));
+  padding: calc(2 * var(--u)) calc(4 * var(--u)) calc(2 * var(--u)) calc(8 * var(--u));
+}
+
+.glade-problems-heading {
+  font-family: var(--font-title);
+  font-size: calc(19 * var(--u));
+  line-height: calc(24 * var(--u));
+  font-weight: var(--weight-title);
+  color: var(--ink-title);
+}
+
+.glade-problems-actions {
+  display: flex;
+  gap: calc(6 * var(--u));
+}
+
+.glade-problems-all,
+.glade-problems-close,
+.glade-problems-icon {
+  border: none;
+  cursor: pointer;
+  outline: none;
+}
+
+.glade-problems-all {
+  height: calc(32 * var(--u));
+  border-radius: 999px;
+  padding: 0 calc(12 * var(--u));
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: calc(13 * var(--u));
+  line-height: calc(16 * var(--u));
+  font-weight: var(--weight-ui);
+}
+
+.glade-problems-close {
+  width: calc(32 * var(--u));
+  height: calc(32 * var(--u));
+  flex: none;
+  border-radius: 999px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: var(--strong);
+  color: var(--on-strong);
+}
+
+.glade-problems-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex: 0 1 auto;
+  max-height: calc(360 * var(--u));
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: calc(6 * var(--u));
+}
+
+.glade-problems-message {
+  padding: calc(6 * var(--u));
+  background: var(--paper);
+  border-radius: 999px;
+  outline: none;
+}
+
+.glade-problems-message[data-details] {
+  border-radius: calc(22 * var(--u));
+}
+
+.glade-problems-row {
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--u));
+}
+
+.glade-problems-row .glade-problems-disc {
+  width: calc(28 * var(--u));
+  height: calc(28 * var(--u));
+}
+
+.glade-problems-name {
+  flex: 1;
+  min-width: 0;
+  font-size: calc(14 * var(--u));
+  line-height: calc(18 * var(--u));
+  font-weight: var(--weight-ui);
+  color: var(--ink);
+}
+
+.glade-problems-times {
+  margin-left: calc(6 * var(--u));
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-muted);
+}
+
+.glade-problems-icon {
+  width: calc(30 * var(--u));
+  height: calc(30 * var(--u));
+  flex: none;
+  border-radius: 999px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: var(--inset);
+  color: var(--ink);
+}
+
+.glade-problems-details {
+  margin: calc(8 * var(--u)) calc(4 * var(--u)) calc(2 * var(--u)) calc(36 * var(--u));
+  font-size: calc(14 * var(--u));
+  line-height: calc(20 * var(--u));
+  font-weight: var(--weight-ui);
+  color: var(--ink-muted);
+}
+
+.glade-problems-chip[data-focus-visible],
+.glade-problems-all[data-focus-visible],
+.glade-problems-close[data-focus-visible],
+.glade-problems-icon[data-focus-visible],
+.glade-problems-message:focus-visible {
+  outline: calc(3 * var(--u)) solid var(--focus);
+  outline-offset: calc(2 * var(--u));
+}
+
+/* On a phone: the chip out of the column's flow, left of it at its top; the tray under the chip,
+   from the map's right margin, as wide as the map allows (the map is a size container). */
+.glade-problems[data-phone] {
+  display: contents;
+}
+
+.glade-problems[data-phone] .glade-problems-chip {
+  position: absolute;
+  top: calc(8 * var(--u));
+  right: calc(100% + 8 * var(--u));
+}
+
+.glade-problems[data-phone] .glade-problems-tray {
+  top: calc(54 * var(--u));
+  width: min(calc(380 * var(--u)), calc(100cqw - 24 * var(--u)));
+  max-height: calc(100% - 54 * var(--u));
+  z-index: 2;
+}

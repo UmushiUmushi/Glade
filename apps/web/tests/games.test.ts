@@ -1,6 +1,7 @@
 // The game registry: the real games, and the made-up test game (packages/games/_fixture), which
 // opens by its address with both its maps but which no list offers.
 
+import { ruleTextGaps } from "@glade/planner";
 import { viewsOf } from "@glade/viewport";
 import { describe, expect, it } from "vitest";
 import { gameChoices } from "../src/app/planner-page";
@@ -29,6 +30,17 @@ describe("the game registry", () => {
     expect(gameChoices(games, "petit-planet").map((g) => g.title)).not.toContain("Test game");
     // In the test game's own planner the picker names it, as the game that is open.
     expect(gameChoices(games, "_fixture").map((g) => g.title)).toContain("Test game");
+  });
+});
+
+describe("the rules in plain words", () => {
+  it("every map a planner opens has a title, explanation and fix tip for each of its rules", () => {
+    const planners = games.flatMap((g) => [g.planner, ...Object.values(g.maps ?? {})]);
+    for (const p of planners) {
+      if (!p) continue;
+      expect(ruleTextGaps(p.map.rulebook(), p.ruleText), `${p.map.game}/${p.map.id}`).toEqual([]);
+    }
+    expect(games[0].planner?.ruleText.I3.title).toBe("Items overlap");
   });
 });
 

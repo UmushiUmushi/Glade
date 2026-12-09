@@ -3,10 +3,10 @@
 // footprint's middle under the pointer, snapped to the item's grid (half tiles on the island). The
 // editor worker checks each spot as the copy reaches it (a preview: newest wins); where the item
 // can't stand the copy is red. A click runs the action pipeline (packages/planner, pipeline): one
-// placed, or nothing on a red spot; the card stays in hand. A right click puts the card down, as
+// placed, or nothing on a red spot, and then the problems chip says why; the card stays in hand. A right click puts the card down, as
 // Esc and a second click on the card do. While the copy shows, it is the cursor.
 
-import type { Doc } from "@glade/core";
+import type { Doc, Violation } from "@glade/core";
 import {
   activeTool,
   fitsGrid,
@@ -46,6 +46,8 @@ export interface PlacingDeps {
   editor: EditorBridge;
   actions: ActionLog;
   viewport: RefObject<Viewport | null>;
+  /** Hears the rules that refused a placing, for the problems chip. */
+  onRefused?: (violations: readonly Violation[]) => void;
 }
 
 /** The Place tool for the card in hand: worked out when the card is taken, and per map copy. */
@@ -85,7 +87,7 @@ function useSpotCheck(editor: EditorBridge, tool: PlaceTool | null, cell: Point 
 }
 
 export function usePlacing(deps: PlacingDeps): Placing {
-  const { planner, plan, doc, editor, actions, viewport } = deps;
+  const { planner, plan, doc, editor, actions, viewport, onRefused } = deps;
   const tool = useTool(planner, plan, doc);
   const [point, setPoint] = useState<Point | null>(null);
   const cell = tool && point ? placeCell(tool, point) : null;
@@ -123,9 +125,12 @@ export function usePlacing(deps: PlacingDeps): Placing {
           return now ? { game: planner.map, doc: now, mode: latest.current.plan.state.mode } : null;
         },
         transact: (ops, label) => editor.transact(ops, label),
-        // The copy has followed a placing already; a refusal makes the spot red at once.
+        // The copy has followed a placing already; a refusal makes the spot red at once, and the
+        // problems chip says which rules refused it.
         present: (outcome) => {
-          if (outcome.result === "rejected") setRefused(true);
+          if (outcome.result !== "rejected") return;
+          setRefused(true);
+          onRefused?.(outcome.answer.added);
         },
       },
     );

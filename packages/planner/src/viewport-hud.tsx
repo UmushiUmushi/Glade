@@ -1,12 +1,12 @@
 // The controls over the map (docs/planner/screen.md, Viewport): the mode buttons, undo and redo
 // and the save status at the top left; the viewport menu at the top right (Preview, the View
 // control with Plan, Iso and Walk, the zoom buttons, the compass, Fit, and Collapse to a slim
-// tag); FPS and coordinates at the bottom left. In Preview only a closed-eye button stays, to come
-// back. The modes come from the game; the views from the map, and a map with only one shows no
+// tag), with the problems chip left of it; FPS and coordinates at the bottom left. In Preview only
+// a closed-eye button stays, to come back. The modes come from the game; the views from the map, and a map with only one shows no
 // View control. Every control in the menu has a name, and its key in the tooltip.
 //
-// On a phone (Phone): the viewport menu at the top right with Undo, Redo and the save status
-// under it (beside it on a phone held sideways, which is too short for both); the mode buttons in
+// On a phone (Phone): the viewport menu at the top right, the problems chip left of it, with Undo,
+// Redo and the save status under it (beside it on a phone held sideways, which is too short for both); the mode buttons in
 // a row just above the toolbox sheet on the left, and the FPS pill just above it on the right. The
 // layout says how tall the sheet is (`--glade-sheet`), so they ride on it as it opens and closes.
 
@@ -39,6 +39,8 @@ export interface ViewportHudProps {
   coords: string | null;
   /** The save status pill, once the map saves (Phase 2). */
   saveStatus?: ReactNode;
+  /** The problems chip (problems-chip.tsx), left of the viewport menu. */
+  problems?: ReactNode;
   /** The phone's places for the controls (the toolbox is then a sheet over the map). */
   phone?: boolean;
 }
@@ -309,6 +311,7 @@ function PhoneHud(props: ViewportHudProps) {
   return (
     <>
       <div className="glade-hud-side">
+        {props.problems}
         <ViewportMenu {...props} />
         <History saveStatus={props.saveStatus} phone />
       </div>
@@ -355,6 +358,7 @@ export function ViewportHud(props: ViewportHudProps) {
         <History saveStatus={props.saveStatus} />
       </div>
       <div className="glade-hud-corner">
+        {props.problems}
         <ViewportMenu {...props} />
       </div>
       <div className="glade-hud-stats">
