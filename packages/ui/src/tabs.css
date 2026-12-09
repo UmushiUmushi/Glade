@@ -1,6 +1,6 @@
 /* Tabs (tabs.tsx). From the design: tabs 40 px tall with round ends, 6 px apart, in the inset
    colour; the chosen one in the selected colour with the chunky shadow. The row scrolls sideways
-   and fades over its last 40 px. Down the left (Settings): 46 px tabs, 4 px apart, an icon and
+   (a wheel too, tabs.tsx) and fades over 40 px at an edge while more tabs lie past it. Down the left (Settings): 46 px tabs, 4 px apart, an icon and
    12 px before the name, no fill until chosen. */
 
 .glade-tab-list {
@@ -9,8 +9,35 @@
   overflow-x: auto;
   scrollbar-width: none;
   padding: calc(2 * var(--u)) calc(28 * var(--u)) calc(6 * var(--u)) calc(2 * var(--u));
-  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - calc(40 * var(--u))), transparent);
-  mask-image: linear-gradient(90deg, #000 calc(100% - calc(40 * var(--u))), transparent);
+  --fade-before: 0px;
+  --fade-after: 0px;
+}
+
+/* The fades: at the left once the row is scrolled, at the right while more tabs lie past it. */
+.glade-tab-list[data-more-before] {
+  --fade-before: calc(40 * var(--u));
+}
+
+.glade-tab-list[data-more-after] {
+  --fade-after: calc(40 * var(--u));
+}
+
+.glade-tab-list[data-more-before],
+.glade-tab-list[data-more-after] {
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent 0,
+    #000 var(--fade-before),
+    #000 calc(100% - var(--fade-after)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    90deg,
+    transparent 0,
+    #000 var(--fade-before),
+    #000 calc(100% - var(--fade-after)),
+    transparent 100%
+  );
 }
 
 /* Tabs down the left (a window's sections): a column that keeps its width, the view beside it. */

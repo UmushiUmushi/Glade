@@ -336,3 +336,8 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
   Where the face takes the bed's colour at its foot, a sunlit face was lighter than the bed and made
   a light line along the bank. Under water the face is now lit as the bed (`TERRAIN_OUT` in
   `render3d/materials.ts`). The runs check in `water.browser.test.ts` finds such lines.
+- **Whether a wheel was taken:** `fireEvent.wheel` from `storybook/test` gives back `false` when a
+  handler cancelled the event (the page won't scroll with it), `true` when it was left to the
+  browser. Await it: ESLint reads it as a promise. A made-up wheel never scrolls by itself, and a
+  `scroll` event comes a frame after `scrollLeft` is set, so update what follows the scroll in the
+  wheel handler too (`useSidewaysRow` in `packages/ui/src/tabs.tsx`).
