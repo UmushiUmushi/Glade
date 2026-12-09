@@ -177,18 +177,26 @@ A map type with a fixed look (one preset, no seasons, like a home) hides this wh
 
 ### Layers
 
-| Row             | Shows / hides                          | Profile layer toggle         |
-| --------------- | -------------------------------------- | ---------------------------- |
-| Buildings       | Items of kind `building`               | `items` (needs T-1 to split) |
-| Furniture       | All other items, bridges, inclines     | `items`                      |
-| Plants          | Trees, bushes, flowers, crops          | `plants`                     |
-| Paths           | Paths                                  | `paths`                      |
-| Grid            | Cell lines for the current mode's grid | host grid lines              |
-| Area            | Area lines and labels (16 × 16 tiles)  | host area grid               |
-| Always on: Area | Tick box                               | —                            |
-| Always on: Grid | Tick box                               | —                            |
+| Row             | Shows / hides                                           | Profile layer toggle |
+| --------------- | ------------------------------------------------------- | -------------------- |
+| Buildings       | Items of kind `building` and kinds under it             | `buildings`          |
+| Furniture       | All other items, bridges, inclines (and what's on them) | `items`              |
+| Plants          | Trees, bushes, flowers, crops                           | `plants`             |
+| Paths           | Paths                                                   | `paths`              |
+| Grid            | Cell lines for the current mode's grid                  | host grid lines      |
+| Area            | Area lines and labels (16 × 16 tiles)                   | host area grid       |
+| Always on: Area | Tick box                                                | —                    |
+| Always on: Grid | Tick box                                                | —                    |
 
 Each row has an eye button. Clicking the row name also toggles it.
+
+Buildings hides the houses only; Furniture hides every other item. The sample island, all shown,
+Buildings hidden, then Furniture hidden:
+
+| All shown                                   | Buildings hidden                                                 | Furniture hidden                                                    |
+| ------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------- |
+| ![Plan, all shown](img/layers-plan-all.png) | ![Plan, the houses hidden](img/layers-plan-buildings-hidden.png) | ![Plan, the furniture hidden](img/layers-plan-furniture-hidden.png) |
+| ![Iso, all shown](img/layers-iso-all.jpg)   | ![Iso, the houses hidden](img/layers-iso-buildings-hidden.jpg)   | ![Iso, the furniture hidden](img/layers-iso-furniture-hidden.jpg)   |
 
 **Hiding only hides.** A hidden layer is still on the map and still counts for every rule.
 Example: with Furniture hidden, you still can't place a chair where a hidden table stands, and the

@@ -1,8 +1,9 @@
 // Petit Planet in 3D. 3D units: x = minor x, z = minor y, so the scale is 2 per world tile; y =
 // level * heightScale. Chunks: one per area ("t:cx,cy": terrain faces, the lawn, the cushions and
-// their leaves, the lawn's tufts round its edges, contact shading, paths, water), "objects" (instanced plants and items, one
-// material per finish: matte, glow, glass), "sea", and "landmarks" (an overlay). The host turns the
-// specs into meshes and materials.
+// their leaves, the lawn's tufts round its edges, contact shading, paths, water), "objects"
+// (instanced plants, items and buildings, each on its own layer toggle; one material per finish:
+// matte, glow, glass), "sea", and "landmarks" (an overlay). The host turns the specs into meshes
+// and materials.
 
 import type { Entity } from "@glade/core";
 import type { Finish, MeshArrays, V3 } from "@glade/render";
@@ -51,6 +52,18 @@ function footingsOf(map: MapDoc, game: Planet, heightScale: number): Footings {
     byHeight.set(heightScale, f);
   }
   return f;
+}
+
+/** The entity layers things stand in, as placing names them. */
+const THING_LAYERS = ["items", "plants"];
+
+/** `map` with no plants or items but `thing` in `layer`: what that thing alone builds. */
+function alone(map: MapDoc, layer: string, thing: Entity): MapDoc {
+  const only = { kind: "entities" as const, items: { [thing.id]: thing } };
+  const none = { kind: "entities" as const, items: {} };
+  const layers = { ...map.layers };
+  for (const id of THING_LAYERS) layers[id] = id === layer ? only : none;
+  return { ...map, layers };
 }
 
 /** A flat plane around the island, fine enough to bend with curvature (6000 x 6000, 150 x 150). */
@@ -186,8 +199,10 @@ export const render3d: Render3D = {
       return [
         ...instances("plants", inst.plants),
         ...instances("items", inst.items),
+        ...instances("buildings", inst.buildings),
         ...leafSpec("plants", inst.plantLeaves, "tufts"),
         ...leafSpec("items", inst.itemLeaves, "tufts"),
+        ...leafSpec("buildings", inst.buildingLeaves, "tufts"),
       ];
     }
     if (chunk === "sea") {
@@ -262,6 +277,27 @@ export const render3d: Render3D = {
         renderOrder: 2,
       }),
     ];
+  },
+
+  /**
+   * One thing alone, standing on the map's ground: as the objects chunk builds it, without the
+   * grass round its feet or the links to its neighbours (a fence piece stands as one piece).
+   */
+  buildThing(doc, g, look, layer, thing) {
+    if (!THING_LAYERS.includes(layer)) return [];
+    const game = g as Planet;
+    const map = doc as MapDoc;
+    const geom = geomLook(asLook(look));
+    const spec = gridSpec(profileOf(game));
+    const inst = buildInstances(
+      alone(map, layer, thing),
+      game.catalog,
+      sampler(map, profileOf(game), geom, spec),
+      geom.heightScale,
+      null,
+      (t) => appModel(game as Planet & RenderableMap, t),
+    );
+    return [...instances("plants", inst.plants), ...instances("items", inst.items)];
   },
 
   materials(look, opts) {

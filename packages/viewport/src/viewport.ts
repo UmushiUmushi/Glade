@@ -8,8 +8,18 @@
 // of the view when Walk is picked, or one asked for (stand), and the view sits close behind it.
 // It says where north is as the view turns, for the compass. It draws the host's lines too (a
 // grid's cell lines and the areas, map-lines): over the plan on the hover layer, on the ground in 3D.
+// And it draws the see-through copy that placing carries (the ghost): over the plan, as the map
+// draws that thing, with its footprint outlined, or filled in the danger colour where it can't go;
+// in 3D with the overlays, as the map builds it, tinted that colour there.
 
-import type { Bound, Doc } from "@glade/core";
+import {
+  rectToWorld,
+  unionBox,
+  type Bound,
+  type Box as WorldBox,
+  type Doc,
+  type Entity,
+} from "@glade/core";
 import { gladeError, type GladeError } from "@glade/errors";
 import {
   DEFAULT_AREA_LOOK,
@@ -43,6 +53,7 @@ import {
 import {
   fitPlan,
   planVisible,
+  screenToPlan,
   ZOOM_IN_TILES,
   ZOOM_OUT_MARGIN,
   type PlanCamera,
@@ -74,6 +85,26 @@ export interface ViewportDeps {
 }
 
 export type ShownMap = Bound<RenderableMap>;
+
+/**
+ * The see-through copy that placing carries: a thing of the entity layer `layer`, standing where
+ * its own fields put it, and whether it can't go there (`bad`: drawn in the danger colour).
+ */
+export interface Ghost {
+  layer: string;
+  thing: Entity;
+  bad: boolean;
+}
+
+/** The colour a ghost takes where it can't go: the theme's danger colour. */
+export interface GhostLook {
+  bad: string;
+}
+
+export const DEFAULT_GHOST_LOOK: GhostLook = { bad: "#d1352b" };
+
+/** How much of the ghost shows in the plan: the map shows through the rest. */
+export const GHOST_ALPHA = 0.6;
 
 export type Point3 = [x: number, y: number, z: number];
 
@@ -150,6 +181,13 @@ export interface Viewport {
   setPointer(at: { x: number; y: number } | null): void;
   /** Which of the host's lines show: a grid's cell lines, and every area, the pointer's or none. */
   setLines(lines: MapLines): void;
+  /** The see-through copy placing carries, or null for none; `look` gives its danger colour. */
+  setGhost(ghost: Ghost | null, look?: GhostLook): void;
+  /**
+   * The map point under a point of the map's box (CSS px from its top left), in world units: in
+   * the plan from its camera, in 3D where it touches the ground; null where 3D shows no ground.
+   */
+  pointAt(at: { x: number; y: number }): { x: number; y: number } | null;
   /** How the areas' lines and labels look: the theme's colours and font, the interface's size. */
   setAreaLook(look: AreaLook): void;
   state(): { view: ViewKind; camera: CameraKind; ready3d: boolean };
@@ -181,6 +219,8 @@ interface State {
   pointerMoved: boolean;
   /** The area under the pointer in 3D (when only that one shows). */
   pointerArea: MapArea | null;
+  ghost: Ghost | null;
+  ghostLook: GhostLook;
   motion: Motion;
   /** Where Walk stands the figure when 3D is ready, if a spot was asked for. */
   spot: WalkSpot | null;
@@ -236,14 +276,71 @@ function drawLines(ctx: CanvasRenderingContext2D, map: ShownMap, plan: PlanCamer
   drawAreas(ctx, areas, screen, s.dpr, s.areaLook, s.lines.areaLabel ?? defaultAreaLabel);
 }
 
-/** The layer over the plan: cleared, the host's lines, then the map's marks under the pointer. */
+/** Where a thing of an entity layer stands, in world units: the box round its footprint. */
+export function footprintBox(
+  map: ShownMap,
+  doc: Doc,
+  layer: string,
+  thing: Entity,
+): WorldBox | null {
+  return unionBox(map.locate(map, doc, layer, thing).map((r) => rectToWorld(map.space, r)));
+}
+
+/**
+ * The ghost over the plan: the thing as the map draws it, see-through, and its footprint outlined;
+ * where it can't go, the footprint is filled and outlined in the danger colour. A map that can't
+ * draw one thing shows its footprint only.
+ */
+function drawGhost(ctx: CanvasRenderingContext2D, map: ShownMap, doc: Doc, s: State): void {
+  const ghost = s.ghost;
+  if (!ghost || !s.plan) return;
+  const px = 1 / s.plan.pxPerUnit;
+  const box = footprintBox(map, doc, ghost.layer, ghost.thing);
+  const drawThing = map.views.plan?.drawThing;
+  ctx.save();
+  ctx.globalAlpha = GHOST_ALPHA;
+  if (drawThing) drawThing(ctx, doc, map, ghost.layer, ghost.thing, s.plan.pxPerUnit);
+  else if (box) {
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(box.x, box.y, box.w, box.h);
+  }
+  ctx.restore();
+  if (!box) return;
+  ctx.save();
+  if (ghost.bad) {
+    ctx.globalAlpha = 0.4;
+    ctx.fillStyle = s.ghostLook.bad;
+    ctx.fillRect(box.x, box.y, box.w, box.h);
+    ctx.globalAlpha = 1;
+  }
+  ctx.strokeStyle = ghost.bad ? s.ghostLook.bad : "rgba(255,255,255,0.9)";
+  ctx.lineWidth = 2 * px;
+  ctx.strokeRect(box.x + px, box.y + px, box.w - 2 * px, box.h - 2 * px);
+  ctx.restore();
+}
+
+/**
+ * The layer over the plan: cleared, the host's lines, the map's marks under the pointer, then the
+ * ghost placing carries.
+ */
 function drawOverlay(canvas: HTMLCanvasElement, s: State): void {
   const ctx = worldContext(canvas, s);
   if (!ctx || !s.map || !s.doc || !s.plan) return;
   drawLines(ctx, s.map, s.plan, s);
   const plan = s.map.views.plan;
   if (plan?.drawHover && s.hover) plan.drawHover(ctx, s.doc, s.map, s.hover, s.plan.pxPerUnit);
+  drawGhost(ctx, s.map, s.doc, s);
 }
+
+/** What the 3D scene draws for the ghost: the thing, white or tinted the danger colour. */
+function sceneGhostOf(s: State) {
+  const g = s.ghost;
+  return g ? { layer: g.layer, thing: g.thing, tint: g.bad ? s.ghostLook.bad : "#ffffff" } : null;
+}
+
+/** Whether two ghosts draw the same: the same layer and thing, both good or both bad. */
+const sameGhost = (a: Ghost | null, b: Ghost | null) =>
+  a === b || (!!a && !!b && a.layer === b.layer && a.thing === b.thing && a.bad === b.bad);
 
 /** The map's area grid, if it has one. */
 function areaGridOf(map: ShownMap): string | undefined {
@@ -335,6 +432,8 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
     pointer: null,
     pointerMoved: false,
     pointerArea: null,
+    ghost: null,
+    ghostLook: DEFAULT_GHOST_LOOK,
     motion: STILL,
     spot: null,
     scene: null,
@@ -426,6 +525,7 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
     scene.setLayers(s.layers);
     applyLook(scene, s);
     scene.setLines(sceneLinesOf(s.map, s));
+    scene.setGhost(sceneGhostOf(s));
     // The 3D view zooms between the same limits as the plan, in its own units.
     scene.stage.zoomLimits = {
       margin: ZOOM_OUT_MARGIN,
@@ -579,6 +679,17 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
       s.pointerMoved = true;
       s.overlayDirty = true;
       syncLines();
+    },
+    setGhost(ghost, look = s.ghostLook) {
+      if (sameGhost(ghost, s.ghost) && look.bad === s.ghostLook.bad) return;
+      s.ghost = ghost ? { ...ghost } : null;
+      s.ghostLook = { ...look };
+      s.overlayDirty = true;
+      s.scene?.setGhost(sceneGhostOf(s));
+    },
+    pointAt(at) {
+      if (s.view === "3d") return s.scene ? s.scene.pickAt(at.x, at.y) : null;
+      return s.plan ? screenToPlan(s.plan, s.size, at) : null;
     },
     setAreaLook(look) {
       const now = s.areaLook;

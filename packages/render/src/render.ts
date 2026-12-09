@@ -5,7 +5,7 @@
 // (selection, hover, violations, flashes, grid lines), image capture, and the floor clip. Games
 // stay free of three.js: meshes are typed arrays and materials are specs the host builds.
 
-import type { Bound, Box, Doc, Selection } from "@glade/core";
+import type { Bound, Box, Doc, Entity, Selection } from "@glade/core";
 import type { MeshArrays, V3 } from "./mesh";
 import type { Look } from "./style";
 
@@ -81,6 +81,20 @@ export interface PlanView {
     doc: Doc,
     game: Bound,
     p: { x: number; y: number },
+    pxPerUnit: number,
+  ): void;
+  /**
+   * One thing that is not on the map, drawn where it would stand as a thing of the entity layer
+   * `layer` (the see-through copy that placing carries): as `draw` draws such a thing, with no
+   * shadow. Same transform as `draw`; the host makes it see-through. Optional: without it, the
+   * host draws the thing's footprint.
+   */
+  drawThing?(
+    ctx: CanvasRenderingContext2D,
+    doc: Doc,
+    game: Bound,
+    layer: string,
+    thing: Entity,
     pxPerUnit: number,
   ): void;
 }
@@ -208,6 +222,19 @@ export interface Render3D {
   /** Changes when geometry-affecting look values change; the host then rebuilds every chunk. */
   geometryKey(look: Look): string;
   buildChunk(doc: Doc, game: Bound, look: Look, chunk: ChunkId): (MeshSpec | InstancesSpec)[];
+  /**
+   * The geometry of one thing that is not on the map, standing where it would stand on `doc` as a
+   * thing of the entity layer `layer` (the see-through copy that placing carries): as the chunks
+   * build such a thing, without what it does to its neighbours. The host draws it in a material
+   * of its own. Optional: without it, nothing shows in 3D.
+   */
+  buildThing?(
+    doc: Doc,
+    game: Bound,
+    look: Look,
+    layer: string,
+    thing: Entity,
+  ): (MeshSpec | InstancesSpec)[];
   /**
    * The materials the chunks name. `doc` and `game` are the document and map being drawn, for
    * maps whose materials depend on them (a room's wallpaper); they are absent before there is one.

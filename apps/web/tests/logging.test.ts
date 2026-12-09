@@ -109,6 +109,25 @@ describe("startLogging", () => {
   });
 });
 
+describe("the planner's actions", () => {
+  it("log to the same lines under ids that count up for the whole visit", () => {
+    const logging = startLogging(deps());
+    const action = logging.newAction();
+    logging.logger.log(
+      "planner.action.interpreted",
+      { tool: "place", intent: "Place" },
+      { trace: action, span: "interpret" },
+    );
+    expect(logging.ring.lines().at(-1)).toMatchObject({
+      event: "planner.action.interpreted",
+      trace: "a_0001",
+      span: "interpret",
+    });
+    expect(logging.newAction()).toBe("a_0002");
+    logging.stop();
+  });
+});
+
 describe("clearing", () => {
   it("empties the memory ring and the log stored in this browser, and logging goes on", async () => {
     const indexedDB = new IDBFactory();

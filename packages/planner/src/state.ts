@@ -1,5 +1,5 @@
 // The planner's own state (not the map's): the active tool (and the Camera while Space is held, or
-// in Preview; the tool id stays "hand"), how a new selection combines with the old, the ruler, which layer rows are hidden,
+// in Preview; the tool id stays "hand"), the item card in hand (Place), how a new selection combines with the old, the ruler, which layer rows are hidden,
 // the "Always on" ticks, the time of day and snow, the viewport's mode, view and camera, Preview,
 // whether the side panel and the viewport menu are open, the toolbox's height, whether the
 // phone's toolbox sheet is open, and the item drawer's tab, search and order in each mode; and the
@@ -9,8 +9,12 @@
 import { DRAWER_START, type DrawerView } from "./drawer-items";
 import { TOOLBOX_MIN_HEIGHT, TOOLBOX_START_HEIGHT } from "./toolbox-size";
 
-/** Tools that share the one "active tool" (paint tools join them with the toolbox). */
-export type ToolId = "hand" | "pointer" | "lasso" | "select-rect" | "select-circle" | "magic";
+/**
+ * Tools that share the one "active tool" (paint tools join them with the toolbox). "place" is an
+ * item card that was clicked: the card is in hand (PlannerState.card).
+ */
+export type ToolId =
+  "hand" | "pointer" | "lasso" | "select-rect" | "select-circle" | "magic" | "place";
 
 export const SELECT_TOOLS: readonly ToolId[] = ["lasso", "select-rect", "select-circle", "magic"];
 
@@ -31,6 +35,11 @@ export type HostLayer = "grid" | "area";
 
 export interface PlannerState {
   tool: ToolId;
+  /**
+   * The item card in hand, by its item's id, while the tool is "place": each click on the map
+   * places one. Null with any other tool.
+   */
+  card: string | null;
   /** The select tool used last: the rail's Select button shows it and picks it again. */
   lastSelectTool: ToolId;
   /** The Camera or the Pointer, whichever was picked last: the rail's Tools button shows it. */
@@ -73,13 +82,16 @@ export interface PlannerState {
 
 export type PlannerAction =
   | { type: "tool"; tool: ToolId }
+  /** A click on an item card: takes it in hand, or puts it down when it is in hand already. */
+  | { type: "card"; card: string }
   | { type: "hold-hand"; on: boolean }
   | { type: "select-mode"; mode: SelectMode }
   | { type: "ruler"; on: boolean }
   | { type: "toggle-layer"; id: string }
   | { type: "always-on"; layer: HostLayer; on: boolean }
   | { type: "hour"; hour: number }
-  | { type: "mode"; mode: string }
+  /** `drawer`: the new mode has the item drawer, so a card in hand stays in hand. */
+  | { type: "mode"; mode: string; drawer?: boolean }
   | { type: "view"; view: ViewKind }
   | { type: "camera"; camera: CameraKind }
   | { type: "preview"; on: boolean }
@@ -99,6 +111,7 @@ export function initialPlanner(
 ): PlannerState {
   return {
     tool: "pointer",
+    card: null,
     lastSelectTool: "select-rect",
     lastViewTool: "pointer",
     handHeld: false,
@@ -129,15 +142,22 @@ export function plannerReducer(state: PlannerState, action: PlannerAction): Plan
   switch (action.type) {
     case "tool":
       // Picking the active tool again does nothing (for the Camera, the Pointer and the select
-      // tools).
-      if (state.tool === action.tool) return state;
+      // tools). Place comes only with a card.
+      if (state.tool === action.tool || action.tool === "place") return state;
       return {
         ...state,
         tool: action.tool,
+        card: null,
         lastSelectTool: SELECT_TOOLS.includes(action.tool) ? action.tool : state.lastSelectTool,
         lastViewTool:
           action.tool === "hand" || action.tool === "pointer" ? action.tool : state.lastViewTool,
       };
+    case "card":
+      // The card in hand again puts it down: the Pointer is in hand.
+      if (state.tool === "place" && state.card === action.card) {
+        return { ...state, tool: "pointer", card: null };
+      }
+      return { ...state, tool: "place", card: action.card };
     case "hold-hand":
       return state.handHeld === action.on ? state : { ...state, handHeld: action.on };
     case "select-mode":
@@ -161,7 +181,12 @@ export function plannerReducer(state: PlannerState, action: PlannerAction): Plan
     case "snow":
       return state.snow === action.on ? state : { ...state, snow: action.on };
     case "mode":
-      return state.mode === action.mode ? state : { ...state, mode: action.mode };
+      if (state.mode === action.mode) return state;
+      // A mode without the item drawer has no Place: the card is put down, the Pointer in hand.
+      if (state.tool === "place" && !action.drawer) {
+        return { ...state, mode: action.mode, tool: "pointer", card: null };
+      }
+      return { ...state, mode: action.mode };
     case "view":
       return state.view === action.view ? state : { ...state, view: action.view };
     case "camera":
@@ -208,6 +233,7 @@ export function toolInHandName(state: PlannerState): string {
   const now = activeTool(state);
   if (now === "hand") return "Camera";
   if (now === "pointer") return "Pointer";
+  if (now === "place") return "Place";
   return "Select";
 }
 

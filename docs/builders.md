@@ -65,6 +65,14 @@ Things the last builder learned that the code does not say. One line each; add y
   `window.__STORYBOOK_PREVIEW__.currentRender.phase` is `"finished"`: the play steps are done. Add
   `&globals=theme:petit-planet;mode:dark` for a game's look. Storybook frames every story with
   24 px, so clip it off. This is how the Menu and Settings pictures were taken, logged in too.
+- **Pointing at a story's picture:** the 24 px frame clipped off a picture moves it: a point in
+  the picture is the page's point less 24 px on each axis. Aim the mouse in page points (the map's
+  box from `getBoundingClientRect`), or a copy under the pointer looks off by 24 px. In the Plan, a
+  world point is on the page where `fitPlan` and `planToScreen` say, until the view is zoomed or
+  slid (`.storybook/stories/petit-planet-placing.stories.tsx`).
+- **3D picking and the world's curve:** the meshes are picked as built, flat; the picture bends
+  them down away from the middle. `MapScene.pickAt` finds the ground where the picture shows it
+  (`rayBentGround`); near the horizon the flat hit is tiles off.
 - **React Aria's `Switch` drops `data-*` props** it doesn't know, so style a variant by its
   `className` (`glade-switch-lg`).
 - **`textContent` joins spans without spaces:** "Library" and "Maps · Packs" read
@@ -234,3 +242,14 @@ Things the last builder learned that the code does not say. One line each; add y
 - **GPU time when other jobs share the graphics card:** one setup's median GPU time per frame
   swung from 5.8 to 9.6 ms between runs. Contention only adds time, so compare main and the branch
   in turn over several rounds by the median of each run's 10th percentile: steady to about 1 %.
+- **The app's 3D picture never holds still** (cloud shadows drift), so two reads of the scene canvas
+  differ even when nothing changed. In a story, read the scene itself: wrap
+  `MapScene.prototype.setLayers` to find the page's scene, then `scene.debug().layerGroups`
+  (`.storybook/stories/petit-planet-layers.stories.tsx`). For pixels, `MapScene.capture` in a
+  `*.browser.test.ts` is still: a picture with a layer hidden equals, pixel for pixel, the map
+  without those things (`packages/testkit/three/layers.browser.test.ts`).
+- **A story on the 3D island is slow because of its frames, not its size.** In the test browser each
+  frame of the island costs about a second of the page's time, back to back, whatever the canvas
+  size, so every click waits for several frames: a story with four clicks ran past 90 s in CI. When
+  a story reads the scene, not its picture, slow the page's frames down while it reads (`frameEvery`
+  in `.storybook/stories/petit-planet-layers.stories.tsx`): the 3D stories there went from 90 s to 4 s.

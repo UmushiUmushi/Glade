@@ -2,7 +2,7 @@
 // on the scope it runs in, and it can open every map a planner in the registry opens, so the
 // screens' list of games (games.ts) and the worker's (game-edits.ts) can't drift apart.
 
-import type { EditorReply, EditorRequest } from "@glade/edit";
+import { objectOps, type EditorReply, type EditorRequest } from "@glade/edit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { editableMap, gameEdits } from "../src/app/game-edits";
 import { games, type GamePlanner } from "../src/app/games";
@@ -37,10 +37,13 @@ describe("the worker's list of games", () => {
     expect(editableMap("_fixture", "toString")).toBeUndefined();
   });
 
-  it("gives no game an op yet: the editing tools bring them", () => {
+  it("gives a map that has things the shared ops for them (place, move, rotate, remove), and others none", () => {
     for (const planner of planners) {
-      expect(editableMap(planner.map.game, planner.map.id)?.ops).toEqual({});
+      const ops = editableMap(planner.map.game, planner.map.id)?.ops;
+      const shared = planner.map.objects ? objectOps : {};
+      expect(ops, `${planner.map.game} ${planner.map.id}`).toEqual(shared);
     }
+    expect(editableMap("petit-planet", "planet")?.ops).toBe(objectOps);
   });
 });
 
@@ -83,7 +86,7 @@ describe("the worker's file", () => {
     const source = { kind: "new", game: "_fixture", map: "board", name: "Board" } as const;
     send({ id: 1, type: "load", source, catalog: { entries: [] } });
     send({ id: 2, type: "undo" });
-    send({ id: 3, type: "transact", ops: [{ op: "place" }], label: "Place" });
+    send({ id: 3, type: "transact", ops: [{ op: "paint" }], label: "Paint" });
     expect(sent[1]).toEqual({ id: 2, result: { ok: true, value: null } });
     expect(sent[2]).toMatchObject({
       id: 3,

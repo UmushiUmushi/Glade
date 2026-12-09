@@ -77,6 +77,8 @@ function pointIn(el: Element, e: { clientX: number; clientY: number }) {
 
 interface Drag {
   pointer: number;
+  /** The mouse button pressed: a press that never became a drag is a click of it. */
+  button: number;
   kind: DragKind;
   /** The map's box, which holds the pointer while the drag lasts. */
   box: HTMLElement;
@@ -105,18 +107,31 @@ function useEscEnds(on: boolean, end: () => void) {
   }, [on, end]);
 }
 
+/** What a click on the map is for: the left button's (the tool's), or the right's (the menu's). */
+export interface MapClicks {
+  /** A right press that moved less than a drag: the actions menu opens there. */
+  onRightClick?: (at: { x: number; y: number }) => void;
+  /**
+   * A left press that moved less than a drag, with a tool that takes clicks: the tool's. With it,
+   * a left drag that moves DRAG_START_PX slides the map (a carried thing's drag does).
+   */
+  onClick?: (at: { x: number; y: number }, pointerType: string) => void;
+}
+
 /**
  * View drags on the map: the Hand's left drag (`hand`) and a middle drag slide the ground; a right
  * drag turns and tilts the view once it has moved DRAG_START_PX, and a right press that moves less
- * is a click (`onRightClick`, for the actions menu). Esc ends a drag where it is, and takes that
- * Esc for itself. Gives the handlers for the map's box, and whether the view is being dragged (for
- * the cursor).
+ * is a click (`onRightClick`, for the actions menu). With `onClick`, a left press is a click until
+ * it moves DRAG_START_PX, and a drag that slides the ground after. Esc ends a drag where it is,
+ * and takes that Esc for itself. Gives the handlers for the map's box, and whether the view is
+ * being dragged (for the cursor).
  */
 export function useCameraDrag(
   viewport: RefObject<Viewport | null>,
   hand: boolean,
-  onRightClick?: (at: { x: number; y: number }) => void,
+  clicks: MapClicks = {},
 ) {
+  const { onRightClick, onClick } = clicks;
   const drag = useRef<Drag | null>(null);
   const [dragging, setDragging] = useState(false);
   const stop = useCallback(() => {
@@ -132,12 +147,13 @@ export function useCameraDrag(
   }, []);
   useEscEnds(dragging, stop);
   const start = (e: PointerEvent<HTMLElement>) => {
-    const kind = dragFor(e.button, hand);
+    const kind = dragFor(e.button, hand || !!onClick);
     if (!kind || drag.current) return;
     const box = e.currentTarget;
-    const moving = kind === "pan";
+    // The Hand's drag and a middle drag slide at once; a press that may be a click waits.
+    const moving = kind === "pan" && (hand || e.button !== 0);
     const at = { x: e.clientX, y: e.clientY };
-    drag.current = { pointer: e.pointerId, kind, box, from: at, ...at, moving };
+    drag.current = { pointer: e.pointerId, button: e.button, kind, box, from: at, ...at, moving };
     if (moving) setDragging(true);
     try {
       // Hold the pointer, so the drag goes on when it leaves the map.
@@ -162,9 +178,11 @@ export function useCameraDrag(
   const end = (e: PointerEvent<HTMLElement>) => {
     const d = drag.current;
     if (d?.pointer !== e.pointerId) return;
-    const click = d.kind === "turn" && !d.moving && e.type === "pointerup";
+    const click = !d.moving && e.type === "pointerup";
     stop();
-    if (click) onRightClick?.(pointIn(e.currentTarget, e));
+    if (!click) return;
+    if (d.kind === "turn") onRightClick?.(pointIn(e.currentTarget, e));
+    else if (d.button === 0 && !hand) onClick?.(pointIn(e.currentTarget, e), e.pointerType);
   };
   return { dragging, start, move, end };
 }
@@ -322,17 +340,9 @@ export function useCameraKeys(viewport: RefObject<Viewport | null>, on: boolean)
 export function useCameraInput(
   box: RefObject<HTMLElement | null>,
   viewport: RefObject<Viewport | null>,
-  options: {
-    handDrag?: boolean;
-    cameraKeys?: boolean;
-    onRightClick?: (at: { x: number; y: number }) => void;
-  },
+  options: MapClicks & { handDrag?: boolean; cameraKeys?: boolean },
 ) {
-  const { dragging, start, move, end } = useCameraDrag(
-    viewport,
-    !!options.handDrag,
-    options.onRightClick,
-  );
+  const { dragging, start, move, end } = useCameraDrag(viewport, !!options.handDrag, options);
   const fingers = useFingers(viewport, !!options.handDrag);
   useCameraWheel(box, viewport, fingers.count);
   useCameraKeys(viewport, options.cameraKeys !== false);

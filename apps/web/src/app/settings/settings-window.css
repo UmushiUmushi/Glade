@@ -301,6 +301,12 @@
   color: var(--on-danger);
 }
 
+/* The action a line belongs to: every line of one action shares its id. */
+.glade-settings-log-action {
+  flex: none;
+  color: var(--ink-muted);
+}
+
 .glade-settings-log-text {
   flex: 1;
   min-width: 0;

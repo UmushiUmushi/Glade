@@ -1,10 +1,11 @@
 // This browser's log, as Settings → Debugging shows it (docs/logging/README.md, The log list in
 // Settings): what the tab needs from the page (the lines, copying, downloading, clearing), and how
-// a line reads: its time, its level (INFO, WARN or ERROR) and a message in plain words. The page's
-// own log is wired up in platform/logging.ts; stories and tests use one in memory.
+// a line reads: its time, its level (INFO, WARN or ERROR), the action it belongs to (its id: every
+// line of one action shares it) and a message in plain words. The page's own log is wired up in
+// platform/logging.ts; stories and tests use one in memory.
 
 import { ERROR_CODES } from "@glade/errors";
-import type { LogLine } from "@glade/logging";
+import type { LogLine, Sink } from "@glade/logging";
 
 /** What Settings → Debugging needs from the page. */
 export interface BrowserLog {
@@ -60,9 +61,45 @@ export function timeOf(line: LogLine): string {
 const text = (value: unknown) =>
   typeof value === "object" ? JSON.stringify(value) : String(value);
 
+const VIEW_WORD: Record<string, string> = { "2d": "the Plan", "3d": "3D" };
+
+/** Op names and counts: "place 1". */
+const opsText = (ops: unknown) =>
+  Object.entries((ops ?? {}) as Record<string, number>)
+    .map(([op, n]) => `${op} ${n}`)
+    .join(", ");
+
+/** The planner's action pipeline, a step at a time (docs/planner/internals.md). */
+function actionMessage(line: LogLine): string | null {
+  const a = line.attrs;
+  const mode = a.mode ? ` in ${text(a.mode)} mode` : "";
+  switch (line.event) {
+    case "planner.action.captured":
+      return `Capture: a ${text(a.pointer)} click in ${VIEW_WORD[text(a.view)] ?? text(a.view)}${a.onMap ? "" : ", off the ground"}`;
+    case "planner.action.interpreted":
+      return a.intent === "none"
+        ? `Interpret: ${text(a.tool)} in hand, nothing to do`
+        : `Interpret: ${text(a.tool)} in hand, ${text(a.intent)}`;
+    case "planner.action.planned":
+      return `Plan: ${opsText(a.ops)}${mode}`;
+    case "planner.action.committed":
+      return `Check: done, ${text(a.changes)} change${a.changes === 1 ? "" : "s"} (${text(a.ms)} ms)`;
+    case "planner.action.rejected":
+      return `Check: refused by rule ${(a.rules as string[]).join(", ")} (${text(a.ms)} ms)`;
+    case "planner.action.unchanged":
+      return `Check: nothing changed (${text(a.ms)} ms)`;
+    case "planner.action.presented":
+      return `Present: ${text(a.result)}, ${text(a.ms)} ms in all`;
+    default:
+      return null;
+  }
+}
+
 /** What happened, in a few words. Events without words of their own show their name and fields. */
 export function logMessage(line: LogLine): string {
   const a = line.attrs;
+  const action = actionMessage(line);
+  if (action) return action;
   switch (line.event) {
     case "session.started":
       return `Glade started · ${browserName(text(a.browser), Number(a.browserVersion))} on a ${text(a.screen)} screen${a.touch ? " with touch" : ""}`;
@@ -79,13 +116,21 @@ export function logMessage(line: LogLine): string {
   }
 }
 
-/** Lines as plain text, one per line, as the list shows them: "14:03:40 WARN Slow frame". */
+/**
+ * Lines as plain text, one per line, as the list shows them: "14:03:40 WARN Slow frame", with the
+ * action's id before the message on an action's lines: "14:03:41 INFO a_0003 Plan: place 1".
+ */
 export function logText(lines: readonly LogLine[]): string {
-  return lines.map((l) => `${timeOf(l)} ${levelWord(l)} ${logMessage(l)}`).join("\n");
+  return lines
+    .map((l) => [timeOf(l), levelWord(l), l.trace, logMessage(l)].filter(Boolean).join(" "))
+    .join("\n");
 }
 
-/** A log in memory, for stories and tests: copying and downloading are only counted. */
-export interface MemoryLog extends BrowserLog {
+/**
+ * A log in memory, for stories and tests: copying and downloading are only counted. It is a sink
+ * too: lines written to it join the list.
+ */
+export interface MemoryLog extends BrowserLog, Sink {
   /** Every text copied, in order. */
   copied: string[];
   /** How many times the log was downloaded. */
@@ -99,6 +144,9 @@ export function memoryLog(start: readonly LogLine[] = [], browser = "Chrome 141"
     downloads: 0,
     browser,
     lines: () => now,
+    write(line) {
+      now = [...now, line];
+    },
     copy(copied) {
       log.copied.push(copied);
       return Promise.resolve(true);

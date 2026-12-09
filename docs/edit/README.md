@@ -49,8 +49,10 @@ says, so sizes come from the profile and the catalog, and the ops never read a f
   a step that isn't whole is `GLD-CHECK-001`: the transaction stops and nothing is kept. Whether
   the thing may stand there is the rules' job: a chair on a chair is a strict transaction rejected
   by the island's rule I3, the test game's rule F1 rejects a thing on a thing.
-- A game's op table adds them to its own: `{ ...objectOps, ...ownOps }`. Homes don't list
-  `objects` yet: a wall item keeps its place by room and wall, which these ops don't know.
+- A game's op table adds them to its own: `{ ...objectOps, ...ownOps }`. Until a game has an
+  edit package, the worker's registry (`game-edits.ts`) gives every map that lists `objects` these
+  ops alone; the island places items with them (a clicked card). Homes don't list `objects` yet: a
+  wall item keeps its place by room and wall, which these ops don't know.
 
 ### Terrain belongs to its game
 

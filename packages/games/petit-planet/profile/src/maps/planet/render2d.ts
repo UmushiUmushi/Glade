@@ -28,7 +28,9 @@ import {
   plantRect,
   plantsOf,
   terrainGrid,
+  type Item,
   type MapDoc,
+  type Plant,
 } from "./model";
 import {
   gridSpec,
@@ -45,6 +47,7 @@ import { drawFrontArrow } from "../../items/draw2d";
 import { BASE_LEVEL, DROP, dropDepth, levelColor, PLAN, POND_DROP } from "../../plan-style";
 import { onSurfaceBox, onSurfaces } from "../../surfaces";
 import { armBacks, fenceArms, type Arm } from "./fences";
+import { itemLayer } from "./layers";
 import { floodRegion } from "./select";
 import { areaLabel, toMinorRect, type GridSpec, type Rect } from "./space";
 
@@ -53,6 +56,9 @@ export interface Layers {
   water: boolean;
   paths: boolean;
   plants: boolean;
+  /** Buildings, and kinds under building. */
+  buildings: boolean;
+  /** Every other item: furniture, fences, bridges, inclines. */
   items: boolean;
   landmarks: boolean;
 }
@@ -198,10 +204,12 @@ export function drawScene(
     }
   }
 
-  // Items
-  if (layers.items) {
+  // Items: buildings and the rest each by their own toggle (layers.ts).
+  if (layers.items || layers.buildings) {
+    const shown = (type: string) => layers[itemLayer(s.catalog, type)];
     const arms = fenceArms(map, s.catalog);
     for (const i of itemsOf(map)) {
+      if (!shown(i.type)) continue;
       const r = itemRect(s.catalog, i);
       if (!inVis(r, vis)) continue;
       const model = s.modelOf(i);
@@ -209,12 +217,13 @@ export function drawScene(
       if (linked) drawLinked(ctx, linked, r, px, linkLook(model));
       else drawItem2D(ctx, s.catalog, i.type, r, i.rot, px, { as: "item", model, shadow: true });
     }
-    // Things on surfaces, at their own size, centered on their place in the surface's grid.
+    // Things on surfaces, at their own size, centered on their place in the surface's grid. They
+    // show and hide with the item they stand on.
     const hosts = surfaceHosts(map, s.catalog);
     for (const t of onSurfaces(map)) {
       const host = hosts.get(t.on);
       const b = host && onSurfaceBox(s.catalog, host, t);
-      if (!b) continue;
+      if (!host || !b || !shown(host.type)) continue;
       const { w, d } = itemSize(catalogEntry(s.catalog, t.type));
       const [tw, td] = b.rot === 90 || b.rot === 270 ? [d, w] : [w, d];
       const [cx, cy] = [b.x + b.w / 2, b.y + b.h / 2];
@@ -486,7 +495,8 @@ const LAYERS: { id: keyof Layers; label: string }[] = [
   { id: "water", label: "Water" },
   { id: "paths", label: "Paths" },
   { id: "plants", label: "Plants" },
-  { id: "items", label: "Items" },
+  { id: "buildings", label: "Buildings" },
+  { id: "items", label: "Other items" },
   { id: "landmarks", label: "Landmarks" },
 ];
 
@@ -605,6 +615,27 @@ export const plan: PlanView = {
       vis,
       scale,
     );
+    ctx.restore();
+  },
+
+  /**
+   * A thing that is not on the map (the copy placing carries), drawn as the map draws its kind:
+   * a plant on its tile, an item on its turned footprint, each from its model, with no shadow.
+   */
+  drawThing(ctx, _doc, g, layer, thing, pxPerUnit) {
+    const game = g as Planet;
+    const px = 2 / pxPerUnit;
+    const model = appModel(game as Planet & RenderableMap, thing);
+    ctx.save();
+    ctx.scale(0.5, 0.5);
+    if (layer === "plants") {
+      const r = plantRect(thing as Plant);
+      drawItem2D(ctx, game.catalog, thing.type as string, r, 0, px, { as: "plant", model });
+    } else if (layer === "items") {
+      const item = thing as Item;
+      const r = itemRect(game.catalog, item);
+      drawItem2D(ctx, game.catalog, item.type, r, item.rot ?? 0, px, { as: "item", model });
+    }
     ctx.restore();
   },
 
