@@ -1,9 +1,11 @@
-// The mode buttons (docs/planner/screen.md, Mode buttons): at the top left of the map, left of Undo.
-// Each mode's icon rises out of its pill; the chosen one is a pill in the selected colour, with a
-// bigger icon and the mode's name below. The buttons are one toolbar: Tab enters it at one button
-// (the one last focused, else the first), the arrow keys, Home and End move inside it, and the next
-// Tab leaves it. The keys 1 to 4 pick a mode from anywhere (keys.ts). On a phone they are a little
-// smaller and ride just above the toolbox sheet, their names showing above them.
+// The mode buttons (docs/planner/screen.md, Modes). On the desktop they are tabs in one group in
+// the middle of the top bar: each tab shows the mode's icon and its name, and the chosen one is
+// filled with the selected colour; on a tablet or a small laptop only the chosen one shows its
+// name. On a phone they ride just above the toolbox sheet: each mode's icon rises out of its pill,
+// the chosen one is a pill in the selected colour, with a bigger icon and the mode's name below.
+// The buttons are one toolbar: Tab enters it at one button (the one last focused, else the first),
+// the arrow keys, Home and End move inside it, and the next Tab leaves it. The keys 1 to 4 pick a
+// mode from anywhere (keys.ts).
 
 import { Icon, Tooltip, type IconId } from "@glade/ui";
 import { useState, type FocusEvent, type KeyboardEvent } from "react";
@@ -23,8 +25,13 @@ export interface ModeDef {
    * the map's first snap grid when left out.
    */
   grid?: string;
-  /** The toolbox holds the item drawer in this mode. */
+  /** The toolbox holds the item drawer in this mode (on the desktop: the first panel). */
   drawer?: boolean;
+  /**
+   * The desktop's panels that start open in this mode, besides its own first panel (which always
+   * does): Layers, Environment. None when left out.
+   */
+  panels?: readonly ("layers" | "environment")[];
   /**
    * The entity layers whose things the Pointer picks and selects in this mode (an Items mode: its
    * items and the things standing on them). None when left out: the Pointer selects nothing yet.
@@ -39,6 +46,11 @@ export interface ModeButtonsProps {
   modes: readonly ModeDef[];
   /** The phone's smaller buttons, above the toolbox sheet. */
   compact?: boolean;
+  /**
+   * The desktop's tabs in the top bar, every one named ("all") or only the chosen one ("chosen",
+   * on a tablet). Left out: the phone's pills.
+   */
+  tabs?: "all" | "chosen";
 }
 
 /** Where an arrow key, Home or End takes the keyboard in a row of `count` buttons; null: not ours. */
@@ -55,6 +67,34 @@ export function rowStep(key: string, at: number, count: number): number | null {
     default:
       return null;
   }
+}
+
+/** A mode as a tab in the top bar: its icon, and its name unless only the chosen one is named. */
+function ModeTab(props: {
+  mode: ModeDef;
+  index: number;
+  on: boolean;
+  tabbable: boolean;
+  named: boolean;
+  dispatch: ModeButtonsProps["dispatch"];
+}) {
+  const { mode, on } = props;
+  return (
+    <Tooltip text={mode.tip} shortcut={String(props.index + 1)} placement="bottom">
+      <AriaButton
+        className="glade-mode-tab"
+        aria-label={`${mode.label} mode`}
+        aria-pressed={on}
+        data-id={mode.id}
+        excludeFromTabOrder={!props.tabbable}
+        data-on={on ? "" : undefined}
+        onPress={() => props.dispatch({ type: "mode", mode: mode.id, drawer: !!mode.drawer })}
+      >
+        <Icon id={mode.icon} size={24} />
+        {props.named && <span className="glade-mode-tab-name">{mode.label}</span>}
+      </AriaButton>
+    </Tooltip>
+  );
 }
 
 function ModeButton(props: {
@@ -94,8 +134,8 @@ function ModeButton(props: {
   );
 }
 
-/** The map's modes as a row of buttons, the chosen one filled and named. */
-export function ModeButtons({ state, dispatch, modes, compact = false }: ModeButtonsProps) {
+/** The map's modes as a row of buttons (the desktop's tabs, the phone's pills), the chosen one filled. */
+export function ModeButtons({ state, dispatch, modes, compact = false, tabs }: ModeButtonsProps) {
   // React Aria's Toolbar moves the focus to its last button on Tab and lets the browser go on from
   // there; with one button in the Tab order, Tab goes on from wherever the keyboard is
   // (docs/builders.md).
@@ -121,22 +161,34 @@ export function ModeButtons({ state, dispatch, modes, compact = false }: ModeBut
       role="toolbar"
       aria-label="Viewport mode"
       aria-orientation="horizontal"
-      className="glade-modes"
+      className={tabs ? "glade-mode-tabs" : "glade-modes"}
       data-compact={compact ? "" : undefined}
       onFocus={onFocus}
       onKeyDown={onKeyDown}
     >
-      {modes.map((m, i) => (
-        <ModeButton
-          key={m.id}
-          mode={m}
-          index={i}
-          on={m.id === state.mode}
-          tabbable={current === m.id}
-          compact={compact}
-          dispatch={dispatch}
-        />
-      ))}
+      {modes.map((m, i) =>
+        tabs ? (
+          <ModeTab
+            key={m.id}
+            mode={m}
+            index={i}
+            on={m.id === state.mode}
+            tabbable={current === m.id}
+            named={tabs === "all" || m.id === state.mode}
+            dispatch={dispatch}
+          />
+        ) : (
+          <ModeButton
+            key={m.id}
+            mode={m}
+            index={i}
+            on={m.id === state.mode}
+            tabbable={current === m.id}
+            compact={compact}
+            dispatch={dispatch}
+          />
+        ),
+      )}
     </div>
   );
 }

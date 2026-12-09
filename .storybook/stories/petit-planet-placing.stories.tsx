@@ -18,6 +18,7 @@ import type { ApiClient } from "@glade/web/src/platform/api-client";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useMemo } from "react";
 import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
+import { drawerPlace, pickView } from "./planner-steps";
 
 /** The planner never asks the server anything yet (only the home page does). */
 const api: ApiClient = { getJson: () => new Promise(() => {}) };
@@ -71,20 +72,13 @@ const SLOW = { timeout: 30_000 };
 
 const bodyOf = (canvasElement: HTMLElement) => within(canvasElement.ownerDocument.body);
 
-/** Picks a view from the View control, as a person would. */
-async function showView(canvasElement: HTMLElement, name: "Plan" | "Iso") {
-  const canvas = within(canvasElement);
-  const view = await canvas.findByRole("button", { name: /^View: .*\. Change view$/ }, SLOW);
-  if (view.getAttribute("aria-label") === `View: ${name}. Change view`) return;
-  await userEvent.click(view);
-  const menu = await bodyOf(canvasElement).findByRole("menu", { name: /Change view$/ });
-  await userEvent.click(within(menu).getByRole("menuitemradio", { name }));
-  await canvas.findByRole("button", { name: `View: ${name}. Change view` });
-}
+/** Picks a view, as a person would. */
+const showView = (canvasElement: HTMLElement, name: "Plan" | "Iso") =>
+  pickView(canvasElement, name);
 
 /** The chair's card in the drawer. */
 const chairCard = (canvasElement: HTMLElement) =>
-  within(within(canvasElement).getByRole("region", { name: "Toolbox" })).getByRole("button", {
+  within(drawerPlace(canvasElement)).getByRole("button", {
     name: /^Wooden Chair,/,
   });
 

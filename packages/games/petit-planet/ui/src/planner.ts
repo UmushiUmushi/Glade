@@ -53,6 +53,7 @@ export const islandModes = [
     icon: "mode-paths",
     tip: "Paths mode: items turn see-through",
     grid: "major",
+    panels: ["layers"],
   },
   {
     id: "cliffs",
@@ -60,6 +61,7 @@ export const islandModes = [
     icon: "mode-cliffs",
     tip: "Cliffs mode: shape the land (terrain grid)",
     grid: "terrain",
+    panels: ["layers", "environment"],
   },
   {
     id: "water",
@@ -67,6 +69,7 @@ export const islandModes = [
     icon: "mode-water",
     tip: "Water mode: ponds and waterfalls (terrain grid)",
     grid: "terrain",
+    panels: ["layers", "environment"],
   },
 ] as const;
 

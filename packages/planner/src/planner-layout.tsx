@@ -1,33 +1,38 @@
-// The planner's layout (docs/planner/screen.md, Layouts): three cards on the tray. The side panel
-// on the left (336 px open, 76 px as the rail), the viewport filling the rest, and the toolbox
-// docked under it. Each card is a named region for screen readers. The cards' look (corners,
-// border, lip, gap) comes from the theme, so every game gets its own with the same layout. The
-// toolbox's top edge drags it taller or shorter (140 interface pixels to half the window); the
-// map takes the rest.
+// The planner's layout (docs/planner/screen.md, Layouts). On a desktop, a tablet or a small laptop
+// it is the Studio layout: the map fills the window, edge to edge, and the controls float on it as
+// rounded cards. The top bar along the top (the Menu, the game, the map's name, the modes, Undo,
+// Redo, the problems chip, Preview); the tool rail at the left under it; the options bar right of
+// the rail (what the tool in hand does); the panels in a column at the right (the item drawer,
+// Layers, Environment); the view controls at the bottom, over the map. Each part is a named region
+// for screen readers, in that order for the Tab key: the top bar, the rail, the options bar, the
+// map and its controls, the panels. The cards' look (paper, shadow) comes from the theme, so every
+// game gets its own with the same layout. Preview hides every part but the map (they stay mounted).
 //
-// On a phone (Phone): the panel is a top bar, the map fills the screen under it, and the toolbox
-// is a sheet over the bottom of the map, closed to its top line or open: as tall as what it holds
-// (the item drawer), at least the toolbox's height and at most half the screen.
-// The map's controls ride above the sheet: the layout tells them its height in `--glade-sheet`.
+// On a phone (Phone): the top bar, the map filling the screen under it, and the toolbox as a
+// sheet over the bottom of the map, closed to its top line or open: as tall as what it holds (the
+// item drawer), at least the toolbox's height and at most half the screen. The map's controls ride
+// above the sheet: the layout tells them its height in `--glade-sheet`.
 
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { ToolboxResizeHandle, useToolboxMax } from "./toolbox";
+import { useToolboxMax } from "./toolbox";
 import { clampToolboxHeight, TOOLBOX_START_HEIGHT } from "./toolbox-size";
 import "./planner-layout.css";
+import "./studio.css";
 
 export interface PlannerLayoutProps {
-  /** The side panel: open (full width) or minimised to the rail. On a phone, the top bar. */
-  panelState: "open" | "rail";
-  panel: ReactNode;
+  /** The top bar: the Studio's (studio-top-bar.tsx), or on a phone the phone's (rail.tsx). */
+  bar: ReactNode;
   /** The map. */
   viewport: ReactNode;
-  /** The toolbox under the map; left out, the map takes its place. */
+  /** The tool rail at the left (tool-rail.tsx); not on a phone. */
+  rail?: ReactNode;
+  /** The options bar right of the rail (options-bar.tsx); not on a phone. */
+  options?: ReactNode;
+  /** The panels at the right (studio-panels.tsx); not on a phone. */
+  panels?: ReactNode;
+  /** On a phone: the toolbox sheet over the map; left out, the map takes its place. */
   toolbox?: ReactNode;
-  /** The toolbox's height in interface pixels, kept between 140 and half the window. */
-  toolboxHeight?: number;
-  /** Given, the toolbox's top edge is a handle that changes its height. */
-  onToolboxHeight?: (height: number) => void;
-  /** Preview: the panel and toolbox hidden, the map filling the tray (kept mounted, only hidden). */
+  /** Preview: every part hidden but the map (kept mounted, only hidden). */
   preview?: boolean;
   /** The phone's layout: the top bar and the toolbox as a sheet over the map. */
   phone?: boolean;
@@ -55,15 +60,14 @@ function useHeightOf(el: { current: HTMLElement | null }, on: boolean): number {
 function PhoneLayout(props: PlannerLayoutProps) {
   const sheet = useRef<HTMLElement>(null);
   const max = useToolboxMax(sheet);
-  const wanted = props.toolboxHeight ?? TOOLBOX_START_HEIGHT;
-  const height = clampToolboxHeight(wanted, max ?? wanted);
+  const height = clampToolboxHeight(TOOLBOX_START_HEIGHT, max ?? TOOLBOX_START_HEIGHT);
   const shown = props.toolbox !== undefined && !props.preview;
   const sheetHeight = useHeightOf(sheet, shown);
   const open = props.sheetOpen ?? true;
   return (
     <div className="glade-planner-tray" data-phone="" data-preview={props.preview ? "" : undefined}>
       <nav className="glade-planner-bar" aria-label="Planner controls">
-        {props.panel}
+        {props.bar}
       </nav>
       <div
         className="glade-planner-main"
@@ -97,48 +101,38 @@ function PhoneLayout(props: PlannerLayoutProps) {
 
 export function PlannerLayout(props: PlannerLayoutProps) {
   if (props.phone) return <PhoneLayout {...props} />;
-  return <DesktopLayout {...props} />;
+  return <StudioLayout {...props} />;
 }
 
-function DesktopLayout(props: PlannerLayoutProps) {
-  const open = props.panelState === "open";
-  const toolbox = useRef<HTMLElement>(null);
-  const max = useToolboxMax(toolbox);
-  const wanted = props.toolboxHeight ?? TOOLBOX_START_HEIGHT;
-  const height = clampToolboxHeight(wanted, max ?? wanted);
+/** The Studio layout: the map filling the window, the parts floating on it. */
+function StudioLayout(props: PlannerLayoutProps) {
   return (
-    <div className="glade-planner-tray" data-preview={props.preview ? "" : undefined}>
-      {open ? (
-        <aside className="glade-planner-card glade-planner-panel" aria-label="Planner controls">
-          {props.panel}
-        </aside>
-      ) : (
-        <nav
-          className="glade-planner-card glade-planner-panel"
-          data-rail=""
-          aria-label="Planner controls, minimized"
-        >
-          {props.panel}
-        </nav>
-      )}
-      <div className="glade-planner-main">
-        <section className="glade-planner-card glade-planner-viewport" aria-label="Map viewport">
-          {props.viewport}
+    <div
+      className="glade-planner-tray"
+      data-studio=""
+      data-preview={props.preview ? "" : undefined}
+    >
+      <nav className="glade-studio-card glade-studio-bar" aria-label="Planner controls">
+        {props.bar}
+      </nav>
+      {props.rail !== undefined && (
+        <section className="glade-studio-card glade-studio-rail" aria-label="Tool rail">
+          {props.rail}
         </section>
-        {props.toolbox !== undefined && (
-          <section
-            ref={toolbox}
-            className="glade-planner-card glade-planner-toolbox"
-            aria-label="Toolbox"
-            style={{ height: `calc(${height} * var(--u))` }}
-          >
-            {props.onToolboxHeight && max !== null && (
-              <ToolboxResizeHandle height={height} max={max} onHeight={props.onToolboxHeight} />
-            )}
-            {props.toolbox}
-          </section>
-        )}
-      </div>
+      )}
+      {props.options !== undefined && (
+        <section className="glade-studio-card glade-studio-options" aria-label="Tool options">
+          {props.options}
+        </section>
+      )}
+      <section className="glade-planner-viewport" aria-label="Map viewport">
+        {props.viewport}
+      </section>
+      {props.panels !== undefined && (
+        <aside className="glade-studio-panels" aria-label="Panels">
+          {props.panels}
+        </aside>
+      )}
     </div>
   );
 }

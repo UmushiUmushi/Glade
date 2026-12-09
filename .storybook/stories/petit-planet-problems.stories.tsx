@@ -18,6 +18,7 @@ import type { ApiClient } from "@glade/web/src/platform/api-client";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useMemo, type ComponentProps } from "react";
 import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
+import { drawerPlace, pickView } from "./planner-steps";
 
 /** The planner never asks the server anything yet (only the home page does). */
 const api: ApiClient = { getJson: () => new Promise(() => {}) };
@@ -73,22 +74,12 @@ type Story = StoryObj<typeof meta>;
 /** The first picture takes a while in the test browser. */
 const SLOW = { timeout: 30_000 };
 
-const bodyOf = (canvasElement: HTMLElement) => within(canvasElement.ownerDocument.body);
-
-/** Picks the Plan from the View control, as a person would. */
-async function showPlan(canvasElement: HTMLElement) {
-  const canvas = within(canvasElement);
-  const view = await canvas.findByRole("button", { name: /^View: .*\. Change view$/ }, SLOW);
-  if (view.getAttribute("aria-label") === "View: Plan. Change view") return;
-  await userEvent.click(view);
-  const menu = await bodyOf(canvasElement).findByRole("menu", { name: /Change view$/ });
-  await userEvent.click(within(menu).getByRole("menuitemradio", { name: "Plan" }));
-  await canvas.findByRole("button", { name: "View: Plan. Change view" });
-}
+/** Picks the Plan, as a person would. */
+const showPlan = (canvasElement: HTMLElement) => pickView(canvasElement, "Plan");
 
 /** Takes the chair's card from the drawer (the phone's sheet opens first). */
 async function takeChair(canvasElement: HTMLElement) {
-  const toolbox = within(canvasElement).getByRole("region", { name: "Toolbox" });
+  const toolbox = drawerPlace(canvasElement);
   let card = within(toolbox).queryByRole("button", { name: /^Wooden Chair,/ });
   if (!card) {
     await userEvent.click(within(toolbox).getByRole("button", { name: /items/i }));
@@ -188,10 +179,11 @@ export const ChairOnAChair: Story = {
     await expect(chip).toHaveAttribute("data-showing");
     await expect(chip).toHaveTextContent("Items overlap1");
     await expect(statusText(canvasElement)).toBe("New: Items overlap. 1 message.");
-    // At the top right of the map, left of the viewport menu.
-    const menu = canvas.getByRole("toolbar", { name: "Viewport menu" });
+    // In the top bar, left of Preview.
+    const bar = canvas.getByRole("navigation", { name: "Planner controls" });
+    await expect(bar).toContainElement(chip);
     await expect(chip.getBoundingClientRect().right).toBeLessThan(
-      menu.getBoundingClientRect().left,
+      canvas.getByRole("button", { name: /^Preview/ }).getBoundingClientRect().left,
     );
 
     // Again on the chair: the same message counts up.
@@ -223,7 +215,7 @@ export const ChairOnAChair: Story = {
     await expect(within(beach).getByRole("button", { name: "Dismiss" })).toBeVisible();
 
     // Esc closes the tray first; the card stays in hand until the next Esc.
-    const card = within(canvas.getByRole("region", { name: "Toolbox" })).getByRole("button", {
+    const card = within(drawerPlace(canvasElement)).getByRole("button", {
       name: /^Wooden Chair,/,
     });
     await userEvent.keyboard("{Escape}");

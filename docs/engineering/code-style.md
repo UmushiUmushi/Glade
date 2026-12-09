@@ -43,7 +43,7 @@ export function loadMapFile(text: string, deps: LoadDeps): Result<LoadedMap, Gla
 | Thing                | Style                            | Example                                     |
 | -------------------- | -------------------------------- | ------------------------------------------- |
 | Files and folders    | kebab-case                       | `selection-mask.ts`                         |
-| Types and components | PascalCase                       | `SelectionMask`, `SidePanel`                |
+| Types and components | PascalCase                       | `SelectionMask`, `ToolRail`                 |
 | Functions            | camelCase, starts with a verb    | `planMove`, `resolvePacks`                  |
 | Constants            | UPPER_SNAKE                      | `DRAG_DEAD_ZONE_PX`                         |
 | Log events           | dotted, lower case               | `planner.action.committed`                  |

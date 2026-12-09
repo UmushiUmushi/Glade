@@ -1,10 +1,9 @@
-// The side panel's Environment section (docs/planner/screen.md, Environment): a small dome of sky
-// over the time slider, and the Snow tick. The sun travels the dome's arc as the time slides and
+// The Environment panel's controls (docs/planner/screen.md, Environment): a small dome of sky over
+// the time slider, and the Snow tick. The sun travels the dome's arc as the time slides and
 // becomes a moon at night; clouds by day turn into stars; a little skyline in the panel's colour
 // stands in front, its windows lit at night. The game gives the stops' names and sky colours.
 
 import { Checkbox, Slider } from "@glade/ui";
-import { PanelSection } from "./side-panel";
 import type { PlannerAction, PlannerState } from "./state";
 import {
   hourAfterKey,
@@ -115,7 +114,7 @@ export function SkyDome({ stops, position }: { stops: readonly TimeStop[]; posit
   );
 }
 
-export interface EnvironmentSectionProps {
+export interface EnvironmentControlsProps {
   state: PlannerState;
   dispatch: (action: PlannerAction) => void;
   /** The time stops: an hour each from the map's look, a name and sky colour from the game. */
@@ -156,25 +155,23 @@ export function TimeSlider(props: {
 }
 
 /** The time of day and the season, for a map whose look changes with them. */
-export function EnvironmentSection({ state, dispatch, stops, hasSnow }: EnvironmentSectionProps) {
+export function EnvironmentControls({ state, dispatch, stops, hasSnow }: EnvironmentControlsProps) {
   const position = positionOf(stops, state.hour);
   return (
-    <PanelSection id="glade-panel-environment" title="Environment">
-      <div className="glade-environment">
-        <div className="glade-environment-time">
-          <SkyDome stops={stops} position={position} />
-          <TimeSlider state={state} dispatch={dispatch} stops={stops} />
-        </div>
-        {hasSnow && (
-          <Checkbox
-            icon="snow"
-            isSelected={state.snow}
-            onChange={(on) => dispatch({ type: "snow", on })}
-          >
-            Snow
-          </Checkbox>
-        )}
+    <div className="glade-environment">
+      <div className="glade-environment-time">
+        <SkyDome stops={stops} position={position} />
+        <TimeSlider state={state} dispatch={dispatch} stops={stops} />
       </div>
-    </PanelSection>
+      {hasSnow && (
+        <Checkbox
+          icon="snow"
+          isSelected={state.snow}
+          onChange={(on) => dispatch({ type: "snow", on })}
+        >
+          Snow
+        </Checkbox>
+      )}
+    </div>
   );
 }

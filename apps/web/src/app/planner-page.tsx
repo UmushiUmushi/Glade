@@ -1,28 +1,32 @@
-// A game's planner at /<game>/planner, in the game's own look: the planner's three cards on the
-// tray. The side panel (or its rail) and the controls over the map drive the planner's own state;
-// the layer rows hide map layers and the time and snow set the look in the viewport. In Preview
-// only the map shows. The Menu's Settings opens the Settings window here, over the planner, on the
-// tab it was left on; View Profile opens it on Account. The map on screen is a read-only copy: the
-// real one lives in the editor worker, which the page reaches through a bridge (use-map-copy.ts).
-// The toolbox under the map holds the item drawer in a mode that has it (Items), and names the
-// mode in the others, where what each mode puts in it arrives later in Phase 2; its top edge drags
-// it taller or shorter. On a phone the panel is the top bar and the toolbox a sheet over the map,
-// its top line naming the mode and the tool in hand, or the item count in the drawer's modes; a tap
-// or a drag on that line opens or closes it. A click on an item card takes it in hand: a
-// see-through copy follows the pointer over the map, and each click on the map places one
-// (planner/use-placing.ts), through the action pipeline, logging to `actions`. A placing the rules
-// refuse adds a message to the problems chip at the top right of the map (planner/use-problems.ts),
-// which F8 opens at its newest message. With the Pointer in Items mode a click selects
-// (planner/use-selecting.ts); Esc and Clear Selection clear it. Undo and Redo, by their buttons over
-// the map or their keys, take a change back and bring it again (planner/use-undo.ts).
+// A game's planner at /<game>/planner, in the game's own look. On a desktop, a tablet or a small
+// laptop it is the Studio layout: the map fills the window and the controls float on it. The top
+// bar (the Menu, the game picker, the map's name, the modes, Undo, Redo, the problems chip and
+// Preview), the tool rail (Pointer, Select), the options bar (what the tool in hand needs), the
+// panels at the right (the item drawer in a mode that has it, Layers, Environment) and the view
+// controls at the bottom of the map drive the planner's own state; the layer rows hide map layers
+// and the time and snow set the look in the viewport. In Preview only the map shows. The Menu's
+// Settings opens the Settings window here, over the planner, on the tab it was left on; View
+// Profile opens it on Account. The map on screen is a read-only copy: the real one lives in the
+// editor worker, which the page reaches through a bridge (use-map-copy.ts). On a phone the top bar
+// is the phone's and the toolbox a sheet over the map, its top line naming the mode and the tool
+// in hand, or the item count in the drawer's modes; a tap or a drag on that line opens or closes
+// it. A click on an item card takes it in hand: a see-through copy follows the pointer over the
+// map, and each click on the map places one (planner/use-placing.ts), through the action pipeline,
+// logging to `actions`. A placing the rules refuse adds a message to the problems chip
+// (planner/use-problems.ts), which F8 opens at its newest message. With the Pointer in Items mode a
+// click selects (planner/use-selecting.ts); Esc and Clear Selection clear it. Undo and Redo, by
+// their buttons or their keys, take a change back and bring it again (planner/use-undo.ts).
 
 import {
   drawerCount,
   drawerView,
   ItemDrawer,
+  OptionsBar,
   PlannerLayout,
   ProblemsChip,
+  StudioPanels,
   Toolbox,
+  ToolRail,
   toolInHandName,
   type Account,
   type ItemDrawerHandle,
@@ -36,8 +40,8 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import type { OpenEditor } from "../platform/editor-bridge";
 import type { ActionLog } from "./action-log";
 import type { GamePlanner, GladeGame } from "./games";
+import { PlannerBar } from "./planner/planner-bar";
 import { PlannerMap } from "./planner/planner-map";
-import { PlannerPanel } from "./planner/planner-panel";
 import { useMapCopy } from "./planner/use-map-copy";
 import { usePlacing } from "./planner/use-placing";
 import { usePlanner } from "./planner/use-planner";
@@ -53,7 +57,7 @@ import {
   type SettingsTab,
 } from "./settings";
 
-export { gameChoices } from "./planner/planner-panel";
+export { gameChoices } from "./planner/planner-bar";
 
 export interface PlannerPageProps {
   game: GladeGame;
@@ -142,8 +146,13 @@ export function PlannerPage(props: PlannerPageProps) {
   const problemsChip = useRef<ProblemsChipHandle>(null);
   const fit = () => viewport.current?.fit();
   const northUp = () => viewport.current?.northUp();
+  // `/`: the search, in the phone's sheet or the Items panel, opening either if it is closed.
   const search = () => {
-    if (!plan.state.sheetOpen) plan.dispatch({ type: "sheet", open: true });
+    if (plan.screen === "phone") {
+      if (!plan.state.sheetOpen) plan.dispatch({ type: "sheet", open: true });
+    } else {
+      plan.dispatch({ type: "fold", panel: "first", open: true });
+    }
     itemDrawer.current?.openSearch();
   };
   const problems = useProblems(planner);
@@ -182,6 +191,31 @@ export function PlannerPage(props: PlannerPageProps) {
   const mode = planner.modes.find((m) => m.id === plan.state.mode);
   const phone = plan.screen === "phone";
   const drawer = drawerOf(planner, mode);
+  const view = drawerView(plan.state, plan.state.mode);
+  const itemDrawerHere = drawer && (
+    <ItemDrawer
+      ref={itemDrawer}
+      items={drawer.items}
+      categories={drawer.categories}
+      view={view}
+      onView={(change) => plan.dispatch({ type: "drawer", mode: plan.state.mode, change })}
+      phone={phone}
+      panel={!phone}
+      inHand={plan.state.tool === "place" ? plan.state.card : null}
+      onCard={(card) => plan.dispatch({ type: "card", card })}
+    />
+  );
+  const problemsChipHere = (
+    <ProblemsChip
+      ref={problemsChip}
+      problems={problems.problems}
+      onDismiss={problems.dismiss}
+      onDismissAll={problems.dismissAll}
+      phone={phone}
+    />
+  );
+  const card = plan.state.card;
+  const cardName = card ? planner.drawer?.items.find((i) => i.id === card)?.name : undefined;
   useEffect(() => {
     document.title = `${game.title} planner · Glade`;
   }, [game.title]);
@@ -189,12 +223,11 @@ export function PlannerPage(props: PlannerPageProps) {
     <main>
       <h1 className="glade-visually-hidden">{game.title} planner</h1>
       <PlannerLayout
-        panelState={plan.state.panel}
         preview={plan.state.preview}
         phone={phone}
         sheetOpen={plan.state.sheetOpen}
-        panel={
-          <PlannerPanel
+        bar={
+          <PlannerBar
             game={game}
             games={games}
             planner={planner}
@@ -205,7 +238,41 @@ export function PlannerPage(props: PlannerPageProps) {
             onSettings={() => settingsWindow.open()}
             onProfile={() => settingsWindow.open("account")}
             onClearSelection={clearSelection}
+            history={history}
+            problems={phone ? undefined : problemsChipHere}
           />
+        }
+        rail={!phone && <ToolRail state={plan.state} dispatch={plan.dispatch} />}
+        options={
+          !phone && (
+            <OptionsBar
+              state={plan.state}
+              dispatch={plan.dispatch}
+              onClearSelection={clearSelection}
+              cardName={cardName}
+            />
+          )
+        }
+        panels={
+          !phone && (
+            <StudioPanels
+              state={plan.state}
+              dispatch={plan.dispatch}
+              mode={mode}
+              folded={plan.screen === "tablet"}
+              first={
+                drawer && mode
+                  ? {
+                      title: mode.label,
+                      detail: drawerCount(drawer.items, drawer.categories, view),
+                      content: itemDrawerHere,
+                    }
+                  : undefined
+              }
+              layers={planner.layers}
+              time={plan.time}
+            />
+          )
         }
         viewport={
           <PlannerMap
@@ -221,39 +288,18 @@ export function PlannerPage(props: PlannerPageProps) {
             onNorthUp={northUp}
             phone={phone}
             placing={placing}
-            problems={
-              <ProblemsChip
-                ref={problemsChip}
-                problems={problems.problems}
-                onDismiss={problems.dismiss}
-                onDismissAll={problems.dismissAll}
-                phone={phone}
-              />
-            }
+            problems={phone ? problemsChipHere : undefined}
             selecting={selecting}
             history={history}
           />
         }
         toolbox={
-          <Toolbox mode={mode} sheet={phone ? toolboxSheet(plan, drawer) : undefined}>
-            {drawer && (
-              <ItemDrawer
-                ref={itemDrawer}
-                items={drawer.items}
-                categories={drawer.categories}
-                view={drawerView(plan.state, plan.state.mode)}
-                onView={(change) =>
-                  plan.dispatch({ type: "drawer", mode: plan.state.mode, change })
-                }
-                phone={phone}
-                inHand={plan.state.tool === "place" ? plan.state.card : null}
-                onCard={(card) => plan.dispatch({ type: "card", card })}
-              />
-            )}
-          </Toolbox>
+          phone ? (
+            <Toolbox mode={mode} sheet={toolboxSheet(plan, drawer)}>
+              {itemDrawerHere}
+            </Toolbox>
+          ) : undefined
         }
-        toolboxHeight={plan.state.toolboxHeight}
-        onToolboxHeight={(height) => plan.dispatch({ type: "toolbox-height", height })}
       />
       <PageSettings {...props} state={settingsWindow.window} menuAnchor={menuAnchor} />
     </main>

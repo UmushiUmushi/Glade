@@ -2,7 +2,7 @@
 // reads or hears says "Hand".
 
 import { describe, expect, it } from "vitest";
-import { MODE_DEFS, SELECT_TOOL_DEFS, TOOL_DEFS } from "../src/side-panel";
+import { MODE_DEFS, SELECT_TOOL_DEFS, TOOL_DEFS } from "../src/tools";
 
 describe("the tools every mode has", () => {
   it("are the Camera (the hand icon), then the Pointer, each with its key", () => {

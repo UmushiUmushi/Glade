@@ -267,3 +267,28 @@
   font-weight: var(--weight-ui);
   color: var(--ink-muted);
 }
+
+/* In the desktop's Items panel (data-panel): the search and the tabs, then Sort on its own row at
+   the right, then the cards wrapping three to a row, scrolling down, with no fade. */
+.glade-drawer[data-panel] .glade-drawer-row {
+  padding: 0 calc(14 * var(--u)) calc(2 * var(--u));
+  gap: calc(8 * var(--u));
+}
+
+.glade-drawer-tools {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 calc(14 * var(--u));
+}
+
+.glade-drawer[data-panel] .glade-drawer-cards {
+  flex-wrap: wrap;
+  align-content: flex-start;
+  overflow-x: hidden;
+  overflow-y: auto;
+  gap: calc(14 * var(--u)) calc(8 * var(--u));
+  padding: calc(10 * var(--u)) calc(12 * var(--u)) calc(16 * var(--u));
+  -webkit-mask-image: none;
+  mask-image: none;
+}

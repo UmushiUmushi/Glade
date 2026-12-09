@@ -1,41 +1,24 @@
-// The side panel (docs/planner/screen.md, Side panel): a pinned header (Menu, game picker,
-// Minimize) over sections that scroll: Tools (the Camera and the Pointer), Select, the game's
-// Environment, and Layers. Each section has a real heading; each group of buttons is a toolbar
-// (Tab enters it, arrow keys move inside it). The same panel for every game: a game gives it its
-// layer rows and its environment.
+// The planner's tool buttons, shared by the desktop's tool rail and options bar and the phone's
+// top bar (docs/planner/screen.md, Tools): the tools' names, icons and keys, a group of round tool
+// buttons that is one toolbar (Tab enters it, arrow keys move inside it), and the Layers rows (an
+// eye each, then the "Always on" ticks). The same for every game: a game gives its layer rows.
 
-import { Button, Checkbox, Icon, IconButton, Tooltip, type IconId } from "@glade/ui";
-import { useState, type ReactNode } from "react";
+import { Checkbox, Icon, Tooltip, type IconId } from "@glade/ui";
+import { useState } from "react";
 import { ToggleButton, ToggleButtonGroup, Toolbar, type Key } from "react-aria-components";
 import {
-  activeTool,
-  isHandHeld,
   isLocked,
   isVisible,
   type HostLayer,
   type LayerRow,
   type PlannerAction,
   type PlannerState,
-  type SelectMode,
-  type ToolId,
 } from "./state";
-import "./side-panel.css";
-
-export interface SidePanelProps {
-  state: PlannerState;
-  dispatch: (action: PlannerAction) => void;
-  /** The Menu button (and its menu). */
-  menu: ReactNode;
-  /** The game picker. */
-  picker: ReactNode;
-  /** The game's Environment section, if the map has one. */
-  environment?: ReactNode;
-  layers: readonly LayerRow[];
-  onClearSelection: () => void;
-}
+import "./tools.css";
 
 export interface ToolDef {
-  id: ToolId | SelectMode;
+  /** A tool's id (ToolId), a way to combine (SelectMode), or a button's own: "select". */
+  id: string;
   /** Its name: what a screen reader hears. */
   label: string;
   icon: IconId;
@@ -45,7 +28,7 @@ export interface ToolDef {
 }
 
 /**
- * The tools every mode has, in the Tools section's order: the Camera (its id is "hand"; its icon
+ * The phone's two view tools, swapped by its tools button: the Camera (its id is "hand"; its icon
  * the hand), then the Pointer.
  */
 export const TOOL_DEFS: ToolDef[] = [
@@ -82,26 +65,6 @@ export const MODE_DEFS: ToolDef[] = [
     shortcut: "Alt",
   },
 ];
-
-/** A section of the side panel: a dotted line above, a small capital heading, its controls. */
-export function PanelSection(props: {
-  id: string;
-  title: string;
-  aside?: string;
-  children: ReactNode;
-}) {
-  return (
-    <section className="glade-panel-section" aria-labelledby={props.id}>
-      <div className="glade-panel-section-head">
-        <h2 id={props.id} className="glade-panel-heading">
-          {props.title}
-        </h2>
-        {props.aside && <span className="glade-panel-aside">{props.aside}</span>}
-      </div>
-      {props.children}
-    </section>
-  );
-}
 
 /**
  * A group of round tool buttons, one of them chosen: a toolbar of toggles. One button is in the
@@ -176,7 +139,7 @@ export function ToolGroup(props: {
 function LayerToggle(props: {
   row: LayerRow;
   state: PlannerState;
-  dispatch: SidePanelProps["dispatch"];
+  dispatch: (action: PlannerAction) => void;
 }) {
   const { row, state } = props;
   const locked = isLocked(state, row.id);
@@ -198,71 +161,24 @@ function LayerToggle(props: {
   );
 }
 
-function ToolsSection({ state, dispatch }: SidePanelProps) {
-  return (
-    <PanelSection id="glade-panel-tools" title="Tools" aside="Hold Space for the Camera">
-      <ToolGroup
-        label="Tools"
-        tools={TOOL_DEFS}
-        chosen={activeTool(state)}
-        held={isHandHeld(state)}
-        onChoose={(id) => dispatch({ type: "tool", tool: id as ToolId })}
-      />
-    </PanelSection>
-  );
-}
-
-function SelectSection({ state, dispatch, onClearSelection }: SidePanelProps) {
-  return (
-    <PanelSection id="glade-panel-select" title="Select">
-      <div className="glade-panel-row">
-        <ToolGroup
-          label="Selection tool"
-          tools={SELECT_TOOL_DEFS}
-          chosen={state.tool}
-          onChoose={(id) => dispatch({ type: "tool", tool: id as ToolId })}
-        />
-        <ToolGroup
-          label="Selection mode"
-          variant="segment"
-          tools={MODE_DEFS}
-          chosen={state.selectMode}
-          onChoose={(id) => dispatch({ type: "select-mode", mode: id as SelectMode })}
-        />
-      </div>
-      <div className="glade-panel-row">
-        <div className="glade-panel-grow">
-          <Tooltip text="Clear selection" shortcut="Esc">
-            <Button icon="clear" onPress={onClearSelection}>
-              Clear Selection
-            </Button>
-          </Tooltip>
-        </div>
-        <Checkbox isSelected={state.ruler} onChange={(on) => dispatch({ type: "ruler", on })}>
-          Ruler
-        </Checkbox>
-      </div>
-    </PanelSection>
-  );
-}
-
-function LayersSection({ state, dispatch, layers }: SidePanelProps) {
-  const visibleCount = layers.filter((r) => isVisible(state, r.id)).length;
+/** The Layers rows, an eye each, then the "Always on" ticks of the host's rows. */
+export function LayerRows(props: {
+  state: PlannerState;
+  dispatch: (action: PlannerAction) => void;
+  layers: readonly LayerRow[];
+}) {
+  const { state, dispatch, layers } = props;
   // The design lists the ticks the other way up: Area, then Grid.
   const hosts = layers.filter((r) => r.host).reverse();
   return (
-    <PanelSection
-      id="glade-panel-layers"
-      title="Layers"
-      aside={`${visibleCount} of ${layers.length} visible`}
-    >
+    <>
       <Toolbar aria-label="Layers" orientation="vertical" className="glade-layer-rows">
         {layers.map((row) => (
           <LayerToggle key={row.id} row={row} state={state} dispatch={dispatch} />
         ))}
       </Toolbar>
       {hosts.length > 0 && (
-        <div className="glade-panel-always">
+        <div className="glade-layer-always">
           {hosts.map((row) => (
             <Checkbox
               key={row.id}
@@ -274,31 +190,11 @@ function LayersSection({ state, dispatch, layers }: SidePanelProps) {
           ))}
         </div>
       )}
-    </PanelSection>
+    </>
   );
 }
 
-export function SidePanel(props: SidePanelProps) {
-  const { dispatch } = props;
-  return (
-    <>
-      <div className="glade-panel-header">
-        {props.menu}
-        <div className="glade-panel-picker">{props.picker}</div>
-        <IconButton
-          label="Minimize panel"
-          icon="chevron-left"
-          variant="strong"
-          tooltipPlacement="bottom"
-          onPress={() => dispatch({ type: "panel", panel: "rail" })}
-        />
-      </div>
-      <div className="glade-panel-body">
-        <ToolsSection {...props} />
-        <SelectSection {...props} />
-        {props.environment}
-        <LayersSection {...props} />
-      </div>
-    </>
-  );
+/** How many of the Layers rows show: "5 of 6 visible". */
+export function visibleCount(state: PlannerState, layers: readonly LayerRow[]): string {
+  return `${layers.filter((r) => isVisible(state, r.id)).length} of ${layers.length} visible`;
 }

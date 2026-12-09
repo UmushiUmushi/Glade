@@ -1,7 +1,7 @@
 // Petit Planet's Buildings and Furniture rows in the whole planner (the app, its registry and a
 // real editor worker): the island holds a cottage (a building) and, east of it, a chair and a short
 // picket fence. Buildings hides the cottage alone and Furniture the chair and the fence alone, in
-// the Plan, in Iso and in Walk, from the side panel, the rail and the phone's top bar. Where the
+// the Plan, in Iso and in Walk, from the Layers panel and the phone's top bar. Where the
 // picture changes is read back through the coordinates pill: the pointer is put there and the pill
 // names the tile. A hidden cottage still counts: the map stays the same, and so do its problems.
 // The real-size sample island opens in "Sample island", for pictures (not a test: 3D is slow in
@@ -25,6 +25,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useMemo } from "react";
 import type { Group } from "three";
 import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
+import { openPanel, pickView } from "./planner-steps";
 
 /** The planner never asks the server anything yet (only the home page does). */
 const api: ApiClient = { getJson: () => new Promise(() => {}) };
@@ -132,19 +133,9 @@ type Story = StoryObj<typeof meta>;
 /** The first picture takes a while in the test browser. */
 const SLOW = { timeout: 30_000 };
 
-/** Picks a view from the View control: "Plan", "Iso" or "Walk". */
-async function pickView(canvasElement: HTMLElement, name: string) {
-  const canvas = within(canvasElement);
-  const view = await canvas.findByRole("button", { name: /^View: .*\. Change view$/ }, SLOW);
-  await userEvent.click(view);
-  const menu = await within(canvasElement.ownerDocument.body).findByRole("menu", {
-    name: /Change view$/,
-  });
-  await userEvent.click(within(menu).getByRole("menuitemradio", { name }));
-  const shown = await canvas.findByRole("button", { name: `View: ${name}. Change view` }, SLOW);
-  await waitFor(() => expect(shown).toHaveFocus());
-  shown.blur();
-}
+/** The desktop's Layers panel, opened if it is folded. */
+const layersPanel = async (canvasElement: HTMLElement) =>
+  within(await openPanel(canvasElement, "Layers"));
 
 interface Picture {
   data: Uint8ClampedArray;
@@ -215,7 +206,7 @@ async function tileAt(canvasElement: HTMLElement, pic: Picture, p: { x: number; 
 const inside = (t: { x: number; y: number }, r: typeof COTTAGE) =>
   t.x >= r.x - 0.5 && t.x < r.x + r.w + 0.5 && t.y >= r.y - 0.5 && t.y < r.y + r.h + 0.5;
 
-/** A row's toggle, in the side panel or on the rail or the top bar. */
+/** A row's toggle, in the Layers panel or on the phone's top bar. */
 type Toggle = (name: "Buildings" | "Furniture") => Promise<void>;
 
 /**
@@ -323,22 +314,18 @@ async function sceneHidesEachOwn(canvasElement: HTMLElement, toggle: Toggle) {
   await shows([true, true]);
 }
 
-type Where = "panel" | "rail" | "bar";
+type Where = "panel" | "bar";
 
 /**
- * A row's toggle where a person finds it: in the side panel, on the rail (the panel minimized
- * first) or on the phone's top bar. A click hides the row, another shows it again.
+ * A row's toggle where a person finds it: in the desktop's Layers panel (opened first) or on the
+ * phone's top bar. A click hides the row, another shows it again.
  */
 async function rowsIn(canvasElement: HTMLElement, where: Where): Promise<Toggle> {
   const canvas = within(canvasElement);
-  let rows;
-  if (where === "panel") rows = within(canvas.getByRole("complementary"));
-  else if (where === "bar")
-    rows = within(canvas.getByRole("navigation", { name: "Planner controls" }));
-  else {
-    await userEvent.click(canvas.getByRole("button", { name: "Minimize panel" }));
-    rows = within(await canvas.findByRole("navigation", { name: "Planner controls, minimized" }));
-  }
+  const rows =
+    where === "panel"
+      ? await layersPanel(canvasElement)
+      : within(canvas.getByRole("navigation", { name: "Planner controls" }));
   return async (name) => {
     const row = rows.getByRole("button", { name });
     const was = row.getAttribute("aria-pressed");
@@ -373,11 +360,10 @@ function layersStory(where: Where, view: "Plan" | "Iso" | "Walk"): Story {
   };
 }
 
-// The panel, the rail and the top bar change the same row, and the Plan and 3D read the same
+// The panel and the phone's top bar change the same row, and the Plan and 3D read the same
 // rows: each place is checked in the Plan, and each 3D view once, since a 3D story takes about a
-// minute in the test browser. (Every pairing passes; `layersStory("rail", "Walk")` and the rest.)
+// minute in the test browser. (Every pairing passes; `layersStory("panel", "Walk")` and the rest.)
 export const PanelInThePlan = layersStory("panel", "Plan");
-export const RailInThePlan = layersStory("rail", "Plan");
 export const PhoneTopBarInThePlan = layersStory("bar", "Plan");
 export const PanelInIso = layersStory("panel", "Iso");
 export const PhoneTopBarInWalk = layersStory("bar", "Walk");
@@ -389,7 +375,7 @@ export const PhoneTopBarInWalk = layersStory("bar", "Walk");
 export const HiddenStillCounts: Story = {
   play: async ({ mount, args, canvasElement }) => {
     const open = editors(args.onError, () => islandDoc(true));
-    const canvas = await mount(
+    await mount(
       <App
         api={api}
         history={memoryHistory("/petit-planet/planner")}
@@ -408,7 +394,7 @@ export const HiddenStillCounts: Story = {
     await expect(shown).toContain(
       "I3: sample-cottage cottage overlaps sample-chair chair2 on 4 minor cell(s)",
     );
-    const buildings = within(canvas.getByRole("complementary")).getByRole("button", {
+    const buildings = (await layersPanel(canvasElement)).getByRole("button", {
       name: "Buildings",
     });
     await userEvent.click(buildings);

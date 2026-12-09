@@ -47,7 +47,7 @@ Things the last builder learned that the code does not say. One line each; add y
   lets the browser go on from there, but `userEvent.tab()` goes on from the button that had the
   focus, so a story never leaves the toolbar. The mode buttons are their own toolbar with one
   button in the Tab order (`packages/planner/src/mode-buttons.tsx`); copy that for a toolbar a story
-  tabs out of. `ToggleButtonGroup` is such a toolbar too: the side panel's `ToolGroup` keeps it,
+  tabs out of. `ToggleButtonGroup` is such a toolbar too: the planner's `ToolGroup` keeps it,
   takes the other buttons out of the Tab order and stops Tab before the group sees it.
 - **A graphics card in the test browser:** Chromium with `--use-angle=gl-egl --ignore-gpu-blocklist`
   uses the machine's graphics card when it has one: the real-size island then runs at 60 FPS. Read
@@ -77,11 +77,13 @@ Things the last builder learned that the code does not say. One line each; add y
   `className` (`glade-switch-lg`).
 - **`textContent` joins spans without spaces:** "Library" and "Maps · Packs" read
   "LibraryMaps · Packs". Join the text nodes yourself (`textOf` in
-  `packages/planner/src/main-menu.stories.tsx`).
+  `packages/planner/src/main-menu.stories.tsx`). A button's accessible name joins them the same
+  way, so a screen reader hears "Layers5 of 6 visible": put `{" "}` between the spans (`FoldPanel`
+  in `packages/planner/src/studio-panels.tsx`).
 - **A group with one button in the Tab order:** keep the focused button the one in the Tab order.
   Tab from a button that isn't goes to the next one that is, which can be in the same group. And
   React Aria's `ToggleButtonGroup` brings the focus back to the button it was left from, whatever
-  the Tab order says (`ToolGroup` in `packages/planner/src/side-panel.tsx`).
+  the Tab order says (`ToolGroup` in `packages/planner/src/tools.tsx`).
 - **Comparing frame rates:** uncapped, the FPS pill swings by a third from one run to the next.
   Time the graphics card's work per frame instead (`EXT_disjoint_timer_query_webgl2` round each
   `requestAnimationFrame`, put in with Playwright's `addInitScript`): steady to a few percent. Run
@@ -275,7 +277,7 @@ Things the last builder learned that the code does not say. One line each; add y
   (`packages/planner/src/problems-chip.tsx`).
 - **A popup inside the map that should be as wide as the map** (the phone's problems tray) uses
   `100cqw`: the map viewport is an inline-size container for that. `100vw` is the window, wrong in
-  a story's frame and beside a desktop's side panel.
+  a story's frame and beside the desktop's panels.
 - **A tooltip on hover in a story:** React Aria opens one on hover only once the page has had a
   pointer press (until then it can't tell a mouse from a screen reader), and its shared warm-up
   timers make a hover right after another story's flaky. Reach the control with Tab instead: its
@@ -298,3 +300,6 @@ Things the last builder learned that the code does not say. One line each; add y
 - **A reference pose turns round the figure:** its camera always looks at the figure, so a new
   `yaw` swings the camera round it and the rest of the picture slides the other way. To bring
   something nearer the middle, move `at`.
+- **A story of the whole planner, desktop or phone:** pick a view, open a folded panel and find
+  the item drawer with `.storybook/stories/planner-steps.ts`. The desktop has View tabs and panels;
+  the phone has a View menu and the toolbox sheet, and the steps find either.

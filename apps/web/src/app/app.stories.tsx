@@ -1,7 +1,8 @@
 // The app with a fake API and a history in memory: the home page (the server answering, partly
 // down, or out of reach), a game's planner opened from the home page in the game's own look, the
-// game picker (neither lists the test game), the grid and area lines the Layers rows draw, and the
-// pages for an unknown address, an unknown map and a game that isn't ready. The test game's own maps
+// game picker (neither lists the test game), the Studio layout's places, panels, tools and keys,
+// the grid and area lines the Layers rows draw, and the pages for an unknown address, an unknown
+// map and a game that isn't ready. The test game's own maps
 // open in "Test game/Planner".
 
 import { err, gladeError, ok } from "@glade/errors";
@@ -110,18 +111,26 @@ export const PickerListsGames: Story = {
   },
 };
 
-/** The island's environment: the look's hours with the game's names, starting at midday. */
+/**
+ * The island's environment: in Items its panel is folded to its line, which says the time; open,
+ * the look's hours with the game's names, starting at midday, and Snow. The line follows.
+ */
 export const Environment: Story = {
   args: { history: memoryHistory("/petit-planet/planner") },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole("heading", { level: 2, name: "Environment" })).toBeVisible();
+    const heading = canvas.getByRole("heading", { level: 2, name: /^Environment/ });
+    const line = within(heading).getByRole("button");
+    await expect(line).toHaveAttribute("aria-expanded", "false");
+    await expect(line).toHaveTextContent("Environment Day");
+    await userEvent.click(line);
     const slider = canvas.getByRole("slider", { name: "Time of day" });
     await expect(slider).toHaveAttribute("aria-valuetext", "Day, 12:00 PM");
     slider.focus();
     await userEvent.keyboard("{PageUp}");
     await expect(slider).toHaveAttribute("aria-valuetext", "Dusk, 4:30 PM");
-    await expect(canvas.getByRole("checkbox", { name: "Snow" })).toBeVisible();
+    await userEvent.click(canvas.getByRole("checkbox", { name: "Snow" }));
+    await expect(line).toHaveTextContent("Environment Dusk · Snow");
   },
 };
 
@@ -140,71 +149,61 @@ export const ModesAndPreview: Story = {
       "true",
     );
     await userEvent.keyboard("p");
-    await expect(canvas.queryByRole("complementary", { name: "Planner controls" })).toBeNull();
+    await expect(canvas.queryByRole("navigation", { name: "Planner controls" })).toBeNull();
+    await expect(canvas.queryByRole("complementary", { name: "Panels" })).toBeNull();
     await expect(canvas.getByRole("button", { name: "Exit preview" })).toBeVisible();
     await userEvent.keyboard("{Escape}");
-    await expect(canvas.getByRole("complementary", { name: "Planner controls" })).toBeVisible();
+    await expect(canvas.getByRole("navigation", { name: "Planner controls" })).toBeVisible();
+    await expect(canvas.getByRole("complementary", { name: "Panels" })).toBeVisible();
   },
 };
 
 /**
- * The Camera and Space, in the Plan: H picks the Camera and the map's cursor is an open hand; Esc
- * puts it down. Holding Space gives the Camera from any tool (shown with the "held" dot) and
- * letting go gives the tool back. Shift swaps nothing. In a field, Space and the keys type.
+ * The Camera and Space, in the Plan: H takes the Camera, which the options bar names, and the
+ * map's cursor is an open hand; the rail has no Camera, and neither of its tools is filled. Esc
+ * puts it down. Holding Space gives the Camera from any tool and letting go gives the tool back.
+ * Shift swaps nothing. In a field, Space and the keys type.
  */
 export const CameraAndSpace: Story = {
   args: { history: memoryHistory("/petit-planet/planner") },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    // The plan: the test browser draws 3D in software, which holds the page up.
-    const body = within(canvasElement.ownerDocument.body);
-    const view = await canvas.findByRole(
-      "button",
-      { name: /^View: .*\. Change view$/ },
-      { timeout: 30_000 },
-    );
-    await userEvent.click(view);
-    const views = await body.findByRole("menu", { name: /Change view$/ });
-    await userEvent.click(within(views).getByRole("menuitemradio", { name: "Plan" }));
-    const shown = await canvas.findByRole("button", { name: "View: Plan. Change view" });
-    // The menu gives the focus back to the View control. A real click leaves the keyboard on the
-    // map, but these made-up ones leave the control showing its focus ring, as if reached by
-    // keyboard, and such a control keeps Space. Put it back.
-    await waitFor(() => expect(shown).toHaveFocus());
-    shown.blur();
-
+    await showPlan(canvasElement);
     const map = await canvas.findByRole("img", { name: "Petit Planet map, new and empty" });
-    const camera = canvas.getByRole("radio", { name: "Camera" });
-    const pointer = canvas.getByRole("radio", { name: "Pointer" });
+    const rail = within(canvas.getByRole("region", { name: "Tool rail" }));
+    const pointer = rail.getByRole("radio", { name: "Pointer" });
+    const select = rail.getByRole("radio", { name: "Select" });
+    await expect(canvas.queryByRole("radio", { name: "Camera" })).toBeNull();
     await expect(pointer).toBeChecked();
+    await expect(toolName(canvasElement)).toBe("Pointer");
     await expect(getComputedStyle(map).cursor).not.toBe("grab");
     // One keyboard for the whole story, so a key held in one step is let go in a later one.
     const user = userEvent.setup();
     await user.keyboard("h");
-    await expect(camera).toBeChecked();
-    await expect(camera).not.toHaveAttribute("data-held");
+    await expect(toolName(canvasElement)).toBe("Camera");
+    await expect(pointer).not.toBeChecked();
+    await expect(select).not.toBeChecked();
     await expect(getComputedStyle(map).cursor).toBe("grab");
     await user.keyboard("{Escape}");
     await expect(pointer).toBeChecked();
 
-    // Space held: the Camera, with the held dot; let go: the Pointer again.
+    // Space held: the Camera; let go: the Pointer again.
     await user.keyboard("[Space>]");
-    await expect(camera).toBeChecked();
-    await expect(camera).toHaveAttribute("data-held");
+    await expect(toolName(canvasElement)).toBe("Camera");
     await expect(getComputedStyle(map).cursor).toBe("grab");
     await user.keyboard("[/Space]");
     await expect(pointer).toBeChecked();
-    await expect(camera).not.toHaveAttribute("data-held");
+    await expect(toolName(canvasElement)).toBe("Pointer");
     await expect(getComputedStyle(map).cursor).not.toBe("grab");
-    // The View control did not take that Space: its menu stays shut, and it is still the Plan.
-    await expect(body.queryByRole("menu", { name: /Change view$/ })).toBeNull();
-    await expect(shown).toHaveAccessibleName("View: Plan. Change view");
+    // The View tabs did not take that Space: still the Plan.
+    await expect(canvas.getByRole("radio", { name: "Plan" })).toBeChecked();
 
-    // From a select tool the same: letting go gives the Lasso back.
+    // From a select tool the same: letting go gives Select back, with its Freehand shape.
     await user.keyboard("l[Space>]");
-    await expect(camera).toBeChecked();
+    await expect(toolName(canvasElement)).toBe("Camera");
     await user.keyboard("[/Space]");
-    await expect(canvas.getByRole("radio", { name: "Lasso" })).toBeChecked();
+    await expect(select).toBeChecked();
+    await expect(canvas.getByRole("radio", { name: "Freehand" })).toBeChecked();
     // Esc puts it down: the Pointer is in hand, and the next Esc changes nothing.
     await user.keyboard("{Escape}");
     await expect(pointer).toBeChecked();
@@ -214,7 +213,6 @@ export const CameraAndSpace: Story = {
     // Shift no longer swaps tools.
     await user.keyboard("{Shift>}");
     await expect(pointer).toBeChecked();
-    await expect(camera).not.toBeChecked();
     await expect(getComputedStyle(map).cursor).not.toBe("grab");
     await user.keyboard("{/Shift}");
 
@@ -232,25 +230,22 @@ export const CameraAndSpace: Story = {
   },
 };
 
+/** The name of the tool in hand, as the options bar starts with it. */
+const toolName = (canvasElement: HTMLElement) =>
+  canvasElement.querySelector(".glade-options-title")?.textContent;
+
 /**
  * Shows the plan (2D), with the keyboard back on the page: the test browser draws 3D in software,
  * which holds the page up for seconds at a time.
  */
 async function showPlan(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
-  const view = await canvas.findByRole(
-    "button",
-    { name: /^View: .*\. Change view$/ },
-    { timeout: 30_000 },
-  );
-  await userEvent.click(view);
-  const views = await within(canvasElement.ownerDocument.body).findByRole("menu", {
-    name: /Change view$/,
-  });
-  await userEvent.click(within(views).getByRole("menuitemradio", { name: "Plan" }));
-  const shown = await canvas.findByRole("button", { name: "View: Plan. Change view" });
-  await waitFor(() => expect(shown).toHaveFocus());
-  shown.blur();
+  const plan = await canvas.findByRole("radio", { name: "Plan" }, { timeout: 30_000 });
+  await userEvent.click(plan);
+  await waitFor(() => expect(plan).toBeChecked());
+  // A made-up click leaves the tab showing its focus ring, as if reached by keyboard, and such a
+  // control keeps Space. Put it back.
+  plan.blur();
 }
 
 /** What a person reads and hears on the page: its text, and each control's name and tooltip. */
@@ -261,20 +256,33 @@ function wordsOn(root: HTMLElement): string {
   return [root.innerText, ...named].join("\n");
 }
 
+/** A panel by its heading: its region, its heading line's button, and whether it is open. */
+function panel(canvasElement: HTMLElement, title: string) {
+  const region = within(canvasElement).getByRole("region", { name: title });
+  const head = within(within(region).getByRole("heading", { level: 2 })).getByRole("button");
+  return { region, head, open: () => head.getAttribute("aria-expanded") === "true" };
+}
+
 /**
- * Where the island's controls are: the toolbox under the map, as wide as it; the mode buttons over
- * the map, at its top left, left of Undo; the side panel's Tools (the Camera and the Pointer, and
- * the hint) above Select.
+ * Where the island's controls are, as on the Studio canvas: the map fills the layout, edge to
+ * edge; the top bar holds the modes, Undo, Redo and Preview; the rail holds Pointer and Select, and
+ * no Camera; the options bar names the tool in hand; the panels are a column at the right.
  */
 async function controlPlaces(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
-  const card = canvas.getByRole("region", { name: "Toolbox" });
   const map = canvas.getByRole("region", { name: "Map viewport" });
-  const panel = within(canvas.getByRole("complementary", { name: "Planner controls" }));
   const box = (el: Element) => el.getBoundingClientRect();
-  await expect(box(card).top).toBeGreaterThan(box(map).bottom);
-  await expect(box(card).width).toBeCloseTo(box(map).width, 0);
-  const modes = within(map).getByRole("toolbar", { name: "Viewport mode" });
+  const tray = box(map.parentElement as HTMLElement);
+  await expect([box(map).left, box(map).top, box(map).right, box(map).bottom]).toEqual([
+    tray.left,
+    tray.top,
+    tray.right,
+    tray.bottom,
+  ]);
+  const top = canvas.getByRole("navigation", { name: "Planner controls" });
+  await expect(box(top).height).toBeCloseTo(56 * unit(top), 0);
+  const bar = within(top);
+  const modes = bar.getByRole("toolbar", { name: "Viewport mode" });
   const names = (el: HTMLElement, role: string) =>
     within(el)
       .getAllByRole(role)
@@ -285,55 +293,49 @@ async function controlPlaces(canvasElement: HTMLElement) {
     "Cliffs mode",
     "Water mode",
   ]);
-  const undo = within(map).getByRole("button", { name: "Nothing to undo" });
-  await expect(box(modes).left - box(map).left).toBeLessThan(60 * unit(map));
-  await expect(box(modes).top - box(map).top).toBeLessThan(60 * unit(map));
+  const undo = bar.getByRole("button", { name: "Nothing to undo" });
+  const redo = bar.getByRole("button", { name: "Nothing to redo" });
+  const preview = bar.getByRole("button", { name: "Preview: hide the controls" });
   await expect(box(modes).right).toBeLessThan(box(undo).left);
-  const headings = panel.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-  await expect(headings).toEqual(["Tools", "Select", "Environment", "Layers"]);
-  await expect(panel.getByText("Hold Space for the Camera")).toBeVisible();
-  const tools = panel.getByRole("radiogroup", { name: "Tools" });
-  await expect(names(tools, "radio")).toEqual(["Camera", "Pointer"]);
-  const select = panel.getByRole("radiogroup", { name: "Selection tool" });
-  await expect(box(tools).bottom).toBeLessThan(box(select).top);
-  return { card, modes };
+  await expect(box(undo).right).toBeLessThanOrEqual(box(redo).left);
+  await expect(box(redo).right).toBeLessThan(box(preview).left);
+  const rail = canvas.getByRole("region", { name: "Tool rail" });
+  await expect(names(rail, "radio")).toEqual(["Pointer", "Select"]);
+  await expect(canvas.queryByRole("radio", { name: "Camera" })).toBeNull();
+  await expect(toolName(canvasElement)).toBe("Pointer");
+  const panels = canvas.getByRole("complementary", { name: "Panels" });
+  await expect(box(panels).right).toBeCloseTo(tray.right, 0);
+  return { modes };
 }
 
 /**
- * The chosen mode shows: its button pressed, a filled pill with its name below, the others icons
- * only; its name on the toolbox's top line, which holds no buttons yet, or in Items the item
- * drawer. Nothing says "Hand".
+ * The chosen mode shows: its tab pressed and filled, every tab named. In Items the first panel is
+ * the item drawer; the other modes have none yet. Nothing says "Hand".
  */
 async function modeShows(canvasElement: HTMLElement, name: string) {
-  const card = within(canvasElement).getByRole("region", { name: "Toolbox" });
-  const modes = within(canvasElement).getByRole("toolbar", { name: "Viewport mode" });
+  const canvas = within(canvasElement);
+  const modes = canvas.getByRole("toolbar", { name: "Viewport mode" });
   for (const button of within(modes).getAllByRole("button")) {
-    const on = button.getAttribute("aria-label") === `${name} mode`;
-    await expect(button).toHaveAttribute("aria-pressed", String(on));
-    const base = button.querySelector(".glade-mode-base") as HTMLElement;
-    await expect(getComputedStyle(base).backgroundColor !== "rgba(0, 0, 0, 0)").toBe(on);
-    if (on) await expect(within(button).getByText(name)).toBeVisible();
-    else await expect(button).toHaveTextContent("");
+    const label = button.getAttribute("aria-label") ?? "";
+    await expect(button).toHaveAttribute("aria-pressed", String(label === `${name} mode`));
+    await expect(button).toHaveTextContent(label.replace(/ mode$/, ""));
   }
-  const title = within(card).getByRole("heading", { level: 2 });
-  await expect(title).toHaveTextContent(name);
   if (name === "Items") {
-    // Items holds the item drawer, with no items until the game's catalog arrives; the mode's
-    // name is there for screen readers.
-    await expect(within(card).getByRole("tablist", { name: "Catalog categories" })).toBeVisible();
-    await expect(within(card).getByRole("status")).toHaveTextContent("0 items");
+    // The item drawer, with no items until the game's catalog arrives; the count on its line.
+    const items = panel(canvasElement, "Items");
+    await expect(items.head).toHaveTextContent("Items 0 items");
+    await expect(
+      within(items.region).getByRole("tablist", { name: "Catalog categories" }),
+    ).toBeVisible();
   } else {
-    const below = title.getBoundingClientRect().top - card.getBoundingClientRect().top;
-    await expect(below).toBeLessThan(40 * unit(card));
-    await expect(within(card).queryAllByRole("button")).toEqual([]);
-    await expect(within(card).queryAllByRole("radio")).toEqual([]);
+    await expect(canvas.queryByRole("region", { name: "Items" })).toBeNull();
   }
   await expect(wordsOn(canvasElement)).not.toMatch(/\bhand\b/i);
 }
 
 /**
- * The island's controls where the design has them, in Items and in Cliffs (controlPlaces). The
- * keys 1 to 4 and a click pick a mode (modeShows); a mode change leaves the Pointer in hand.
+ * The island's controls where the Studio canvas has them, in Items and in Cliffs (controlPlaces).
+ * The keys 1 to 4 and a click pick a mode (modeShows); a mode change leaves the Pointer in hand.
  */
 export const ControlsWhereTheDesignHasThem: Story = {
   args: { history: memoryHistory("/petit-planet/planner") },
@@ -358,40 +360,42 @@ export const ControlsWhereTheDesignHasThem: Story = {
 };
 
 /**
- * Minimized, the rail has one Tools button: the Pointer, then a click swaps it for the Camera and
- * the next one back; H, V and Space follow. In Items and in Cliffs. Nothing says "Hand".
+ * The rail and the options bar, in Items and in Cliffs: Select shows the four shapes and Set, Add,
+ * Subtract; V gives the Pointer back, with Clear Selection and the Ruler. Nothing says "Hand".
  */
-export const RailTools: Story = {
+export const RailAndOptions: Story = {
   args: { history: memoryHistory("/petit-planet/planner") },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await showPlan(canvasElement);
-    await userEvent.click(canvas.getByRole("button", { name: "Minimize panel" }));
-    const rail = within(
-      await canvas.findByRole("navigation", { name: "Planner controls, minimized" }),
-    );
-    const tools = () => rail.getByRole("button", { name: /^(Camera|Pointer): click to swap/ });
-    await expect(rail.getAllByRole("button", { name: /^(Camera|Pointer)\b/ })).toHaveLength(1);
-    await expect(tools()).toHaveAccessibleName("Pointer: click to swap, or hold Space");
-    await expect(tools()).toHaveAttribute("aria-pressed", "true");
-    await userEvent.click(tools());
-    await expect(tools()).toHaveAccessibleName("Camera: click to swap, or hold Space");
-    await expect(tools()).toHaveAttribute("aria-pressed", "true");
-    await expect(wordsOn(canvasElement)).not.toMatch(/\bhand\b/i);
-    (canvasElement.ownerDocument.activeElement as HTMLElement | null)?.blur();
-    await userEvent.keyboard("3");
-    await expect(canvas.getByRole("button", { name: "Cliffs mode" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    await expect(tools()).toHaveAccessibleName("Camera: click to swap, or hold Space");
-    await userEvent.click(tools());
-    await expect(tools()).toHaveAccessibleName("Pointer: click to swap, or hold Space");
-    (canvasElement.ownerDocument.activeElement as HTMLElement | null)?.blur();
-    await userEvent.keyboard("h");
-    await expect(tools()).toHaveAccessibleName("Camera: click to swap, or hold Space");
-    await userEvent.keyboard("v");
-    await expect(tools()).toHaveAccessibleName("Pointer: click to swap, or hold Space");
+    const options = within(canvas.getByRole("region", { name: "Tool options" }));
+    for (const key of ["1", "3"]) {
+      (canvasElement.ownerDocument.activeElement as HTMLElement | null)?.blur();
+      await userEvent.keyboard(key);
+      await userEvent.click(canvas.getByRole("radio", { name: "Select" }));
+      await expect(toolName(canvasElement)).toBe("Select");
+      const shapes = options.getByRole("radiogroup", { name: "Shape" });
+      await expect(
+        within(shapes)
+          .getAllByRole("radio")
+          .map((r) => r.getAttribute("aria-label")),
+      ).toEqual(["Freehand", "Rectangle", "Circle", "Magic"]);
+      await expect(
+        within(options.getByRole("radiogroup", { name: "Selection mode" }))
+          .getAllByRole("radio")
+          .map((r) => r.getAttribute("aria-label")),
+      ).toEqual([
+        "Set: replace the selection",
+        "Add to the selection",
+        "Subtract from the selection",
+      ]);
+      (canvasElement.ownerDocument.activeElement as HTMLElement | null)?.blur();
+      await userEvent.keyboard("v");
+      await expect(toolName(canvasElement)).toBe("Pointer");
+      await expect(options.queryByRole("radiogroup", { name: "Shape" })).toBeNull();
+      await expect(options.getByRole("button", { name: "Clear Selection" })).toBeVisible();
+      await expect(options.getByRole("checkbox", { name: "Ruler" })).toBeVisible();
+    }
     await expect(wordsOn(canvasElement)).not.toMatch(/\bhand\b/i);
   },
 };
@@ -416,7 +420,7 @@ async function linesLayer(canvasElement: HTMLElement) {
  * The Grid and Area rows draw on the island's plan. With Grid shown, the mode's grid: tiles in
  * Items and Paths, blocks in Cliffs and Water, so a mode change swaps them. Its eye and its
  * "Always on" hide them. "Always on: Area" ticked shows every area; its eye hides them; unticked,
- * only the area under the pointer shows. On the rail, the same icons do the same.
+ * only the area under the pointer shows.
  */
 export const GridAndAreaLines: Story = {
   args: { history: memoryHistory("/petit-planet/planner") },
@@ -426,10 +430,11 @@ export const GridAndAreaLines: Story = {
     // Near enough for the tiles' lines to show at full strength.
     const zoomIn = canvas.getByRole("button", { name: "Zoom in" });
     for (let i = 0; i < 4; i++) await userEvent.click(zoomIn);
+    // Layers starts folded in Items: open it.
+    await userEvent.click(panel(canvasElement, "Layers").head);
     const tiles = await gridFollowsTheMode(canvasElement);
     const areas = await areasShowAndHide(canvasElement, tiles.picture);
     await areaUnderThePointer(canvasElement, tiles, areas);
-    await railShowsAndHidesLines(canvasElement);
   },
 };
 
@@ -498,87 +503,85 @@ async function areaUnderThePointer(
   await expect((await linesLayer(canvasElement)).picture).toBe(tiles.picture);
 }
 
-/** On the rail, the Grid and Area icons and their "Always on" do the same. */
-async function railShowsAndHidesLines(canvasElement: HTMLElement) {
-  const canvas = within(canvasElement);
-  await userEvent.click(canvas.getByRole("button", { name: "Minimize panel" }));
-  const rail = within(
-    await canvas.findByRole("navigation", { name: "Planner controls, minimized" }),
-  );
-  // The map is wider now: its tiles' lines again, to compare with.
-  const tiles = await linesLayer(canvasElement);
-  await expect(tiles.inked).toBeGreaterThan(0);
-  await userEvent.click(rail.getByRole("button", { name: "Grid" }));
-  await expect((await linesLayer(canvasElement)).inked).toBe(0);
-  await userEvent.click(rail.getByRole("button", { name: "Grid" }));
-  await expect((await linesLayer(canvasElement)).picture).toBe(tiles.picture);
-  await userEvent.click(rail.getByRole("button", { name: "Always on: Area" }));
-  await expect((await linesLayer(canvasElement)).inked).toBeGreaterThan(tiles.inked);
-  await userEvent.click(rail.getByRole("button", { name: "Area" }));
-  await expect((await linesLayer(canvasElement)).picture).toBe(tiles.picture);
-  await userEvent.click(rail.getByRole("button", { name: "Always on: Grid" }));
-  await expect((await linesLayer(canvasElement)).inked).toBe(0);
-}
-
-/** Its top edge resizes it by keys, the map giving up the room; Preview keeps its height. */
-export const ToolboxResizeAndPreview: Story = {
+/**
+ * The panels fold to their heading line and open again. In Items the item drawer is open and Layers
+ * and Environment are folded; Cliffs opens them. Layers folded in Items stays folded in Cliffs, and
+ * in Paths; Environment, never touched, opens in Cliffs.
+ */
+export const PanelsFold: Story = {
   args: { history: memoryHistory("/petit-planet/planner") },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const card = canvas.getByRole("region", { name: "Toolbox" });
-    const map = canvas.getByRole("region", { name: "Map viewport" });
-    const handle = within(card).getByRole("separator", { name: "Toolbox height" });
-    await expect(handle).toHaveAttribute("aria-valuetext", "200 pixels");
-    const mapBefore = map.getBoundingClientRect().height;
-    handle.focus();
-    await userEvent.keyboard("{PageUp}{PageUp}");
-    await expect(handle).toHaveAttribute("aria-valuetext", "300 pixels");
-    await expect(card.getBoundingClientRect().height).toBeCloseTo(300 * unit(card), 0);
-    await expect(mapBefore - map.getBoundingClientRect().height).toBeCloseTo(100 * unit(card), 0);
+    const panels = canvas.getByRole("complementary", { name: "Panels" });
+    const titles = within(panels)
+      .getAllByRole("heading", { level: 2 })
+      .map((h) => h.textContent);
+    await expect(titles).toEqual(["Items 0 items", "Layers 5 of 6 visible", "Environment Day"]);
+    const open = (title: string) => panel(canvasElement, title).open();
+    await expect([open("Items"), open("Layers"), open("Environment")]).toEqual([
+      true,
+      false,
+      false,
+    ]);
 
+    // Items folds to its line, and opens again.
+    await userEvent.click(panel(canvasElement, "Items").head);
+    await expect(open("Items")).toBe(false);
+    await expect(canvas.queryByRole("tablist", { name: "Catalog categories" })).toBeNull();
+    await userEvent.click(panel(canvasElement, "Items").head);
+    await expect(open("Items")).toBe(true);
+
+    // Layers opened, then folded in Items: still folded in Cliffs, which opens Environment.
+    await userEvent.click(panel(canvasElement, "Layers").head);
+    await expect(canvas.getByRole("toolbar", { name: "Layers" })).toBeVisible();
+    await userEvent.click(panel(canvasElement, "Layers").head);
+    (canvasElement.ownerDocument.activeElement as HTMLElement | null)?.blur();
+    await userEvent.keyboard("3");
+    await expect(open("Layers")).toBe(false);
+    await expect(open("Environment")).toBe(true);
+    await userEvent.keyboard("2");
+    await expect(open("Layers")).toBe(false);
+  },
+};
+
+/** Preview hides the panels and keeps them as they were. */
+export const PreviewKeepsThePanels: Story = {
+  args: { history: memoryHistory("/petit-planet/planner") },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(panel(canvasElement, "Layers").head);
+    await userEvent.click(panel(canvasElement, "Items").head);
+    (canvasElement.ownerDocument.activeElement as HTMLElement | null)?.blur();
     await userEvent.keyboard("p");
-    await expect(canvas.queryByRole("region", { name: "Toolbox" })).toBeNull();
+    await expect(canvas.queryByRole("complementary", { name: "Panels" })).toBeNull();
     await userEvent.keyboard("{Escape}");
-    await expect(canvas.getByRole("region", { name: "Toolbox" })).toBeVisible();
-    await expect(card.getBoundingClientRect().height).toBeCloseTo(300 * unit(card), 0);
+    await expect(panel(canvasElement, "Layers").open()).toBe(true);
+    await expect(panel(canvasElement, "Items").open()).toBe(false);
   },
 };
 
-/** On a tablet the toolbox sits under the map too. */
-export const TabletToolbox: Story = {
+/**
+ * On a tablet or a small laptop, the same Studio layout: every panel starts folded, and only the
+ * chosen mode shows its name (each keeps it for screen readers).
+ */
+export const Tablet: Story = {
   args: { history: memoryHistory("/petit-planet/planner"), layout: "tablet" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole("region", { name: "Toolbox" })).toBeVisible();
-    await expect(canvas.getByRole("separator", { name: "Toolbox height" })).toBeVisible();
-  },
-};
-
-/** The side panel's Minimize shrinks it to the rail; the rail's Expand opens it again. */
-export const MinimizeAndExpand: Story = {
-  args: { history: memoryHistory("/petit-planet/planner") },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByRole("heading", { level: 2, name: "Layers" })).toBeVisible();
-    await userEvent.click(canvas.getByRole("button", { name: "Minimize panel" }));
-    await expect(
-      await canvas.findByRole("navigation", { name: "Planner controls, minimized" }),
-    ).toBeVisible();
-    await userEvent.click(canvas.getByRole("button", { name: "Expand panel" }));
-    await expect(
-      await canvas.findByRole("complementary", { name: "Planner controls" }),
-    ).toBeVisible();
-  },
-};
-
-/** On a tablet the side panel is the rail, 76 interface pixels wide. */
-export const TabletRail: Story = {
-  args: { history: memoryHistory("/petit-planet/planner"), layout: "tablet" },
-  play: async ({ canvasElement }) => {
-    const rail = await within(canvasElement).findByRole("navigation", {
-      name: "Planner controls, minimized",
-    });
-    await expect(rail.getBoundingClientRect().width).toBeCloseTo(76 * unit(rail), 1);
+    await showPlan(canvasElement);
+    const names = () =>
+      within(canvas.getByRole("toolbar", { name: "Viewport mode" }))
+        .getAllByRole("button")
+        .map((b) => b.textContent?.trim());
+    await expect(names()).toEqual(["Items", "", "", ""]);
+    for (const title of ["Items", "Layers", "Environment"]) {
+      await expect(panel(canvasElement, title).open()).toBe(false);
+    }
+    await expect(canvas.getByRole("region", { name: "Tool rail" })).toBeVisible();
+    await userEvent.keyboard("3");
+    await expect(names()).toEqual(["", "", "Cliffs", ""]);
+    await expect(panel(canvasElement, "Environment").open()).toBe(false);
+    await expect(canvas.getByRole("button", { name: "Water mode" })).toBeVisible();
   },
 };
 

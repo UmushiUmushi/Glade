@@ -15,6 +15,7 @@ import type { ApiClient } from "@glade/web/src/platform/api-client";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useMemo } from "react";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import { drawerPlace, pickView } from "./planner-steps";
 
 /** The planner never asks the server anything yet (only the home page does). */
 const api: ApiClient = { getJson: () => new Promise(() => {}) };
@@ -79,24 +80,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The first picture takes a while in the test browser. */
-const SLOW = { timeout: 30_000 };
+/** Picks the Plan, as a person would. */
+const showPlan = (canvasElement: HTMLElement) => pickView(canvasElement, "Plan");
 
-/** Picks the Plan from the View control, as a person would. */
-async function showPlan(canvasElement: HTMLElement) {
-  const canvas = within(canvasElement);
-  const view = await canvas.findByRole("button", { name: /^View: .*\. Change view$/ }, SLOW);
-  if (view.getAttribute("aria-label") === "View: Plan. Change view") return;
-  await userEvent.click(view);
-  const menu = await within(canvasElement.ownerDocument.body).findByRole("menu", {
-    name: /Change view$/,
-  });
-  await userEvent.click(within(menu).getByRole("menuitemradio", { name: "Plan" }));
-  await canvas.findByRole("button", { name: "View: Plan. Change view" });
-}
-
-const toolboxOf = (canvasElement: HTMLElement) =>
-  within(within(canvasElement).getByRole("region", { name: "Toolbox" }));
+const toolboxOf = (canvasElement: HTMLElement) => within(drawerPlace(canvasElement));
 
 /** Every card's name, New Item first. */
 const cardNames = (canvasElement: HTMLElement) =>

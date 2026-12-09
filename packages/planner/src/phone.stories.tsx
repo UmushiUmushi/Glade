@@ -96,18 +96,16 @@ function PhoneMap(props: {
 function PhonePlanner(props: { onClear: () => void; onFit: () => void }) {
   const [state, dispatch] = useReducer(
     plannerReducer,
-    { panel: "rail", mode: MODES[0].id, view: "2d" },
+    { mode: MODES[0].id, view: "2d" },
     initialPlanner,
   );
   const mode = MODES.find((m) => m.id === state.mode);
   return (
     <PlannerLayout
       phone
-      panelState="rail"
       preview={state.preview}
       sheetOpen={state.sheetOpen}
-      toolboxHeight={state.toolboxHeight}
-      panel={
+      bar={
         <TopBar
           state={state}
           dispatch={dispatch}

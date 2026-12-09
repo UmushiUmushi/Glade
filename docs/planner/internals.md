@@ -58,7 +58,7 @@ plan) still ends with `presented`. The page wires it in `apps/web/src/app/planne
 the copy under the pointer asks the worker's `preview` whether the spot is free (newest wins), and a
 click runs the action. With the Pointer in a mode that selects things (`ModeDef.selects`), Capture
 also reads the thing the click picks (`viewport.thingAt`), Interpret makes `Select { thing,
-combine }` (`Shift` adds, `Alt` takes out, else the side panel's Set, Add or Subtract), and Plan
+combine }` (`Shift` adds, `Alt` takes out, else the options bar's Set, Add or Subtract), and Plan
 works out the selection after it (`combineSelection` in `packages/planner/src/selection.ts`, no
 ops). A selection is not a map edit, so Check has nothing to run: a Select run logs four lines,
 the last one `presented` with `selected`. The page wires it in
@@ -183,7 +183,7 @@ flowchart LR
   before the next frame, while lines show, the ground is compared cell by cell (a few ms for the
   island; laying its grid takes tens of ms). Unticked, the Area row shows the area under the
   pointer (in 3D, `scene.pickAt` once a frame while the pointer moves). The grid spotlight (Grid
-  unticked) is still to come. Pictures: [in the Plan](img/lines-plan.png),
+  unticked) is still to come. Pictures: [in the Plan](img/lines-plan.jpg),
   [in 3D](img/lines-3d.jpg).
 - 3D code loads only when first needed (it is split into its own bundle).
 - The frame loop draws the 3D scene every frame, and the 2D plan only when something changed

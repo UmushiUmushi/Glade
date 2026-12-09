@@ -1,86 +1,6 @@
-/* The side panel (side-panel.tsx). From the design: a pinned header, then sections split by dotted
-   lines, each with a small capital heading; tools are 44 px round buttons that fill with the
+/* The tool buttons (tools.tsx). From the design: tools are 44 px round buttons that fill with the
    selected colour when chosen; the selection modes are a segmented pill; layer rows are 44 px with
    an icon disc, the name and an eye. */
-
-.glade-panel-header,
-.glade-rail-header {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: calc(8 * var(--u));
-  padding: calc(16 * var(--u)) calc(18 * var(--u)) calc(14 * var(--u));
-}
-
-.glade-rail-header {
-  flex-direction: column;
-  padding: calc(14 * var(--u)) 0 calc(10 * var(--u));
-}
-
-.glade-panel-picker {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-}
-
-.glade-panel-picker > * {
-  flex: 1;
-  min-width: 0;
-}
-
-.glade-panel-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 0 calc(18 * var(--u)) calc(24 * var(--u));
-}
-
-.glade-panel-section {
-  border-top: calc(2 * var(--u)) dotted var(--line);
-  padding: calc(16 * var(--u)) 0;
-  display: flex;
-  flex-direction: column;
-  gap: calc(12 * var(--u));
-}
-
-.glade-panel-section-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: calc(8 * var(--u));
-}
-
-.glade-panel-heading {
-  margin: 0;
-  font-size: calc(13 * var(--u));
-  line-height: calc(16 * var(--u));
-  font-weight: var(--weight-title);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-muted);
-}
-
-.glade-panel-aside {
-  font-size: calc(13 * var(--u));
-  line-height: calc(18 * var(--u));
-  color: var(--ink-muted);
-}
-
-.glade-panel-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: calc(12 * var(--u));
-}
-
-.glade-panel-grow {
-  flex: 1;
-  display: flex;
-}
-
-.glade-panel-grow > * {
-  flex: 1;
-}
 
 /* The box that keeps Tab the browser's (side-panel.tsx): no box of its own. */
 .glade-tool-group-keys {
@@ -231,7 +151,7 @@
   text-align: left;
 }
 
-.glade-panel-always {
+.glade-layer-always {
   border-top: calc(2 * var(--u)) dotted var(--line);
   padding-top: calc(6 * var(--u));
   display: flex;
