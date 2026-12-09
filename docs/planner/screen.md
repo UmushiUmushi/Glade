@@ -183,7 +183,7 @@ it, as a round 44 px button with an icon; the tool's name shows as a tooltip. To
   [item drawer](#items-mode-the-item-drawer).
 - **Select** is one button. It takes the select shape used last (on a new map: Rectangle). The
   shapes are in the [options bar](#select). `L`, `M`, `O` and `Y` still take a shape directly.
-- The rail has no Camera button on the desktop (proposed, Q-64): a drag on empty ground with the
+- The rail has no Camera button on the desktop (Q-64): a drag on empty ground with the
   Pointer slides the map, and holding `Space` gives the Camera from any tool.
 - What each paint tool does: [Paths mode](#paths-mode), [Cliffs and Water modes](#cliffs-and-water-modes).
 
