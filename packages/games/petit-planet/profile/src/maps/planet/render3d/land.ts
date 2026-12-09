@@ -16,6 +16,8 @@
 //   and lit by the hour's sun and fill.
 // - The lawn's tufts and its near tint by the distance from the camera along the ground (tuftSize,
 //   tuftColor, nearTint; GLSL TUFT_PARS), the same in TS and GLSL: tests check the TS.
+// - A cliff's face: a low one salmon with a soft band, a tall one in stripes by height
+//   (lowColour, tallColour, stripeDepth, faceDay; GLSL FACE_PARS), the same in TS and GLSL.
 
 import type { V3 } from "@glade/render";
 import { rgb, type LawnGreens, type Rgb } from "./greens";
@@ -167,15 +169,53 @@ export interface ToneLook {
   groundRim: number;
 }
 
+/**
+ * A cliff's face (docs/look/README.md, What good terrain looks like, line 6). A low face, one level
+ * tall, is salmon with a soft darker band near its foot (shots 10 and 13). A tall face, `tallFrom`
+ * levels or more, shows stripes by absolute height (the same stripe at the same height on every
+ * tall face): pink, rose deepening to mauve, lavender, purple, one set every `period` levels
+ * (shot 3). The colours are the preset's (ColorStyle land), written as they look in the noon sun.
+ * Heights are in levels; TS lowColour, tallColour, stripeDepth and GLSL FACE_PARS are the same.
+ */
 export interface FaceLook {
-  topLine: number;
+  /** A face at least this many levels tall is a tall cliff; a lower one a low cliff. */
+  tallFrom: number;
+  /**
+   * A low face: the soft band's middle, `bandAt` levels above the face's foot, its half width
+   * `bandWidth` (it fades out softly, no edge), and how far either side of it the salmon above
+   * turns into the foot's colour below (`bandSoft`). `bandBreaks` 0..1: how much the band breaks
+   * up along the face into soft smudges, `bandBreakSize` (3D units) how long they are.
+   */
   bandAt: number;
   bandWidth: number;
-  soft: number;
+  bandSoft: number;
+  bandBreaks: number;
+  bandBreakSize: number;
+  /**
+   * A tall face: one set of stripes every `period` levels, counted down from the levels base +
+   * period, base + 2 period, ... (base: the land's default level), and below the base level's top
+   * all purple. Down a set, in levels: pink, then from `roseAt` rose deepening to mauve, from
+   * `lavenderAt` lavender, turning purple from `purpleFrom` to `purpleTo`. The edges at `roseAt`
+   * and `lavenderAt` are clean: `edge` levels either side. `line` 0..1: a thin light line along the
+   * lavender's top edge.
+   */
+  period: number;
+  roseAt: number;
+  lavenderAt: number;
+  purpleFrom: number;
+  purpleTo: number;
+  edge: number;
+  line: number;
+  /** How far the bands and stripes wander up and down along a face (levels), and how fast. */
   wobble: number;
   wobbleScale: number;
+  /** Faint texture: level streaks, soft blotches and vertical streaks, each 0..1 either way. */
   streaks: number;
   streakScale: number;
+  blotch: number;
+  blotchSize: number;
+  vStreaks: number;
+  /** The light pink haze under a cap's lowest leaves: how much, how tall, how wavy (3D units). */
   haze: number;
   hazeWidth: number;
   hazeWave: number;
@@ -195,36 +235,9 @@ export interface FaceLook {
   follow: number;
   /** Convex corners' radius (3D units), at most cushion corner - overhang (concentric). */
   round: number;
-  /**
-   * Levels above the base level carry one column of bands by absolute height (the game's
-   * strata: the same band at the same height on every face), `period` levels deep, counted down
-   * from the levels base + period, base + 2 period, ...; positions in levels down that column:
-   * light salmon fading to salmon by `lightTo`, the seam at `seamDepth` (`seamSpread` wide, with
-   * pebbles), lavender from `lavenderAt`, fading to pink from `pinkFrom` to `pinkTo`, then the
-   * lower salmon from `lowAt`, a light line (`line`) on its top edge.
-   */
-  period: number;
-  lightTo: number;
-  seamDepth: number;
-  seamSpread: number;
-  lavenderAt: number;
-  pinkFrom: number;
-  pinkTo: number;
-  lowAt: number;
-  line: number;
-  /** Levels under the base level's top over which a taller wall's column fades into the brick. */
-  blend: number;
-  /** Softness of the brick's band edges (fraction of a level). */
-  bandSoft: number;
+  /** Dents in the face's shape (3D units), and their size. */
   dent: number;
   dentSize: number;
-  blotch: number;
-  blotchSize: number;
-  vStreaks: number;
-  topLight: number;
-  seam: number;
-  seamAt: number;
-  seamWidth: number;
 }
 
 /**
@@ -707,6 +720,140 @@ export function capShade(C: CushionLook, below: number, facing: number, up: numb
     capCrease(S.width, S.fill, below),
   ];
 }
+
+// ---- a cliff's face ----
+
+/** The face's numbers for the shaders (uFace), in this order; GLSL reads each as gladeFace_<key>. */
+const FACE_KEYS = [
+  "tallFrom",
+  "bandAt",
+  "bandWidth",
+  "bandSoft",
+  "bandBreaks",
+  "bandBreakSize",
+  "period",
+  "roseAt",
+  "lavenderAt",
+  "purpleFrom",
+  "purpleTo",
+  "edge",
+  "line",
+  "wobble",
+  "wobbleScale",
+  "streaks",
+  "streakScale",
+  "blotch",
+  "blotchSize",
+  "vStreaks",
+  "haze",
+  "hazeWidth",
+  "hazeWave",
+  "ambient",
+  "sun",
+  "shade",
+  "follow",
+] as const satisfies readonly (keyof FaceLook)[];
+
+/** The face's numbers for the shaders (uFace). */
+export const faceUniform = (F: FaceLook) => FACE_KEYS.map((k) => F[k]);
+
+const mix3 = (a: Rgb, b: Rgb, t: number): Rgb => [
+  a[0] + (b[0] - a[0]) * t,
+  a[1] + (b[1] - a[1]) * t,
+  a[2] + (b[2] - a[2]) * t,
+];
+
+/** Whether a face `levels` tall is a tall cliff. GLSL gladeFaceTall. */
+export const faceTall = (F: FaceLook, levels: number) => levels >= F.tallFrom;
+
+/**
+ * How far down its set of stripes a point of a tall face is, in levels (0 the set's top, `period`
+ * its foot), `y` levels up, the land's default level `base`. Below the base level's top it is a
+ * set's foot: purple. GLSL gladeStripeDepth.
+ */
+export function stripeDepth(F: FaceLook, y: number, base: number): number {
+  if (y < base) return F.period;
+  return F.period - mod(y - base, F.period);
+}
+
+/**
+ * A tall face's colour (sRGB) `d` levels down its set of stripes (stripeDepth); `c` is pink, rose,
+ * mauve, lavender, purple. GLSL gladeTallColour.
+ */
+export function tallColour(F: FaceLook, c: readonly Rgb[], d: number): Rgb {
+  const e = F.edge;
+  const rose = mix3(c[1], c[2], sstep(F.roseAt, F.lavenderAt, d));
+  let out = mix3(c[0], rose, sstep(F.roseAt - e, F.roseAt + e, d));
+  out = mix3(out, c[3], sstep(F.lavenderAt - e, F.lavenderAt + e, d));
+  out = mix3(out, c[4], sstep(F.purpleFrom, F.purpleTo, d));
+  const k = (d - F.lavenderAt - 2 * e) / e;
+  return mix3(out, [1, 1, 1], F.line * Math.exp(-k * k));
+}
+
+/**
+ * A low face's colour (sRGB) `h` levels above its foot; `c` is salmon, band, foot. `smudge` 0..1:
+ * how much the band breaks up there (soft noise along the face). GLSL gladeLowColour.
+ */
+export function lowColour(F: FaceLook, c: readonly Rgb[], h: number, smudge: number): Rgb {
+  const out = mix3(c[2], c[0], sstep(F.bandAt - F.bandSoft, F.bandAt + F.bandSoft, h));
+  const k = (h - F.bandAt) / F.bandWidth;
+  return mix3(out, c[1], Math.exp(-k * k) * (1 - F.bandBreaks * smudge));
+}
+
+/**
+ * The face's own light in the day (an sRGB factor per channel) on a face with normal `n`, the
+ * day's sun from `sun`: ambient + sun × lambert, `shade` × `shadeTint` where the face is turned
+ * away, easing in round a corner by the sun's bearing. GLSL gladeFaceDay.
+ */
+export function faceDay(F: FaceLook, n: V3, sun: V3): Rgb {
+  const lit = Math.max(0, n[0] * sun[0] + n[1] * sun[1] + n[2] * sun[2]);
+  const flat = (v: V3) => {
+    const l = Math.hypot(v[0] + 1e-5, v[2]);
+    return [(v[0] + 1e-5) / l, v[2] / l];
+  };
+  const [nx, nz] = flat(n);
+  const [sx, sz] = flat(sun);
+  const k = sstep(-0.45, 0.65, nx * sx + nz * sz);
+  return rgb(F.shadeTint).map(
+    (t) => (F.ambient + F.sun * lit) * (F.shade * t + (1 - F.shade * t) * k),
+  ) as Rgb;
+}
+
+/**
+ * A cliff's face in GLSL (lowColour, tallColour, stripeDepth, faceDay), after LAND_PARS. Colours
+ * are the preset's land colours (uniforms, light values; mixed as sRGB, as the TS does).
+ */
+export const FACE_PARS = /* glsl */ `
+uniform float uFace[${FACE_KEYS.length}];
+uniform vec3 uLandLow[3];
+uniform vec3 uLandTall[5];
+uniform vec3 uFaceShade;
+${FACE_KEYS.map((k, i) => `#define gladeFace_${k} uFace[${i}]`).join("\n")}
+bool gladeFaceTall(float levels) { return levels >= gladeFace_tallFrom; }
+float gladeStripeDepth(float y, float base) {
+  if (y < base) return gladeFace_period;
+  return gladeFace_period - mod(y - base, gladeFace_period);
+}
+vec3 gladeTallColour(float d) {
+  float e = gladeFace_edge;
+  vec3 rose = mix(gladeToSRGB(uLandTall[1]), gladeToSRGB(uLandTall[2]), smoothstep(gladeFace_roseAt, gladeFace_lavenderAt, d));
+  vec3 c = mix(gladeToSRGB(uLandTall[0]), rose, smoothstep(gladeFace_roseAt - e, gladeFace_roseAt + e, d));
+  c = mix(c, gladeToSRGB(uLandTall[3]), smoothstep(gladeFace_lavenderAt - e, gladeFace_lavenderAt + e, d));
+  c = mix(c, gladeToSRGB(uLandTall[4]), smoothstep(gladeFace_purpleFrom, gladeFace_purpleTo, d));
+  float k = (d - gladeFace_lavenderAt - 2.0 * e) / e;
+  return mix(c, vec3(1.0), gladeFace_line * exp(-k * k));
+}
+vec3 gladeLowColour(float h, float smudge) {
+  vec3 c = mix(gladeToSRGB(uLandLow[2]), gladeToSRGB(uLandLow[0]), smoothstep(gladeFace_bandAt - gladeFace_bandSoft, gladeFace_bandAt + gladeFace_bandSoft, h));
+  float k = (h - gladeFace_bandAt) / gladeFace_bandWidth;
+  return mix(c, gladeToSRGB(uLandLow[1]), exp(-k * k) * (1.0 - gladeFace_bandBreaks * smudge));
+}
+vec3 gladeFaceDay(vec3 n, vec3 sun) {
+  float lit = max(dot(n, sun), 0.0);
+  float facing = dot(normalize(n.xz + vec2(1e-5, 0.0)), normalize(sun.xz + vec2(1e-5, 0.0)));
+  vec3 tint = gladeToSRGB(uFaceShade);
+  return (gladeFace_ambient + gladeFace_sun * lit) * mix(gladeFace_shade * tint, vec3(1.0), smoothstep(-0.45, 0.65, facing));
+}`;
 
 // ---- real leaves ----
 

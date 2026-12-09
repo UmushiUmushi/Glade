@@ -253,3 +253,11 @@ Things the last builder learned that the code does not say. One line each; add y
   size, so every click waits for several frames: a story with four clicks ran past 90 s in CI. When
   a story reads the scene, not its picture, slow the page's frames down while it reads (`frameEvery`
   in `.storybook/stories/petit-planet-layers.stories.tsx`): the 3D stories there went from 90 s to 4 s.
+- **Tuning a colour against a shot without pictures:** work it through the chain as the shader
+  does, in a unit test (`shown` in Petit Planet's `tests/planet/cliff-face.test.ts`: the written
+  colour untoned, over the noon light on its face, then `chainColor` at the hour with the cap's
+  shade). It lands within about 8 steps of 255 of the drawn picture, and a run takes a second
+  instead of a minute.
+- **A reference pose turns round the figure:** its camera always looks at the figure, so a new
+  `yaw` swings the camera round it and the rest of the picture slides the other way. To bring
+  something nearer the middle, move `at`.
