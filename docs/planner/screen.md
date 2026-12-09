@@ -57,11 +57,11 @@ card frames the map: the sea runs to the window's edges, under every control.
 
 ### Screen sizes
 
-| Screen                | How Glade decides                                       | Layout                                                                                                |
-| --------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Desktop               | Width ≥ 1280 px                                         | The Studio layout                                                                                     |
-| Tablet / small laptop | Width 900–1279 px, or a large touch screen in landscape | The Studio layout; the panels start folded and only the selected mode shows its name (proposed, Q-65) |
-| Phone                 | Width < 900 px, or height < 500 px                      | Top bar and bottom sheet, as before. Not redrawn for the Studio layout yet (Q-65)                     |
+| Screen                | How Glade decides                                       | Layout                                                                               |
+| --------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Desktop               | Width ≥ 1280 px                                         | The Studio layout                                                                    |
+| Tablet / small laptop | Width 900–1279 px, or a large touch screen in landscape | The Studio layout; the panels start folded and only the selected mode shows its name |
+| Phone                 | Width < 900 px, or height < 500 px                      | Top bar and bottom sheet, as before. Redrawn later (Q-65)                            |
 
 The user can force a layout in Settings: **Auto**, **Desktop**, **Phone portrait**, **Phone landscape**.
 
@@ -233,10 +233,11 @@ it holds. It changes the moment another tool is taken.
 | -------------- | ---------------------------------------------------------------------------------------------------------------- |
 | Pointer        | "Pointer" · **Clear Selection** · **Ruler**                                                                      |
 | Select         | "Select" · **Shape** (Freehand, Rectangle, Circle, Magic) · Set, Add, Subtract · **Clear Selection** · **Ruler** |
-| Brush, Eraser  | "Brush" or "Eraser" · **Shape** (Freehand, Line, Rectangle, Circle) · **Trim** (None, Clip, Round) · **Size**    |
+| Brush          | "Brush" · **Shape** (Freehand, Line, Rectangle, Circle) · **Trim** (None, Clip, Round) · **Size**                |
+| Eraser         | "Eraser" · **Shape** (Freehand, Line, Rectangle, Circle) · **Size**                                              |
 | Fill           | "Fill"                                                                                                           |
 | Cut            | "Cut" · **Cut type** (Round, Clip)                                                                               |
-| Place (a card) | "Place" and the item's name (proposed; not drawn in the design)                                                  |
+| Place (a card) | "Place" and the item's name (not drawn in the design)                                                            |
 
 The groups are split by short upright lines. **Shape** and **Trim** have their word before their
 buttons; the buttons are round icon buttons with their names as tooltips.
@@ -271,22 +272,19 @@ What each tool selects depends on the mode ([Selecting](behaviour.md#selecting))
 
 ### Brush and Eraser
 
-| Part      | Looks like                                                                           | Does                                                                                                                            |
-| --------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| **Shape** | Four round buttons: Freehand, Line, Rectangle, Circle. One is selected.              | Says what a drag paints or erases: the stroke itself, a straight line, a filled box or a filled circle (Q-59).                  |
-| **Trim**  | Three round buttons, each with a corner drawn on it: None, Clip, Round               | Says what happens to the corners of what was just painted: left square, clipped or rounded, where the game allows a cut (Q-60). |
-| **Size**  | The word "Size", a slider from 1 to 5 and its number. Keys: `[` smaller, `]` bigger. | The width of the stroke, for Freehand and Line.                                                                                 |
+| Part      | Looks like                                                                           | Does                                                                                                    |
+| --------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| **Shape** | Four round buttons: Freehand, Line, Rectangle, Circle. One is selected.              | Says what a drag paints or erases: the stroke itself, a straight line, a filled box or a filled circle. |
+| **Trim**  | Brush only. Three round buttons, each with a corner drawn on it: None, Clip, Round   | Says what happens to the outer corners of what was just painted: left square, clipped or rounded.       |
+| **Size**  | The word "Size", a slider from 1 to 5 and its number. Keys: `[` smaller, `]` bigger. | The width of the stroke, for Freehand and Line.                                                         |
 
 While a shape is dragged, the map shows it with a dashed edge in the colour of what is painted,
 and a small dark chip under it names its size and its trim: "6 × 4 tiles · Round" in Paths,
 "3 × 2 blocks" in Cliffs and Water. Letting go paints it.
 
-The same Shape row serves Select, Brush and Eraser, so a person learns it once. A shape picked for
-one tool is the shape of the others too, where they have it (Select has no Line; Brush and Eraser
-have no Magic).
-
-How shapes and trim behave on the map is not written into [the behaviour page](behaviour.md) yet
-(Q-59, Q-60).
+The same Shape row serves Select, Brush and Eraser, so a person learns it once. Brush and Eraser
+share one shape, as they share one size; Select keeps its own (it has no Line, and they have no
+Magic). The rules are in [paint tools](behaviour.md#paint-tools).
 
 ### Cut
 
@@ -448,6 +446,14 @@ the land moves ([the Pointer](behaviour.md#the-pointer)).
 
 The viewport shows the map in one of its views: Plan (2D), Iso or Walk (3D). It fills the whole
 window, under every control. On phones it fills the screen under the top bar.
+
+| View | The island is drawn                                                                    |
+| ---- | -------------------------------------------------------------------------------------- |
+| Plan | Flat, from straight above.                                                             |
+| Iso  | Flat, from a slant. Every tile is the same size, near or far, and lines stay straight. |
+| Walk | Curved, as the game's planet is: the ground falls away toward the horizon.             |
+
+Building happens on the flat island; the curve is for walking and looking (Q-61).
 
 ### View controls (bottom centre)
 

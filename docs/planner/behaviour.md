@@ -205,15 +205,51 @@ rules. Fill is in Paths and in Water.
    preview, and Undo takes it back.
 2. **A drag paints; a click paints one spot.** The stroke is one undo step. With Fill and Cut a
    drag counts as a click where it started.
-3. **Straight:** hold `Shift` and the stroke stays on one straight line from where it started.
-4. **Flip:** hold `Alt` and Brush erases, Eraser paints, for that stroke. `Alt` does nothing with
-   Fill and Cut.
-5. **Size:** 1 to 5, for Brush and Eraser, in every mode. The slider is in the options bar; `[` makes it smaller and `]` bigger.
-6. `Esc`, a right click, or a second finger during a stroke cancels it.
-7. A paint tool's left drag never moves the view and never moves a thing.
-8. Paint tools ignore the selection, with one exception: Fill, clicked inside the selection, fills
-   the selection (in Water: its dry blocks at the clicked level). Clicked outside it, Fill fills the connected area there.
-9. A paint tool does nothing on a hidden layer; a note says "Paths are hidden".
+3. **Shape** (Brush and Eraser) says what a drag makes:
+
+   | Shape     | A drag makes                                                                     |
+   | --------- | -------------------------------------------------------------------------------- |
+   | Freehand  | The stroke itself, at the tool's size.                                           |
+   | Line      | A straight line from the press to the release, at the tool's size, at any angle. |
+   | Rectangle | A filled box. The press is one corner, the release the opposite one.             |
+   | Circle    | A filled circle. The press is its centre, the release its edge.                  |
+
+   While the drag lasts, the shape shows with a dashed edge and a chip names its size ("6 × 4
+   tiles"). Cells it can't change show red stripes. Letting go paints or erases it, as one undo
+   step. Without a drag: click the first point, then the second. Brush and Eraser share one
+   shape, as they share one size; Select keeps its own.
+
+4. **Straight:** hold `Shift`. Freehand stays on one straight line from where it started. Line
+   snaps to flat, upright or 45°. Rectangle becomes a square.
+5. **Trim** (Brush only): None, Clip or Round. When a stroke ends, the new paint first joins what
+   it touches of the same type, as always. Then Trim cuts the corners of the new paint that are
+   outer corners of the path or the land it now belongs to, with Cut's rules (P3 for paths, T5
+   for cliffs and water).
+   - Trim never changes a cell the stroke did not paint.
+   - Paths of the same type that touch are one path, so where new paint runs straight on into
+     old paint there is no corner and nothing is cut.
+   - Paths of different types are separate paths: a corner of the new paint beside another type
+     is an outer corner and is cut.
+   - A corner that can't be cut (a single tile, blocks not level) stays square, without a
+     message.
+   - Trim works with every shape. The stroke and its trimmed corners are one undo step.
+
+   Example: Rectangle, Trim on Round, drag 6 × 4 tiles of Stone Tile beside a Brick path: all
+   four corners come out round and the Brick is untouched. Drag it so that an old Stone Tile path
+   continues its bottom edge: three corners come out round; the fourth is no corner any more.
+
+6. **Flip:** hold `Alt` and Brush erases, Eraser paints, for that stroke. A flipped stroke is not
+   trimmed. `Alt` does nothing with Fill and Cut.
+7. **Size:** 1 to 5, for Brush and Eraser, in every mode. It sets the width of Freehand and Line.
+   The slider is in the options bar; `[` makes it smaller and `]` bigger.
+8. `Esc`, a right click, or a second finger during a stroke cancels it.
+9. A paint tool's left drag never moves the view and never moves a thing.
+10. Paint tools ignore the selection, with one exception: Fill, clicked inside the selection, fills
+    the selection (in Water: its dry blocks at the clicked level). Clicked outside it, Fill fills the connected area there.
+11. A paint tool does nothing on a hidden layer; a note says "Paths are hidden".
+12. In Cliffs and Water every shape follows the
+    [one-layer rule](#one-layer-tools-brush-and-eraser): only blocks at the level of the press
+    change.
 
 ### Placing, pasting and Move
 
@@ -314,6 +350,10 @@ button, `Page Up` on a laptop without that key), the twin still works.
 | The map fills the window; the controls float on it (the Studio layout)   | Three cards (a side panel, the map in a frame, a toolbox under it) felt blocky and stuffy, and left the map about 62 % of a 1440 × 900 window. A cosy builder shows the whole island; an art program keeps its tools at the edges. Three directions were drawn and this one was picked (Q-58).                                                                                                   |
 | One rail for every tool, and one bar for the options of the tool in hand | Tools in two places (Camera, Pointer and Select in a side panel; paint tools in a toolbox) made a person travel, and every option showed all the time. An earlier single row under the map was taken out as crowded, because it also held the modes, the options and the drawer's search; here the modes are in the top bar, the options show for one tool at a time, and the drawer is a panel. |
 | The modes in the top bar, as tabs with their names                       | A mode swaps the tools and the first panel, so it sits above both. Named tabs need no guessing. The game's own builder has its modes at the top left; Glade's are top centre.                                                                                                                                                                                                                    |
+| One Shape row for Select, Brush and Eraser                               | Painting a box used to take two tools: select with Rectangle, then Fill. A shape on the brush does it in one drag, and the same four words on every tool are learnt once (Q-59).                                                                                                                                                                                                                 |
+| Trim on the Brush only, and only on new paint                            | A stroke should never change something the person did not draw. The Eraser removes; it does not reshape what is left. One corner at a time stays Cut's job (Q-60).                                                                                                                                                                                                                               |
+| Flat in the Plan and in Iso, curved in Walk                              | The planet's curve is hard to build on: far tiles tilt away and lines bend. Walking is where the curve reads well (Q-61).                                                                                                                                                                                                                                                                        |
+| No Camera button on the desktop                                          | A drag on empty ground with the Pointer slides the map, and `Space` gives the Camera from any tool (Q-64).                                                                                                                                                                                                                                                                                       |
 | A mode change never arms a tool                                          | A remembered Brush made the first click after a mode change paint, when the Pointer had been in hand a moment before.                                                                                                                                                                                                                                                                            |
 | Brush and Eraser in every paint mode                                     | The design has one set of paint tools, so a tool keeps its name, its key and its place from mode to mode. In Cliffs the Brush adds a layer of land and the Eraser takes one off.                                                                                                                                                                                                                 |
 | **Raise / Lower** in the actions menu, as a slider                       | The design's place for it, and the selection bar stays the same four buttons in every mode. `Page Up` and `Page Down` do the same without the menu and without a drag.                                                                                                                                                                                                                           |
@@ -723,10 +763,10 @@ it uses (`Ctrl + D`, `/`, `F6`). Every key goes by the letter printed on it. On 
 | `V`             | Pointer                                                                |
 | `H`             | Camera                                                                 |
 | Hold `Space`    | Camera while held, from any tool (not while the keyboard cursor is on) |
-| `M`             | Rectangle select                                                       |
-| `L`             | Lasso                                                                  |
-| `O`             | Circle select                                                          |
-| `Y`             | Magic select                                                           |
+| `M`             | Select, with the Rectangle shape                                       |
+| `L`             | Select, with the Freehand shape (the Lasso)                            |
+| `O`             | Select, with the Circle shape                                          |
+| `Y`             | Select, with the Magic shape                                           |
 | `B`             | Brush (Paths, Cliffs, Water)                                           |
 | `X`             | Eraser (Paths, Cliffs, Water)                                          |
 | `G`             | Fill (Paths, Water)                                                    |
@@ -847,7 +887,7 @@ under it, it steps on the table's own small grid.
 ### J4: Paint a path and round its corners
 
 1. Press `2` (Paths mode). Choose **Brush** (`B`). Pick a path type in the palette.
-2. The **Size** slider appears right of the tools. Set it to 2.
+2. The **Size** slider shows in the options bar. Set it to 2.
 3. Paint a path across the grass.
 4. Choose **Cut** (`C`), then **Round**. Move the pointer to a corner: a dot shows that it can
    be shaped.
@@ -877,6 +917,13 @@ under it, it steps on the table's own small grid.
 5. Drag the map with one finger: the map slides. Pinch: it zooms.
 6. Tap the chair: it is selected. Drag it two tiles: it moves. Drag anywhere else: the map slides.
 7. Long press the chair: the actions menu opens.
+
+### J8: Paint a square with round corners in one stroke
+
+1. Press `2` (Paths mode) and `B` (Brush). Pick a path type in the Paths panel.
+2. In the options bar, set **Shape** to Rectangle and **Trim** to Round.
+3. Drag across the grass. A dashed box follows the pointer; its chip reads "6 × 4 tiles · Round".
+4. Let go. The path is there with four round corners. `Ctrl + Z` takes the whole of it back.
 
 ## Things on tables (surfaces)
 
