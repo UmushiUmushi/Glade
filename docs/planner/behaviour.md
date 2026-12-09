@@ -89,7 +89,9 @@ view it was last seen in; a new map opens in Iso, or in the Plan on a device tha
   fall away and nothing gets smaller with distance: a tile at the far edge is as wide on screen as
   one at the near edge, and a row of tiles is a straight line, however the view is turned, tilted
   or zoomed. Example: zoom out until the whole island shows, and its far side is as wide as its
-  near side.
+  near side. Pictures: [one spot in Iso](img/iso-flat.jpg), [the whole island](img/iso-flat-whole.jpg),
+  [the same spot in Walk](img/iso-flat-walk.jpg), [a tree picked at the island's edge](img/iso-flat-edge.jpg);
+  and Iso as it was, curved: [the spot](img/iso-flat-before.jpg), [the whole island](img/iso-flat-before-whole.jpg).
 - **Iso to Walk and back keeps the spot.** Walk stands the figure on the tile that was in the
   middle of Iso. Back in Iso, that same spot is in the middle again, as close in and as tilted as
   Iso was left, and turned the way Walk looked. After a walk, Iso looks at where the figure stands

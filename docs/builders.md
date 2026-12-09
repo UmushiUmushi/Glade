@@ -356,3 +356,7 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
 - **Measuring a tile on screen in a test:** project its corners at one height. The beach slopes, so
   a row along the real ground is not a straight line on screen even when the view is flat
   (`onLevel` in `packages/testkit/three/flat-iso.browser.test.ts`).
+- **Before and after pictures from one dev server:** `git checkout <old> -- <paths>` swaps the old
+  code in and Vite reloads it, but after a few swaps the dev server stopped seeing changes and
+  served the last code it had. Check what it serves before you trust a picture
+  (`curl localhost:<port>/@fs/<file>`), or start it again.

@@ -301,8 +301,12 @@ describe("Iso shows the island flat", () => {
     const check = () => {
       for (const tile of middleAndEdges()) {
         const at = onScreen(s, tile.x + 0.5, tile.y + 0.5);
-        // What a click places on, and what the coordinates read.
-        expect(tileOf(s.vp.pointAt(at)), `tile ${tile.x},${tile.y}`).toEqual(tile);
+        // What a click places on, and what the coordinates read: the very point, not only its
+        // tile (a hundredth of a tile is under a pixel at the closest zoom).
+        const p = s.vp.pointAt(at);
+        expect(tileOf(p), `tile ${tile.x},${tile.y}`).toEqual(tile);
+        expect(p!.x, `tile ${tile.x},${tile.y} across`).toBeCloseTo(tile.x + 0.5, 2);
+        expect(p!.y, `tile ${tile.x},${tile.y} down`).toBeCloseTo(tile.y + 0.5, 2);
       }
     };
     // The whole island in view.
