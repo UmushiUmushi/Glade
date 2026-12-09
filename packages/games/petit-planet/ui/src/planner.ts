@@ -1,7 +1,7 @@
 // What Petit Planet's planner shows for the island, as data: the rows of the side panel's Layers
 // section, each with the map's layer toggles it hides, and the time of day's stops (a name and a
-// sky colour for each preset of the look; the hours come from the look). Buildings and Furniture
-// both hide all items until the profile splits houses from furniture (task T-1). Also the modes,
+// sky colour for each preset of the look; the hours come from the look). Buildings hides the houses
+// (the map's `buildings` toggle) and Furniture every other item (`items`). Also the modes,
 // each with the grid it works on (tiles, or terrain blocks), the coordinates readout in each mode's
 // words, and an area's name. Items mode's toolbox holds the item drawer (drawer.ts).
 
@@ -15,7 +15,7 @@ import {
 } from "@glade/petit-planet-profile";
 
 export const islandLayers = [
-  { id: "buildings", label: "Buildings", icon: "layer-buildings", layers: ["items"] },
+  { id: "buildings", label: "Buildings", icon: "layer-buildings", layers: ["buildings"] },
   { id: "furniture", label: "Furniture", icon: "layer-furniture", layers: ["items"] },
   { id: "plants", label: "Plants", icon: "layer-plants", layers: ["plants"] },
   { id: "paths", label: "Paths", icon: "layer-paths", layers: ["paths"] },

@@ -225,3 +225,9 @@ Things the last builder learned that the code does not say. One line each; add y
   the job, `git archive <commit> | tar -x -C <temp folder>`, run
   `pnpm install --offline --frozen-lockfile` there, and serve its render page. Chromium flags
   that draw on the graphics card here: `--no-sandbox --use-angle=gl-egl --ignore-gpu-blocklist`.
+- **The app's 3D picture never holds still** (cloud shadows drift), so two reads of the scene canvas
+  differ even when nothing changed. In a story, read the scene itself: wrap
+  `MapScene.prototype.setLayers` to find the page's scene, then `scene.debug().layerGroups`
+  (`.storybook/stories/petit-planet-layers.stories.tsx`). For pixels, `MapScene.capture` in a
+  `*.browser.test.ts` is still: a picture with a layer hidden equals, pixel for pixel, the map
+  without those things (`packages/testkit/three/layers.browser.test.ts`).

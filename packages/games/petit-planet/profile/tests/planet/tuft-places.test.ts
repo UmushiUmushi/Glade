@@ -48,7 +48,7 @@ function tuftsOf(map: MapDoc, cat: Catalog, under = footings(map, cat, g.heightS
   }
   const feet = { land: g.land, heightScale: g.heightScale, baseLevel: profile.land.defaultLevel };
   const inst = buildInstances(map, cat, s, g.heightScale, feet);
-  lists.push(inst.plantLeaves, inst.itemLeaves);
+  lists.push(inst.plantLeaves, inst.itemLeaves, inst.buildingLeaves);
   const out: [number, number][] = [];
   for (const l of lists)
     for (let k = 0; k < l.matrices.length; k += 16)

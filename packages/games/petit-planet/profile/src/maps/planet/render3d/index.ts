@@ -1,8 +1,9 @@
 // Petit Planet in 3D. 3D units: x = minor x, z = minor y, so the scale is 2 per world tile; y =
 // level * heightScale. Chunks: one per area ("t:cx,cy": terrain faces, the lawn, the cushions and
-// their leaves, the lawn's tufts round its edges, contact shading, paths, water), "objects" (instanced plants and items, one
-// material per finish: matte, glow, glass), "sea", and "landmarks" (an overlay). The host turns the
-// specs into meshes and materials.
+// their leaves, the lawn's tufts round its edges, contact shading, paths, water), "objects"
+// (instanced plants, items and buildings, each on its own layer toggle; one material per finish:
+// matte, glow, glass), "sea", and "landmarks" (an overlay). The host turns the specs into meshes
+// and materials.
 
 import type { Entity } from "@glade/core";
 import type { Finish, MeshArrays, V3 } from "@glade/render";
@@ -186,8 +187,10 @@ export const render3d: Render3D = {
       return [
         ...instances("plants", inst.plants),
         ...instances("items", inst.items),
+        ...instances("buildings", inst.buildings),
         ...leafSpec("plants", inst.plantLeaves, "tufts"),
         ...leafSpec("items", inst.itemLeaves, "tufts"),
+        ...leafSpec("buildings", inst.buildingLeaves, "tufts"),
       ];
     }
     if (chunk === "sea") {
