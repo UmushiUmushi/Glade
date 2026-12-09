@@ -38,6 +38,12 @@ export interface CushionLook {
   coreUnder: number;
   /** How far the backing reaches below the cushion's foot, behind its hanging leaves. */
   coreDrop: number;
+  /**
+   * The face under the cap: how much of the sun the cap holds off where its shadow falls (0..1;
+   * leaves let some through), and how much of the fill it takes just under it, none `width` 3D
+   * units down (a crease). None when left out.
+   */
+  shade?: { sun: number; fill: number; width: number };
 }
 
 export interface LeafPlace {
@@ -639,6 +645,69 @@ vec3 gladeNear(float d) {
   return mix(uNearTint, vec3(1.0), smoothstep(uNear.x, uNear.y, d));
 }`;
 
+// ---- the face under a cliff's cap ----
+
+/**
+ * Where a cliff's cap ends below the lawn on top, 3D units: its lowest leaves, which hang past the
+ * cushion's foot (or its backing, if that reaches lower). The face is in the cap's shade from here
+ * down. GLSL uCapUnder.x.
+ */
+export const capUnder = (C: CushionLook, L: LeafPlace) =>
+  C.depth - C.coreInset + Math.max(L.size * 0.5 + L.layer + L.push, C.coreDrop);
+
+/**
+ * How much of the sun the cap takes from the face below it, 0..1, `below` 3D units under the cap's
+ * lowest leaves: the cap stands `over` (its overhang) out from the face, so its shadow reaches
+ * over · up / facing down the face, for a sun `up` high (the sun's direction's y) and `facing` the
+ * face (its direction's part along the face's normal). A sun behind the face casts none on it: the
+ * face has no sun there anyway. Its rim is soft, the softer the farther it reaches, and `wave`
+ * (-1..1) moves it up or down a little, so it follows the leaves. GLSL gladeCapShadow.
+ */
+export function capShadow(over: number, below: number, facing: number, up: number, wave = 0) {
+  if (below < 0) return 1;
+  if (facing <= 1e-3 || up <= 0) return 0;
+  const reach = (over * up) / facing;
+  const soft = 0.04 + 0.2 * reach;
+  return 1 - sstep(-soft, soft, below - reach * (1 + 0.25 * wave));
+}
+
+/**
+ * The face under the cap is a crease (docs/look/README.md, Shadows, cloud shadows and creases):
+ * what its fill light is multiplied by `below` 3D units under the cap's lowest leaves, `strength`
+ * of it gone there and none `width` down, falling off as at a cliff's foot (terrain.contact).
+ * GLSL gladeCapCrease.
+ */
+export function capCrease(width: number, strength: number, below: number) {
+  const k = Math.min(1, Math.max(0, 1 - Math.max(below, 0) / Math.max(width, 1e-6)));
+  return 1 - strength * k * k;
+}
+
+/**
+ * The face under a cliff's cap for the shaders (uCap): where the cap ends, its overhang, and its
+ * shade (CushionLook.shade).
+ */
+export const capUniform = (C: CushionLook, L: LeafPlace) => [
+  capUnder(C, L),
+  C.overhang,
+  C.shade?.sun ?? 0,
+  C.shade?.fill ?? 0,
+  C.shade?.width ?? 1,
+];
+
+/**
+ * What the face under a cliff's cap keeps of the sun and of the fill, `below` 3D units under the
+ * cap's lowest leaves, for a sun `up` high and `facing` the face: [sun, fill], each 0..1. The
+ * light chain multiplies them in (sun × (1 − shadow) + fill × crease).
+ */
+export function capShade(C: CushionLook, below: number, facing: number, up: number, wave = 0) {
+  const S = C.shade;
+  if (!S) return [1, 1];
+  return [
+    1 - S.sun * capShadow(C.overhang, below, facing, up, wave),
+    capCrease(S.width, S.fill, below),
+  ];
+}
+
 // ---- real leaves ----
 
 export interface LeafList {
@@ -768,6 +837,23 @@ uniform float uPattern[5];
 uniform vec3 uRefSunDir, uRefSun, uRefSky, uRefSide, uRefBelow;
 // tone.ground on grass at the land's default level, set before the tone is read.
 float gladeLift = 0.0;
+// The face under a cliff's cap: how much of the sun the cap takes away there, and what its fill
+// is multiplied by (gladeCapShadow, gladeCapCrease); none and 1 elsewhere.
+float gladeCapShade = 0.0;
+float gladeCrease = 1.0;
+// How much of the sun the cap takes from the face below it (land.ts capShadow).
+float gladeCapShadow(float over, float below, float facing, float up, float wave) {
+  if (below < 0.0) return 1.0;
+  if (facing <= 1e-3 || up <= 0.0) return 0.0;
+  float reach = over * up / facing;
+  float soft = 0.04 + 0.2 * reach;
+  return 1.0 - smoothstep(-soft, soft, below - reach * (1.0 + 0.25 * wave));
+}
+// What the fill on the face under the cap is multiplied by: a crease (land.ts capCrease).
+float gladeCapCrease(float width, float strength, float below) {
+  float k = clamp(1.0 - max(below, 0.0) / max(width, 1e-6), 0.0, 1.0);
+  return 1.0 - strength * k * k;
+}
 vec3 gladeToLinear(vec3 c) {
   return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
 }

@@ -219,6 +219,9 @@ evenly between the hours of the table.
 - **Creases.** Where two surfaces meet, up to 1.3 tiles around the corner, the fill light is
   dimmed. Sunlight is not. So a crease in full sun stays bright, and a crease in shade goes
   darker.
+- **Under a cliff's cap** the face is in the cap's shade. The cap holds off part of the sun, as
+  far down as its overhang's shadow reaches; its leaves let the rest through, so the face keeps
+  its colour (shot 13). Just under the cap the fill is a little dimmed, as in a crease.
 
 Not yet measured: how much a cloud shadow dims the sun (proposed: enough that open lawn in sun
 varies by about 6 % in brightness, as in reference 15).
@@ -320,8 +323,8 @@ same spot passes a line when a person can see the same thing in it.
 | --- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 1   | Lawn            | Two greens by season and hour, mixed in soft areas. Deeper near the camera, light and even far away. Leaf tufts near the camera only, in the lawn's own colour.                                  | 2, 3, 11, 15  | Two greens by season and hour, mixed in soft areas about 8 tiles across. Tufts by distance from the camera: all to 15 tiles, none past 42. Deeper near the camera. |
 | 2   | Light patches   | Soft cloud shadows drift over everything; between them the ground is slightly brighter. No dark patches.                                                                                         | 15            | Soft cloud shadows drift over lawn, cliffs, paths, items and the sea. Their strength is proposed.                                                                  |
-| 3   | Top of a cliff  | A thick, rounded cap of grass, like a trimmed hedge. Big round leaves hang over the face. The cap is dark underneath. From far its edge is a sharp, small leaf line. Cap and lawn are one green. | 6, 10, 13, 15 | A thin edge with a fine fringe, soft from far. Cap and lawn are one green.                                                                                         |
-| 4   | Foot of a cliff | Leaves of the lawn stand in front of the foot of the face.                                                                                                                                       | 1, 10         | Not compared yet.                                                                                                                                                  |
+| 3   | Top of a cliff  | A thick, rounded cap of grass, like a trimmed hedge. Big round leaves hang over the face. The cap is dark underneath. From far its edge is a sharp, small leaf line. Cap and lawn are one green. | 6, 10, 13, 15 | A thick, round cap, its leaves over the face, dark low down. The face is in its shade under it. From far a small leaf line. Cap and lawn are one green.            |
+| 4   | Foot of a cliff | Leaves of the lawn stand in front of the foot of the face.                                                                                                                                       | 1, 10         | Two rows of the lawn's leaves stand over the foot of the face. Compared with shot 13.                                                                              |
 | 5   | Shadows         | The lit colour without the sun: on grass a deeper, cooler green, never grey and never near black. Small, at the foot of the thing. Soft at the rim.                                              | 2, 8, 12, 15  | The lit colour without the sun, on everything. On grass soft at the rim from far. The rim is not softer far from its thing yet.                                    |
 | 6   | Face of a cliff | A low cliff: light salmon with soft bands. A tall cliff: stripes of pink, lavender and purple. The bands have clean edges.                                                                       | 3, 10, 15     | A low cliff: dark red-brown with hard dark lines.                                                                                                                  |
 | 7   | Distance        | Sharp all over, in Iso and in Walk. Far cliffs fade into haze: blue by day, orange at dusk.                                                                                                      | 1, 3, 15      | Sharp all over. Far things fade into the haze of the table. The thin low haze, and haze on the sky, are not built.                                                 |
@@ -364,6 +367,14 @@ the camera, at noon and at 17:30, show the haze ([picture](media/look-2.7-haze.p
 calibration lawn the ground curves out of sight before most things are that far. What these pictures do
 not show yet: the lawn's own two greens (Look 2.8), and a sky that follows the hour. At dusk the
 far sea takes the haze's orange while the sky above it is still blue.
+
+Look 3 began with the cap and the foot of a cliff (lines 3 and 4). Each picture shows before on
+the left and after on the right, at noon in spring: the spot of shot 10 on the calibration lawn,
+the camera low behind the figure ([picture](media/look-3-shot-10.png)); the spot of shot 13, from
+above behind the figure ([picture](media/look-3-shot-13.png)); and Iso, the Petit Planet / Lawn
+story ([picture](media/look-3-iso.png)). The cap is about as tall as the face left under it, as in
+shot 10. From Iso it keeps the lawn's green over its top and darkens only low down, so its edge is
+a thin leaf line.
 
 Not compared yet: paths and roads, items.
 

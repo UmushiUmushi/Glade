@@ -194,15 +194,16 @@
     "terrain": {
       "land": {
         "cushion": {
-          "overhang": 0.2,
+          "overhang": 0.25,
           "depth": 0.5,
           "radius": 0.3,
-          "tuck": 0.15,
-          "corner": 0.6,
+          "tuck": 0.25,
+          "corner": 0.65,
           "coreInset": 0.08,
-          "coreShade": 0.95,
+          "coreShade": 0.85,
           "coreUnder": 0.4,
-          "coreDrop": 0.15
+          "coreDrop": 0.18,
+          "shade": { "sun": 0.45, "fill": 0.15, "width": 0.8 }
         },
         "leaves": {
           "size": 0.36,
@@ -230,8 +231,8 @@
             "gap": 0.55
           },
           "foot": [
-            [0.1, 0.0],
-            [0.22, -0.02]
+            [0.12, 0.2],
+            [0.3, 0.08]
           ],
           "pathRows": [
             [-0.04, -0.02],
@@ -239,12 +240,12 @@
           ]
         },
         "tone": {
-          "bias": 0.225,
+          "bias": 0.475,
           "byHeight": 0.05,
           "byNormal": 0.1,
           "normalPower": 3,
-          "under": 0.25,
-          "underWidth": 0.65,
+          "under": 0.45,
+          "underWidth": 0.55,
           "rim": 0,
           "rimWidth": 1.2,
           "rimWarp": 1.3,

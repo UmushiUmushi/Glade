@@ -319,9 +319,11 @@ describe("a shadow on grass", () => {
   const greens = ["spring", "summer"].flatMap((season) => {
     const look = resolveLookAt(style, 12, season) as Look;
     const two = lawnColours(look).map(rgbOf) as unknown as Greens;
+    const tone = look.terrain.land.tone;
+    // The lawn's tones: its open tone and a little darker or lighter.
     return [0, 0.5, 1].flatMap((w) =>
-      [0.15, 0.25, 0.3, 0.35].map((t) =>
-        lightHex(grassColor(two, look.terrain.land.tone, t, w).map(toLight) as Rgb),
+      [-0.15, -0.05, 0, 0.05].map((dt) =>
+        lightHex(grassColor(two, tone, openTone(tone) + dt, w).map(toLight) as Rgb),
       ),
     );
   });

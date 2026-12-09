@@ -225,3 +225,12 @@ Things the last builder learned that the code does not say. One line each; add y
   the job, `git archive <commit> | tar -x -C <temp folder>`, run
   `pnpm install --offline --frozen-lockfile` there, and serve its render page. Chromium flags
   that draw on the graphics card here: `--no-sandbox --use-angle=gl-egl --ignore-gpu-blocklist`.
+- **A cliff's cap rounds at most half its depth:** `cushionProfile` caps both its top rounding
+  (`cushion.radius`) and its tuck at half of `depth`. A `radius` above that only moves where the
+  lawn's own stamps start, not the cap's round. For a fully round cap bring both to `depth / 2`.
+- **Leaves at a cliff's foot face the camera**, so seen from above a leaf's top leans back into the
+  face by its radius × sin(pitch). A row nearer the face than that is cut off by the face and never
+  reaches over its foot. Raise the row (the second number of `leaves.foot`) instead of pushing it out.
+- **GPU time when other jobs share the graphics card:** one setup's median GPU time per frame
+  swung from 5.8 to 9.6 ms between runs. Contention only adds time, so compare main and the branch
+  in turn over several rounds by the median of each run's 10th percentile: steady to about 1 %.
