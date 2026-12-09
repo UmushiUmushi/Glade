@@ -129,6 +129,19 @@ describe("games", () => {
     }
   });
 
+  it("each game's base catalog passes the catalog checks on every map of the game", () => {
+    const shipped = Object.values(games).filter((g) => g.catalog);
+    expect(shipped.map((g) => g.game.id)).toContain("petit-planet");
+    for (const { game, catalog } of shipped) {
+      expect(catalog?.entries.length, game.id).toBeGreaterThan(0);
+      for (const map of Object.values(game.maps)) {
+        expect(catalogProblems(map, catalog ?? { entries: [] }), `${game.id}/${map.id}`).toEqual(
+          [],
+        );
+      }
+    }
+  });
+
   it("every map has samples, and its sample items are a valid catalog", () => {
     for (const { game, map, samples } of MAPS) {
       expect(samples, `${game.id}/${map.id}`).toBeDefined();

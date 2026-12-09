@@ -321,9 +321,9 @@ async function modeShows(canvasElement: HTMLElement, name: string) {
     await expect(button).toHaveTextContent(label.replace(/ mode$/, ""));
   }
   if (name === "Items") {
-    // The item drawer, with no items until the game's catalog arrives; the count on its line.
+    // The item drawer, with the game's base catalog; the count on its line.
     const items = panel(canvasElement, "Items");
-    await expect(items.head).toHaveTextContent("Items 0 items");
+    await expect(items.head).toHaveTextContent("Items 20 items");
     await expect(
       within(items.region).getByRole("tablist", { name: "Catalog categories" }),
     ).toBeVisible();
@@ -516,7 +516,7 @@ export const PanelsFold: Story = {
     const titles = within(panels)
       .getAllByRole("heading", { level: 2 })
       .map((h) => h.textContent);
-    await expect(titles).toEqual(["Items 0 items", "Layers 5 of 6 visible", "Environment Day"]);
+    await expect(titles).toEqual(["Items 20 items", "Layers 5 of 6 visible", "Environment Day"]);
     const open = (title: string) => panel(canvasElement, title).open();
     await expect([open("Items"), open("Layers"), open("Environment")]).toEqual([
       true,

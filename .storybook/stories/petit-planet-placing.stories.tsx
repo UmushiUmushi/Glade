@@ -1,5 +1,5 @@
 // Placing on Petit Planet's island, in the whole planner as the app opens it at /petit-planet/planner,
-// with the sample island catalog in place of the game's (which arrives with its catalog package). A
+// with the sample island catalog in place of the game's base catalog (its own story: Base catalog). A
 // click on a card takes it in hand; a see-through copy follows the pointer, snapped to half tiles;
 // a click on free ground places one and the card stays in hand; on a chair or on the beach the copy
 // is red and a click places nothing. A second click on the card, Esc or a right click puts it

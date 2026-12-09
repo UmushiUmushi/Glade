@@ -23,6 +23,9 @@ importers:
       '@glade/fixture-ui':
         specifier: workspace:*
         version: link:packages/games/_fixture/ui
+      '@glade/petit-planet-catalog':
+        specifier: workspace:*
+        version: link:packages/games/petit-planet/catalog
       '@glade/petit-planet-profile':
         specifier: workspace:*
         version: link:packages/games/petit-planet/profile
@@ -162,6 +165,9 @@ importers:
       '@glade/logging':
         specifier: workspace:*
         version: link:../../packages/logging
+      '@glade/petit-planet-catalog':
+        specifier: workspace:*
+        version: link:../../packages/games/petit-planet/catalog
       '@glade/petit-planet-profile':
         specifier: workspace:*
         version: link:../../packages/games/petit-planet/profile
@@ -249,6 +255,18 @@ importers:
       '@glade/fixture-profile':
         specifier: workspace:*
         version: link:../profile
+
+  packages/games/petit-planet/catalog:
+    dependencies:
+      '@glade/core':
+        specifier: workspace:*
+        version: link:../../../core
+      '@glade/petit-planet-profile':
+        specifier: workspace:*
+        version: link:../profile
+      '@glade/render':
+        specifier: workspace:*
+        version: link:../../../render
 
   packages/games/petit-planet/profile:
     dependencies:
@@ -346,6 +364,9 @@ importers:
       '@glade/formats':
         specifier: workspace:*
         version: link:../formats
+      '@glade/petit-planet-catalog':
+        specifier: workspace:*
+        version: link:../games/petit-planet/catalog
       '@glade/petit-planet-profile':
         specifier: workspace:*
         version: link:../games/petit-planet/profile

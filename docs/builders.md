@@ -336,3 +336,11 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
   Where the face takes the bed's colour at its foot, a sunlit face was lighter than the bed and made
   a light line along the bank. Under water the face is now lit as the bed (`TERRAIN_OUT` in
   `render3d/materials.ts`). The runs check in `water.browser.test.ts` finds such lines.
+- **A new island is flat:** no gap and no cliff, so the rules refuse a bridge (I4) and a ramp
+  (I6) anywhere on it until the Cliffs and Water tools exist. To place or show them, open the
+  planner on `showcaseGround()` from `@glade/petit-planet-catalog/showcase` (a stream and a raised
+  bank), the way `.storybook/stories/petit-planet-catalog.stories.tsx` does.
+- **A tooltip in a whole-planner story:** the tooltip waits 600 ms, which leaves `findBy`'s default
+  1 s only 400 ms, and CI's coverage run holds the page up longer than that. Pass a long timeout
+  (`SLOW`) when you wait for one there. A 1.2 s busy loop in a `setTimeout` after the hover makes
+  the miss happen every time, on any machine.
