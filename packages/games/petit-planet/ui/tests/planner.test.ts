@@ -78,6 +78,11 @@ describe("the island's modes", () => {
     const doc = petitPlanet.maps.planet.newDoc("Test");
     for (const layer of selects[0] ?? []) expect(doc.layers[layer]?.kind).toBe("entities");
   });
+
+  it("open Layers in Paths, Cliffs and Water, and Environment in Cliffs and Water", () => {
+    const panels = islandModes.map((m) => ("panels" in m ? m.panels : []));
+    expect(panels).toEqual([[], ["layers"], ["layers", "environment"], ["layers", "environment"]]);
+  });
 });
 
 describe("the island's areas", () => {

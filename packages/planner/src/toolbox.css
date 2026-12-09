@@ -1,84 +1,10 @@
-/* The toolbox card (toolbox.tsx). Its top edge is a handle: a wide strip over the card's border,
-   with a small rounded grip in the middle, that drags the card taller or shorter. The mode's name
-   sits at the top left, in the theme's title type. */
-
-.glade-toolbox-handle {
-  position: absolute;
-  top: calc(-10 * var(--u));
-  left: calc(24 * var(--u));
-  right: calc(24 * var(--u));
-  height: calc(22 * var(--u));
-  box-sizing: border-box;
-  padding-bottom: calc(4 * var(--u));
-  display: flex;
-  justify-content: center;
-  align-items: flex-end;
-  cursor: ns-resize;
-  touch-action: none;
-  user-select: none;
-  border-radius: calc(11 * var(--u));
-  outline: none;
-  z-index: 1;
-}
-
-.glade-toolbox-grip {
-  width: calc(56 * var(--u));
-  height: calc(6 * var(--u));
-  border-radius: calc(3 * var(--u));
-  background: var(--ink-muted);
-  opacity: 0.4;
-}
-
-.glade-toolbox-handle:hover .glade-toolbox-grip,
-.glade-toolbox-handle[data-dragging] .glade-toolbox-grip {
-  opacity: 0.8;
-}
-
-.glade-toolbox-handle:focus-visible {
-  outline: calc(3 * var(--u)) solid var(--focus);
-  outline-offset: calc(-3 * var(--u));
-}
+/* The phone's toolbox sheet (toolbox.tsx). */
 
 .glade-toolbox {
   display: flex;
   flex-direction: column;
   gap: calc(12 * var(--u));
   min-height: 0;
-}
-
-/* On a desktop the card's contents fill it (the drawer's cards take the room left). */
-.glade-toolbox:not([data-sheet]) {
-  flex: 1;
-}
-
-.glade-toolbox-head {
-  display: flex;
-  align-items: center;
-  gap: calc(10 * var(--u));
-}
-
-.glade-toolbox-mode-icon {
-  display: inline-flex;
-  color: var(--ink-muted);
-}
-
-.glade-toolbox-title {
-  margin: 0;
-  font-family: var(--font-title);
-  font-weight: var(--weight-title);
-  font-size: calc(20 * var(--u));
-  line-height: calc(26 * var(--u));
-  color: var(--ink-title);
-}
-
-/* With the mode's tools in the card, its name is for screen readers only. */
-.glade-toolbox-title[data-hidden] {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 
 /* The phone's sheet (toolbox.tsx, SheetLine). From the design: the top line is a 44 px button

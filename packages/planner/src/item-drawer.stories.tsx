@@ -1,6 +1,6 @@
 // The item drawer in the planner's layout, with a made-up catalog and made-up modes (Build has the
-// drawer, Draw and Dig don't), driven by the planner's reducer and keys, on a desktop and on a
-// phone. Play steps check each part (docs/planner/screen.md, Items mode: the item drawer): search
+// drawer, Draw and Dig don't), driven by the planner's reducer and keys, on a desktop (the Build
+// panel) and on a phone (the toolbox sheet). Play steps check each part (docs/planner/screen.md, Items mode: the item drawer): search
 // from its round button or `/`, by name, kind, id, category and tags, across every tab, forgiving a
 // typo; the tabs (All and the categories), Sort's four orders, the count; the cards' pictures,
 // names and footprints; the keyboard from the field to the cards and along them; the tab and the
@@ -16,6 +16,7 @@ import { keyAction } from "./keys";
 import { ModeButtons, type ModeDef } from "./mode-buttons";
 import { PlannerLayout } from "./planner-layout";
 import { drawerView, initialPlanner, plannerReducer } from "./state";
+import { StudioPanels } from "./studio-panels";
 import { Toolbox } from "./toolbox";
 
 const MODES: ModeDef[] = [
@@ -298,40 +299,65 @@ function Planner(props: { phone: boolean }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [state]);
-  const sheet = props.phone
-    ? {
-        open: state.sheetOpen,
-        onOpenChange: (open: boolean) => dispatch({ type: "sheet", open }),
-        detail: mode?.drawer ? drawerCount(ITEMS, CATEGORIES, view) : "Pointer",
-      }
-    : undefined;
+  const drawerHere = mode?.drawer && (
+    <ItemDrawer
+      ref={drawer}
+      items={ITEMS}
+      categories={CATEGORIES}
+      view={view}
+      onView={(change) => dispatch({ type: "drawer", mode: state.mode, change })}
+      phone={props.phone}
+      panel={!props.phone}
+    />
+  );
+  const viewport = (
+    <div style={{ padding: 18 }}>
+      <ModeButtons state={state} dispatch={dispatch} modes={MODES} compact={props.phone} />
+    </div>
+  );
+  if (!props.phone) {
+    return (
+      <PlannerLayout
+        bar={<div />}
+        viewport={viewport}
+        panels={
+          <StudioPanels
+            state={state}
+            dispatch={dispatch}
+            mode={mode}
+            first={
+              mode?.drawer
+                ? {
+                    title: mode.label,
+                    detail: drawerCount(ITEMS, CATEGORIES, view),
+                    content: drawerHere,
+                  }
+                : undefined
+            }
+            layers={[]}
+          />
+        }
+      />
+    );
+  }
   return (
     <PlannerLayout
-      phone={props.phone}
-      panelState="rail"
+      phone
       sheetOpen={state.sheetOpen}
-      panel={<div />}
-      viewport={
-        <div style={{ padding: 18 }}>
-          <ModeButtons state={state} dispatch={dispatch} modes={MODES} compact={props.phone} />
-        </div>
-      }
+      bar={<div />}
+      viewport={viewport}
       toolbox={
-        <Toolbox mode={mode} sheet={sheet}>
-          {mode?.drawer && (
-            <ItemDrawer
-              ref={drawer}
-              items={ITEMS}
-              categories={CATEGORIES}
-              view={view}
-              onView={(change) => dispatch({ type: "drawer", mode: state.mode, change })}
-              phone={props.phone}
-            />
-          )}
+        <Toolbox
+          mode={mode}
+          sheet={{
+            open: state.sheetOpen,
+            onOpenChange: (open: boolean) => dispatch({ type: "sheet", open }),
+            detail: mode?.drawer ? drawerCount(ITEMS, CATEGORIES, view) : "Pointer",
+          }}
+        >
+          {drawerHere}
         </Toolbox>
       }
-      toolboxHeight={state.toolboxHeight}
-      onToolboxHeight={(height) => dispatch({ type: "toolbox-height", height })}
     />
   );
 }
@@ -346,8 +372,14 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const toolboxOf = (canvasElement: HTMLElement) =>
-  within(within(canvasElement).getByRole("region", { name: "Toolbox" }));
+/** Where the drawer is: the phone's toolbox sheet, or on the desktop the Build panel. */
+const toolboxOf = (canvasElement: HTMLElement) => {
+  const canvas = within(canvasElement);
+  return within(
+    canvas.queryByRole("region", { name: "Toolbox" }) ??
+      canvas.getByRole("region", { name: "Build" }),
+  );
+};
 
 /** `value`, which the step needs: a missing one fails it. */
 function need<T>(value: T | null | undefined, what: string): T {
@@ -479,12 +511,12 @@ export const TabsSortAndCount: Story = {
       await expect(toolbox.getByRole("button", { name: `Sort: ${order}` })).toBeVisible();
     };
 
-    await step("Sort opens a menu upward with four orders", async () => {
+    await step("Sort opens a menu downward in the panel, with four orders", async () => {
       const sort = toolbox.getByRole("button", { name: "Sort: Name A–Z" });
       await userEvent.click(sort);
       const menu = await doc.findByRole("menu", { name: /^Sort: / });
-      await expect(menu.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-        sort.getBoundingClientRect().top,
+      await expect(menu.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        sort.getBoundingClientRect().bottom,
       );
       await expect(within(menu).getByRole("menuitemradio", { name: "Name A–Z" })).toHaveAttribute(
         "aria-checked",
@@ -619,19 +651,24 @@ export const SurvivesAModeChange: Story = {
     await userEvent.type(toolbox.getByRole("searchbox"), "post");
     await expect(cardNames(canvasElement)).toEqual(["New Item", "Lamp Post"]);
 
+    // Draw has no drawer: no Build panel, no search, no tabs.
     await userEvent.click(canvas.getByRole("button", { name: "Draw mode" }));
-    await expect(toolbox.queryByRole("searchbox")).toBeNull();
-    await expect(toolbox.queryByRole("tab")).toBeNull();
-    await expect(toolbox.getByRole("heading", { level: 2, name: "Draw" })).toBeVisible();
+    await expect(canvas.queryByRole("region", { name: "Build" })).toBeNull();
+    await expect(canvas.queryByRole("searchbox")).toBeNull();
+    await expect(canvas.queryByRole("tab")).toBeNull();
     // A mode key, with the keyboard out of the field.
     await userEvent.keyboard("3");
-    await expect(toolbox.getByRole("heading", { level: 2, name: "Dig" })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Dig mode" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
 
     await userEvent.keyboard("1");
-    await expect(toolbox.getByRole("searchbox")).toHaveValue("post");
+    const back = toolboxOf(canvasElement);
+    await expect(back.getByRole("searchbox")).toHaveValue("post");
     await expect(cardNames(canvasElement)).toEqual(["New Item", "Lamp Post"]);
-    await userEvent.click(toolbox.getByRole("button", { name: "Close search" }));
-    await expect(toolbox.getByRole("tab", { name: "Lights" })).toHaveAttribute(
+    await userEvent.click(back.getByRole("button", { name: "Close search" }));
+    await expect(back.getByRole("tab", { name: "Lights" })).toHaveAttribute(
       "aria-selected",
       "true",
     );

@@ -1,22 +1,28 @@
-// The controls over the map (docs/planner/screen.md, Viewport): the mode buttons, undo and redo
-// and the save status at the top left; the viewport menu at the top right (Preview, the View
-// control with Plan, Iso and Walk, the zoom buttons, the compass, Fit, and Collapse to a slim
-// tag), with the problems chip left of it; FPS and coordinates at the bottom left. In Preview only
-// a closed-eye button stays, to come back. The modes come from the game; the views from the map,
-// and a map with only one shows no View control. Every control in the menu has a name, and its key
-// in the tooltip. Undo and Redo are named after the step they would take back or bring again
-// ("Undo: place 1 item"), and greyed ("Nothing to undo") while there is none; a screen reader
-// hears what each one did.
+// The controls over the map (docs/planner/screen.md, Viewport). On the desktop: the view controls
+// in one bar at the bottom, centred on the part of the map the panels leave free (the View tabs
+// Plan, Iso and Walk, zoom out and in, the turn arrows round a north needle, Fit), and at the
+// bottom left the hint (what the tool in hand does) over the FPS and coordinates pills. The top bar
+// holds the modes, Undo, Redo, the problems chip and Preview (studio-top-bar.tsx). In Preview only
+// a closed-eye button stays, to come back. The views come from the map, and a map with only one
+// shows no View tabs. Every control has a name, and its key in the tooltip. Undo and Redo are named
+// after the step they would take back or bring again ("Undo: place 1 item"), and greyed ("Nothing
+// to undo") while there is none; a screen reader hears what each one did.
 //
-// On a phone (Phone): the viewport menu at the top right, the problems chip left of it, with Undo,
-// Redo and the save status under it (beside it on a phone held sideways, which is too short for
-// both); the mode buttons in a row just above the toolbox sheet on the left, and the FPS pill just
-// above it on the right. The layout says how tall the sheet is (`--glade-sheet`), so they ride on
-// it as it opens and closes.
+// On a phone (Phone): the viewport menu at the top right (Preview, the View control with Plan, Iso
+// and Walk, the zoom buttons, the compass, Fit, and Collapse to a slim tag), the problems chip left
+// of it, with Undo, Redo and the save status under it (beside it on a phone held sideways, which is
+// too short for both); the mode buttons in a row just above the toolbox sheet on the left, and the
+// FPS pill just above it on the right. The layout says how tall the sheet is (`--glade-sheet`), so
+// they ride on it as it opens and closes.
 
 import { Icon, IconButton, Menu, MenuItem, Pill, Tooltip, type IconId } from "@glade/ui";
 import { useId, type ReactNode } from "react";
-import { Button as AriaButton } from "react-aria-components";
+import {
+  Button as AriaButton,
+  ToggleButton,
+  ToggleButtonGroup,
+  type Key,
+} from "react-aria-components";
 import { historyShortcuts } from "./keys";
 import { ModeButtons, type ModeDef } from "./mode-buttons";
 import type { CameraKind, PlannerAction, PlannerState, ViewKind } from "./state";
@@ -60,10 +66,12 @@ export interface ViewportHudProps {
   history?: UndoRedo;
   /** The save status pill, once the map saves (Phase 2). */
   saveStatus?: ReactNode;
-  /** The problems chip (problems-chip.tsx), left of the viewport menu. */
+  /** The problems chip (problems-chip.tsx), left of the viewport menu: on a phone only. */
   problems?: ReactNode;
   /** The phone's places for the controls (the toolbox is then a sheet over the map). */
   phone?: boolean;
+  /** On the desktop: what the tool in hand does, in one line at the bottom left; none, no pill. */
+  hint?: string | null;
 }
 
 /** A view as the View control names it: the plan, or one of the 3D cameras. */
@@ -103,14 +111,7 @@ function ViewMenuTag({ dispatch }: Pick<ViewportHudProps, "dispatch">) {
 function ViewPicker(props: Pick<ViewportHudProps, "state" | "dispatch" | "views">) {
   const { state, dispatch } = props;
   const current: ViewChoice = state.view === "2d" ? "plan" : state.camera;
-  const pick = (choice: ViewChoice) => {
-    if (choice === "plan") {
-      dispatch({ type: "view", view: "2d" });
-    } else {
-      dispatch({ type: "camera", camera: choice });
-      dispatch({ type: "view", view: "3d" });
-    }
-  };
+  const pick = (choice: ViewChoice) => pickView(dispatch, choice);
   return (
     <Menu
       label="View"
@@ -246,6 +247,154 @@ function Compass(props: Pick<ViewportHudProps, "state" | "heading" | "onTurn" | 
   );
 }
 
+/** Turn the view to a choice: the plan, or a 3D camera. */
+function pickView(dispatch: ViewportHudProps["dispatch"], choice: ViewChoice) {
+  if (choice === "plan") {
+    dispatch({ type: "view", view: "2d" });
+  } else {
+    dispatch({ type: "camera", camera: choice });
+    dispatch({ type: "view", view: "3d" });
+  }
+}
+
+/**
+ * The desktop's View tabs: Plan, Iso, Walk, the one shown filled. One tab is in the Tab order (the
+ * chosen one); the arrows move between them, and Tab goes on to the next control.
+ */
+function ViewTabs(props: Pick<ViewportHudProps, "state" | "dispatch" | "views">) {
+  const { state, dispatch } = props;
+  const current: ViewChoice = state.view === "2d" ? "plan" : state.camera;
+  return (
+    // Tab is the browser's: React Aria's group would first move the focus to its last button.
+    <div
+      className="glade-view-tabs-keys"
+      onKeyDownCapture={(e) => {
+        if (e.key === "Tab") e.stopPropagation();
+      }}
+    >
+      <ToggleButtonGroup
+        aria-label="View"
+        className="glade-view-tabs"
+        selectionMode="single"
+        selectedKeys={[current]}
+        onSelectionChange={(keys) => {
+          const [first] = keys as Set<Key>;
+          if (first !== undefined) pickView(dispatch, first as ViewChoice);
+        }}
+      >
+        {viewChoices(props.views).map((c) => (
+          <Tooltip key={c} text="Change view" shortcut="Z" placement="top">
+            <ToggleButton id={c} className="glade-view-tab" excludeFromTabOrder={c !== current}>
+              {VIEW_NAMES[c]}
+            </ToggleButton>
+          </Tooltip>
+        ))}
+      </ToggleButtonGroup>
+    </div>
+  );
+}
+
+/** The north needle in the view bar: it points where north is, and a click turns north up. */
+function NorthButton(props: Pick<ViewportHudProps, "state" | "heading" | "onNorthUp">) {
+  const words = useId();
+  const heading = props.state.view === "2d" ? 0 : props.heading;
+  return (
+    <>
+      <Tooltip text="North up" shortcut="N">
+        <AriaButton
+          className="glade-north"
+          aria-label="North up"
+          aria-describedby={words}
+          onPress={props.onNorthUp}
+        >
+          <span
+            className="glade-compass-needle"
+            data-heading={Math.round(heading)}
+            style={{ transform: `rotate(${heading}deg)` }}
+          >
+            <span className="glade-compass-n" aria-hidden="true">
+              N
+            </span>
+            <Icon id="north" size={18} strokeWidth={2.2} />
+          </span>
+        </AriaButton>
+      </Tooltip>
+      <span id={words} hidden>
+        {northWords(heading)}
+      </span>
+    </>
+  );
+}
+
+/** A short upright line between two groups of the view bar. */
+function BarSplit() {
+  return <span className="glade-view-split" aria-hidden="true" />;
+}
+
+/**
+ * The desktop's view controls, one bar at the bottom: the View tabs, zoom out and in, the turn
+ * arrows round the north needle (greyed in the Plan, which stays north up), and Fit.
+ */
+function ViewBar(props: ViewportHudProps) {
+  const { state, dispatch, views } = props;
+  const plan = state.view === "2d";
+  return (
+    <div role="toolbar" aria-label="View controls" className="glade-view-bar">
+      {viewChoices(views).length > 1 && (
+        <>
+          <ViewTabs state={state} dispatch={dispatch} views={views} />
+          <BarSplit />
+        </>
+      )}
+      <IconButton
+        label="Zoom out"
+        icon="minus"
+        shortcut="-"
+        variant="plain"
+        tooltipPlacement="top"
+        onPress={() => props.onZoom(-1)}
+      />
+      <IconButton
+        label="Zoom in"
+        icon="plus"
+        shortcut="+"
+        variant="plain"
+        tooltipPlacement="top"
+        onPress={() => props.onZoom(1)}
+      />
+      <BarSplit />
+      <IconButton
+        label="Turn left"
+        icon="rotate-left"
+        shortcut="Q"
+        variant="plain"
+        tooltipPlacement="top"
+        isDisabled={plan}
+        onPress={() => props.onTurn(1)}
+      />
+      <NorthButton state={state} heading={props.heading} onNorthUp={props.onNorthUp} />
+      <IconButton
+        label="Turn right"
+        icon="rotate-right"
+        shortcut="E"
+        variant="plain"
+        tooltipPlacement="top"
+        isDisabled={plan}
+        onPress={() => props.onTurn(-1)}
+      />
+      <BarSplit />
+      <IconButton
+        label="Fit: back to the default view"
+        icon="fit"
+        shortcut="F"
+        variant="plain"
+        tooltipPlacement="top"
+        onPress={props.onFit}
+      />
+    </div>
+  );
+}
+
 function ViewportMenu(props: ViewportHudProps) {
   const { state, dispatch, views, onFit } = props;
   if (state.viewMenu === "closed") return <ViewMenuTag dispatch={dispatch} />;
@@ -290,20 +439,30 @@ function ViewportMenu(props: ViewportHudProps) {
   );
 }
 
-/** Undo and Redo, greyed while there is nothing to undo or redo, then the save status. */
-function History(props: Pick<ViewportHudProps, "saveStatus" | "phone" | "history">) {
-  const tip = props.phone ? "start" : undefined;
+/**
+ * Undo and Redo, greyed while there is nothing to undo or redo, then the save status. Over the map
+ * on a phone (cream, with the chunk shadow); round and plain in the desktop's top bar (`bar`).
+ */
+export function History(
+  props: Pick<ViewportHudProps, "saveStatus" | "phone" | "history"> & { bar?: boolean },
+) {
+  const tip = props.phone ? "start" : "bottom";
   const { history } = props;
   const keys = historyShortcuts(history?.mac);
   const undo = history?.undo ?? null;
   const redo = history?.redo ?? null;
+  const variant = props.bar ? "plain" : "float";
   return (
-    <div className="glade-hud-history" data-phone={props.phone ? "" : undefined}>
+    <div
+      className="glade-hud-history"
+      data-phone={props.phone ? "" : undefined}
+      data-bar={props.bar ? "" : undefined}
+    >
       <IconButton
         label={undo === null ? "Nothing to undo" : `Undo: ${undo}`}
         icon="undo"
         shortcut={keys.undo}
-        variant="float"
+        variant={variant}
         tooltipPlacement={tip}
         isDisabled={undo === null}
         onPress={history?.onUndo}
@@ -312,7 +471,7 @@ function History(props: Pick<ViewportHudProps, "saveStatus" | "phone" | "history
         label={redo === null ? "Nothing to redo" : `Redo: ${redo}`}
         icon="redo"
         shortcut={keys.redo}
-        variant="float"
+        variant={variant}
         tooltipPlacement={tip}
         isDisabled={redo === null}
         onPress={history?.onRedo}
@@ -378,22 +537,13 @@ export function ViewportHud(props: ViewportHudProps) {
   if (props.phone) return <PhoneHud {...props} />;
   return (
     <>
-      <div className="glade-hud-top">
-        {props.modes.length > 0 && (
-          <>
-            <ModeButtons state={state} dispatch={dispatch} modes={props.modes} />
-            <div className="glade-hud-divider" aria-hidden="true" />
-          </>
-        )}
-        <History saveStatus={props.saveStatus} history={props.history} />
-      </div>
-      <div className="glade-hud-corner">
-        {props.problems}
-        <ViewportMenu {...props} />
-      </div>
       <div className="glade-hud-stats">
-        <Stats fps={props.fps} coords={props.coords} />
+        {props.hint && <span className="glade-hud-hint">{props.hint}</span>}
+        <div className="glade-hud-pills">
+          <Stats fps={props.fps} coords={props.coords} />
+        </div>
       </div>
+      <ViewBar {...props} />
     </>
   );
 }

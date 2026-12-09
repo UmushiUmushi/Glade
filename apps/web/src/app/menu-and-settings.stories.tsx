@@ -31,14 +31,11 @@ const SLOW = { timeout: 30_000 };
  */
 async function showPlan(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
-  const view = await canvas.findByRole("button", { name: /^View: .*\. Change view$/ }, SLOW);
-  if (view.getAttribute("aria-label") === "View: Plan. Change view") return;
-  await userEvent.click(view);
-  const menu = await within(canvasElement.ownerDocument.body).findByRole("menu", {
-    name: /Change view$/,
-  });
-  await userEvent.click(within(menu).getByRole("menuitemradio", { name: "Plan" }));
-  await canvas.findByRole("button", { name: "View: Plan. Change view" });
+  const plan = await canvas.findByRole("radio", { name: "Plan" }, SLOW);
+  if (plan.getAttribute("aria-checked") === "true") return;
+  await userEvent.click(plan);
+  await waitFor(() => expect(plan).toBeChecked());
+  plan.blur();
 }
 
 /** A log line at a time of day on this computer's clock. */
@@ -168,8 +165,8 @@ async function walkTabsAndClose(canvasElement: HTMLElement) {
   await waitFor(() => expect(button).toHaveFocus());
 }
 
-/** The Menu, opened from the panel: the app row, Account, and Map with its name and Private pill. */
-export const MenuFromThePanel: Story = {
+/** The Menu, opened from the top bar: the app row, Account, and Map with its name and Private pill. */
+export const MenuFromTheTopBar: Story = {
   play: async ({ canvasElement }) => {
     const { button, menu } = await openMenuByKeyboard(canvasElement);
     await expect(rootOf(menu).dataset.theme).toBe("petit-planet");
@@ -276,32 +273,31 @@ export const HomeFromTheMenu: Story = {
   },
 };
 
-/** From the panel, all by keyboard: Menu, Settings, the five tabs, Esc, and back on the Menu button. */
-export const SettingsFromThePanel: Story = {
+/** From the top bar, all by keyboard: Menu, Settings, the five tabs, Esc, and back on the Menu button. */
+export const SettingsFromTheTopBar: Story = {
   play: async ({ canvasElement }) => {
-    await expect(
-      await within(canvasElement).findByRole("complementary", { name: "Planner controls" }),
-    ).toBeVisible();
-    await walkTabsAndClose(canvasElement);
-  },
-};
-
-/** The same from the rail: its Menu opens beside it, and Esc gives focus back to the rail's button. */
-export const SettingsFromTheRail: Story = {
-  args: { layout: "tablet" },
-  play: async ({ canvasElement }) => {
-    const rail = await within(canvasElement).findByRole("navigation", {
-      name: "Planner controls, minimized",
-    });
+    const bar = await within(canvasElement).findByRole("navigation", { name: "Planner controls" });
     const { button, menu } = await openMenuByKeyboard(canvasElement);
-    await expect(rail).toContainElement(button);
+    await expect(bar).toContainElement(button);
+    // The Menu drops down under its button.
     await waitFor(() =>
-      expect(menu.getBoundingClientRect().left).toBeGreaterThan(
-        button.getBoundingClientRect().right,
+      expect(menu.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        button.getBoundingClientRect().bottom,
       ),
     );
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(bodyOf(canvasElement).queryByRole("dialog")).toBeNull());
+    await walkTabsAndClose(canvasElement);
+  },
+};
+
+/** The same on a tablet: the same top bar. */
+export const SettingsOnATablet: Story = {
+  args: { layout: "tablet" },
+  play: async ({ canvasElement }) => {
+    await expect(
+      await within(canvasElement).findByRole("navigation", { name: "Planner controls" }),
+    ).toBeVisible();
     await walkTabsAndClose(canvasElement);
   },
 };

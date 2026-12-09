@@ -15,7 +15,9 @@
 //
 // The tab, the search and the order are the planner's, per mode (state.ts), so they survive a
 // change of mode. On a phone the count is on the sheet's top line instead (drawerCount), and the
-// tiles are a little smaller.
+// tiles are a little smaller. On the desktop the drawer is the Items panel (`panel`): the count is
+// on the panel's heading line, Sort has its own row under the tabs and opens downward, and the
+// cards wrap, three to a row, scrolling down.
 
 import { Icon, IconButton, Menu, MenuItem, Tab, TabList, TabPanel, Tabs, Tooltip } from "@glade/ui";
 import {
@@ -63,6 +65,8 @@ export interface ItemDrawerProps {
   onView: (change: Partial<DrawerView>) => void;
   /** On a phone: the count is on the sheet's top line, and the tiles are smaller. */
   phone?: boolean;
+  /** In the desktop's Items panel: the count is on its heading line, and the cards wrap. */
+  panel?: boolean;
   /** The card in hand (Place), by its item's id; null or left out for none. */
   inHand?: string | null;
   /** A click on a card: takes it in hand, or puts it down when it is the one in hand. */
@@ -147,18 +151,18 @@ function SearchControl(props: {
   );
 }
 
-/** Sort: a pill that opens a menu upward with the four orders, the chosen one ticked. */
-function SortMenu(props: { sort: DrawerSort; onSort: (sort: DrawerSort) => void }) {
+/** Sort: a pill that opens a menu upward (downward in a panel) with the four orders, ticked. */
+function SortMenu(props: { sort: DrawerSort; onSort: (sort: DrawerSort) => void; down?: boolean }) {
   const label = DRAWER_SORTS.find((s) => s.id === props.sort)?.label ?? "";
   return (
     <Menu
       label="Sort items"
-      placement="top end"
+      placement={props.down ? "bottom end" : "top end"}
       width={220}
       selected={props.sort}
       onSelectedChange={(id) => props.onSort(id as DrawerSort)}
       trigger={
-        <Tooltip text={`Sort: ${label}`} placement="top">
+        <Tooltip text={`Sort: ${label}`} placement={props.down ? "bottom" : "top"}>
           <AriaButton className="glade-drawer-sort" aria-label={`Sort: ${label}`}>
             <Icon id="sort" size={18} strokeWidth={2.6} />
             <span>Sort</span>
@@ -210,7 +214,8 @@ function ItemCard(props: {
 const NEW_ITEM = "\u0000new";
 
 export function ItemDrawer(props: ItemDrawerProps) {
-  const { items, categories, view, onView, phone = false, inHand = null, onCard, ref } = props;
+  const { items, categories, view, onView, phone = false, panel = false } = props;
+  const { inHand = null, onCard, ref } = props;
   const field = useRef<HTMLInputElement>(null);
   const button = useRef<HTMLSpanElement>(null);
   const cards = useRef<HTMLDivElement>(null);
@@ -292,7 +297,12 @@ export function ItemDrawer(props: ItemDrawerProps) {
   };
 
   return (
-    <div ref={root} className="glade-drawer" data-phone={phone ? "" : undefined}>
+    <div
+      ref={root}
+      className="glade-drawer"
+      data-phone={phone ? "" : undefined}
+      data-panel={panel ? "" : undefined}
+    >
       <Tabs selected={tab} onSelectedChange={(key) => onView({ tab: String(key), query: "" })}>
         <div className="glade-drawer-row">
           <SearchControl
@@ -316,13 +326,18 @@ export function ItemDrawer(props: ItemDrawerProps) {
               ))}
             </TabList>
           </div>
-          <SortMenu sort={view.sort} onSort={(sort) => onView({ sort })} />
+          {!panel && <SortMenu sort={view.sort} onSort={(sort) => onView({ sort })} />}
           {!phone && (
-            <span className="glade-drawer-count" role="status">
+            <span className={panel ? "glade-drawer-hidden" : "glade-drawer-count"} role="status">
               {itemCount(shown.length, searching)}
             </span>
           )}
         </div>
+        {panel && (
+          <div className="glade-drawer-tools">
+            <SortMenu sort={view.sort} onSort={(sort) => onView({ sort })} down />
+          </div>
+        )}
         {/* One panel, the chosen tab's; a new one for each tab, as React Aria keeps them by id. */}
         <TabPanel key={tab} id={tab}>
           <div

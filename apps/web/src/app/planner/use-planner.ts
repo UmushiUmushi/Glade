@@ -1,6 +1,5 @@
-// The planner's own state for one map, and the keys that change it: open on a desktop, the rail on
-// a tablet and behind the phone's top bar, which screen it is, the first of the game's modes, the
-// map's first view, the look's starting time; the map layer toggles the layer rows give the
+// The planner's own state for one map, and the keys that change it: which screen it is, the first
+// of the game's modes, the map's first view, the look's starting time; the map layer toggles the layer rows give the
 // viewport, the time stops, and the look the time and snow ask for. Space, held, gives the Hand,
 // Z switches between the Plan and 3D on a map that has both, `/` opens the item drawer's search
 // in a mode that has the drawer, F8 the problems tray at its newest message, and Ctrl + Z, Ctrl + Y
@@ -145,18 +144,12 @@ export function usePlanner(
   const [state, dispatch] = useReducer(
     plannerReducer,
     {
-      panel: screen === "desktop" ? "open" : "rail",
       hour: start.hour,
       mode: planner.modes[0]?.id,
       view: startView(planner.map),
     },
     initialPlanner,
   );
-  useEffect(
-    () => dispatch({ type: "panel", panel: screen === "desktop" ? "open" : "rail" }),
-    [screen],
-  );
-
   const mac = useMemo(() => onMac(), []);
   usePlannerKeys(state, dispatch, planner, commands, mac);
   useSpaceKey(dispatch);

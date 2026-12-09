@@ -1,5 +1,5 @@
 // The planner's own state: one active tool, the select mode and ruler, hiding layer rows, the
-// "Always on" ticks locking the grid and area rows, the panel, the phone's toolbox sheet, and the
+// "Always on" ticks locking the grid and area rows, the panels, the phone's toolbox sheet, and the
 // map layers and host lines that follow; and the item drawer's tab, search and order in each mode.
 
 import { describe, expect, it } from "vitest";
@@ -32,10 +32,10 @@ describe("a new planner", () => {
     expect(s.ruler).toBe(false);
     expect(s.hidden).toEqual([]);
     expect(s.alwaysOn).toEqual({ grid: true, area: false });
-    expect(s.panel).toBe("open");
+    expect(s.panels).toEqual({});
     expect(s.hour).toBe(12);
     expect(s.snow).toBe(false);
-    expect(initialPlanner({ panel: "rail", hour: 7 })).toMatchObject({ panel: "rail", hour: 7 });
+    expect(initialPlanner({ hour: 7 })).toMatchObject({ hour: 7 });
   });
 });
 
@@ -164,23 +164,6 @@ describe("layer rows", () => {
   });
 });
 
-describe("the toolbox's height", () => {
-  it("starts at 200 and keeps what is dragged, never under 140", () => {
-    expect(initialPlanner().toolboxHeight).toBe(200);
-    expect(run({ type: "toolbox-height", height: 320 }).toolboxHeight).toBe(320);
-    expect(run({ type: "toolbox-height", height: 90 }).toolboxHeight).toBe(140);
-  });
-
-  it("stays the same through Preview", () => {
-    const s = run(
-      { type: "toolbox-height", height: 320 },
-      { type: "preview", on: true },
-      { type: "preview", on: false },
-    );
-    expect(s.toolboxHeight).toBe(320);
-  });
-});
-
 describe("the phone's toolbox sheet", () => {
   it("starts open, closes and opens, and stays the same object when nothing changes", () => {
     expect(initialPlanner().sheetOpen).toBe(true);
@@ -266,11 +249,24 @@ describe("a mode change", () => {
   });
 });
 
-describe("the panel", () => {
-  it("opens and shrinks to the rail", () => {
-    const rail = run({ type: "panel", panel: "rail" });
-    expect(rail.panel).toBe("rail");
-    expect(plannerReducer(rail, { type: "panel", panel: "rail" })).toBe(rail);
+describe("the panels", () => {
+  it("keep what a person folded or opened, each on its own", () => {
+    const s = run(
+      { type: "fold", panel: "layers", open: false },
+      { type: "fold", panel: "environment", open: true },
+    );
+    expect(s.panels).toEqual({ layers: false, environment: true });
+    expect(plannerReducer(s, { type: "fold", panel: "layers", open: false })).toBe(s);
+  });
+
+  it("stay folded or open through a change of mode and Preview", () => {
+    const s = run(
+      { type: "fold", panel: "layers", open: false },
+      { type: "mode", mode: "second" },
+      { type: "preview", on: true },
+      { type: "preview", on: false },
+    );
+    expect(s.panels).toEqual({ layers: false });
   });
 });
 

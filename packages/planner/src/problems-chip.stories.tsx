@@ -1,5 +1,5 @@
-// The problems chip over a plain backdrop, in the viewport's top right corner left of the viewport
-// menu, fed made-up refusals, on a clock the play steps move by hand. Play steps check the chip
+// The problems chip over a plain backdrop, in the top bar right of Undo and Redo (on a phone, at the
+// map's top right, left of the viewport menu), fed made-up refusals, on a clock the play steps move by hand. Play steps check the chip
 // (hidden with no message, then the alert disc and the count), a new message widening it with its
 // title and closing by itself after 4 seconds, the pointer and the keyboard holding it, a repeat
 // counting up ("×3"), at most 6 messages, the tray (by a click and by F8, Details, Dismiss, Dismiss
@@ -19,7 +19,9 @@ import {
 } from "./problems";
 import { ProblemsChip, type ProblemsChipHandle } from "./problems-chip";
 import { initialPlanner, plannerReducer } from "./state";
+import { StudioTopBar, type StudioTopBarProps } from "./studio-top-bar";
 import { ViewportHud } from "./viewport-hud";
+import "./studio.css";
 
 const TEXT: RuleTextTable = {
   A1: {
@@ -64,6 +66,15 @@ function handClock() {
 /** The story's clock and its way to refuse, for the play steps. */
 const driver = { clock: handClock(), refuse: (_rules: string[]) => {} };
 
+/** The top bar, as the Studio layout floats it: Undo, Redo, the chip and Preview. */
+function TopBar(props: Pick<StudioTopBarProps, "state" | "dispatch" | "problems">) {
+  return (
+    <nav className="glade-studio-card glade-studio-bar" aria-label="Planner controls">
+      <StudioTopBar {...props} menu={null} picker={null} mapName="Map" modes={[]} />
+    </nav>
+  );
+}
+
 function Corner(props: { phone?: boolean }) {
   const [problems, dispatch] = useReducer(problemsReducer, NO_PROBLEMS);
   const [state, plan] = useReducer(plannerReducer, { mode: "", view: "2d" }, initialPlanner);
@@ -80,6 +91,16 @@ function Corner(props: { phone?: boolean }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [state]);
+  const problemsChip = (
+    <ProblemsChip
+      ref={chip}
+      problems={problems}
+      onDismiss={(ruleId) => dispatch({ type: "dismiss", ruleId })}
+      onDismissAll={() => dispatch({ type: "dismiss-all" })}
+      phone={props.phone}
+      timers={driver.clock.timers}
+    />
+  );
   return (
     <div
       className="glade-hud-root"
@@ -93,6 +114,7 @@ function Corner(props: { phone?: boolean }) {
         borderRadius: 16,
       }}
     >
+      {!props.phone && <TopBar state={state} dispatch={plan} problems={problemsChip} />}
       <ViewportHud
         state={state}
         dispatch={plan}
@@ -106,16 +128,7 @@ function Corner(props: { phone?: boolean }) {
         fps={null}
         coords={null}
         phone={props.phone}
-        problems={
-          <ProblemsChip
-            ref={chip}
-            problems={problems}
-            onDismiss={(ruleId) => dispatch({ type: "dismiss", ruleId })}
-            onDismissAll={() => dispatch({ type: "dismiss-all" })}
-            phone={props.phone}
-            timers={driver.clock.timers}
-          />
-        }
+        problems={props.phone ? problemsChip : undefined}
       />
     </div>
   );
@@ -185,10 +198,16 @@ export const NewMessage: Story = {
     await waitFor(() =>
       expect(status(canvasElement)).toHaveTextContent("New: Things overlap. 1 message."),
     );
-    // The chip is next to the viewport menu, at its left.
-    const menu = canvas.getByRole("toolbar", { name: "Viewport menu" });
+    // The chip is in the top bar, right of Redo and left of Preview.
+    const bar = canvas.getByRole("navigation", { name: "Planner controls" });
+    await expect(bar).toContainElement(chip);
+    const redo = canvas.getByRole("button", { name: "Nothing to redo" });
+    const preview = canvas.getByRole("button", { name: /^Preview/ });
+    await expect(chip.getBoundingClientRect().left).toBeGreaterThan(
+      redo.getBoundingClientRect().right,
+    );
     await expect(chip.getBoundingClientRect().right).toBeLessThan(
-      menu.getBoundingClientRect().left,
+      preview.getBoundingClientRect().left,
     );
 
     // It closes by itself after 4 seconds, not before.
@@ -273,6 +292,11 @@ export const Tray: Story = {
     await expect(within(tray).getByText("Problems")).toBeVisible();
     await expect(within(tray).getByRole("button", { name: "Dismiss all" })).toBeVisible();
     await expect(within(tray).getByRole("button", { name: "Close" })).toBeVisible();
+    // It drops under the top bar, its right edge under the chip's.
+    const bar = within(canvasElement).getByRole("navigation", { name: "Planner controls" });
+    await expect(tray.getBoundingClientRect().top).toBeGreaterThan(
+      bar.getBoundingClientRect().bottom,
+    );
 
     // The newest first, the repeat counted up.
     await expect(messageNames(tray)).toEqual(["Things overlap×3", "Too steep"]);
@@ -318,7 +342,7 @@ export const Tray: Story = {
     await waitFor(() => expect(canvasElement.querySelector('[role="dialog"]')).toBeNull());
     await expect(chip).toHaveFocus();
 
-    // Dismiss all clears it: the chip goes, and the keyboard goes on to the viewport menu.
+    // Dismiss all clears it: the chip goes, and the keyboard goes on to Preview.
     await userEvent.keyboard("{F8}");
     const last = await trayOf(canvasElement);
     await userEvent.click(within(last).getByRole("button", { name: "Dismiss all" }));

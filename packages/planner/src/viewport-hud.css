@@ -1,31 +1,7 @@
-/* The controls over the map (viewport-hud.tsx). From the design: the mode buttons
-   (mode-buttons.css), a thin rule and cream round buttons for undo and redo at the top left; a
-   slim white card for the viewport menu at the top right; dark pills at the bottom left. */
-
-.glade-hud-top {
-  position: absolute;
-  top: calc(6 * var(--u));
-  left: calc(16 * var(--u));
-  right: calc(96 * var(--u));
-  display: flex;
-  align-items: flex-start;
-  gap: calc(8 * var(--u));
-  flex-wrap: wrap;
-  z-index: 10;
-  pointer-events: none;
-}
-
-.glade-hud-top > * {
-  pointer-events: auto;
-}
-
-.glade-hud-divider {
-  width: calc(2 * var(--u));
-  height: calc(28 * var(--u));
-  border-radius: calc(2 * var(--u));
-  background: rgba(245, 240, 209, 0.4);
-  margin: calc(22 * var(--u)) calc(4 * var(--u)) 0;
-}
+/* The controls over the map (viewport-hud.tsx). From the Studio canvas, on the desktop: the view
+   bar at the bottom, centred on the part of the map the rail and the panels leave free; the hint
+   in a quiet dark pill over the dark FPS and coordinates pills at the bottom left. On a phone: a
+   slim white card for the viewport menu at the top right, cream round buttons for undo and redo. */
 
 .glade-hud-history {
   display: flex;
@@ -224,9 +200,114 @@
   left: calc(16 * var(--u));
   bottom: calc(16 * var(--u));
   display: flex;
-  gap: calc(6 * var(--u));
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(8 * var(--u));
   z-index: 10;
-  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+/* The hint: above the view bar's top edge, so a narrow window never puts one over the other. */
+.glade-hud-hint {
+  position: absolute;
+  left: 0;
+  bottom: calc(60 * var(--u));
+  padding: calc(5 * var(--u)) calc(12 * var(--u));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--strong) 78%, transparent);
+  color: var(--on-strong);
+  font-family: var(--font-ui);
+  font-size: calc(13 * var(--u));
+  line-height: calc(18 * var(--u));
+  font-weight: var(--weight-ui);
+  white-space: nowrap;
+}
+
+/* The desktop's view bar: one paper pill, its groups split by short upright lines. Its middle is
+   the middle of the map less the rail (68 px on the left) and the panels (384 px on the right). */
+.glade-view-bar {
+  position: absolute;
+  left: calc(50% - 152 * var(--u));
+  bottom: var(--gap);
+  transform: translateX(-50%);
+  height: calc(56 * var(--u));
+  box-sizing: border-box;
+  padding: 0 calc(8 * var(--u));
+  display: flex;
+  align-items: center;
+  gap: calc(6 * var(--u));
+  background: var(--paper);
+  border-radius: 999px;
+  box-shadow: var(--shadow-float);
+  z-index: 20;
+  white-space: nowrap;
+}
+
+.glade-view-split {
+  width: calc(2 * var(--u));
+  height: calc(26 * var(--u));
+  flex: none;
+  border-radius: calc(2 * var(--u));
+  background: var(--line);
+}
+
+.glade-view-tabs {
+  display: flex;
+  gap: calc(2 * var(--u));
+  padding: calc(3 * var(--u));
+  border-radius: 999px;
+  background: var(--inset);
+}
+
+.glade-view-tab {
+  height: calc(40 * var(--u));
+  min-width: calc(58 * var(--u));
+  border: none;
+  border-radius: 999px;
+  padding: 0 calc(14 * var(--u));
+  cursor: pointer;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: calc(14 * var(--u));
+  line-height: calc(18 * var(--u));
+  font-weight: var(--weight-strong);
+  outline: none;
+}
+
+.glade-view-tab[data-hovered]:not([data-selected]) {
+  background: var(--paper);
+}
+
+.glade-view-tab[data-selected] {
+  background: var(--selected);
+  color: var(--on-selected);
+  box-shadow: 0 calc(2 * var(--u)) 0 var(--lip);
+}
+
+.glade-north {
+  width: calc(44 * var(--u));
+  height: calc(44 * var(--u));
+  flex: none;
+  border: none;
+  border-radius: 999px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  background: transparent;
+  color: var(--ink);
+  outline: none;
+}
+
+.glade-north[data-hovered] {
+  background: var(--inset);
+}
+
+.glade-view-tab[data-focus-visible],
+.glade-north[data-focus-visible] {
+  outline: calc(3 * var(--u)) solid var(--focus);
+  outline-offset: calc(2 * var(--u));
 }
 
 .glade-save {

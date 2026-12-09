@@ -1,7 +1,7 @@
-/* The planner's layout (planner-layout.tsx). From the design: the tray fills the window with a
-   gap round and between the cards; each card has the theme's corners, border and a solid lip under
-   it. Below 1080 x 760 the tray keeps that size and the page scrolls; the phone layout (below)
-   takes the screens under 900 px wide or 500 px tall. */
+/* The planner's layout (planner-layout.tsx). The tray fills the window; below 1080 x 760 interface
+   pixels it keeps that size and the page scrolls, so the floating parts never cover each other.
+   The phone layout (below) takes the screens under 900 px wide or 500 px tall. The Studio's parts
+   are in studio.css. */
 
 .glade-planner-tray {
   box-sizing: border-box;
@@ -9,69 +9,17 @@
   height: 100vh;
   min-width: calc(1080 * var(--u));
   min-height: calc(760 * var(--u));
-  display: flex;
-  gap: var(--gap);
-  padding: var(--gap);
-  background: var(--ground);
+  background: var(--inset);
   color: var(--ink);
   font-family: var(--font-ui);
   font-weight: var(--weight-ui);
 }
 
-.glade-planner-card {
-  box-sizing: border-box;
-  position: relative;
-  background: var(--paper);
-  border: var(--border-card) solid var(--frame);
-  border-radius: var(--radius-card);
-  box-shadow: 0 calc(5 * var(--u)) 0 var(--lip);
-}
-
-.glade-planner-panel {
-  width: calc(336 * var(--u));
-  flex: none;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  z-index: 20;
-}
-
-.glade-planner-panel[data-rail] {
-  width: calc(76 * var(--u));
-}
-
-.glade-planner-main {
-  flex: 1;
-  min-width: 0;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: var(--gap);
-}
-
 .glade-planner-viewport {
-  flex: 1;
-  min-height: 0;
   overflow: hidden;
   background: var(--inset);
   /* The controls over the map size to it (the problems tray on a phone: 100cqw). */
   container-type: inline-size;
-}
-
-.glade-planner-toolbox {
-  flex: none;
-  min-height: calc(140 * var(--u));
-  padding: calc(14 * var(--u)) calc(24 * var(--u));
-  display: flex;
-  flex-direction: column;
-  gap: calc(12 * var(--u));
-  z-index: 15;
-}
-
-/* Preview: only the map shows. */
-.glade-planner-tray[data-preview] .glade-planner-panel,
-.glade-planner-tray[data-preview] .glade-planner-toolbox {
-  display: none;
 }
 
 /* The phone (data-phone). From the design: the top bar on paper with a line under it, the map
@@ -83,8 +31,7 @@
   min-height: 0;
   height: 100vh;
   height: 100dvh;
-  padding: 0;
-  gap: 0;
+  display: flex;
   flex-direction: column;
   overflow: hidden;
 }
@@ -104,8 +51,8 @@
   position: relative;
   flex: 1;
   min-height: 0;
-  height: auto;
-  gap: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .glade-planner-tray[data-phone] .glade-planner-viewport {

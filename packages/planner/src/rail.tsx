@@ -1,21 +1,18 @@
-// The rail (docs/planner/screen.md, The rail): the side panel minimized to a 76 px column of round
-// buttons. Everything in the panel still works from it: one Tools button (the Camera or the
-// Pointer; a click swaps them), the last select tool (its flyout holds all four and the modes),
+// The phone's top bar (docs/planner/screen.md, Phone top bar): the earlier rail laid on its side.
+// The Menu and the game picker stay pinned on the left; the rest scrolls sideways, the tools first,
+// with a soft fade on the right edge while there is more: one Tools button (the Camera or the
+// Pointer; a tap swaps them), the last select tool (its flyout holds all four and the modes),
 // Clear and the ruler, the time (its flyout holds the slider) and snow, one button per layer row,
-// the "Always on" ticks, and Expand.
-//
-// The phone's top bar (Phone top bar) is the rail laid on its side: the same items in a row,
-// without Expand. The Menu and the game picker stay pinned on the left; the rest scrolls sideways,
-// the tools first, with a soft fade on the right edge while there is more. Its flyouts drop down
-// under the bar; a tap on the select button takes the tool and opens its flyout, and a tap on a
-// tool in the flyout takes it and closes the flyout.
+// and the "Always on" ticks. Its flyouts drop down under the bar; a tap on the select button takes
+// the tool and opens its flyout, and a tap on a tool in the flyout takes it and closes the flyout.
+// The desktop has the Studio layout's tool rail instead (tool-rail.tsx).
 
 import { Icon, IconButton, Tooltip, type IconId } from "@glade/ui";
 import { useEffect, useState, type ReactNode } from "react";
 import { ToggleButton } from "react-aria-components";
 import { TimeSlider } from "./environment";
 import { Flyout } from "./flyout";
-import { MODE_DEFS, SELECT_TOOL_DEFS, TOOL_DEFS, ToolGroup } from "./side-panel";
+import { MODE_DEFS, SELECT_TOOL_DEFS, TOOL_DEFS, ToolGroup } from "./tools";
 import {
   activeTool,
   isHandHeld,
@@ -263,28 +260,6 @@ function RailLayers({ state, dispatch, layers, bar }: ItemProps) {
         );
       })}
     </div>
-  );
-}
-
-export function Rail(props: RailProps) {
-  const { dispatch } = props;
-  return (
-    <>
-      <div className="glade-rail-header">
-        {props.menu}
-        {props.picker}
-        <IconButton
-          label="Expand panel"
-          icon="chevron-right"
-          variant="strong"
-          tooltipPlacement="end"
-          onPress={() => dispatch({ type: "panel", panel: "open" })}
-        />
-      </div>
-      <div className="glade-rail-body">
-        <RailItems {...props} bar={false} />
-      </div>
-    </>
   );
 }
 

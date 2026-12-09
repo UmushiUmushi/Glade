@@ -74,13 +74,13 @@ Every message in the problems tray has the same three buttons: **Details**, **Re
 
 ## Safety nets (the edges)
 
-| Net                                                                                  | Catches                                                            |
-| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
-| Error boundary per region: side panel, viewport, toolbox, builder, library, settings | React render errors in that region only                            |
-| `window.onerror`, `unhandledrejection`                                               | Anything that escapes                                              |
-| Worker `error` event + 5 s reply timeout + a ping every 5 s while it is idle         | Worker crashes, hangs and kills                                    |
-| `webglcontextlost`                                                                   | GPU problems                                                       |
-| Server: Fastify error handler                                                        | Any route error → Problem Details response, logged with request id |
-| Server: process `uncaughtException`                                                  | Logs `fatal`, exits, Docker restarts it                            |
+| Net                                                                                       | Catches                                                            |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Error boundary per region: top bar, panels, viewport, toolbox, builder, library, settings | React render errors in that region only                            |
+| `window.onerror`, `unhandledrejection`                                                    | Anything that escapes                                              |
+| Worker `error` event + 5 s reply timeout + a ping every 5 s while it is idle              | Worker crashes, hangs and kills                                    |
+| `webglcontextlost`                                                                        | GPU problems                                                       |
+| Server: Fastify error handler                                                             | Any route error → Problem Details response, logged with request id |
+| Server: process `uncaughtException`                                                       | Logs `fatal`, exits, Docker restarts it                            |
 
 **Safe mode:** after 2 fatal errors in one minute, Glade reloads in 2D only, with no packs, and offers to download the map. This avoids crash loops.
