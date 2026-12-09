@@ -23,6 +23,7 @@ import {
   sampler,
 } from "../../src/maps/planet/render3d/terrain";
 import {
+  capUnder,
   FIELD_CELLS,
   fieldAt,
   fieldPixels,
@@ -31,7 +32,6 @@ import {
 } from "../../src/maps/planet/render3d/land";
 import { buildWaterChunk, WATER_KIND } from "../../src/maps/planet/render3d/water";
 import { materials } from "../../src/maps/planet/render3d/materials";
-import { STAMP_TEXELS, stampPixels, stampTexture } from "../../src/maps/planet/render3d/stamps";
 import {
   addItems,
   addPlants,
@@ -296,11 +296,35 @@ describe("cushions, leaves and contact shading", () => {
     expect(reach).toBeCloseTo(2 * (81 + s - r) + r * Math.SQRT2, 1);
   });
 
-  it("over water reaches down to just above the surface", () => {
+  it("over a pit's water stops so the face shows between its leaves and the surface (shot 8)", () => {
+    // The game's own heights: water at the lawn's level, its surface a third of a level down.
+    const g0 = geomLook(resolveLook(style, "midday") as Look);
+    const hs = g0.heightScale;
+    const f = buildCushionChunk(stamp(blankMap(), 40, 40, ["1~"]), profile, g0, spec, chunk);
+    const low = Math.min(...core(f, 80, 80, 3).map((p) => p[1]));
+    // The core's foot is coreDrop under the cap's foot, coreInset in from it.
+    const capFoot = low + C.coreDrop - C.coreInset;
+    // Its lowest leaves (capUnder from the lawn on a whole cap) end `face` over the water.
+    const hang = capUnder(C, g0.land.leaves) - C.depth + C.coreInset;
+    const surface = (1 - g0.inset) * hs;
+    expect(capFoot - hang - surface).toBeCloseTo(g0.waterFace, 2);
+    expect(g0.waterFace).toBeGreaterThan(0.2);
+    // Cut short for it, but never thinner than a sixth of a cap.
+    expect(hs + C.coreInset - capFoot).toBeLessThan(C.depth);
+    expect(hs + C.coreInset - capFoot).toBeGreaterThan(C.depth / 6 - 1e-6);
+  });
+
+  it("over water close under the lawn is never thinner than a sixth of a cap", () => {
+    // Unit heights: the surface a third of a unit down, too close for the face's full strip.
     const f = buildCushionChunk(stamp(blankMap(), 40, 40, ["1~"]), profile, g, spec, chunk);
-    const ys = core(f, 80, 80, 3).map((p) => p[1]);
-    const surface = 1 - g.inset;
-    expect(Math.min(...ys)).toBeCloseTo(surface + 0.04 - C.coreDrop + C.coreInset);
+    const low = Math.min(...core(f, 80, 80, 3).map((p) => p[1]));
+    expect(low).toBeCloseTo(1 + C.coreInset - C.depth / 6 + C.coreInset - C.coreDrop);
+  });
+
+  it("over dry ground is a whole cap", () => {
+    const f = buildCushionChunk(stamp(blankMap(), 40, 40, ["0"]), profile, g, spec, chunk);
+    const low = Math.min(...core(f, 80, 80, 3).map((p) => p[1]));
+    expect(low).toBeCloseTo(1 + C.coreInset - C.depth + C.coreInset - C.coreDrop);
   });
 
   it("leaves: rows on every edge, agreeing across a chunk border with none twice", () => {
@@ -651,26 +675,4 @@ describe("chunk rebuilds", () => {
       expect(best).toBeLessThan(50);
     },
   );
-});
-
-describe("water stamps", () => {
-  it("the texture is seeded, covered, and its heights leave room for the shadow cut", () => {
-    const px = stampPixels();
-    expect(px.length).toBe(STAMP_TEXELS * STAMP_TEXELS * 4);
-    expect(stampPixels()).toEqual(px);
-    let covered = 0;
-    let hMin = 255;
-    let hMax = 0;
-    for (let i = 0; i < px.length; i += 4) {
-      if (px[i + 2] > 0) covered++;
-      hMin = Math.min(hMin, px[i + 1]);
-      hMax = Math.max(hMax, px[i + 1]);
-      expect(px[i + 3]).toBe(255);
-    }
-    expect(covered / (STAMP_TEXELS * STAMP_TEXELS)).toBeGreaterThan(0.98);
-    // Heights stay inside 0.2..0.85 so a full shadow and full light are never cut.
-    expect(hMin).toBeGreaterThanOrEqual(0.2 * 255);
-    expect(hMax).toBeLessThanOrEqual(0.85 * 255);
-    expect(stampTexture()).toBe(stampTexture());
-  });
 });

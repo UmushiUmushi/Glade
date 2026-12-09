@@ -298,3 +298,15 @@ Things the last builder learned that the code does not say. One line each; add y
 - **A reference pose turns round the figure:** its camera always looks at the figure, so a new
   `yaw` swings the camera round it and the rest of the picture slides the other way. To bring
   something nearer the middle, move `at`.
+- **See-through water shows what was hidden under it.** Petit Planet's sea was one disc under the
+  whole island, a little under a river's surface, so it showed blue through the river; it now stops
+  at the map's edge. A cliff's shadow stops a little short of the wall's foot (the shadow's
+  `normalBias`), which showed as a thin light line along a bank; no shadow falls on the bed now.
+  Pinholes where a face meets the bed showed the sky; a face under water now reaches below the bed.
+- **Many 3D scenes in one browser test:** the test browser draws in software, and from the third
+  `MapScene` in one file the land was missing from the picture. Draw all views from one scene
+  (`packages/testkit/three/water.browser.test.ts`).
+- **Before-and-after pictures from a reference pose:** drive the render goldens' page
+  (`packages/testkit/render/page`) with Playwright and a GPU (`--use-angle=gl-egl`), with
+  `?sample=lawn&capture=[...]`, and catch the posts to `/api/capture`. The test browser frames a
+  pose differently (it draws in software), so compare pictures from one place only.

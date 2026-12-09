@@ -40,14 +40,16 @@ describe("the calibration lawn", () => {
     expect(validate(map, game)).toEqual([]);
   });
 
-  it("has the figure's slab on flat lawn, two raised blocks, a pit, a road and the posts", () => {
+  it("has the figure's slab on flat lawn, two raised blocks, a pit with water, a road and the posts", () => {
     expect(pathAt(map, X, Y)).toBe("lawn-stone");
     // Terrain blocks sit on tile corners: the one north-east of the slab's middle is lawn.
     expect(terrainAt(map, X + 1, Y + 1)).toEqual({ h: 1, water: false });
     // The big block: 2 to 5 tiles east, 0 to 3 north; the small one 4 to 5 east, 6 to 7 north.
     expect(terrainAt(map, X + 3, Y)?.h).toBe(2);
     expect(terrainAt(map, X + 5, Y - 6)?.h).toBe(2);
-    expect(terrainAt(map, X + 9, Y - 5)?.h).toBe(0);
+    // The pit: water at the lawn's level, so its surface lies a little under the lawn and its
+    // bed a level down (shot 8).
+    expect(terrainAt(map, X + 9, Y - 5)).toEqual({ h: 1, water: true });
     expect(pathAt(map, X, Y - 14)).toBe("lawn-road");
     // Cliffs 21 tiles north, a river west.
     expect(terrainAt(map, X, Y - 21)?.h).toBe(3);

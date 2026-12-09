@@ -214,6 +214,7 @@ and its foot.
 - The sky has a few small gold stars with four points, a glowing sun in the shape of a paw, and
   small flat clouds (line 8).
 - Water shows soft round lighter patches, and a pit shows the cliff's face above its water (line 9).
+  Built: [water](look/README.md#water).
 - At night cliff faces turn purple (line 10).
 
 **Exit:** next to reference shots 3, 8 and 14, a person sees the same sky, the same pond and the

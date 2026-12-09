@@ -14,8 +14,8 @@
 
 import { hexLight, sunDirection, type MaterialSpec, type Rgb } from "@glade/render";
 import type { Look } from "../style";
-import { STAMPS_ACROSS, stampTexture } from "./stamps";
 import { lawnColours } from "./greens";
+import { lowUniform, patchUniform, UNDER_PARS, underUniform, WATER_PARS } from "./water-look";
 import {
   capUnder,
   capUniform,
@@ -169,7 +169,22 @@ vWorldN = normalize(mat3(modelMatrix) * objectNormal);`,
   ],
 ];
 
+/**
+ * No sun's shadow falls on a bed under water (docs/look/README.md, Water): the water spreads the
+ * light, as its own surface takes none. Under see-through water a cliff's shadow, which stops a
+ * little short of the wall's foot, would show a thin light line along the bank. The flat and
+ * plain views keep three's. In for the host's wrap of getShadow (GLADE_OWN_SHADOW), recorded the
+ * same way (gladeShadow).
+ */
+const BED_SHADOW = /* glsl */ `
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+#define GLADE_OWN_SHADOW
+#define getShadow(m, sz, i, b, r, c) gladeShadow(vFace > 2.5 && uFlat < 0.5 && uPlain < 0.5 ? 1.0 : getShadow(m, sz, i, b, r, c), i, dot(geometryNormal, directLight.direction))
+#endif
+`;
+
 const TERRAIN_FRAGMENT: [string, string][] = [
+  ["#include <shadowmap_pars_fragment>", `#include <shadowmap_pars_fragment>\n${BED_SHADOW}`],
   [
     "#include <common>",
     `#include <common>
@@ -178,6 +193,7 @@ ${LAND_PARS}
 ${SANDBOX_FBM}
 uniform vec3 uSand, uSandWet, uBed;
 ${FACE_PARS}
+${UNDER_PARS}
 uniform vec3 uLandHaze;
 uniform float uFaceGain;
 uniform float uHeightScale, uHazeDepth, uWetWidth, uFlat, uPlain, uBaseLevel;
@@ -235,6 +251,13 @@ if (uPlain > 0.5) {
     gladeOwn = true;
     gladeN = normalize(vWorldN);
     gladeDay = gladeFaceColor(gladeN) * uFaceGain;
+    // A face with water at its foot (vEdge.y), under the surface (vEdge.z): seen through the
+    // water, it fades into the deep colour by its depth, and into the bed's toward its foot
+    // (vShore: height above it), so it meets the bed softly (water-look.ts underWater, toBed).
+    if (vEdge.y > 0.5) {
+      gladeDay = mix(gladeDay, gladeToSRGB(uWaterDeep), gladeUnderWater(vEdge.z - vWorld.y));
+      gladeDay = mix(gladeDay, gladeToSRGB(uBed), gladeToBed(vShore));
+    }
     // This hour's sun from the day's direction (face.follow 0), so the faces keep the day's
     // pattern of light and shade through the day, in this hour's color and strength.
     gladeL = normalize(mix(uRefSunDir, uSunDir, gladeFace_follow));
@@ -862,26 +885,28 @@ void main() {
   #include <fog_vertex>
 }`;
 
-// Surface: the water's color, darker toward the banks (their shade), soft light patches and
-// drifting caustic lines on the bed below, a fresnel sheen. Fall: a dark translucent sheet,
-// darkest at the lip, with bands sliding down, thin white streaks, light edges at the run's ends
-// and mist toward the landing. Foam: a bubbly white mound whose outer edge breaks into lobes.
+// Surface (docs/look/README.md, Water; water-look.ts): the water's green, see-through, lighter
+// under its soft round patches, and its deep colour, solid, seen from low down; no lines. What
+// lies under it fades into the deep colour by its depth in the land's own shader. Fall: a dark
+// translucent sheet, darkest at the lip, with bands sliding down, thin white streaks, light edges
+// at the run's ends and mist toward the landing. Foam: a bubbly white mound whose outer edge breaks
+// into lobes.
 const WATER_FRAGMENT = /* glsl */ `
 #include <common>
 #include <fog_pars_fragment>
 #include <glade_noise>
 #include <glade_light_pars>
-uniform vec3 uWater, uFall, uFoam;
+${HASH_PARS}
+${WATER_PARS}
+uniform vec3 uWater, uDeep, uFall, uFoam;
 uniform float uTime, uOpacity, uShallow, uShoreFoam, uStreaks, uFallSpeed, uWaveScale, uLight, uFlat;
-uniform float uEdgeDark, uCaustics, uFallStreaks, uFallEdge;
-uniform sampler2D uStamp;
-uniform float uStampPeriod, uPatches;
+uniform float uEdgeDark, uFallStreaks, uFallEdge;
 varying float vKind;
 varying float vShore;
 varying vec2 vUv;
 varying vec2 vRun;
 varying vec3 vWorld;
-// Distance to the nearest and second-nearest jittered point (2D cells), for caustics and foam.
+// Distance to the nearest and second-nearest jittered point (2D cells), for the foam's bubbles.
 vec2 gladeCells(vec2 p) {
   vec2 i = floor(p);
   vec2 f = fract(p);
@@ -903,19 +928,15 @@ void main() {
     col = mix(uWater, mix(uWater, vec3(1.0), 0.35), (1.0 - vShore) * uShallow);
     if (uFlat < 0.5) {
       col *= 1.0 - uEdgeDark * (1.0 - smoothstep(0.0, 0.7, vShore));
-      float r = gladeNoise(vWorld.xz * uWaveScale * 0.7 + vec2(uTime * 0.3, -uTime * 0.2));
-      col += smoothstep(0.72, 0.9, r) * 0.06;
-      // Soft lighter patches, as if the bed showed through: the stamps, large and drifting.
-      float st = texture2D(uStamp, vWorld.xz / (uStampPeriod * 2.5) + vec2(uTime * 0.004, uTime * 0.003)).r;
-      col *= 1.0 + smoothstep(0.55, 0.85, st) * uPatches;
-      // Caustics: bright thin lines where two cells meet, broken up so they read as light.
-      vec2 cc = gladeCells(vWorld.xz * 0.9);
-      float line = 1.0 - smoothstep(0.0, 0.22, cc.y - cc.x);
-      col += line * uCaustics * smoothstep(0.2, 0.8, vShore) * (0.6 + 0.4 * gladeNoise(vWorld.xz * 0.5));
+      // Soft round lighter patches, drifting slowly: the water there covers more of what is
+      // under it (water-look.ts waterPatch, waterCover).
+      float lift = gladeWaterPatch(vWorld.xz, uTime) * uPatch[0];
+      a = mix(a, 1.0, lift);
+      // From low down the water is its deep colour and hides what is under it (waterLow).
       vec3 v = normalize(cameraPosition - vWorld);
-      float fres = pow(1.0 - clamp(v.y, 0.0, 1.0), 3.0);
-      col = mix(col, col * 1.18 + 0.05, fres * 0.6);
-      a = mix(a, 1.0, fres * 0.5);
+      float low = gladeWaterLow(clamp(v.y, 0.0, 1.0));
+      col = mix(col, uDeep, low);
+      a = mix(a, 1.0, low);
       float ring = (1.0 - smoothstep(0.0, 0.18, vShore)) * uShoreFoam;
       col = mix(col, uFoam, ring);
     }
@@ -1007,6 +1028,8 @@ export function materials(look: Look, opts: Opts, baseLevel: number): Record<str
         uSandWet: c.sandWet,
         uBed: c.bed ?? c.strata[c.strata.length - 1],
         uWetWidth: look.terrain.sand.wetWidth,
+        uWaterDeep: c.deep,
+        uUnder: underUniform(look.water),
       },
       vertexPatches: TERRAIN_VERTEX,
       fragmentPatches: TERRAIN_FRAGMENT,
@@ -1100,9 +1123,12 @@ export function materials(look: Look, opts: Opts, baseLevel: number): Record<str
       fragmentShader: WATER_FRAGMENT,
       uniforms: {
         uWater: c.water,
+        uDeep: c.deep,
         uFall: c.fall,
         uFoam: c.foam,
         uOpacity: look.water.opacity,
+        uPatch: patchUniform(look.water.patches),
+        uLow: lowUniform(look.water),
         uShallow: look.water.shallow ?? 0,
         uShoreFoam: look.water.shoreFoam ?? 0,
         uWaveAmp: look.water.waves.amplitude,
@@ -1112,10 +1138,6 @@ export function materials(look: Look, opts: Opts, baseLevel: number): Record<str
         uFallStreaks: look.water.fall.white ?? 0,
         uFallEdge: look.water.fall.edge ?? 0,
         uEdgeDark: look.water.edgeDark ?? 0,
-        uCaustics: look.water.caustics ?? 0,
-        uStamp: stampTexture(),
-        uStampPeriod: 0.7 * STAMPS_ACROSS,
-        uPatches: look.water.patches ?? 0,
         uFallSpeed: look.water.fall.speed,
         uLight: Math.min(
           1,
