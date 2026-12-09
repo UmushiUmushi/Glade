@@ -298,6 +298,17 @@ Things the last builder learned that the code does not say. One line each; add y
 - **A reference pose turns round the figure:** its camera always looks at the figure, so a new
   `yaw` swings the camera round it and the rest of the picture slides the other way. To bring
   something nearer the middle, move `at`.
+- **The render page draws 256, 512, 768 or 1024 wide only** (`RENDER_SIZES`); any other size falls
+  back to 512 without a word. A capture script that reuses an output folder must delete the old
+  files first, or a failed capture leaves last run's picture in place.
+- **A chance number on the GPU without `sin`:** `fract(sin(…) * 43758.5)` differs between graphics
+  cards and from JavaScript. The sky's stars and clouds use a sine-free hash (`skyHash` in
+  `packages/render/src/sky.ts`, in 32-bit numbers with `Math.fround`), so a test can say which
+  stars a view holds and the drawn picture agrees.
+- **Time a frame's work, not the frame:** a timer query begun at one `requestAnimationFrame` and
+  ended at the next measures the wait for the screen too (16.7 ms at 60 Hz, whatever is drawn).
+  Wrap each callback instead (`window.requestAnimationFrame = (cb) => raf((t) => { begin; cb(t);
+end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
 - **See-through water shows what was hidden under it.** Petit Planet's sea was one disc under the
   whole island, a little under a river's surface, so it showed blue through the river; it now starts
   under the beach's sand, half the beach's width in from the map's edge. Cut exactly at the map's

@@ -159,8 +159,8 @@ reference shots 2 and 11, the lawn's leaves read as the same lawn.
 
 Built. Cliffs, sand, water, paths and items have no base colours yet: their colours are read as
 they look in the noon sun, so they are unchanged at noon. The lawn kept its one green until Look
-2.8. Not built: the thin low haze and haze on the sky (Look 4), a shadow rim that is softer far
-from its thing, and the quality steps.
+2.8. Not built: the thin low haze (Look 4), a shadow rim that is softer far from its thing, and
+the quality steps. Look 4 gave the sky the haze's colour low down at dusk.
 
 [The chain](look/README.md#the-chain), [light by hour](look/README.md#light-by-hour),
 [shadows, cloud shadows and creases](look/README.md#shadows-cloud-shadows-and-creases) and
@@ -209,10 +209,14 @@ and its foot.
 
 ### Look 4: Distance, sky, water and night
 
+The sky is built ([the sky](look/README.md#the-sky)): its stars, a round sun and its clouds, and a
+colour that follows the hour. The sun is round; the game's paw sun is a cosmetic option, left for
+later. Not built yet: the thin low haze and night.
+
 - Far things fade into [haze](look/README.md#haze) by their distance from the camera: blue by day,
   orange at dusk. Nothing is blurred (line 7).
-- The sky has a few small gold stars with four points, a glowing sun in the shape of a paw, and
-  small flat clouds (line 8).
+- The sky has a few small gold stars with four points, a round glowing sun, and small flat clouds
+  (line 8).
 - Water shows soft round lighter patches, and a pit shows the cliff's face above its water (line 9).
   Built: [water](look/README.md#water).
 - At night cliff faces turn purple (line 10).

@@ -141,6 +141,17 @@
         }
       ]
     },
+    "dome": {
+      "reach": 10,
+      "hours": [
+        { "hour": 5, "sun": 0, "haze": 0 },
+        { "hour": 6, "sun": 1, "haze": 0 },
+        { "hour": 14, "sun": 1, "haze": 0 },
+        { "hour": 17, "sun": 1, "haze": 1 },
+        { "hour": 18, "sun": 1, "haze": 1 },
+        { "hour": 19, "sun": 0, "haze": 0 }
+      ]
+    },
     "haze": {
       "from": 42,
       "thickens": 49,
@@ -398,15 +409,29 @@
     "morning": {
       "hour": 7,
       "sky": {
-        "top": "#1a609b",
-        "mid": "#53bada",
-        "midAt": 3,
+        "top": "#1a6fb0",
+        "mid": "#2893c9",
+        "midAt": 9.5,
         "topAt": 30,
-        "horizon": "#b3d5d6",
-        "stars": true,
-        "starAlpha": 0.45,
-        "sparkles": 0.5,
-        "clouds": "#eef5f7",
+        "horizon": "#b5e7f1",
+        "stars": { "color": "#f6d38a", "amount": 1, "cell": 6, "share": 0.45, "size": [0.35, 0.9] },
+        "sun": {
+          "shape": "round",
+          "azimuth": 13,
+          "elevation": 9,
+          "size": 2.4,
+          "core": "#fff7dc",
+          "rim": "#ffd48f",
+          "glow": { "color": "#ffe9b8", "strength": 0.55, "reach": 3.5 }
+        },
+        "clouds": {
+          "color": "#eef6fa",
+          "amount": 0.6,
+          "count": 12,
+          "band": [8, 14],
+          "size": [1.4, 2.6],
+          "speed": 0.05
+        },
         "meteors": 0,
         "fog": {
           "color": "#8ccad8",
@@ -467,15 +492,29 @@
     "midday": {
       "hour": 12,
       "sky": {
-        "top": "#185d99",
-        "mid": "#4bb6db",
-        "midAt": 3,
+        "top": "#1a6fb0",
+        "mid": "#2893c9",
+        "midAt": 9.5,
         "topAt": 30,
-        "horizon": "#b0d6d8",
-        "stars": true,
-        "starAlpha": 0.45,
-        "sparkles": 0.5,
-        "clouds": "#eef5f7",
+        "horizon": "#b5e7f1",
+        "stars": { "color": "#f6d38a", "amount": 1, "cell": 6, "share": 0.45, "size": [0.35, 0.9] },
+        "sun": {
+          "shape": "round",
+          "azimuth": 13,
+          "elevation": 9,
+          "size": 2.4,
+          "core": "#fff7dc",
+          "rim": "#ffd48f",
+          "glow": { "color": "#ffe9b8", "strength": 0.55, "reach": 3.5 }
+        },
+        "clouds": {
+          "color": "#eef6fa",
+          "amount": 0.6,
+          "count": 12,
+          "band": [8, 14],
+          "size": [1.4, 2.6],
+          "speed": 0.05
+        },
         "meteors": 0,
         "fog": {
           "color": "#86c8d9",
@@ -536,15 +575,29 @@
     "afternoon": {
       "hour": 16.5,
       "sky": {
-        "top": "#185d99",
-        "mid": "#4bb6db",
-        "midAt": 3,
+        "top": "#1a6fb0",
+        "mid": "#2893c9",
+        "midAt": 9.5,
         "topAt": 30,
-        "horizon": "#b0d6d8",
-        "stars": true,
-        "starAlpha": 0.4,
-        "sparkles": 0.5,
-        "clouds": "#f5ece6",
+        "horizon": "#b5e7f1",
+        "stars": { "color": "#f6d38a", "amount": 1, "cell": 6, "share": 0.45, "size": [0.35, 0.9] },
+        "sun": {
+          "shape": "round",
+          "azimuth": 13,
+          "elevation": 9,
+          "size": 2.4,
+          "core": "#fff7dc",
+          "rim": "#ffd48f",
+          "glow": { "color": "#ffe9b8", "strength": 0.55, "reach": 3.5 }
+        },
+        "clouds": {
+          "color": "#eef6fa",
+          "amount": 0.6,
+          "count": 12,
+          "band": [8, 14],
+          "size": [1.4, 2.6],
+          "speed": 0.05
+        },
         "meteors": 0,
         "fog": {
           "color": "#86c8d9",
@@ -610,10 +663,24 @@
         "midAt": 4,
         "topAt": 22,
         "horizon": "#4dacf6",
-        "stars": true,
-        "starAlpha": 1,
-        "sparkles": 1,
-        "clouds": "#8a96cc",
+        "stars": { "color": "#f6d38a", "amount": 1, "cell": 6, "share": 0.45, "size": [0.35, 0.9] },
+        "sun": {
+          "shape": "round",
+          "azimuth": 13,
+          "elevation": 9,
+          "size": 2.4,
+          "core": "#fff7dc",
+          "rim": "#ffd48f",
+          "glow": { "color": "#ffe9b8", "strength": 0.55, "reach": 3.5 }
+        },
+        "clouds": {
+          "color": "#8a96cc",
+          "amount": 0.5,
+          "count": 12,
+          "band": [8, 14],
+          "size": [1.4, 2.6],
+          "speed": 0.05
+        },
         "meteors": 0,
         "fog": {
           "color": "#3d9eeb",

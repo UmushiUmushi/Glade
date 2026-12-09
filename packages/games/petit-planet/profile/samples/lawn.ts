@@ -7,7 +7,8 @@
 // distances were measured off the shots through the game's walk camera (look/planet.json). Made-up
 // items and paths only; the map is valid with `lawnCatalog` (tests/samples.test.ts).
 
-import { mergeStyle } from "@glade/render";
+import { mergeStyle, type ReferencePose } from "@glade/render";
+import look from "../look/planet.json" with { type: "json" };
 import type { Catalog } from "../src/catalog";
 import { profile } from "../src/maps/planet/data";
 import { newMap, putItem, setPathAt, setTerrain, type MapDoc } from "../src/maps/planet/model";
@@ -116,6 +117,22 @@ export const LAWN_SHOTS = {
   2: { x: LAWN_SPOT.X + 0.5, y: LAWN_SPOT.Y + 0.5, facing: 2, zoom: 1.9 },
   3: { x: LAWN_SPOT.X + 0.5, y: LAWN_SPOT.Y + 0.5, facing: 2, zoom: 0.54 },
 } as const;
+
+/**
+ * Where reference shot 10 was taken, as a reference pose: the figure two tiles south of the big
+ * raised block's middle, facing a little east of north, the lens zoomed in all the way, the camera
+ * low behind the figure and level, so the block's cap, the far cliffs and the sky fill the picture
+ * as in the shot. Walk's own camera does not tilt (its zoom sets its pitch), so a picture from this
+ * pose (a capture's `pose`) is the way to stand there.
+ */
+export const LAWN_SHOT_10: ReferencePose = {
+  at: [LAWN_SPOT.X + 4, LAWN_SPOT.Y + 2.5],
+  yaw: -4,
+  pitch: 0,
+  distance: 14,
+  fov: look.world.camera.walk.near.fov,
+  aspect: look.world.camera.walk.aspect,
+};
 
 /**
  * The lawn as a map. Places are in tiles from the middle of the figure's tile, x east and z south:
