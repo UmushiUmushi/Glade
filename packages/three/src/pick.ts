@@ -120,6 +120,48 @@ export function orthoHalfHeight(b: Bounds, aspect: number, margin = 1.04): numbe
   return Math.max((b.z1 - b.z0) / 2, (b.x1 - b.x0) / 2 / aspect) * margin;
 }
 
+/**
+ * Half-height of an orthographic frustum that looks at `at` (left out: the middle of `b`) from
+ * `yaw` and `pitch` (orbitPosition's) and shows all of `b` at `aspect`: the flat view from a
+ * slant. Every tile is then the same size on screen, near or far.
+ */
+export function slantHalfHeight(
+  b: Bounds,
+  yaw: number,
+  pitch: number,
+  aspect: number,
+  margin = 1.04,
+  at: V3 = boundsCenter(b),
+): number {
+  const y = (yaw * Math.PI) / 180;
+  const p = (pitch * Math.PI) / 180;
+  // The camera's right and up, in the world.
+  const right: V3 = [Math.cos(y), 0, -Math.sin(y)];
+  const up: V3 = [-Math.sin(y) * Math.sin(p), Math.cos(p), -Math.cos(y) * Math.sin(p)];
+  const c = at;
+  let [across, tall] = [0, 0];
+  for (const x of [b.x0, b.x1]) {
+    for (const h of [b.y0, b.y1]) {
+      for (const z of [b.z0, b.z1]) {
+        const d: V3 = [x - c[0], h - c[1], z - c[2]];
+        across = Math.max(across, Math.abs(d[0] * right[0] + d[1] * right[1] + d[2] * right[2]));
+        tall = Math.max(tall, Math.abs(d[0] * up[0] + d[1] * up[1] + d[2] * up[2]));
+      }
+    }
+  }
+  return Math.max(tall, across / Math.max(aspect, 1e-6)) * margin;
+}
+
+/**
+ * How far a camera with a lens of `fovDeg` stands from what it looks at to show `half` above and
+ * below it. The flat view's camera stands there too: its picture does not change with the
+ * distance, but what the look works out from it (shadows, the lawn's detail) stays as a lens at
+ * that zoom has it.
+ */
+export function lensDistance(half: number, fovDeg: number): number {
+  return half / Math.tan((fovDeg * Math.PI) / 360);
+}
+
 /** Yaw and pitch (degrees) of a camera at `pos` looking at `target`, inverse of orbitPosition. */
 export function yawPitch(pos: V3, target: V3): { yaw: number; pitch: number; distance: number } {
   const d: V3 = [pos[0] - target[0], pos[1] - target[1], pos[2] - target[2]];
@@ -200,6 +242,23 @@ export function topHalfRange(
 ): { min: number; max: number } {
   const min = (limits.tiles * limits.tile) / (2 * Math.max(aspect, 1e-6));
   const max = orthoHalfHeight(world, aspect, 1 / (1 - 2 * limits.margin));
+  return { min: Math.min(min, max), max };
+}
+
+/**
+ * How small and how big the slanted flat view's half-height may be (3D units), for `limits`:
+ * small, the view is `tiles` tiles wide; big, the whole of `world` fits with the margin whichever
+ * way the view is turned (by its bounding sphere), so a turn never changes the limit.
+ */
+export function slantHalfRange(
+  world: Bounds,
+  limits: ZoomLimits,
+  aspect: number,
+): { min: number; max: number } {
+  const a = Math.max(aspect, 1e-6);
+  const min = (limits.tiles * limits.tile) / (2 * a);
+  const r = 0.5 * Math.hypot(world.x1 - world.x0, world.y1 - world.y0, world.z1 - world.z0);
+  const max = r / Math.min(1, a) / (1 - 2 * limits.margin);
   return { min: Math.min(min, max), max };
 }
 
@@ -320,6 +379,20 @@ export function shadowFit(
 ): { half: number; ahead: number } {
   const half = Math.min(worldRadius, Math.max(walking ? 30 : 18, distance * 1.3));
   return { half, ahead: walking ? half * 0.6 : half * 0.35 };
+}
+
+/**
+ * Half-width of the sun's shadow box for the slanted flat view, centred on what it looks at: all
+ * the ground it shows, `half` above and below its middle on screen at `pitch` degrees, at `aspect`.
+ */
+export function slantShadowFit(
+  half: number,
+  pitch: number,
+  aspect: number,
+  worldRadius: number,
+): number {
+  const along = half / Math.max(Math.sin((pitch * Math.PI) / 180), 0.1);
+  return Math.min(worldRadius, Math.max(18, Math.hypot(along, half * aspect)));
 }
 
 /** Shadow-map size for a box of `half` so a blur of `blur` 3D units spans about 4 texels. */

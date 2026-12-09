@@ -243,7 +243,7 @@ export class FakeScene {
   scale = 2;
   stage = {
     world: { x0: 0, x1: 1, y0: 0, y1: 1, z0: 0, z1: 1 },
-    mode: "persp" as "persp" | "top",
+    mode: "iso" as "persp" | "top" | "iso",
     camera: { position: { x: 10, y: 20, z: 30 } },
     controls: { enabled: true, target: { x: 1, y: 2, z: 3 } },
     /** Walk: the figure's feet (3D units), its facing and the zoom. */
@@ -255,14 +255,17 @@ export class FakeScene {
       this.stage.walking = false;
       this.calls.push(`frame ${kind}`);
     },
-    switchPreset: (kind: string) => {
-      this.stage.mode = kind === "top" ? "top" : "persp";
+    switchPreset: (kind: string, at?: { x: number; z: number }) => {
+      this.stage.mode = kind === "top" ? "top" : "iso";
       this.stage.walking = false;
-      this.calls.push(`preset ${kind}`);
+      this.calls.push(`preset ${kind}${at ? ` at ${at.x},${at.z}` : ""}`);
     },
     heading: () => 30,
+    /** The ground in the middle of the view, in 3D units: not under what the camera looks at. */
+    lookedAt: () => ({ x: 2.4, y: 0, z: 4.6 }),
     standAt: (x: number, z: number, facing: number, zoom?: number) => {
       this.stage.walking = true;
+      this.stage.mode = "persp";
       this.stage.standing = { feet: [x, 0, z], facing, zoom: zoom ?? 1 };
       this.calls.push(`stand ${x},${z} facing ${facing}${zoom ? ` zoom ${zoom}` : ""}`);
     },
