@@ -153,17 +153,23 @@ describe("tufts by their distance from the camera", () => {
   });
 
   it("a tuft shrinks away as the camera goes, never pops, and never comes back", () => {
+    // 900 000 sizes: kept as plain numbers and checked once, because an expect per size takes
+    // longer than the test may under coverage.
     const step = 0.01;
+    let grows = 0;
+    let jump = 0;
     for (const rank of RANKS.filter((_, k) => k % 10 === 0)) {
       let before = tuftSize(T2, 0, rank);
       for (let d = step; d <= 45; d += step) {
         const size = tuftSize(T2, d, rank);
-        expect(size).toBeLessThanOrEqual(before);
-        // Within 1.5 % of its size for a hundredth of a tile: no jump anywhere.
-        expect(before - size).toBeLessThan((1.5 / T2.shrink) * step + 1e-9);
+        grows = Math.max(grows, size - before);
+        jump = Math.max(jump, before - size);
         before = size;
       }
     }
+    expect(grows).toBe(0);
+    // Within 1.5 % of its size for a hundredth of a tile: no jump anywhere.
+    expect(jump).toBeLessThan((1.5 / T2.shrink) * step + 1e-9);
   });
 
   it("depends on the distance alone: Walk's zoom narrows the lens and leaves the camera", () => {

@@ -43,8 +43,9 @@ function thresholds(): Record<string, { lines: number }> {
   return out;
 }
 
-/** 3D in the test browser is drawn in software, so a story that starts a scene takes a while. */
-const STORY_TIMEOUT_MS = 90_000;
+/** 3D in the test browser is drawn in software, so a story that starts a scene takes a while: the
+ * demo island in Walk (Demo island walk fingers) takes about 85 s in CI, and longer on a busy laptop. */
+const STORY_TIMEOUT_MS = 150_000;
 
 /** Story tests run in a real browser (Chromium, headless): every story renders, its play steps
  * pass, and axe finds no accessibility problems. The addon applies .storybook/preview itself. */
