@@ -305,6 +305,41 @@ preset's `sky`).
   brightest. Points on it: 0.05 gives 0.03; 0.18 gives 0.19; 0.5 gives 0.54; 1 gives 0.82; 1.78
   gives 1, which is white.
 
+### Water
+
+Ponds, rivers and the water in a pit (line 9). Like the lawn, the colours are written as they
+look in the noon sun. The rules are code in Petit Planet's `render3d/water-look.ts`, with tests.
+
+- **Green and see-through.** From above, the water's own colour covers a twenty-fifth of what
+  lies under it (`opacity` 0.04). So its green is its bed's green seen through it, `#629c66`, a
+  little bluer than the lawn and about as light. Its own colour, `#a8da98`, shows in its patches.
+  Colours mix as light, not as paint, so a little of a light colour lifts a dark one a lot: with a
+  fifth of its own colour, the dark under a pit's face was mid-green.
+- **Soft round lighter patches.** The surface is cut into squares 1 unit across; four in five
+  hold one round patch, at a chance place in its square, 0.15 to 0.4 units from its middle to its
+  rim. A patch is full in its middle and fades out over the outer 60 % of it, at a chance 40 to
+  100 % of its strength. Under a full patch the water covers 25 % of what lies under it instead
+  of 4 %. So a patch is lighter, and shows most where the water lies over something dark, as on
+  the band under a pit's face in shot 8. The patches drift 0.04 units a second, all one way.
+- **No lines.** No light lines, glints or sparkles on the surface.
+- **What lies under the surface fades into the deep colour `#30343f`, a dark slate, by its
+  depth:** two thirds of it 0.12 units down, nearly all of it 0.4 units down. So a cliff's face
+  going down into the water is a dark band under the strip that shows above the water, as in
+  shots 4 and 8. Over the last 0.4 units to the bed it turns to the bed's colour, so the band meets
+  the bed softly.
+- **Under the surface the water spreads the light.** No sun's shadow falls on the bed. A face
+  under the water is lit as the bed is, from above and with no shadow, as much as the deep colour
+  or the bed's covers it. So at its foot it is the bed's colour as the bed is drawn: a sunlit wall
+  there would be lighter than the bed and show a light line along the bank.
+- **Seen from low down the water is the deep colour.** It hides what lies under it. Below a view
+  0.35 up (the sine of the angle the view meets the water) it is all deep colour; from 0.6 up it
+  is all see-through. Shot 8 is seen from about 0.86 up and shot 4 from about 0.62 up, so both see
+  in.
+- **In a pit, the cliff's face shows above the water.** Over water a cliff's cap is cut short, so
+  that its lowest leaves end 0.25 units over the surface. It is never cut to less than a sixth of
+  a whole cap. A pit one level deep with water at the lawn's level, as in shot 8, shows a strip
+  of face 0.25 units tall.
+
 ### Check values
 
 Worked through the chain by hand, for a flat lawn at noon with no haze, no glow and no tint. A
@@ -370,7 +405,7 @@ same spot passes a line when a person can see the same thing in it.
 | 6   | Face of a cliff | A low cliff: light salmon with soft bands. A tall cliff: stripes of pink, lavender and purple. The bands have clean edges.                                                                       | 3, 10, 15     | A low cliff: light salmon, one soft band low down, no hard lines. A tall cliff: stripes of pink, rose, lavender and purple, clean edges. Compared with 3, 10, 13.                                                                                 |
 | 7   | Distance        | Sharp all over, in Iso and in Walk. Far cliffs fade into haze: blue by day, orange at dusk.                                                                                                      | 1, 3, 15      | Sharp all over. Far things fade into the haze of the table. At dusk the sky takes the haze's orange low down. The thin low haze is not built.                                                                                                     |
 | 8   | Sky             | A few small gold stars with four points. A glowing sun in the shape of a paw. Small flat clouds.                                                                                                 | 3, 10         | A few small gold stars with four points. A round sun that glows; the paw is a cosmetic option in the game, not drawn. Small flat clouds over the far cliffs. Deep blue above, light at the horizon, orange there at dusk. Compared with 3 and 10. |
-| 9   | Water           | Green and see-through, with soft round lighter patches. In a pit, the cliff's face shows above the water.                                                                                        | 4, 8          | The colour is close. A net of sharp light lines instead of soft patches.                                                                                                                                                                          |
+| 9   | Water           | Green and see-through, with soft round lighter patches. In a pit, the cliff's face shows above the water.                                                                                        | 4, 8          | Green and see-through, with soft round lighter patches and no lines. In a pit the face shows above the water, a dark band under it. Compared with 4 and 8.                                                                                        |
 | 10  | Night           | Moonlight is blue-grey and about half as bright as the sun. The lawn turns blue-green. Cliff faces turn purple. Shadows stay.                                                                    | 14            | The moon's light is the table's. The lawn turns a dark green, cliff faces a dull pink. Shadows stay. Not compared with shot 14 yet.                                                                                                               |
 
 How the lawn got here. Lines 1, 2 and 5 were first built to shots 2, 4, 11 and 12 alone (Look 2),
@@ -429,8 +464,19 @@ levels up from the lawn, top down pink, rose deepening to mauve, a thin light li
 purple. Below the lawn, down to a river, it is purple. Like the lawn, the colours are written as
 they look in the noon sun. A face turned from the sun is deeper and a little cooler, never grey.
 
-Look 4 drew the sky (line 8, [the sky](#the-sky)). Before on the left and after on the right: the
-spot of shot 10 at noon in spring, the camera low behind the figure and level
+Look 4 began with water (line 9). Each picture shows before on the left and after on the right,
+at noon in spring, on the calibration lawn, whose pit now holds water at the lawn's level, as in
+shot 8. Both sides draw that pit. From the spot of shot 8 ([picture](media/look-4-water-shot-08.png),
+and the pit nearer, [picture](media/look-4-water-shot-08-close.png)), the pit shows its face above
+the water, a dark band under the face, and soft round lighter patches. From the spot of shot 4
+([picture](media/look-4-water-shot-04.png)), the river is the same green, see-through water. The
+river in Walk ([picture](media/look-4-water-river-walk.png)) and the pit from Iso
+([picture](media/look-4-water-pit-iso.png)) have no light lines. Before, the water was a solid
+teal with a net of sharp light lines, and the pit's cap came down to the water. Seen from low down
+the water turns dark, as in shots 5 and 7; that is not compared on a pair yet.
+
+Then Look 4 drew the sky (line 8, [the sky](#the-sky)). Before on the left and after on the
+right: the spot of shot 10 at noon in spring, the camera low behind the figure and level
 ([picture](media/look-4-sky-shot-10.png), the calibration lawn's `LAWN_SHOT_10` pose); the spot of
 shot 3 at noon ([picture](media/look-4-sky-shot-03.png)); and Iso at 17:30, the Petit Planet / Lawn
 story with its hour at 17.5 ([picture](media/look-4-sky-iso-1730.png)). The grey five-pointed
@@ -554,8 +600,8 @@ steps; the names of the steps in Settings (Auto, High, Medium, Low, Lowest).
 - **The pass mark.** Proposed: a person who knows the game judges. A builder who works on a line
   hands in a pair: the reference picture and Glade's picture from the same spot, hour and camera.
   The line passes on a yes. Tests guard what a machine can check, such as the check values.
-- **Cliffs and water by the same method.** Their rules are not written yet; lines 3, 4, 6 and 9
-  still stand on the reference shots alone. The sky's are in [the sky](#the-sky).
+- **Cliffs by the same method.** Their rules are not written yet; lines 3, 4 and 6 still stand
+  on the reference shots alone.
 - **Other painted detail.** Whether people paint Glade's own pictures for rock and wood, or formulas stay.
 - **Items.** How far the light of this page lifts items built from simple parts.
 - **Cost on real devices.** No phone is measured yet (risk R2). Until one is, nobody knows which
