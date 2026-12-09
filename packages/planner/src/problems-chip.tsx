@@ -1,7 +1,7 @@
 // The problems chip and its tray (docs/planner/screen.md, Problems), at the top right of the map,
 // left of the viewport menu. The chip is an alert disc and the number of messages; it is hidden
 // when there are none. A new message shows on the chip, which widens with its title, and closes by
-// itself after 8 seconds; the pointer or the keyboard on the chip pause the 8 seconds (Q-37).
+// itself after 4 seconds; the pointer or the keyboard on the chip pause the 4 seconds (Q-37).
 // Nothing counts down. The message then waits in the tray. A click on the chip (or F8, through
 // `openAtNewest`) drops the tray down under it: "Problems", **Dismiss all** and a close X at the
 // top, then each message with Details (its explanation and fix tip) and Dismiss. F8 also puts the
@@ -41,7 +41,7 @@ export interface ProblemsChipProps {
   onDismissAll: () => void;
   /** The phone's place, left of the viewport menu's column. */
   phone?: boolean;
-  /** The clock the 8 seconds run on: the browser's, unless a test gives its own. */
+  /** The clock the 4 seconds run on: the browser's, unless a test gives its own. */
   timers?: Timers;
   ref?: Ref<ProblemsChipHandle>;
 }
@@ -71,7 +71,7 @@ function focusVisible(el: Element): boolean {
 type MessageTimer = ReturnType<typeof messageTimer>;
 
 /**
- * The newest message showing on the chip: shown when one arrives, closed by itself after 8 seconds,
+ * The newest message showing on the chip: shown when one arrives, closed by itself after 4 seconds,
  * held while the pointer or the keyboard is on the chip. Arrivals up to `closed` have closed, or
  * came before the chip was drawn (in Preview, say), so they don't show again; `closeAll` closes
  * them all (the tray opened or closed: they were seen there).
@@ -94,7 +94,7 @@ function useShowing(problems: Problems, open: boolean, timers: Timers) {
       timer.current = null;
     };
   }, [timers]);
-  // Each arrival starts the 8 seconds again.
+  // Each arrival starts the 4 seconds again.
   useEffect(() => {
     if (fresh && !open) timer.current?.show();
   }, [arrivals, fresh, open]);

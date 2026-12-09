@@ -1,7 +1,7 @@
 // The problems chip over a plain backdrop, in the viewport's top right corner left of the viewport
 // menu, fed made-up refusals, on a clock the play steps move by hand. Play steps check the chip
 // (hidden with no message, then the alert disc and the count), a new message widening it with its
-// title and closing by itself after 8 seconds, the pointer and the keyboard holding it, a repeat
+// title and closing by itself after 4 seconds, the pointer and the keyboard holding it, a repeat
 // counting up ("×3"), at most 6 messages, the tray (by a click and by F8, Details, Dismiss, Dismiss
 // all, the X and Esc), what screen readers hear, and that nothing counts down. "On a phone" puts it
 // in the phone's places.
@@ -162,7 +162,7 @@ const refuse = async (...rules: string[]) => {
 
 /**
  * A refusal: the chip appears, widened with the title, and is read out; it closes by itself after
- * 8 seconds, not before, and the pointer or the keyboard on it hold it. A repeat counts up and
+ * 4 seconds, not before, and the pointer or the keyboard on it hold it. A repeat counts up and
  * shows again; nothing counts down anywhere.
  */
 export const NewMessage: Story = {
@@ -186,7 +186,7 @@ export const NewMessage: Story = {
       menu.getBoundingClientRect().left,
     );
 
-    // It closes by itself after 8 seconds, not before.
+    // It closes by itself after 4 seconds, not before.
     driver.clock.advance(MESSAGE_SHOW_MS - 100);
     await expect(showing(chip)).toBe(true);
     driver.clock.advance(100);
@@ -200,12 +200,12 @@ export const NewMessage: Story = {
     await waitFor(() =>
       expect(status(canvasElement)).toHaveTextContent("New: Things overlap, 2 times. 1 message."),
     );
-    driver.clock.advance(3000);
+    driver.clock.advance(1000);
     await userEvent.hover(chip);
     driver.clock.advance(20_000);
     await expect(showing(chip)).toBe(true);
     await userEvent.unhover(chip);
-    driver.clock.advance(4900);
+    driver.clock.advance(2900);
     await expect(showing(chip)).toBe(true);
     driver.clock.advance(100);
     await waitFor(() => expect(showing(chip)).toBe(false));

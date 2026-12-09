@@ -1,7 +1,7 @@
 // The problems chip's messages: a refusal adds one message per rule, with the rule's words; the
 // same rule again counts up and comes first; at most 6 are kept; Dismiss and Dismiss all; the
 // chip's name and what screen readers hear; a rule text table that lacks a rule fails the check;
-// and a new message closes by itself after 8 seconds, paused while the pointer or keyboard is on it.
+// and a new message closes by itself after 4 seconds, paused while the pointer or keyboard is on it.
 
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -173,25 +173,25 @@ describe("a new message's time on the chip", () => {
     return { t: messageTimer(closed, timers), closed };
   }
 
-  it("closes by itself after 8 seconds", () => {
+  it("closes by itself after 4 seconds", () => {
     const { t, closed } = timer();
     t.show();
     vi.advanceTimersByTime(MESSAGE_SHOW_MS - 1);
     expect(closed).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
     expect(closed).toHaveBeenCalledTimes(1);
-    expect(MESSAGE_SHOW_MS).toBe(8000);
+    expect(MESSAGE_SHOW_MS).toBe(4000);
     vi.useRealTimers();
   });
 
-  it("a newer message starts the 8 seconds again", () => {
+  it("a newer message starts the 4 seconds again", () => {
     const { t, closed } = timer();
     t.show();
-    vi.advanceTimersByTime(6000);
+    vi.advanceTimersByTime(3000);
     t.show();
-    vi.advanceTimersByTime(6000);
+    vi.advanceTimersByTime(3000);
     expect(closed).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(2000);
+    vi.advanceTimersByTime(1000);
     expect(closed).toHaveBeenCalledTimes(1);
     vi.useRealTimers();
   });
@@ -199,13 +199,13 @@ describe("a new message's time on the chip", () => {
   it("pauses while held, and runs on with what was left when let go", () => {
     const { t, closed } = timer();
     t.show();
-    vi.advanceTimersByTime(3000);
+    vi.advanceTimersByTime(1000);
     t.hold();
     t.hold();
     vi.advanceTimersByTime(60_000);
     expect(closed).not.toHaveBeenCalled();
     t.release();
-    vi.advanceTimersByTime(4999);
+    vi.advanceTimersByTime(2999);
     expect(closed).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
     expect(closed).toHaveBeenCalledTimes(1);
@@ -215,7 +215,7 @@ describe("a new message's time on the chip", () => {
   it("shows at least 1.5 s more after it is let go", () => {
     const { t, closed } = timer();
     t.show();
-    vi.advanceTimersByTime(7900);
+    vi.advanceTimersByTime(3900);
     t.hold();
     t.release();
     t.release();

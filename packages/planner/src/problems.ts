@@ -3,7 +3,7 @@
 // tip, from the game's rule text. The same rule again counts up on its message ("×3") and makes it
 // the newest; at most 6 are kept, the oldest going first. Messages stay until they are dismissed.
 // A new message shows on the chip, which widens with its title, and closes by itself after
-// 8 seconds; the pointer or the keyboard on the chip pause the 8 seconds (`messageTimer`). Pure
+// 4 seconds; the pointer or the keyboard on the chip pause the 4 seconds (`messageTimer`). Pure
 // functions, so these rules are tested without a screen.
 
 import type { RuleDoc } from "@glade/core";
@@ -25,7 +25,7 @@ export type RuleTextTable = Readonly<Record<string, RuleText>>;
 export const MAX_PROBLEMS = 6;
 
 /** How long a new message shows on the chip before it closes by itself (Q-37). */
-export const MESSAGE_SHOW_MS = 8000;
+export const MESSAGE_SHOW_MS = 4000;
 
 /** The least time a message still shows once the pointer or the keyboard has left the chip. */
 export const MESSAGE_LEAVE_MS = 1500;
