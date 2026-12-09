@@ -10,7 +10,9 @@
 // its top line naming the mode and the tool in hand, or the item count in the drawer's modes; a tap
 // or a drag on that line opens or closes it. A click on an item card takes it in hand: a
 // see-through copy follows the pointer over the map, and each click on the map places one
-// (planner/use-placing.ts), through the action pipeline, logging to `actions`.
+// (planner/use-placing.ts), through the action pipeline, logging to `actions`. Undo and Redo, by
+// their buttons over the map or their keys, take a change back and bring it again
+// (planner/use-undo.ts).
 
 import {
   drawerCount,
@@ -35,6 +37,7 @@ import { PlannerPanel } from "./planner/planner-panel";
 import { useMapCopy } from "./planner/use-map-copy";
 import { usePlacing } from "./planner/use-placing";
 import { usePlanner } from "./planner/use-planner";
+import { useUndo } from "./planner/use-undo";
 import {
   SettingsWindow,
   type BrowserLog,
@@ -140,9 +143,14 @@ export function PlannerPage(props: PlannerPageProps) {
     if (!plan.state.sheetOpen) plan.dispatch({ type: "sheet", open: true });
     itemDrawer.current?.openSearch();
   };
-  const plan = usePlanner(planner, layout, { fit, northUp, clearSelection, hasSelection, search });
+  // The keys reach Undo and Redo once the page has rendered.
+  const undo = () => history.onUndo();
+  const redo = () => history.onRedo();
+  const commands = { fit, northUp, clearSelection, hasSelection, search, undo, redo };
+  const plan = usePlanner(planner, layout, commands);
   const { doc, failed, editor } = useMapCopy(props.openEditor, planner);
   const placing = usePlacing({ planner, plan, doc, editor, actions: props.actions, viewport });
+  const history = useUndo(editor, planner, plan);
   const mode = planner.modes.find((m) => m.id === plan.state.mode);
   const phone = plan.screen === "phone";
   const drawer = drawerOf(planner, mode);
@@ -185,6 +193,7 @@ export function PlannerPage(props: PlannerPageProps) {
             onNorthUp={northUp}
             phone={phone}
             placing={placing}
+            history={history}
           />
         }
         toolbox={

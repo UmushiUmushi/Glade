@@ -2,7 +2,9 @@
 // reducer and its mode keys, with a made-up heading for the compass. Play steps pick each mode by
 // click and by key (the chosen one filled and named, at the top left, left of Undo), go along the
 // modes by keyboard (Tab in, the arrows, Home and End inside, Tab out), check that undo and redo
-// wait for history, pick Walk, Plan and Iso from the View control, fit, fold the menu to its tag
+// wait for history, then with made-up steps that each is named after its step, with its key in the
+// tooltip (Ctrl, or ⌘ on a Mac), and greyed once its list is empty; pick Walk, Plan and Iso from
+// the View control, fit, fold the menu to its tag
 // and back, go into Preview and out; go down the viewport menu by keyboard, each control naming
 // itself and its key; zoom, turn and turn north up; a map with one view has no View control and
 // greyed turn arrows; a map without modes has no mode buttons; and the save pill in its three
@@ -14,7 +16,7 @@ import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { keyAction } from "./keys";
 import type { ModeDef } from "./mode-buttons";
 import { initialPlanner, plannerReducer } from "./state";
-import { SaveStatus, ViewportHud } from "./viewport-hud";
+import { SaveStatus, ViewportHud, type UndoRedo } from "./viewport-hud";
 
 const MODES: ModeDef[] = [
   { id: "build", label: "Build", icon: "home", tip: "Build mode: place things" },
@@ -26,11 +28,36 @@ const MODES: ModeDef[] = [
 const turned = (heading: number, deg: number) =>
   ((((heading + deg + 180) % 360) + 360) % 360) - 180;
 
+/** A made-up undo list: the labels of the steps, the newest last. */
+function useSteps(start: readonly string[] | undefined, mac?: boolean): UndoRedo | undefined {
+  const [lists, setLists] = useState({ undo: start ?? [], redo: [] as readonly string[] });
+  const [said, setSaid] = useState("");
+  if (!start) return undefined;
+  const move = (from: "undo" | "redo") => {
+    const step = lists[from].at(-1);
+    if (!step) return;
+    const to = from === "undo" ? "redo" : "undo";
+    setLists({ ...lists, [from]: lists[from].slice(0, -1), [to]: [...lists[to], step] });
+    setSaid(`${from === "undo" ? "Undid" : "Redid"}: ${step}`);
+  };
+  return {
+    undo: lists.undo.at(-1) ?? null,
+    redo: lists.redo.at(-1) ?? null,
+    onUndo: () => move("undo"),
+    onRedo: () => move("redo"),
+    said,
+    mac,
+  };
+}
+
 function Hud(props: {
   onFit: () => void;
   onZoom: (direction: 1 | -1) => void;
   views: ("2d" | "3d")[];
   withModes: boolean;
+  /** Made-up undo steps, the newest last; left out, there is no history at all. */
+  steps?: readonly string[];
+  mac?: boolean;
 }) {
   const modes = useMemo(() => (props.withModes ? MODES : []), [props.withModes]);
   const [state, dispatch] = useReducer(
@@ -52,6 +79,7 @@ function Hud(props: {
   }, [state, modes, props.views]);
   // Iso looks from the south-east: north is up and to the right.
   const [heading, setHeading] = useState(45);
+  const history = useSteps(props.steps, props.mac);
   return (
     <div
       style={{
@@ -75,6 +103,7 @@ function Hud(props: {
         heading={heading}
         fps={60}
         coords="Tile 3.5, 4"
+        history={history}
       />
       <p style={{ position: "absolute", left: 16, bottom: 56, color: "white" }}>
         {`${state.view} ${state.camera}${state.preview ? " preview" : ""}`}
@@ -223,6 +252,85 @@ export const History: Story = {
     await expect(canvas.getByRole("button", { name: "Nothing to redo" })).toBeDisabled();
     await expect(canvas.getByText("60 FPS")).toBeVisible();
     await expect(canvas.getByText("Tile 3.5, 4")).toBeVisible();
+  },
+};
+
+/**
+ * The tooltip a control shows when the keyboard reaches it: its text and its key. Tab from the
+ * page goes along the controls until it is there (the same tooltip shows on hover).
+ */
+async function tipOf(canvasElement: HTMLElement, control: HTMLElement) {
+  (canvasElement.ownerDocument.activeElement as HTMLElement | null)?.blur();
+  for (let i = 0; i < 6 && canvasElement.ownerDocument.activeElement !== control; i++) {
+    await userEvent.tab();
+  }
+  await expect(control).toHaveFocus();
+  // The control's own tooltip, not the one before it on its way out.
+  return waitFor(async () => {
+    const tip = await tooltipOf(canvasElement);
+    await expect(tip.text).toBe(control.getAttribute("aria-label"));
+    return tip;
+  });
+}
+
+/**
+ * With two steps: Undo is named after the newest ("Undo: place 2 items", Ctrl+Z in its tooltip),
+ * Redo is greyed. Each click moves one step across; a screen reader hears "Undid: …" and
+ * "Redid: …". With nothing left on a side, its button is greyed again.
+ */
+export const UndoAndRedo: Story = {
+  args: { steps: ["place 1 item", "place 2 items"] },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const undo = () => canvas.getByRole("button", { name: /undo/i });
+    const redo = () => canvas.getByRole("button", { name: /redo/i });
+    const status = canvas.getByRole("status");
+    await expect(undo()).toHaveAccessibleName("Undo: place 2 items");
+    await expect(undo()).toBeEnabled();
+    await expect(redo()).toHaveAccessibleName("Nothing to redo");
+    await expect(redo()).toBeDisabled();
+    await expect(await tipOf(canvasElement, undo())).toEqual({
+      text: "Undo: place 2 items",
+      key: "Ctrl+Z",
+    });
+
+    await userEvent.click(undo());
+    await expect(undo()).toHaveAccessibleName("Undo: place 1 item");
+    await expect(redo()).toHaveAccessibleName("Redo: place 2 items");
+    await expect(status).toHaveTextContent("Undid: place 2 items");
+    await expect(await tipOf(canvasElement, redo())).toEqual({
+      text: "Redo: place 2 items",
+      key: "Ctrl+Y",
+    });
+
+    await userEvent.click(undo());
+    await expect(undo()).toHaveAccessibleName("Nothing to undo");
+    await expect(undo()).toBeDisabled();
+    await expect(redo()).toHaveAccessibleName("Redo: place 1 item");
+
+    await userEvent.click(redo());
+    await expect(undo()).toHaveAccessibleName("Undo: place 1 item");
+    await expect(redo()).toHaveAccessibleName("Redo: place 2 items");
+    await expect(status).toHaveTextContent("Redid: place 1 item");
+  },
+};
+
+/** On a Mac the tooltips give ⌘ for Ctrl: ⌘Z, and ⇧⌘Z for Redo. */
+export const UndoAndRedoOnAMac: Story = {
+  args: { steps: ["place 1 item"], mac: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const undo = canvas.getByRole("button", { name: "Undo: place 1 item" });
+    await expect(await tipOf(canvasElement, undo)).toEqual({
+      text: "Undo: place 1 item",
+      key: "⌘Z",
+    });
+    await userEvent.click(undo);
+    const redo = canvas.getByRole("button", { name: "Redo: place 1 item" });
+    await expect(await tipOf(canvasElement, redo)).toEqual({
+      text: "Redo: place 1 item",
+      key: "⇧⌘Z",
+    });
   },
 };
 

@@ -36,8 +36,15 @@ export interface PipelineDeps {
   hand(): ToolInHand;
   /** The map, its copy and the mode, for Plan: null while no map is loaded. */
   context(): PlanContext | null;
-  /** Step 4: the editor worker runs the ops as one transaction, and the rules check it. */
-  transact(ops: readonly PlaceOp[], label: string): Promise<Result<TxAnswer, GladeError>>;
+  /**
+   * Step 4: the editor worker runs the ops as one transaction, and the rules check it. It is one
+   * undo step, named `label` ("place 1 item"), made in `mode`.
+   */
+  transact(
+    ops: readonly PlaceOp[],
+    label: string,
+    mode: string,
+  ): Promise<Result<TxAnswer, GladeError>>;
   /** Step 5's change to the screen. */
   present?(outcome: Outcome): void;
 }
@@ -75,10 +82,10 @@ function logCheck(
 async function check(
   deps: PipelineDeps,
   ops: readonly PlaceOp[],
-  label: string,
+  step: { label: string; mode: string },
 ): Promise<Result<TxAnswer, GladeError>> {
   try {
-    return await deps.transact(ops, label);
+    return await deps.transact(ops, step.label, step.mode);
   } catch (thrown) {
     return err(toGladeError(thrown));
   }
@@ -141,7 +148,7 @@ export async function runAction(click: MapClick, deps: PipelineDeps): Promise<Ou
 
   // Step 4, Check.
   const checking = deps.now();
-  const checked = await check(deps, ops, label);
+  const checked = await check(deps, ops, { label, mode });
   if (!checked.ok) return failed(checked.error);
   logCheck(log, checked.value, { ...run, ms: tenth(deps.now() - checking) }, at("check"));
   return present({ action, result: checked.value.status, answer: checked.value });

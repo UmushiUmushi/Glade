@@ -3,7 +3,9 @@
 // control with Plan, Iso and Walk, the zoom buttons, the compass, Fit, and Collapse to a slim
 // tag); FPS and coordinates at the bottom left. In Preview only a closed-eye button stays, to come
 // back. The modes come from the game; the views from the map, and a map with only one shows no
-// View control. Every control in the menu has a name, and its key in the tooltip.
+// View control. Every control in the menu has a name, and its key in the tooltip. Undo and Redo
+// are named after the step they would take back or bring again ("Undo: place 1 item"), and greyed
+// ("Nothing to undo") while there is none; a screen reader hears what each one did.
 //
 // On a phone (Phone): the viewport menu at the top right with Undo, Redo and the save status
 // under it (beside it on a phone held sideways, which is too short for both); the mode buttons in
@@ -13,9 +15,24 @@
 import { Icon, IconButton, Menu, MenuItem, Pill, Tooltip, type IconId } from "@glade/ui";
 import { useId, type ReactNode } from "react";
 import { Button as AriaButton } from "react-aria-components";
+import { historyShortcuts } from "./keys";
 import { ModeButtons, type ModeDef } from "./mode-buttons";
 import type { CameraKind, PlannerAction, PlannerState, ViewKind } from "./state";
 import "./viewport-hud.css";
+
+/** Undo and Redo: the steps they would take back and bring again, and what they do. */
+export interface UndoRedo {
+  /** The label of the step Undo takes back ("place 1 item"), or null when there is none. */
+  undo: string | null;
+  /** The label of the step Redo brings again, or null when there is none. */
+  redo: string | null;
+  onUndo: () => void;
+  onRedo: () => void;
+  /** What the last undo or redo did, for screen readers: "Undid: place 1 item". */
+  said?: string;
+  /** A Mac: the tooltips show ⌘ for Ctrl. */
+  mac?: boolean;
+}
 
 export interface ViewportHudProps {
   state: PlannerState;
@@ -37,6 +54,8 @@ export interface ViewportHudProps {
   fps: number | null;
   /** Where the pointer is, in the mode's words: "Tile 34.5, 40 · Area C3". */
   coords: string | null;
+  /** Undo and Redo; left out, both are greyed (nothing to undo yet). */
+  history?: UndoRedo;
   /** The save status pill, once the map saves (Phase 2). */
   saveStatus?: ReactNode;
   /** The phone's places for the controls (the toolbox is then a sheet over the map). */
@@ -267,28 +286,37 @@ function ViewportMenu(props: ViewportHudProps) {
   );
 }
 
-/** Undo and Redo, greyed until there is something to undo or redo, then the save status. */
-function History(props: Pick<ViewportHudProps, "saveStatus" | "phone">) {
+/** Undo and Redo, greyed while there is nothing to undo or redo, then the save status. */
+function History(props: Pick<ViewportHudProps, "saveStatus" | "phone" | "history">) {
   const tip = props.phone ? "start" : undefined;
+  const { history } = props;
+  const keys = historyShortcuts(history?.mac);
+  const undo = history?.undo ?? null;
+  const redo = history?.redo ?? null;
   return (
     <div className="glade-hud-history" data-phone={props.phone ? "" : undefined}>
       <IconButton
-        label="Nothing to undo"
+        label={undo === null ? "Nothing to undo" : `Undo: ${undo}`}
         icon="undo"
-        shortcut="Ctrl+Z"
+        shortcut={keys.undo}
         variant="float"
         tooltipPlacement={tip}
-        isDisabled
+        isDisabled={undo === null}
+        onPress={history?.onUndo}
       />
       <IconButton
-        label="Nothing to redo"
+        label={redo === null ? "Nothing to redo" : `Redo: ${redo}`}
         icon="redo"
-        shortcut="Ctrl+Y"
+        shortcut={keys.redo}
         variant="float"
         tooltipPlacement={tip}
-        isDisabled
+        isDisabled={redo === null}
+        onPress={history?.onRedo}
       />
       {props.saveStatus}
+      <span role="status" className="glade-visually-hidden">
+        {history?.said ?? ""}
+      </span>
     </div>
   );
 }
@@ -310,7 +338,7 @@ function PhoneHud(props: ViewportHudProps) {
     <>
       <div className="glade-hud-side">
         <ViewportMenu {...props} />
-        <History saveStatus={props.saveStatus} phone />
+        <History saveStatus={props.saveStatus} history={props.history} phone />
       </div>
       <div className="glade-hud-above-sheet">
         {props.modes.length > 0 ? (
@@ -352,7 +380,7 @@ export function ViewportHud(props: ViewportHudProps) {
             <div className="glade-hud-divider" aria-hidden="true" />
           </>
         )}
-        <History saveStatus={props.saveStatus} />
+        <History saveStatus={props.saveStatus} history={props.history} />
       </div>
       <div className="glade-hud-corner">
         <ViewportMenu {...props} />
