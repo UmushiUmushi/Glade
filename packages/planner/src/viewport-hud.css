@@ -39,6 +39,9 @@
   top: calc(16 * var(--u));
   right: calc(16 * var(--u));
   z-index: 12;
+  display: flex;
+  align-items: flex-start;
+  gap: calc(8 * var(--u));
 }
 
 .glade-view-menu {

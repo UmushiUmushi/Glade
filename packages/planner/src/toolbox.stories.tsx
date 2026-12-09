@@ -35,6 +35,7 @@ function Planner(props: { withModes: boolean }) {
         case "fit":
         case "north":
         case "search":
+        case "problems":
         case "clear-selection":
         case "undo":
         case "redo":

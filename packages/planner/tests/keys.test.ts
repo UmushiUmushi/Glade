@@ -2,9 +2,9 @@
 // up, Z between the Plan and the 3D view used last, and Esc stepping back one thing at a time to the
 // Pointer with nothing selected; Space, held, giving the Hand; nothing while typing or with Ctrl,
 // Cmd or Alt; in Preview only the ways back and the view; never Tab; and Shift swapping nothing.
-// `/` opens the item drawer's search, in a mode whose toolbox holds the drawer. Ctrl + Z undoes,
-// Ctrl + Y and Ctrl + Shift + Z redo, with ⌘ in place of Ctrl on a Mac; not while typing in a
-// field, nor in Preview.
+// `/` opens the item drawer's search, in a mode whose toolbox holds the drawer; F8 the problems tray.
+// Ctrl + Z undoes, Ctrl + Y and Ctrl + Shift + Z redo, with ⌘ in place of Ctrl on a Mac; not while
+// typing in a field, nor in Preview.
 
 import { describe, expect, it } from "vitest";
 import { historyShortcuts, isMacPlatform, keyAction, spaceKey, type PlannerKey } from "../src/keys";
@@ -19,7 +19,8 @@ function after(state: PlannerState, key: PlannerKey | null): PlannerState {
   if (!key || key.type === "fit" || key.type === "north" || key.type === "clear-selection") {
     return state;
   }
-  if (key.type === "search" || key.type === "undo" || key.type === "redo") return state;
+  if (key.type === "search" || key.type === "problems") return state;
+  if (key.type === "undo" || key.type === "redo") return state;
   return plannerReducer(state, key);
 }
 
@@ -272,6 +273,22 @@ describe("the search key", () => {
     expect(keyAction({ key: "/" }, preview, map)).toBeNull();
     expect(keyAction({ key: "/", typing: true }, s, map)).toBeNull();
     expect(keyAction({ key: "/", ctrlKey: true }, s, map)).toBeNull();
+  });
+});
+
+describe("the problems key", () => {
+  it("F8 opens the problems tray, with any tool, in any mode", () => {
+    expect(press("F8")).toEqual({ type: "problems" });
+    const holding = plannerReducer(s, { type: "card", card: "chair" });
+    expect(keyAction({ key: "F8" }, holding, MAP)).toEqual({ type: "problems" });
+    expect(after(s, press("F8"))).toBe(s);
+  });
+
+  it("does nothing in Preview (the chip is hidden), while typing or with Ctrl", () => {
+    const preview = plannerReducer(s, { type: "preview", on: true });
+    expect(keyAction({ key: "F8" }, preview, MAP)).toBeNull();
+    expect(keyAction({ key: "F8", typing: true }, s, MAP)).toBeNull();
+    expect(keyAction({ key: "F8", ctrlKey: true }, s, MAP)).toBeNull();
   });
 });
 

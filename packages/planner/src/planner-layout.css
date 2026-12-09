@@ -54,6 +54,8 @@
   min-height: 0;
   overflow: hidden;
   background: var(--inset);
+  /* The controls over the map size to it (the problems tray on a phone: 100cqw). */
+  container-type: inline-size;
 }
 
 .glade-planner-toolbox {

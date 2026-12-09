@@ -12,6 +12,7 @@ import {
 } from "@glade/core";
 import { fixture } from "@glade/fixture-profile";
 import { maps as fixtureMaps, things } from "@glade/fixture-profile/samples";
+import { cellRuleText } from "@glade/fixture-ui";
 import { petitPlanet, type Catalog } from "@glade/petit-planet-profile";
 import {
   demoCatalog,
@@ -25,7 +26,8 @@ import {
   showroomMap,
 } from "@glade/petit-planet-profile/samples";
 import type { RenderableMap, Style } from "@glade/render";
-import { petitPlanetIcons, petitPlanetTheme } from "@glade/petit-planet-ui";
+import { islandRuleText, petitPlanetIcons, petitPlanetTheme } from "@glade/petit-planet-ui";
+import type { RuleTextTable } from "@glade/planner";
 import type { GameIcons, Theme } from "@glade/ui";
 
 /** The calibration lawn's made and changed date, so it is the same map every time. */
@@ -61,6 +63,11 @@ export interface GameSamples {
   game: GameProfile<RenderableMap>;
   /** How the game looks in Glade (its ui package), once it has one. */
   ui?: { theme: Theme; icons: GameIcons };
+  /**
+   * Each map's rules in plain words (its ui package), by map id: every map the planner opens has
+   * them (the default map at least), for the problems chip.
+   */
+  ruleText: Record<string, RuleTextTable>;
   /** Samples for each of the game's maps, by map id. */
   maps: Record<string, MapSamples>;
 }
@@ -69,6 +76,8 @@ export const games: Record<string, GameSamples> = {
   "petit-planet": {
     game: petitPlanet,
     ui: { theme: petitPlanetTheme, icons: petitPlanetIcons },
+    // Homes come after 1.0: the planner opens the island only.
+    ruleText: { planet: islandRuleText },
     maps: {
       planet: {
         items: demoCatalog.entries,
@@ -96,6 +105,7 @@ export const games: Record<string, GameSamples> = {
   },
   _fixture: {
     game: fixture,
+    ruleText: { board: cellRuleText, sheet: cellRuleText },
     maps: {
       board: { items: things.entries, demo: () => loadMap(fixtureMaps.demo, fixture) },
       sheet: { items: things.entries, demo: () => loadMap(fixtureMaps.sheet, fixture) },

@@ -12,6 +12,7 @@ import {
   cellCoords,
   cellLayers,
   cellModes,
+  cellRuleText,
   cellTimeStops,
   title as fixtureTitle,
 } from "@glade/fixture-ui";
@@ -23,13 +24,21 @@ import {
   islandDrawerItems,
   islandLayers,
   islandModes,
+  islandRuleText,
   islandSnowSeason,
   islandTimeStops,
   petitPlanetIcons,
   petitPlanetTheme,
   title as petitPlanetTitle,
 } from "@glade/petit-planet-ui";
-import type { DrawerCategory, DrawerItem, LayerRow, ModeDef, TimeStopName } from "@glade/planner";
+import type {
+  DrawerCategory,
+  DrawerItem,
+  LayerRow,
+  ModeDef,
+  RuleTextTable,
+  TimeStopName,
+} from "@glade/planner";
 import "@glade/petit-planet-ui/fonts.css";
 import type { RenderableMap } from "@glade/render";
 import type { GameIcons, Theme } from "@glade/ui";
@@ -75,6 +84,8 @@ export interface GamePlanner {
   coords?: (mode: string, doc: Doc, p: { x: number; y: number }) => string | null;
   /** An area's name on the map, from its column and row (from 0): "Area C3". */
   areaLabel?: (column: number, row: number) => string;
+  /** The map's rules in plain words, by rule id: what the problems chip says when one refuses. */
+  ruleText: RuleTextTable;
   /**
    * What the item drawer shows, in the modes that have it (ModeDef.drawer): the game's categories
    * and a card for each catalog item the map takes.
@@ -109,6 +120,7 @@ function fixturePlanner(renderable: RenderableMap, name: string): GamePlanner {
     timeStops: cellTimeStops,
     modes: cellModes,
     coords: cellCoords,
+    ruleText: cellRuleText,
   };
 }
 
@@ -137,6 +149,7 @@ export const games: readonly GladeGame[] = [
       modes: islandModes,
       coords: islandCoords,
       areaLabel: islandAreaLabel,
+      ruleText: islandRuleText,
       // No items until the catalog package arrives: the drawer reads "0 items".
       drawer: { categories: islandCategories, items: islandDrawerItems(island, []) },
     },

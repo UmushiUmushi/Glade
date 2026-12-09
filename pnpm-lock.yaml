@@ -340,6 +340,9 @@ importers:
       '@glade/fixture-profile':
         specifier: workspace:*
         version: link:../games/_fixture/profile
+      '@glade/fixture-ui':
+        specifier: workspace:*
+        version: link:../games/_fixture/ui
       '@glade/formats':
         specifier: workspace:*
         version: link:../formats
@@ -349,6 +352,9 @@ importers:
       '@glade/petit-planet-ui':
         specifier: workspace:*
         version: link:../games/petit-planet/ui
+      '@glade/planner':
+        specifier: workspace:*
+        version: link:../planner
       '@glade/render':
         specifier: workspace:*
         version: link:../render

@@ -26,6 +26,7 @@ import {
   type TxMode,
 } from "@glade/edit";
 import { readMapFile, writeMapFile } from "@glade/formats";
+import { ruleTextGaps } from "@glade/planner";
 import { contrastProblems } from "@glade/ui";
 import {
   areaSides,
@@ -90,6 +91,21 @@ describe("game looks", () => {
     it(`${game.id}: its icon ids are kebab-case`, () => {
       for (const id of Object.keys(ui.icons)) expect(id).toMatch(/^[a-z]+(-[a-z]+)*$/);
     });
+  }
+});
+
+describe("rule text", () => {
+  for (const { game, ruleText } of Object.values(games)) {
+    it(`${game.id}: the map its planner opens first has its rules in plain words`, () => {
+      expect(ruleText[game.defaultMap], game.defaultMap).toBeDefined();
+    });
+
+    for (const [id, text] of Object.entries(ruleText)) {
+      it(`${game.id}/${id}: every rule has its title, explanation and fix tip`, () => {
+        expect(Object.hasOwn(game.maps, id), id).toBe(true);
+        expect(ruleTextGaps(game.maps[id].rulebook(), text)).toEqual([]);
+      });
+    }
   }
 });
 

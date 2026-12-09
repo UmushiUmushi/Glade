@@ -267,6 +267,15 @@ Things the last builder learned that the code does not say. One line each; add y
 - **What the Pointer sees of a thing in 3D** is its `buildThing` triangles; instances drawn as
   quads that turn to the camera (leaves, lawn tufts) are left out. A game whose thing is mostly
   sprites gets a thin shape: give it a solid part to be picked by.
+- **React's hook rules in lint are stricter than they look** (`react-hooks/refs`,
+  `react-hooks/set-state-in-effect`): no `setState` straight inside an effect, and no ref read in a
+  function that render might call, even one made in `useMemo` for later. Keep state you can derive
+  (a count you have seen up to, not a "showing" flag set by an effect), make timers in an effect,
+  and hand a ref's change out of a custom hook as a function, not the ref
+  (`packages/planner/src/problems-chip.tsx`).
+- **A popup inside the map that should be as wide as the map** (the phone's problems tray) uses
+  `100cqw`: the map viewport is an inline-size container for that. `100vw` is the window, wrong in
+  a story's frame and beside a desktop's side panel.
 - **A tooltip on hover in a story:** React Aria opens one on hover only once the page has had a
   pointer press (until then it can't tell a mouse from a screen reader), and its shared warm-up
   timers make a hover right after another story's flaky. Reach the control with Tab instead: its
