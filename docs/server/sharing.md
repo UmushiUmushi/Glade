@@ -278,8 +278,8 @@ strings, so a share link never gives away the draft id.
 | `/<game>/planner/m/<share id>?v=2` | `/petit-planet/planner/m/7Hq2xV9…?v=2` | Exactly version 2, forever. Good for guides and posts.                     | Anyone          |
 
 Opening a share link shows the map read-only ([view only](../planner/screen.md#someone-elses-map-view-only)):
-no toolbox and no editing controls. A view bar offers **Make a copy**. If you open your **own** share
-link, the view bar says **Open my draft** instead. The ⋯ menu has the version note. On someone
+no paint tools, no item drawer and no editing controls. The top bar offers **Make a copy**. If you open your **own** share
+link, the top bar says **Open my draft** instead. The ⋯ menu has the version note. On someone
 else's map, the ⋯ menu also has **Report map** ([abuse reports](admin.md#abuse-reports)).
 
 ### Save As and Make a Copy
