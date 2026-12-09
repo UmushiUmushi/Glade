@@ -214,6 +214,12 @@
   background: var(--float-press);
 }
 
+/* The card in hand (Place): its tile in the selected colour, as a pressed tool is. */
+.glade-card[data-selected] .glade-card-tile {
+  background: var(--selected);
+  color: var(--on-selected);
+}
+
 /* The focus ring inside the tile: the row scrolls, and would cut one outside it. */
 .glade-card[data-focus-visible] .glade-card-tile,
 .glade-card:focus-visible .glade-card-tile {

@@ -44,6 +44,34 @@ export function rayCurvedGround(
   return [origin[0] + dir[0] * s, y, origin[2] + dir[2] * s];
 }
 
+/**
+ * Where a ray meets the ground as the curvature shader draws it, for ground whose 3D height at a
+ * 3D point (x, z) is `groundAt`: from `start` (the height where the ray meets the ground unbent),
+ * it meets level ground at that height bent (rayCurvedGround), reads the ground's height there,
+ * and goes again with it, a few `rounds` at most. The point comes back unbent, where the ground
+ * really is. Null if the ray passes over the horizon.
+ */
+export function rayBentGround(
+  origin: V3,
+  dir: V3,
+  start: number,
+  center: [x: number, z: number],
+  curve: number,
+  groundAt: (x: number, z: number) => number,
+  rounds = 4,
+): V3 | null {
+  let y = start;
+  let hit: V3 | null = null;
+  for (let i = 0; i < rounds; i++) {
+    hit = rayCurvedGround(origin, dir, y, center, curve);
+    if (!hit) return null;
+    const next = groundAt(hit[0], hit[2]);
+    if (Math.abs(next - y) < 1e-6) break;
+    y = next;
+  }
+  return hit;
+}
+
 /** The 3D box of a world box between two heights. */
 export function boxBounds(b: Box, scale: number, y0: number, y1: number): Bounds {
   return {

@@ -150,7 +150,7 @@ describe("hover marks", () => {
 });
 
 describe("3D", () => {
-  it("loads only when first shown, then gets the map, document, layers, look, lines and camera", async () => {
+  it("loads only when first shown, then gets the map, document, layers, look, lines, ghost and camera", async () => {
     const { vp } = setup();
     expect(FakeScene.made).toHaveLength(0);
     await vp.setView("3d");
@@ -162,6 +162,7 @@ describe("3D", () => {
       "layers",
       "look curvature=false",
       "lines",
+      "no ghost",
       "frame iso",
     ]);
     expect(vp.state()).toEqual({ view: "3d", camera: "iso", ready3d: true });

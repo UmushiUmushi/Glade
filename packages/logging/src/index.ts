@@ -2,6 +2,7 @@
 // The event registry, the logger, redaction, the memory ring, browser log storage and .gladelog.
 
 export * from "./events/app";
+export * from "./events/planner";
 export * from "./gladelog";
 export * from "./idb-sink";
 export * from "./ids";

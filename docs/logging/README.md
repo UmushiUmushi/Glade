@@ -29,24 +29,30 @@
 Every event is declared once, with exactly the fields it may carry. Anything not declared is dropped (and counted).
 
 ```ts
-// packages/logging/src/events/planner.ts
+// packages/logging/src/events/planner.ts (two of its seven events: one per pipeline step)
 export const plannerEvents = defineEvents({
   "planner.action.committed": {
     severity: "INFO",
     fields: {
-      intent: z.enum(INTENT_NAMES), // "MoveSelection"
-      ops: z.record(z.string(), z.number()), // { move: 3 }
-      cells: z.number().int(), // how many cells touched
-      mode: z.enum(MODE_IDS),
-      ms: z.number(), // time in the check step
+      intent: z.enum(INTENT_NAMES), // "Place"
+      ops: z.record(z.string(), z.number()), // { place: 1 }
+      changes: z.number().int(), // how many cells and things the patch changed
+      mode, // the mode's id: "items"
+      ms, // time in the check step
     },
   },
   "planner.action.rejected": {
     severity: "INFO",
-    fields: { intent: z.enum(INTENT_NAMES), rules: z.array(z.string()), mode: z.enum(MODE_IDS) },
+    fields: { intent: z.enum(INTENT_NAMES), rules: z.array(z.string()), mode, ms },
   },
 });
 ```
+
+The others are `planner.action.captured` (a click: the pointer, the view, whether it was on the
+ground), `interpreted` (the tool in hand and the intent, or "none"), `planned` (the ops and the
+mode), `unchanged` and `presented` (the result and the whole action's time). Every line of one
+action carries its id; [the pipeline](../planner/internals.md#the-action-pipeline) says when each is
+logged.
 
 In development and in tests (the logger's **strict** mode), an unknown event, an unknown field or a
 value its schema refuses **fails loudly**, so mistakes are caught before release. In a release
@@ -126,14 +132,14 @@ app's `platform/` folder.
 
 **Settings → Debugging** draws the log list itself. The person opens the Debugging tab and reads the lines there.
 
-| Part      | Detail                                                                                                                                                                                                          |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Filter    | **All** · **Info** · **Warnings** · **Errors**                                                                                                                                                                  |
-| Buttons   | **Copy** copies the lines shown, as text, and the button reads "Copied" for a moment. **Download** saves this visit's `.gladelog` file. **Clear** empties the list and deletes the log stored in this browser.  |
-| The list  | This visit's lines, one per event: the time, the level (INFO, WARN or ERROR) and the message. TRACE and DEBUG show as INFO, FATAL as ERROR. Example: "14:03:40 WARN Slow frame: 48 ms while moving the camera". |
-| Empty     | "Nothing logged yet."                                                                                                                                                                                           |
-| Toggle    | **Attach logs when I report an issue**, with the line "Helps us see what went wrong." under it. The toggle is on at first.                                                                                      |
-| Last line | "Glade [x.y.z] · build [build] · [browser]": the Glade version, the build and the browser. Example: "Glade 0.6.0 · build a1b2c3d · Firefox 131".                                                                |
+| Part      | Detail                                                                                                                                                                                                                                                                                                        |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Filter    | **All** · **Info** · **Warnings** · **Errors**                                                                                                                                                                                                                                                                |
+| Buttons   | **Copy** copies the lines shown, as text, and the button reads "Copied" for a moment. **Download** saves this visit's `.gladelog` file. **Clear** empties the list and deletes the log stored in this browser.                                                                                                |
+| The list  | This visit's lines, one per event: the time, the level (INFO, WARN or ERROR), the action id on an action's lines, and the message. TRACE and DEBUG show as INFO, FATAL as ERROR. Example: "14:03:40 WARN Slow frame: 48 ms while moving the camera"; "14:03:41 INFO a_0003 Check: refused by rule I3 (2 ms)". |
+| Empty     | "Nothing logged yet."                                                                                                                                                                                                                                                                                         |
+| Toggle    | **Attach logs when I report an issue**, with the line "Helps us see what went wrong." under it. The toggle is on at first.                                                                                                                                                                                    |
+| Last line | "Glade [x.y.z] · build [build] · [browser]": the Glade version, the build and the browser. Example: "Glade 0.6.0 · build a1b2c3d · Firefox 131".                                                                                                                                                              |
 
 ## Sending a bug report
 

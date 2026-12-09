@@ -8,7 +8,9 @@
 // mode in the others, where what each mode puts in it arrives later in Phase 2; its top edge drags
 // it taller or shorter. On a phone the panel is the top bar and the toolbox a sheet over the map,
 // its top line naming the mode and the tool in hand, or the item count in the drawer's modes; a tap
-// or a drag on that line opens or closes it.
+// or a drag on that line opens or closes it. A click on an item card takes it in hand: a
+// see-through copy follows the pointer over the map, and each click on the map places one
+// (planner/use-placing.ts), through the action pipeline, logging to `actions`.
 
 import {
   drawerCount,
@@ -26,10 +28,12 @@ import { gladeTheme } from "@glade/ui";
 import type { Viewport } from "@glade/viewport";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { OpenEditor } from "../platform/editor-bridge";
+import type { ActionLog } from "./action-log";
 import type { GamePlanner, GladeGame } from "./games";
 import { PlannerMap } from "./planner/planner-map";
 import { PlannerPanel } from "./planner/planner-panel";
 import { useMapCopy } from "./planner/use-map-copy";
+import { usePlacing } from "./planner/use-placing";
 import { usePlanner } from "./planner/use-planner";
 import {
   SettingsWindow,
@@ -58,6 +62,8 @@ export interface PlannerPageProps {
   log: BrowserLog;
   /** Makes the bridge to the editor worker, where the real map lives. */
   openEditor: OpenEditor;
+  /** Where the planner's actions log, with their ids. */
+  actions: ActionLog;
 }
 
 /** Selections arrive in Phase 3; until then nothing is selected and there is nothing to clear. */
@@ -135,7 +141,8 @@ export function PlannerPage(props: PlannerPageProps) {
     itemDrawer.current?.openSearch();
   };
   const plan = usePlanner(planner, layout, { fit, northUp, clearSelection, hasSelection, search });
-  const { doc, failed } = useMapCopy(props.openEditor, planner);
+  const { doc, failed, editor } = useMapCopy(props.openEditor, planner);
+  const placing = usePlacing({ planner, plan, doc, editor, actions: props.actions, viewport });
   const mode = planner.modes.find((m) => m.id === plan.state.mode);
   const phone = plan.screen === "phone";
   const drawer = drawerOf(planner, mode);
@@ -177,6 +184,7 @@ export function PlannerPage(props: PlannerPageProps) {
             onFit={fit}
             onNorthUp={northUp}
             phone={phone}
+            placing={placing}
           />
         }
         toolbox={
@@ -191,6 +199,8 @@ export function PlannerPage(props: PlannerPageProps) {
                   plan.dispatch({ type: "drawer", mode: plan.state.mode, change })
                 }
                 phone={phone}
+                inHand={plan.state.tool === "place" ? plan.state.card : null}
+                onCard={(card) => plan.dispatch({ type: "card", card })}
               />
             )}
           </Toolbox>

@@ -13,6 +13,7 @@ import {
   orbitPosition,
   orbitStep,
   orthoHalfHeight,
+  rayBentGround,
   rayCurvedGround,
   rayPlaneY,
   yawPitch,
@@ -27,6 +28,7 @@ import {
   walkZoom,
   yawOf,
   zoomStep,
+  type V3,
 } from "../../three/src/pick";
 import { poseCamera } from "../../three/src/capture";
 import { Vector3 } from "three";
@@ -374,5 +376,37 @@ describe("picking the ground on a bent world", () => {
   it("straight down is straight down, bent or not", () => {
     const hit = rayCurvedGround([30, 400, 40], [0, -1, 0], 0, center, 1 / 600);
     expect(hit).toEqual([30, 0, 40]);
+  });
+});
+
+describe("rayBentGround", () => {
+  const center: [number, number] = [0, 0];
+  const origin: V3 = [0, 50, 80];
+  const dir: V3 = [0, -0.5, -1];
+
+  it("is rayCurvedGround on level ground", () => {
+    const level = () => 2;
+    expect(rayBentGround(origin, dir, 2, center, 1 / 600, level)).toEqual(
+      rayCurvedGround(origin, dir, 2, center, 1 / 600),
+    );
+    expect(rayBentGround(origin, dir, 2, center, 0, level)).toEqual(
+      rayCurvedGround(origin, dir, 2, center, 0),
+    );
+  });
+
+  it("lands on the bent ground at the height the ground has there", () => {
+    // A step: ground at 4 north of z = 0, at 0 south of it.
+    const step = (_x: number, z: number) => (z < 0 ? 4 : 0);
+    const curve = 1 / 600;
+    const hit = rayBentGround(origin, dir, 0, center, curve, step)!;
+    expect(hit[1]).toBe(step(hit[0], hit[2]));
+    // On the ray, and on the ground as drawn: its height there, lowered by the bend.
+    const s = (origin[2] - hit[2]) / -dir[2];
+    const drawn = hit[1] - curve * (hit[0] ** 2 + hit[2] ** 2);
+    expect(origin[1] + dir[1] * s).toBeCloseTo(drawn, 9);
+  });
+
+  it("is null past the horizon", () => {
+    expect(rayBentGround([0, 10, 0], [0, -0.01, -1], 0, center, 1 / 50, () => 0)).toBeNull();
   });
 });

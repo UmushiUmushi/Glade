@@ -2,7 +2,10 @@
 // to it, passes each prop on to the viewport as it changes, tells it where the pointer is over
 // the plan, for the map's hover marks, and moves the camera with the mouse, the trackpad and the
 // keys (use-camera-input). The planner draws its controls over it; the viewport draws only the map
-// and the host's lines it is asked for, the areas in the colours and font of the theme round it.
+// and the host's lines it is asked for, the areas in the colours and font of the theme round it,
+// and the see-through copy placing carries (`ghost`), red in the theme's danger colour where it
+// can't go. A tool that takes clicks gets the left button's (`onClick`) and the map point under
+// the pointer in either view (`onMapPoint`).
 
 import type { Doc } from "@glade/core";
 import type { GladeError } from "@glade/errors";
@@ -13,7 +16,15 @@ import { NO_LINES, type MapLines } from "./map-lines";
 import { screenToPlan } from "./plan-camera";
 import { useCameraInput } from "./use-camera-input";
 import type { CameraKind, ViewKind } from "./views";
-import { createViewport, type ShownMap, type Viewport, type ViewportDeps } from "./viewport";
+import {
+  createViewport,
+  DEFAULT_GHOST_LOOK,
+  type Ghost,
+  type GhostLook,
+  type ShownMap,
+  type Viewport,
+  type ViewportDeps,
+} from "./viewport";
 
 export interface MapViewportProps {
   map: ShownMap;
@@ -48,6 +59,21 @@ export interface MapViewportProps {
    * less than a drag (the actions menu opens there). A right drag turns the view instead.
    */
   onRightClick?: (at: { x: number; y: number }) => void;
+  /**
+   * A left click on the map, at a point in CSS px from its top left: for a tool that takes clicks
+   * (a carried thing is put down). With it, a left drag slides the map once it has moved a drag's
+   * length.
+   */
+  onClick?: (at: { x: number; y: number }, pointerType: string) => void;
+  /**
+   * The map point under the pointer, in world units, in the plan or in 3D (where it touches the
+   * ground), as it moves; null when it leaves the map or points at no ground.
+   */
+  onMapPoint?: (p: { x: number; y: number } | null) => void;
+  /** The see-through copy placing carries, or null (or left out) for none. */
+  ghost?: Ghost | null;
+  /** The cursor over the map when the view is not dragged and the Hand is not in hand. */
+  cursor?: string;
   /** Loads the 3D code; tests pass their own. */
   load3d?: ViewportDeps["load3d"];
 }
@@ -94,7 +120,8 @@ function planPoint(e: React.PointerEvent<HTMLElement>, vp: Viewport | null) {
 
 /**
  * The pointer over the map: the hover marks follow its map point, and so does onPointer (in 2D);
- * in 3D the area under it is picked from its point on the canvas.
+ * in 3D the area under it is picked from its point on the canvas. onMapPoint hears the map point
+ * in either view.
  */
 function usePointerAt(viewport: RefObject<Viewport | null>, latest: RefObject<MapViewportProps>) {
   const at = (p: { x: number; y: number } | null) => {
@@ -105,13 +132,23 @@ function usePointerAt(viewport: RefObject<Viewport | null>, latest: RefObject<Ma
   return {
     move(e: React.PointerEvent<HTMLElement>) {
       at(planPoint(e, viewport.current));
-      viewport.current?.setPointer(canvasPoint(e));
+      const canvas = canvasPoint(e);
+      viewport.current?.setPointer(canvas);
+      const onMapPoint = latest.current.onMapPoint;
+      if (onMapPoint) onMapPoint(viewport.current?.pointAt(canvas) ?? null);
     },
     leave() {
       at(null);
       viewport.current?.setPointer(null);
+      latest.current.onMapPoint?.(null);
     },
   };
+}
+
+/** The colour a ghost takes where it can't go: the theme's danger colour round the map. */
+export function ghostLookOf(el: Element): GhostLook {
+  const bad = getComputedStyle(el).getPropertyValue("--danger").trim();
+  return { bad: bad || DEFAULT_GHOST_LOOK.bad };
 }
 
 /** Where the pointer is over the map, in CSS px from its top left. */
@@ -167,6 +204,22 @@ function useViewportProps(viewport: RefObject<Viewport | null>, props: MapViewpo
   useEffect(() => viewport.current?.setLines(props.lines ?? NO_LINES), [viewport, props.lines]);
 }
 
+/**
+ * Passes on the areas' look and the ghost, in the theme's colours. The theme may change with any
+ * render above (light or dark, the interface's size): they are read again each time.
+ */
+function useThemeLooks(
+  viewport: RefObject<Viewport | null>,
+  box: RefObject<HTMLElement | null>,
+  ghost: Ghost | null,
+) {
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (el) viewport.current?.setAreaLook(areaLookOf(el));
+    viewport.current?.setGhost(ghost, el ? ghostLookOf(el) : DEFAULT_GHOST_LOOK);
+  });
+}
+
 export function MapViewport(props: MapViewportProps) {
   const box = useRef<HTMLDivElement>(null);
   const plan = useRef<HTMLCanvasElement>(null);
@@ -201,10 +254,7 @@ export function MapViewport(props: MapViewportProps) {
   }, [latest]);
 
   useViewportProps(viewport, props);
-  // The theme may change with any render above (light or dark, the interface's size): read it again.
-  useLayoutEffect(() => {
-    if (box.current) viewport.current?.setAreaLook(areaLookOf(box.current));
-  });
+  useThemeLooks(viewport, box, props.ghost ?? null);
   const pointer = usePointerAt(viewport, latest);
   const camera = useCameraInput(box, viewport, props);
 
@@ -213,7 +263,8 @@ export function MapViewport(props: MapViewportProps) {
       ref={box}
       role="img"
       aria-label={props.label}
-      style={{ ...boxStyle, cursor: camera.cursor }}
+      data-ghost={props.ghost ? (props.ghost.bad ? "bad" : "ok") : undefined}
+      style={{ ...boxStyle, cursor: camera.cursor ?? props.cursor }}
       onPointerDown={camera.start}
       onPointerMove={(e) => {
         camera.move(e);

@@ -3,7 +3,8 @@
 // opens the one the address names (?map=sheet), or its first. Light or dark, the interface
 // size and less motion come from the user's settings, which a reload keeps. A safety net goes
 // round each page, so a crash shows a calm message, not a blank screen. A planner's real map
-// lives in an editor worker; the app hands each planner page the way to open one.
+// lives in an editor worker; the app hands each planner page the way to open one, and where its
+// actions log.
 
 import type { GladeError } from "@glade/errors";
 import type { Account, LayoutSetting } from "@glade/planner";
@@ -11,6 +12,7 @@ import { gladeTheme, ThemeRoot, type GameIcons, type Theme } from "@glade/ui";
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import type { ApiClient } from "../platform/api-client";
 import { browserEditor, type OpenEditor } from "../platform/editor-bridge";
+import { memoryActions, type ActionLog } from "./action-log";
 import "./app.css";
 import { plannerOf, games as registry, type GladeGame } from "./games";
 import { HomePage } from "./home";
@@ -26,6 +28,7 @@ import {
   type BrowserLog,
   type Build,
   type ChangeSettings,
+  type MemoryLog,
   type Settings,
   type SettingsStore,
 } from "./settings";
@@ -44,6 +47,11 @@ export interface AppProps {
   build?: Build;
   /** This browser's log, for Settings → Debugging; an empty one in memory unless one is passed in. */
   log?: BrowserLog;
+  /**
+   * Where the planner's actions log, with their ids; unless one is passed in, a logger writing to
+   * `log` when that is in memory (stories, tests).
+   */
+  actions?: ActionLog;
   /** Who is logged in. Nobody until accounts arrive; stories pass someone. */
   account?: Account | null;
   /**
@@ -64,6 +72,7 @@ interface Shared {
   onSettings: ChangeSettings;
   build: Build;
   log: BrowserLog;
+  actions: ActionLog;
   account: Account | null;
   openEditor: OpenEditor;
 }
@@ -98,6 +107,7 @@ function show(route: Route, shared: Shared): Shown {
           build={shared.build}
           account={shared.account}
           log={shared.log}
+          actions={shared.actions}
           openEditor={shared.openEditor}
         />
       ),
@@ -125,12 +135,17 @@ export function App(props: AppProps) {
   const store = useMemo(() => props.settings ?? memorySettings(), [props.settings]);
   const [settings, onSettings] = useSettings(store);
   const log = useMemo(() => props.log ?? memoryLog(), [props.log]);
+  const actions = useMemo(
+    () => props.actions ?? memoryActions("write" in log ? (log as MemoryLog) : { write() {} }),
+    [props.actions, log],
+  );
   const route = useRoute(history);
   const account = props.account ?? null;
   const browser = useBrowserEditor(onError);
   const openEditor = props.openEditor ?? browser;
-  const shared = { api, games, layout, settings, onSettings, build, log, account, openEditor };
-  const { page, theme, icons } = show(route, shared);
+  const shared = { api, games, layout, settings, onSettings, build, log, actions, account };
+  const shown = show(route, { ...shared, openEditor });
+  const { page, theme, icons } = shown;
   return (
     <HistoryProvider value={history}>
       <ThemeRoot

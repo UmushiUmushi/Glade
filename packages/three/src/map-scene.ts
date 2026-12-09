@@ -13,6 +13,7 @@ import {
   InstancedMesh,
   Matrix4,
   Mesh,
+  MeshToonMaterial,
   Plane,
   Raycaster,
   Scene,
@@ -21,7 +22,7 @@ import {
   type BufferGeometry,
   type Object3D,
 } from "three";
-import type { Bound, Doc } from "@glade/core";
+import type { Bound, Doc, Entity } from "@glade/core";
 import type {
   InstancesSpec,
   Look,
@@ -34,8 +35,8 @@ import type {
 import { capture, type CaptureHost } from "./capture";
 import { geometryOf, unitGeometry } from "./geometry";
 import { GroundLines, type SceneLines } from "./ground-lines";
-import { MaterialSet, shared, texturesReady } from "./materials";
-import { rayPlaneY, type V3 } from "./pick";
+import { lit, MaterialSet, shared, texturesReady } from "./materials";
+import { rayBentGround, rayPlaneY, type V3 } from "./pick";
 import { Stage } from "./stage";
 
 /** How to draw a look: flat colors or shaded, and whether the world curves. */
@@ -43,6 +44,30 @@ export interface LookOptions {
   flat: boolean;
   curvature: boolean;
 }
+
+/**
+ * The see-through copy that placing carries: a thing of the entity layer `layer`, standing where
+ * its own fields put it, in its own colours, or all in `tint` (where it can't stand). Left out or
+ * white, it keeps its colours.
+ */
+export interface SceneGhost {
+  layer: string;
+  thing: Entity;
+  tint: string;
+}
+
+/** How much of the copy placing carries shows: the rest of the map shows through it. */
+export const GHOST_OPACITY = 0.6;
+/** The copy where it can't stand shows a little more: its colour is the warning. */
+const GHOST_TINTED_OPACITY = 0.75;
+/** How the copy is drawn: see-through, and in front of a thing in its very place. */
+const GHOST_DRAW = {
+  transparent: true,
+  depthWrite: false,
+  polygonOffset: true,
+  polygonOffsetFactor: -2,
+  polygonOffsetUnits: -8,
+};
 
 /** For a capture: the look for a preset, season or time, and how to put the live look back. */
 export interface CaptureLooks {
@@ -88,6 +113,19 @@ export class MapScene {
   private readonly lines = new GroundLines();
   /** The areas' labels, drawn over the finished frame. */
   private readonly labelScene = new Scene();
+  /** The copy placing carries, with the overlays: never picked, left out of captures. */
+  private readonly ghostGroup = new Group();
+  private ghost: SceneGhost | null = null;
+  // Pulled a little toward the camera: over a thing just like it, the copy shows on top.
+  private readonly ghostMaterial = lit(
+    new MeshToonMaterial({ ...GHOST_DRAW, opacity: GHOST_OPACITY }),
+    "ghost",
+  );
+  /** Where it can't stand: all in the tint, glowing with it, so it reads red in any light. */
+  private readonly ghostTinted = lit(
+    new MeshToonMaterial({ ...GHOST_DRAW, opacity: GHOST_TINTED_OPACITY, emissiveIntensity: 0.55 }),
+    "ghost-tinted",
+  );
 
   constructor(readonly canvas: HTMLCanvasElement) {
     this.stage = new Stage(canvas);
@@ -95,6 +133,7 @@ export class MapScene {
     this.stage.renderer.localClippingEnabled = false;
     this.overlays.add(this.mapOverlays);
     this.overlays.add(this.lines.group);
+    this.overlays.add(this.ghostGroup);
     this.stage.scene.add(this.overlays);
     this.labelScene.add(this.lines.labels);
   }
@@ -102,6 +141,29 @@ export class MapScene {
   /** The host's lines on the ground: a grid's cell lines, and areas with their labels. */
   setLines(lines: SceneLines): void {
     this.lines.set(lines);
+  }
+
+  /**
+   * The see-through copy that placing carries, or null for none: the thing as the map builds it
+   * alone (Render3D.buildThing), on the ground of the document shown, see-through and tinted. It
+   * follows the document and the look. A map that can't build one thing shows none.
+   */
+  setGhost(ghost: SceneGhost | null): void {
+    const now = this.ghost;
+    const same =
+      now === ghost ||
+      (!!now &&
+        !!ghost &&
+        now.layer === ghost.layer &&
+        now.thing === ghost.thing &&
+        now.tint === ghost.tint);
+    this.ghost = ghost;
+    if (!same) this.buildGhost();
+  }
+
+  /** How many meshes the copy placing carries is made of now (0: none shows). */
+  ghostParts(): number {
+    return this.ghostGroup.children.length;
   }
 
   /**
@@ -162,12 +224,35 @@ export class MapScene {
     return this.hitBy(this.castAt(clientX, clientY));
   }
 
-  /** World point on the map under a canvas point (CSS px from its top left), or null. */
+  /**
+   * World point on the map under a canvas point (CSS px from its top left), or null: on the
+   * ground as it is drawn, bent by the world's curvature, so what follows the pointer stays under
+   * it away from the middle of the view too.
+   */
   pickAt(x: number, y: number): { x: number; y: number } | null {
     const size = this.stage.renderer.getSize(new Vector2());
     this.ndc.set((x / size.x) * 2 - 1, -(y / size.y) * 2 + 1);
     this.ray.setFromCamera(this.ndc, this.stage.camera);
-    return this.hitBy(this.ray)?.p ?? null;
+    const hit = this.hitBy(this.ray);
+    const curve = shared.uCurve.value;
+    if (!hit || !curve || !this.map || !this.r3) return hit?.p ?? null;
+    // The meshes are picked unbent: from there, find the ground where the bent picture shows it.
+    const { origin, direction } = this.ray.ray;
+    const c = shared.uCurveCenter.value;
+    const groundAt = this.ground ? (gx: number, gz: number) => this.groundAt(gx, gz) : () => hit.y;
+    const bent = rayBentGround(
+      origin.toArray() as V3,
+      direction.toArray() as V3,
+      hit.y,
+      [c.x, c.y],
+      curve,
+      groundAt,
+    );
+    if (!bent) return null;
+    const B = this.map.space.bounds;
+    const p = { x: bent[0] / this.r3.scale, y: bent[2] / this.r3.scale };
+    const inside = p.x >= B.x && p.y >= B.y && p.x < B.x + B.w && p.y < B.y + B.h;
+    return inside ? p : null;
   }
 
   /** What a ray hits first among the pickable meshes, as a world point and a 3D height. */
@@ -369,6 +454,43 @@ export class MapScene {
     this.chunks.set(id, out);
   }
 
+  /** The copy placing carries, built again for the document and look shown. */
+  private buildGhost(): void {
+    for (const o of [...this.ghostGroup.children]) {
+      this.ghostGroup.remove(o);
+      this.releaseShape(o);
+      if (o instanceof InstancedMesh) o.dispose();
+      else if (o instanceof Mesh) o.geometry.dispose();
+    }
+    const { ghost, map, r3, look, doc } = this;
+    if (!ghost || !map || !r3?.buildThing || !look || !doc) return;
+    const tinted = ghost.tint.toLowerCase() !== "#ffffff";
+    const material = tinted ? this.ghostTinted : this.ghostMaterial;
+    if (tinted) this.ghostTinted.emissive.set(ghost.tint);
+    for (const spec of r3.buildThing(doc, map, look, ghost.layer, ghost.thing)) {
+      if (spec.kind === "mesh") {
+        if (spec.arrays.vertexCount) {
+          this.ghostGroup.add(new Mesh(geometryOf(spec.arrays), material));
+        }
+        continue;
+      }
+      const count = spec.colors.length;
+      const shape = this.shapeOf(spec);
+      if (!count || !shape) continue;
+      const mesh = new InstancedMesh(shape, material, count);
+      if (spec.geometry) this.ownedKeys.set(mesh, spec.geometry.key);
+      const m4 = new Matrix4();
+      const color = new Color();
+      for (let i = 0; i < count; i++) {
+        m4.fromArray(spec.matrices, i * 16);
+        mesh.setMatrixAt(i, m4);
+        mesh.setColorAt(i, color.set(tinted ? ghost.tint : spec.colors[i]));
+      }
+      mesh.frustumCulled = false;
+      this.ghostGroup.add(mesh);
+    }
+  }
+
   /** Rebuilds what changed since the last build (everything when nothing was built). */
   private rebuild(): string[] {
     const { doc, map, r3, look } = this;
@@ -386,6 +508,7 @@ export class MapScene {
     if (all) for (const id of [...this.chunks.keys()]) this.dropChunk(id);
     for (const id of ids) this.buildChunk(id);
     this.built = doc;
+    this.buildGhost();
     this.setLayers(this.layers);
     this.stage.renderer.shadowMap.needsUpdate = true;
     this.lastBuild = { ms: performance.now() - t0, chunks: ids.length };

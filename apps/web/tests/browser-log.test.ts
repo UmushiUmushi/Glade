@@ -1,8 +1,10 @@
 // How Settings → Debugging reads a log line: its level (three, for the filter), its time on this
 // computer's clock, a message in plain words for each event Glade logs (and a fallback for the
-// rest), the text Copy puts on the clipboard, and the log in memory that stories use.
+// rest), the planner's actions a step at a time with their action id, the text Copy puts on the
+// clipboard, and the log in memory that stories use, which the planner's actions log to.
 
 import type { LogLine } from "@glade/logging";
+import { memoryActions } from "../src/app/action-log";
 import { describe, expect, it } from "vitest";
 import {
   browserName,
@@ -100,6 +102,56 @@ describe("a line's message", () => {
   });
 });
 
+describe("an action's lines", () => {
+  const step = (event: string, attrs: Record<string, unknown>) =>
+    logMessage(line({ event: `planner.action.${event}`, attrs, trace: "a_0003" }));
+
+  it("say each step of the pipeline in a few words", () => {
+    expect(step("captured", { input: "click", pointer: "mouse", view: "2d", onMap: true })).toBe(
+      "Capture: a mouse click in the Plan",
+    );
+    expect(step("captured", { input: "click", pointer: "pen", view: "3d", onMap: false })).toBe(
+      "Capture: a pen click in 3D, off the ground",
+    );
+    expect(step("interpreted", { tool: "place", intent: "Place" })).toBe(
+      "Interpret: place in hand, Place",
+    );
+    expect(step("interpreted", { tool: "pointer", intent: "none" })).toBe(
+      "Interpret: pointer in hand, nothing to do",
+    );
+    expect(step("planned", { intent: "Place", ops: { place: 1 }, mode: "items" })).toBe(
+      "Plan: place 1 in items mode",
+    );
+    const done = { intent: "Place", ops: { place: 1 }, changes: 1, mode: "items", ms: 4.2 };
+    expect(step("committed", done)).toBe("Check: done, 1 change (4.2 ms)");
+    expect(step("committed", { ...done, changes: 3 })).toBe("Check: done, 3 changes (4.2 ms)");
+    expect(step("rejected", { intent: "Place", rules: ["I1", "I3"], mode: "items", ms: 2 })).toBe(
+      "Check: refused by rule I1, I3 (2 ms)",
+    );
+    expect(step("unchanged", { intent: "Place", mode: "items", ms: 1 })).toBe(
+      "Check: nothing changed (1 ms)",
+    );
+    expect(step("presented", { result: "committed", ms: 30 })).toBe(
+      "Present: committed, 30 ms in all",
+    );
+  });
+
+  it("are written to a memory log by the actions logger, each with its action id", () => {
+    const log = memoryLog();
+    const actions = memoryActions(log);
+    const action = actions.newAction();
+    actions.logger.log(
+      "planner.action.presented",
+      { result: "none", ms: 1 },
+      { trace: action, span: "present" },
+    );
+    expect(log.lines()).toMatchObject([
+      { event: "planner.action.presented", trace: "a_0001", span: "present" },
+    ]);
+    expect(actions.newAction()).toBe("a_0002");
+  });
+});
+
 describe("the text Copy puts on the clipboard", () => {
   it("is one line per entry: time, level, message", () => {
     const lines = [
@@ -109,6 +161,15 @@ describe("the text Copy puts on the clipboard", () => {
     expect(logText(lines)).toBe(
       "14:03:40 INFO planner.ready\n14:03:40 WARN A log line was left out (bad-value)",
     );
+  });
+
+  it("has the action id before the message on an action's lines", () => {
+    const planned = line({
+      event: "planner.action.planned",
+      trace: "a_0003",
+      attrs: { intent: "Place", ops: { place: 1 }, mode: "items" },
+    });
+    expect(logText([planned])).toBe("14:03:40 INFO a_0003 Plan: place 1 in items mode");
   });
 });
 

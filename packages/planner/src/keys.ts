@@ -62,13 +62,15 @@ const TOOL_KEYS: Record<string, ToolId> = {
 };
 
 /**
- * Esc steps back one thing at a time: it leaves Preview, else it clears the selection, else it
- * puts the tool down (the Pointer is in hand). Enough presses always end at the Pointer with
+ * Esc steps back one thing at a time: it leaves Preview, else it puts the card in hand down
+ * (Place), else it clears the selection, else it puts the tool down (the Pointer is in hand). Enough presses always end at the Pointer with
  * nothing selected; then Esc does nothing. What is under way (a drag) and what is open (a menu, a
  * flyout, a dialog) take their Esc first, before it reaches here.
  */
 function stepBack(state: PlannerState, selected: boolean): PlannerKey | null {
   if (state.preview) return { type: "preview", on: false };
+  // A carried thing comes first: the card in hand is put down before the selection is cleared.
+  if (state.tool === "place") return { type: "tool", tool: "pointer" };
   if (selected) return { type: "clear-selection" };
   if (state.tool !== "pointer") return { type: "tool", tool: "pointer" };
   return null;
@@ -105,7 +107,7 @@ export function keyAction(
   if (tool) return { type: "tool", tool };
   if (/^[1-9]$/.test(key)) {
     const mode = map.modes[Number(key) - 1];
-    return mode ? { type: "mode", mode } : null;
+    return mode ? { type: "mode", mode, drawer: !!map.drawers?.includes(mode) } : null;
   }
   switch (key) {
     case "r":
