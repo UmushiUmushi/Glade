@@ -30,9 +30,18 @@ function Planner(props: { withModes: boolean }) {
         modes: modes.map((m) => m.id),
         views: ["2d"],
       });
-      if (!action || action.type === "fit" || action.type === "north" || action.type === "search")
-        return;
-      if (action.type !== "clear-selection") dispatch(action);
+      if (!action) return;
+      switch (action.type) {
+        case "fit":
+        case "north":
+        case "search":
+        case "clear-selection":
+        case "undo":
+        case "redo":
+          return;
+        default:
+          dispatch(action);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

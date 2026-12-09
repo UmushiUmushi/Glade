@@ -2,10 +2,12 @@
 // up, Z between the Plan and the 3D view used last, and Esc stepping back one thing at a time to the
 // Pointer with nothing selected; Space, held, giving the Hand; nothing while typing or with Ctrl,
 // Cmd or Alt; in Preview only the ways back and the view; never Tab; and Shift swapping nothing.
-// `/` opens the item drawer's search, in a mode whose toolbox holds the drawer.
+// `/` opens the item drawer's search, in a mode whose toolbox holds the drawer. Ctrl + Z undoes,
+// Ctrl + Y and Ctrl + Shift + Z redo, with ⌘ in place of Ctrl on a Mac; not while typing in a
+// field, nor in Preview.
 
 import { describe, expect, it } from "vitest";
-import { keyAction, spaceKey, type PlannerKey } from "../src/keys";
+import { historyShortcuts, isMacPlatform, keyAction, spaceKey, type PlannerKey } from "../src/keys";
 import { activeTool, initialPlanner, plannerReducer, type PlannerState } from "../src/state";
 
 const MAP = { modes: ["first", "second", "third"], views: ["2d", "3d"] as const };
@@ -17,7 +19,7 @@ function after(state: PlannerState, key: PlannerKey | null): PlannerState {
   if (!key || key.type === "fit" || key.type === "north" || key.type === "clear-selection") {
     return state;
   }
-  if (key.type === "search") return state;
+  if (key.type === "search" || key.type === "undo" || key.type === "redo") return state;
   return plannerReducer(state, key);
 }
 
@@ -66,8 +68,8 @@ describe("keys", () => {
     expect(spaceKey({ key: " ", typing: true }, true)).toBeNull();
   });
 
-  it("leave Ctrl, Cmd, Alt and Tab alone", () => {
-    expect(press("z", { ctrlKey: true })).toBeNull();
+  it("leave Ctrl, Cmd, Alt and Tab alone, but for undo and redo", () => {
+    expect(press("h", { ctrlKey: true })).toBeNull();
     expect(press("h", { metaKey: true })).toBeNull();
     expect(press("n", { altKey: true })).toBeNull();
     expect(press("Tab")).toBeNull();
@@ -120,10 +122,57 @@ describe("Z", () => {
     expect(keyAction({ key: "z" }, preview, MAP)).toEqual({ type: "view", view: "3d" });
   });
 
-  it("never fires while typing, nor with Ctrl or Cmd (undo's)", () => {
+  it("never fires while typing, nor with Ctrl or Cmd (those are undo's)", () => {
     expect(keyAction({ key: "z", typing: true }, plan, MAP)).toBeNull();
-    expect(keyAction({ key: "z", ctrlKey: true }, plan, MAP)).toBeNull();
+    expect(keyAction({ key: "z", ctrlKey: true }, plan, MAP)).toEqual({ type: "undo" });
+    expect(keyAction({ key: "z", metaKey: true, mac: true }, plan, MAP)).toEqual({ type: "undo" });
     expect(keyAction({ key: "z", metaKey: true }, plan, MAP)).toBeNull();
+  });
+});
+
+describe("undo and redo", () => {
+  const undo = { type: "undo" };
+  const redo = { type: "redo" };
+
+  it("Ctrl + Z undoes; Ctrl + Y and Ctrl + Shift + Z redo", () => {
+    expect(press("z", { ctrlKey: true })).toEqual(undo);
+    expect(press("y", { ctrlKey: true })).toEqual(redo);
+    // With Shift held the key reads as a capital.
+    expect(press("Z", { ctrlKey: true, shiftKey: true })).toEqual(redo);
+    expect(press("Y", { ctrlKey: true, shiftKey: true })).toEqual(redo);
+  });
+
+  it("on a Mac take ⌘ in Ctrl's place, and Ctrl there is not it", () => {
+    const mac = { mac: true };
+    expect(press("z", { metaKey: true, ...mac })).toEqual(undo);
+    expect(press("y", { metaKey: true, ...mac })).toEqual(redo);
+    expect(press("Z", { metaKey: true, shiftKey: true, ...mac })).toEqual(redo);
+    expect(press("z", { ctrlKey: true, ...mac })).toBeNull();
+    // Elsewhere ⌘ (the Windows key) is not Ctrl.
+    expect(press("z", { metaKey: true })).toBeNull();
+    expect(press("z", { ctrlKey: true, metaKey: true })).toBeNull();
+  });
+
+  it("are not taken while typing in a field: the field's own undo is", () => {
+    expect(press("z", { ctrlKey: true, typing: true })).toBeNull();
+    expect(press("y", { ctrlKey: true, typing: true })).toBeNull();
+    expect(press("z", { metaKey: true, mac: true, typing: true })).toBeNull();
+  });
+
+  it("are not taken with Alt, nor in Preview, where nothing can be changed", () => {
+    expect(press("z", { ctrlKey: true, altKey: true })).toBeNull();
+    const preview = plannerReducer(s, { type: "preview", on: true });
+    expect(keyAction({ key: "z", ctrlKey: true }, preview, MAP)).toBeNull();
+    expect(keyAction({ key: "y", ctrlKey: true }, preview, MAP)).toBeNull();
+  });
+
+  it("show as Ctrl+Z and Ctrl+Y, or ⌘Z and ⇧⌘Z on a Mac", () => {
+    expect(historyShortcuts()).toEqual({ undo: "Ctrl+Z", redo: "Ctrl+Y" });
+    expect(historyShortcuts(true)).toEqual({ undo: "⌘Z", redo: "⇧⌘Z" });
+    for (const mac of ["MacIntel", "macOS", "iPad", "iPhone"])
+      expect(isMacPlatform(mac)).toBe(true);
+    for (const other of ["Win32", "Windows", "Linux x86_64", "Android", ""])
+      expect(isMacPlatform(other)).toBe(false);
   });
 });
 
