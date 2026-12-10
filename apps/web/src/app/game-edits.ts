@@ -4,7 +4,7 @@
 // checks that every map a planner opens can be edited here.
 
 import type { GameProfile } from "@glade/core";
-import { objectOps, type EditableMap, type OpTable } from "@glade/edit";
+import { objectOps, pathOps, type EditableMap, type OpTable } from "@glade/edit";
 import { fixture } from "@glade/fixture-profile";
 import { petitPlanet } from "@glade/petit-planet-profile";
 
@@ -16,12 +16,16 @@ export interface GameEdits {
 
 /**
  * The shared ops a game's map uses: placing, moving, turning and removing things, on a map whose
- * profile describes its `objects`. A game's own ops join these with its edit package.
+ * profile describes its `objects`, and painting and erasing paths, on a map that describes its
+ * `paths`. A game's own ops join these with its edit package.
  */
 const sharedOps =
   (profile: GameProfile) =>
-  (map: string): OpTable =>
-    Object.hasOwn(profile.maps, map) && profile.maps[map].objects ? objectOps : {};
+  (map: string): OpTable => {
+    if (!Object.hasOwn(profile.maps, map)) return {};
+    const { objects, paths } = profile.maps[map];
+    return { ...(objects ? objectOps : {}), ...(paths ? pathOps : {}) };
+  };
 
 export const gameEdits: readonly GameEdits[] = [
   { profile: petitPlanet, ops: sharedOps(petitPlanet) },

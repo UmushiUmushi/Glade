@@ -2,7 +2,7 @@
 // on the scope it runs in, and it can open every map a planner in the registry opens, so the
 // screens' list of games (games.ts) and the worker's (game-edits.ts) can't drift apart.
 
-import { objectOps, type EditorReply, type EditorRequest } from "@glade/edit";
+import { objectOps, pathOps, type EditorReply, type EditorRequest } from "@glade/edit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { editableMap, gameEdits } from "../src/app/game-edits";
 import { games, type GamePlanner } from "../src/app/games";
@@ -37,13 +37,24 @@ describe("the worker's list of games", () => {
     expect(editableMap("_fixture", "toString")).toBeUndefined();
   });
 
-  it("gives a map that has things the shared ops for them (place, move, rotate, remove), and others none", () => {
+  it("gives a map that has things or paths the shared ops for them, and others none", () => {
     for (const planner of planners) {
       const ops = editableMap(planner.map.game, planner.map.id)?.ops;
-      const shared = planner.map.objects ? objectOps : {};
+      const shared = {
+        ...(planner.map.objects ? objectOps : {}),
+        ...(planner.map.paths ? pathOps : {}),
+      };
       expect(ops, `${planner.map.game} ${planner.map.id}`).toEqual(shared);
     }
-    expect(editableMap("petit-planet", "planet")?.ops).toBe(objectOps);
+    // The island: place, move, rotate and remove things; paint and erase paths.
+    expect(Object.keys(editableMap("petit-planet", "planet")?.ops ?? {})).toEqual([
+      "place",
+      "move",
+      "rotate",
+      "remove",
+      "setPath",
+      "clearPath",
+    ]);
   });
 });
 
