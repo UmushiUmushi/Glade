@@ -168,6 +168,7 @@ export {
 export {
   CORNER_DIRS,
   cornerName,
+  pathCornerAllowed,
   resolveCorner,
   resolvePathCorner,
   resolveTerrainCorner,

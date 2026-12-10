@@ -155,6 +155,22 @@ objects: {
 `onTop`, with the field that holds the id of the thing each one stands on. Deleting a thing then
 deletes what stands on it, in one undo step. Petit Planet: `onTop: { onSurfaces: { field: "on" } }`.
 
+**Paths.** If people paint paths on your map, say where they are in `paths`, and the shared edits
+paint and erase them ([path ops](../edit/README.md#path-ops)): the grid layer that holds a path's
+type per cell (null for none), the entries that are paths, and, if paths have cut or rounded
+corners, the grid layer of corners (its cell (x, y) is where cells x − 1..x and y − 1..y meet) with
+`allowed`, your rules' verdict on the shape stored at one corner. Where a path may lie is your
+local rules' to say: a rule that a path breaks names the path's cell, in the path layer's grid.
+Petit Planet's island:
+
+```ts
+paths: {
+  layer: "paths",
+  takes: [{ kind: "path" }],
+  corners: { layer: "pathCorners", allowed: (game, doc, x, y) => /* rule P3's verdict */ true },
+},
+```
+
 ## 6. Rendering
 
 A map lists the views it can be seen in (`views`): `plan` (from straight above, on a canvas) and

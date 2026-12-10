@@ -14,8 +14,8 @@ import {
   ON_SURFACES_ON_TOP,
   type OnSurface,
 } from "../../surfaces";
-import { vertexCells } from "./corners";
-import { params, profile } from "./data";
+import { pathCornerAllowed, vertexCells } from "./corners";
+import { params, profile, profileOf } from "./data";
 import { fitToProfile, migrateV1 } from "./migrate";
 import {
   fitsProfile,
@@ -132,6 +132,17 @@ export const planet: PlanetMap = {
   },
   // A cup on a table goes with the table.
   onTop: ON_SURFACES_ON_TOP,
+  // Paths fill whole tiles. Where one may lie is rules P1, P2 and L4; its corners are rule P3's.
+  paths: {
+    layer: "paths",
+    takes: [{ kind: "path" }],
+    corners: {
+      layer: "pathCorners",
+      allowed: (game, doc, x, y) =>
+        !game.rules.some((r) => r.id === "P3") ||
+        pathCornerAllowed(doc, profileOf(game as Planet), x, y),
+    },
+  },
   rules,
   rulebook: rulesDoc,
   newDoc: (name, _opts, now) => newMap(profile, name, now),
