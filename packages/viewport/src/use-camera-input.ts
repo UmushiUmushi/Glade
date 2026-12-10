@@ -75,10 +75,37 @@ function pointIn(el: Element, e: { clientX: number; clientY: number }) {
   return { x: e.clientX - r.left, y: e.clientY - r.top };
 }
 
+type Point = { x: number; y: number };
+
+/**
+ * What hears a left drag that carries things (the Pointer's drag on the selection), in CSS px from
+ * the map's top left.
+ */
+export interface ThingDrag {
+  /** The pointer moved there. */
+  move(at: Point): void;
+  /** Let go there. */
+  drop(at: Point): void;
+  /** Esc, a right click, or the pointer lost: everything goes back as it was. */
+  cancel(): void;
+}
+
+/** Lets go of the pointer a drag held. */
+function release(d: Drag) {
+  try {
+    d.box.releasePointerCapture(d.pointer);
+  } catch {
+    // The pointer is gone already.
+  }
+}
+
 interface Drag {
   pointer: number;
+  pointerType: string;
   /** The mouse button pressed: a press that never became a drag is a click of it. */
   button: number;
+  /** The keys held as it went down. */
+  keys: ClickKeys;
   kind: DragKind;
   /** The map's box, which holds the pointer while the drag lasts. */
   box: HTMLElement;
@@ -88,6 +115,8 @@ interface Drag {
   y: number;
   /** Whether the press has moved far enough to be a drag (a pan drag is one at once). */
   moving: boolean;
+  /** What hears it, when the drag carries things instead of sliding the map. */
+  things: ThingDrag | null;
 }
 
 /**
@@ -131,48 +160,117 @@ export interface MapClicks {
    * carried thing's drag does), and so does one finger once it moves FINGER_DRAG_START_PX.
    */
   onClick?: (at: { x: number; y: number }, pointerType: string, keys: ClickKeys) => void;
+  /**
+   * A left press of a mouse or a pen that has moved DRAG_START_PX, with a tool that takes clicks:
+   * asked with where the press went down, the pointer's type and the keys held then. It gives what
+   * hears a drag that carries things (the Pointer's drag on the selection), or null: the drag
+   * slides the map.
+   */
+  onThingDrag?: (from: Point, pointerType: string, keys: ClickKeys) => ThingDrag | null;
+}
+
+/** What a drag under way moves: the view, or things. */
+export type Dragging = "view" | "things" | null;
+
+/** Whether a pointer event says the right button is down (a chord: pressed during a left drag). */
+const rightHeld = (e: { buttons: number }) => (e.buttons & 2) !== 0;
+
+/**
+ * A press on the map's box, held for the drag it may become: the Hand's drag and a middle drag
+ * slide at once; a press that may be a click waits.
+ */
+function pressOf(e: PointerEvent<HTMLElement>, kind: DragKind, hand: boolean): Drag {
+  const at = { x: e.clientX, y: e.clientY };
+  const { pointerId: pointer, pointerType, button } = e;
+  const moving = kind === "pan" && (hand || button !== 0);
+  const box = e.currentTarget;
+  return {
+    pointer,
+    pointerType,
+    button,
+    keys: keysOf(e),
+    kind,
+    box,
+    from: at,
+    ...at,
+    moving,
+    things: null,
+  };
+}
+
+/** A left press that has just become a drag: it carries things if the tool says so. */
+function begun(d: Drag, hand: boolean, onThingDrag: MapClicks["onThingDrag"]): Dragging {
+  d.moving = true;
+  const from = pointIn(d.box, { clientX: d.from.x, clientY: d.from.y });
+  d.things =
+    d.button === 0 && !hand && onThingDrag ? onThingDrag(from, d.pointerType, d.keys) : null;
+  return d.things ? "things" : "view";
+}
+
+/** Ends a drag that is over: a press that never moved is a click (of its button), else nothing. */
+function ended(
+  d: Drag,
+  e: PointerEvent<HTMLElement>,
+  hand: boolean,
+  clicks: Pick<MapClicks, "onClick" | "onRightClick">,
+) {
+  const up = e.type === "pointerup";
+  const at = pointIn(e.currentTarget, e);
+  if (d.things) {
+    if (up) d.things.drop(at);
+    else d.things.cancel();
+    return;
+  }
+  if (d.moving || !up) return;
+  if (d.kind === "turn") clicks.onRightClick?.(at);
+  else if (d.button === 0 && !hand) clicks.onClick?.(at, e.pointerType, keysOf(e));
 }
 
 /**
  * View drags on the map: the Hand's left drag (`hand`) and a middle drag slide the ground; a right
  * drag turns and tilts the view once it has moved DRAG_START_PX, and a right press that moves less
  * is a click (`onRightClick`, for the actions menu). With `onClick`, a left press is a click until
- * it moves DRAG_START_PX, and a drag that slides the ground after. Esc ends a drag where it is,
- * and takes that Esc for itself. Gives the handlers for the map's box, and whether the view is
- * being dragged (for the cursor).
+ * it moves DRAG_START_PX, and a drag after: one that carries things when `onThingDrag` gives what
+ * hears it (it hears the pointer move and let go), else one that slides the ground. Esc ends a
+ * drag where it is, and takes that Esc for itself; a drag that carries things is cancelled by it,
+ * and by a right press while it lasts (no menu opens, and the view doesn't turn). Gives the
+ * handlers for the map's box, what is being dragged (for the cursor), and whether a drag carries
+ * things now.
  */
 export function useCameraDrag(
   viewport: RefObject<Viewport | null>,
   hand: boolean,
   clicks: MapClicks = {},
 ) {
-  const { onRightClick, onClick } = clicks;
+  const { onClick, onThingDrag } = clicks;
   const drag = useRef<Drag | null>(null);
-  const [dragging, setDragging] = useState(false);
-  const stop = useCallback(() => {
+  const [dragging, setDragging] = useState<Dragging>(null);
+  /** Ends the drag under way, if any, and gives it back. */
+  const finish = useCallback((): Drag | null => {
     const d = drag.current;
-    if (!d) return;
+    if (!d) return null;
     drag.current = null;
-    setDragging(false);
-    try {
-      d.box.releasePointerCapture(d.pointer);
-    } catch {
-      // The pointer is gone already.
-    }
+    setDragging(null);
+    release(d);
+    return d;
   }, []);
-  useEscEnds(dragging, stop);
+  /** Ends the drag where it is; one that carries things puts them back. */
+  const cancel = useCallback(() => finish()?.things?.cancel(), [finish]);
+  useEscEnds(dragging !== null, cancel);
   const start = (e: PointerEvent<HTMLElement>) => {
+    // A right press while things are dragged cancels the drag (a chord: Chrome sends it as a move).
+    if (drag.current?.things && e.button !== 0) {
+      cancel();
+      return;
+    }
     const kind = dragFor(e.button, hand || !!onClick);
     if (!kind || drag.current) return;
-    const box = e.currentTarget;
-    // The Hand's drag and a middle drag slide at once; a press that may be a click waits.
-    const moving = kind === "pan" && (hand || e.button !== 0);
-    const at = { x: e.clientX, y: e.clientY };
-    drag.current = { pointer: e.pointerId, button: e.button, kind, box, from: at, ...at, moving };
-    if (moving) setDragging(true);
+    const d = pressOf(e, kind, hand);
+    drag.current = d;
+    if (d.moving) setDragging("view");
     try {
       // Hold the pointer, so the drag goes on when it leaves the map.
-      box.setPointerCapture(e.pointerId);
+      d.box.setPointerCapture(e.pointerId);
     } catch {
       // A pointer that is already gone can't be held: the drag still works over the map.
     }
@@ -180,27 +278,29 @@ export function useCameraDrag(
   const move = (e: PointerEvent<HTMLElement>) => {
     const d = drag.current;
     if (!d || d.pointer !== e.pointerId) return;
+    if (d.things && rightHeld(e)) {
+      cancel();
+      return;
+    }
     if (!d.moving) {
       if (!isDrag(e.clientX - d.from.x, e.clientY - d.from.y)) return;
-      d.moving = true;
-      setDragging(true);
+      setDragging(begun(d, hand, onThingDrag));
     }
     const at = pointIn(e.currentTarget, e);
-    viewport.current?.drag(d.kind, e.clientX - d.x, e.clientY - d.y, at);
+    if (d.things) d.things.move(at);
+    else viewport.current?.drag(d.kind, e.clientX - d.x, e.clientY - d.y, at);
     d.x = e.clientX;
     d.y = e.clientY;
   };
   const end = (e: PointerEvent<HTMLElement>) => {
     const d = drag.current;
     if (d?.pointer !== e.pointerId) return;
-    const click = !d.moving && e.type === "pointerup";
-    stop();
-    if (!click) return;
-    if (d.kind === "turn") onRightClick?.(pointIn(e.currentTarget, e));
-    else if (d.button === 0 && !hand)
-      onClick?.(pointIn(e.currentTarget, e), e.pointerType, keysOf(e));
+    finish();
+    ended(d, e, hand, clicks);
   };
-  return { dragging, start, move, end };
+  /** Whether a drag carries things now: the map then outlines and names nothing under it. */
+  const carrying = () => !!drag.current?.things;
+  return { dragging, start, move, end, carrying };
 }
 
 /** Whether a pointer event is a finger on a touch screen (a pen and a mouse are not). */
@@ -358,20 +458,33 @@ export function useCameraKeys(viewport: RefObject<Viewport | null>, on: boolean)
 /**
  * All of the camera's input for the map's box: the wheel, the trackpad, fingers and the keys, the
  * pointer handlers to put on the box (a finger goes to the fingers, a mouse or a pen to the drag),
- * and its cursor (an open hand with the Hand in hand, a closed one while the view is dragged).
+ * and its cursor (an open hand with the Hand in hand, a closed one while the view is dragged, four
+ * arrows while a drag carries things).
  */
 export function useCameraInput(
   box: RefObject<HTMLElement | null>,
   viewport: RefObject<Viewport | null>,
   options: MapClicks & { handDrag?: boolean; cameraKeys?: boolean },
 ) {
-  const { dragging, start, move, end } = useCameraDrag(viewport, !!options.handDrag, options);
+  const { dragging, start, move, end, carrying } = useCameraDrag(
+    viewport,
+    !!options.handDrag,
+    options,
+  );
   const fingers = useFingers(viewport, !!options.handDrag, options.onClick);
   useCameraWheel(box, viewport, fingers.count);
   useCameraKeys(viewport, options.cameraKeys !== false);
-  const cursor = dragging ? "grabbing" : options.handDrag ? "grab" : undefined;
+  const cursor =
+    dragging === "things"
+      ? "move"
+      : dragging === "view"
+        ? "grabbing"
+        : options.handDrag
+          ? "grab"
+          : undefined;
   return {
     cursor,
+    carrying,
     start: (e: PointerEvent<HTMLElement>) => (isFinger(e) ? fingers.down(e) : start(e)),
     move: (e: PointerEvent<HTMLElement>) => (isFinger(e) ? fingers.move(e) : move(e)),
     end: (e: PointerEvent<HTMLElement>) => (isFinger(e) ? fingers.up(e) : end(e)),

@@ -5,7 +5,8 @@
 // Present changes the screen. A step that fails goes straight to Present, with its error. Select
 // changes no map: Plan works out the new selection, Check has nothing to run, and Present shows it.
 // A command for the selection (the selection bar's buttons and their keys) runs the same steps:
-// Rotate and Delete act on the things selected.
+// Rotate and Delete act on the things selected. So does a drag let go: Move moves the things it
+// carries.
 
 import type { ThingRef } from "@glade/core";
 import type { ObjectOp, TxAnswer } from "@glade/edit";
@@ -15,18 +16,17 @@ import {
   capture,
   interpret,
   planOps,
-  type CommandPress,
   type InputEvent,
-  type MapClick,
   type PlanContext,
+  type Press,
   type ToolInHand,
 } from "./steps";
 
 /** How an action ended, for the screen. */
 export type Outcome =
   /**
-   * Nothing to do: no card in hand, the click was off the ground or the grid, or a command came
-   * with nothing selected.
+   * Nothing to do: no card in hand, the click was off the ground or the grid, a command came with
+   * nothing selected, or a drag was let go off the ground, off the grid or where it started.
    */
   | { action: string; result: "none" }
   /** The map changed (`answer.patch`), the copy has followed; or the rules refused (`answer.added`). */
@@ -127,8 +127,15 @@ function presenter(deps: PipelineDeps, action: string, started: number) {
   };
 }
 
-/** Step 1's line: a click (the pointer, the view, where it landed), or a command and its source. */
+/**
+ * Step 1's line: a click (the pointer, the view, where it landed), a drag let go (the pointer, the
+ * view, whether on the ground), or a command and its source.
+ */
 function captured(input: InputEvent) {
+  if (input.input === "drop") {
+    const { pointer, view, point } = input;
+    return { input: "drop", pointer, view, onMap: point !== null } as const;
+  }
   if (input.input !== "click") {
     const { input: from, command, view } = input;
     return { input: from, command, view };
@@ -138,13 +145,10 @@ function captured(input: InputEvent) {
 }
 
 /**
- * Runs one action, from a click on the map, or a command for the selection, to the screen. Never
- * throws.
+ * Runs one action, from a click on the map, a drag let go on it, or a command for the selection, to
+ * the screen. Never throws.
  */
-export async function runAction(
-  press: MapClick | CommandPress,
-  deps: PipelineDeps,
-): Promise<Outcome> {
+export async function runAction(press: Press, deps: PipelineDeps): Promise<Outcome> {
   const action = deps.newAction();
   const { log } = deps;
   const at = (span: string) => ({ trace: action, span });

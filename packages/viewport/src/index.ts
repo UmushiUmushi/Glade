@@ -11,6 +11,12 @@ export * from "./map-lines";
 export * from "./map-viewport";
 export * from "./pick-things";
 export * from "./plan-camera";
-export { inPopup, typingIn, watchKeyboardFocus, type ClickKeys } from "./use-camera-input";
+export {
+  inPopup,
+  typingIn,
+  watchKeyboardFocus,
+  type ClickKeys,
+  type ThingDrag,
+} from "./use-camera-input";
 export * from "./viewport";
 export * from "./views";
