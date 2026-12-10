@@ -490,3 +490,11 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
   5 to 10 times slower than a laptop: a test of 2.5 s here took 10 to 23 s there. Time it with
   `pnpm exec vitest run --project unit <file> --coverage --coverage.thresholds={}`. Many tests make
   a new island, so `newDoc` stays cheap: the hills and ponds are worked out once (`new-island.ts`).
+- **Deepening a colour for a shaded side:** do it in OKLab (lightness and chroma down, hue kept).
+  A gamma or a saturation step in RGB turns the hue: yellow petals went orange and browns went
+  red. Light the deep tone with the fill's brightness only: any of the fill's tint turned a near
+  grey (stone, plaster) blue-grey by day and swung its hue at night (`item-light.ts`).
+- **A second `MapScene` in a browser test file can capture all black:** after one scene drew four
+  views and was disposed, the next scene's 1024-wide pose capture was black (alone it was fine).
+  One scene for every picture, with `setDoc` between maps, works
+  (`packages/testkit/three/items.browser.test.ts`).

@@ -3,13 +3,15 @@
 // each item has the game's size (a normal item covers 1 x 1 tile and its model fills it); and every
 // item stands on the island with no problems (the showcase: one of each, the bridge over a stream,
 // the ramp up a bank, nothing sharing a tile). Its 8 path types are each a colour and a pattern the
-// island draws, some take plants, and a path of each lies on the showcase too.
+// island draws, some take plants, and a path of each lies on the showcase too. Every colour they are
+// painted in has a shaded side in a deeper tone of its own at every hour (docs/look/README.md, Items).
 
 import { bind, catalogProblems, entityLayer, validate } from "@glade/core";
 import {
   BLOCK_TILES,
   inclineSizeFits,
   isA,
+  itemColor,
   itemsOf,
   onSurfaces,
   pathCells,
@@ -20,10 +22,22 @@ import {
   plantsOf,
   putItem,
   putPlant,
+  toOklab,
   type CatalogEntry,
+  type Look,
   type MapDoc,
+  type Style,
 } from "@glade/petit-planet-profile";
-import { modelBounds, modelMesh, type CylinderPart, type Model } from "@glade/render";
+import {
+  hexLight,
+  modelBounds,
+  modelMesh,
+  resolveLookAt,
+  sunDirection,
+  type CylinderPart,
+  type Model,
+  type ModelPart,
+} from "@glade/render";
 import { describe, expect, it } from "vitest";
 import { catalog, items, paths, TYPE_PREFIX } from "../src";
 import { CROSSINGS, PATH_ROW, showcase, showcaseGround } from "../showcase";
@@ -395,5 +409,54 @@ describe("on the island", () => {
       rot: 0,
     };
     expect(validate(doc, island).map((v) => v.ruleId)).toEqual(["S2"]);
+  });
+});
+
+describe("their colours in the light (docs/look/README.md, Items)", () => {
+  const style = planet.style.defaults as unknown as Style;
+  const S = style.shared.objects.shade;
+  /** Every colour a base item's model is painted in. */
+  const colours = new Set<string>();
+  const collect = (parts: ModelPart[]) => {
+    for (const p of parts) {
+      if (p.shape === "group") collect(p.parts);
+      else colours.add(p.color.toLowerCase());
+    }
+  };
+  for (const e of catalog.entries) if ("model" in e && e.model) collect(e.model.parts);
+  const lch = (hex: string) => {
+    const [L, a, b] = toOklab(hexLight(hex));
+    return { L, C: Math.hypot(a, b), h: ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360 };
+  };
+  const hueGap = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
+
+  it("are many: woods, stones, leaves, petals and more", () => {
+    expect(colours.size).toBeGreaterThan(15);
+  });
+
+  for (const hour of [7, 12, 16.5, 21]) {
+    it(`have a shaded side in a deeper tone of their own at ${hour}:00, never greyer`, () => {
+      const look = resolveLookAt(style, hour, "spring") as Look;
+      const c = look.light.chain!;
+      const sun = sunDirection(look.light.sun.azimuth, look.light.sun.elevation);
+      const across = Math.hypot(sun[0], sun[2]);
+      const away: [number, number, number] = [-sun[0] / across, 0, -sun[2] / across];
+      for (const hex of colours) {
+        const [own, shade] = [lch(hex), lch(itemColor(c, S, hex, away, sun))];
+        expect(hueGap(shade.h, own.h), hex).toBeLessThan(8);
+        expect(shade.L, hex).toBeLessThan(own.L);
+        expect(shade.C / shade.L, hex).toBeGreaterThan(own.C / own.L);
+      }
+    });
+  }
+
+  it("show as written on a top in the noon sun", () => {
+    const look = resolveLookAt(style, 12, "spring") as Look;
+    const sun = sunDirection(look.light.sun.azimuth, look.light.sun.elevation);
+    for (const hex of colours) {
+      const top = itemColor(look.light.chain!, S, hex, [0, 1, 0], sun);
+      const [a, b] = [top, hex].map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
+      a.forEach((v, i) => expect(Math.abs(v - b[i]), hex).toBeLessThanOrEqual(1));
+    }
   });
 });
