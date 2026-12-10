@@ -13,6 +13,7 @@ export { modelsCatalog } from "./catalogs/models";
 export { testCatalog } from "./catalogs/test";
 export {
   LAWN_SHOT_10,
+  LAWN_SHOT_14,
   LAWN_SHOTS,
   LAWN_SPOT,
   lawnCatalog,
