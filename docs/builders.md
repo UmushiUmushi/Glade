@@ -349,3 +349,10 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
   1 s only 400 ms, and CI's coverage run holds the page up longer than that. Pass a long timeout
   (`SLOW`) when you wait for one there. A 1.2 s busy loop in a `setTimeout` after the hover makes
   the miss happen every time, on any machine.
+- **A night colour fitted in Walk is bluer from Iso.** Walk's near lawn takes the near tint, a
+  green, and Iso's never does: a night green that made Walk's lawn as blue as shot 14 made Iso's
+  a swimming pool. Fit on both. And the lawn table is only 40 % of the way from dusk to night at
+  the Night stop (21:00), so a night column alone barely moves the Night picture.
+- **Reading a reference shot's colours:** Playwright's ffmpeg cannot turn a JPEG into raw pixels.
+  Draw it on a canvas in Playwright's Chromium and read `getImageData` in boxes given as shares of
+  the width and height, so the same boxes fit Glade's picture of another size.

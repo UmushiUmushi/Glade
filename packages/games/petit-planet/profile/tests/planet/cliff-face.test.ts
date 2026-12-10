@@ -319,6 +319,78 @@ describe("a tall cliff's face", () => {
   });
 });
 
+describe("a face at night, as in shot 14", () => {
+  /** The Night stop, and the faces' colours there (the night preset's). */
+  const NIGHT = 21;
+  const night = (resolveLookAt(style, NIGHT, "spring") as Look).colors.land;
+  const nightLow = night.low.map(rgb);
+  const nightTall = night.tall.map(rgb);
+  /** The low block's face in shot 14, measured as SHOT (rows across the face, in the moonlight). */
+  const SHOT_14 = ["#2d3261", "#2e3261"];
+  /** A low face `h` levels above its foot at night, in its cap's shade. */
+  const lowAtNight = (h: number, smudge = 0, n: Dir = SOUTH, lit = 1) => {
+    const [sunK, fillK] = capShade(C, belowCap(h), n[0] * SUN[0] + n[2] * SUN[2], SUN[1]);
+    return shown(lowColour(F, nightLow, h, smudge), n, NIGHT, sunK * lit, fillK);
+  };
+  /** Purple as the game's night shows it: blue well over red and green, which are close. */
+  const purple = (hex: string) => {
+    const [r, g, b] = channels(hex);
+    expect(b, hex).toBeGreaterThan(Math.max(r, g) + 30);
+    expect(Math.abs(r - g), hex).toBeLessThan(25);
+  };
+
+  it("the low block's face is the purple of shot 14, not a dull pink", () => {
+    for (let h = F.bandAt + 1.6 * F.bandWidth; h <= capFoot; h += 0.02) {
+      const hex = lowAtNight(h);
+      for (const want of SHOT_14) expect(apart(hex, want), `${h} ${hex}`).toBeLessThan(10);
+      purple(hex);
+    }
+    // Its soft band and the foot below it are purple too, the band a little deeper.
+    purple(lowAtNight(F.bandAt, 0.5));
+    purple(lowAtNight(0.12));
+    expect(luma(lowAtNight(F.bandAt, 0.5))).toBeLessThan(luma(lowAtNight(0.5)));
+    // The day's colours in the moonlight came out a dull pink: red the strongest.
+    const [r, g, b] = channels(shown(lowColour(F, low, 0.55, 0), SOUTH, NIGHT));
+    expect(r).toBeGreaterThan(Math.max(g, b));
+  });
+
+  it("a tall face keeps its stripes, top down, each a purple", () => {
+    const at = (d: number, n: Dir = SOUTH) => shown(tallColour(F, nightTall, d), n, NIGHT);
+    const d = {
+      pink: (capUnder(C, land.leaves) / hs + F.roseAt) / 2,
+      rose: F.roseAt + 0.1,
+      mauve: F.lavenderAt - 0.06,
+      lavender: (F.lavenderAt + F.purpleFrom) / 2,
+      purple: (F.purpleTo + F.period) / 2,
+    };
+    const [pink, rose, mauve, lavender, deep] = Object.values(d).map((x) => at(x));
+    for (const hex of [pink, rose, mauve, lavender, deep]) {
+      const [r, g, b] = channels(hex);
+      expect(b, hex).toBeGreaterThan(Math.max(r, g) + 60);
+    }
+    expect(luma(rose)).toBeLessThan(luma(pink) - 10);
+    expect(luma(mauve)).toBeLessThan(luma(rose));
+    expect(luma(lavender)).toBeGreaterThan(luma(mauve) + 10);
+    expect(luma(deep)).toBeLessThan(luma(lavender) - 15);
+  });
+
+  it("is deeper in shadow and turned from the light, never near black", () => {
+    const h = 0.55;
+    const c = lowColour(F, nightLow, h, 0);
+    const inMoon = shown(c, SOUTH, NIGHT);
+    for (const [where, hex] of [
+      ["the cap's shade", lowAtNight(h)],
+      ["a shadow", shown(c, SOUTH, NIGHT, 0)],
+      ["a face turned away", shown(c, NORTH, NIGHT)],
+      ["the cap's shade and a shadow", lowAtNight(h, 0, SOUTH, 0)],
+    ]) {
+      expect(luma(hex), `${where} ${hex}`).toBeLessThan(luma(inMoon));
+      expect(luma(hex), `${where} ${hex}`).toBeGreaterThan(25);
+      purple(hex);
+    }
+  });
+});
+
 describe("the face shader", () => {
   it("takes the face's numbers and colours from the look", () => {
     const m = materials(look, { flat: false, layers: {} }, BASE).terrain;
