@@ -41,9 +41,9 @@ const T = land.tone;
 /** The table of docs/look/README.md, each cell light / deep. */
 const TABLE: Record<string, Record<"night" | "day" | "dusk", [string, string]>> = {
   spring: {
-    night: ["#88b943", "#67963c"],
+    night: ["#57c8a9", "#41a09a"],
     day: ["#88b943", "#67963c"],
-    dusk: ["#88b943", "#67963c"],
+    dusk: ["#57c8a9", "#41a09a"],
   },
   summer: {
     night: ["#5ba65b", "#358535"],
