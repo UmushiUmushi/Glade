@@ -6,6 +6,8 @@
 // (GLD-STAGE-001) and shows the plan. It drives both cameras itself (camera-drive): the stage's own
 // orbit controls are turned off. In Walk a figure stands on a tile of the map: the one in the middle
 // of the view when Walk is picked, or one asked for (stand), and the view sits close behind it.
+// Back in Iso (or from the top), the view looks at where the figure stands: at the very spot it
+// looked at before, when the figure has not moved.
 // It says where north is as the view turns, for the compass. It draws the host's lines too (a
 // grid's cell lines and the areas, map-lines): over the plan on the hover layer, on the ground in 3D.
 // And it draws the see-through copy that placing carries (the ghost): over the plan, as the map
@@ -299,6 +301,11 @@ interface State {
   motion: Motion;
   /** Where Walk stands the figure when 3D is ready, if a spot was asked for. */
   spot: WalkSpot | null;
+  /**
+   * Walk as entered from another 3D view: the ground that view looked at (`at`) and the middle of
+   * its tile, where the figure was stood (`tile`), in world units.
+   */
+  walkFrom: { at: { x: number; y: number }; tile: { x: number; y: number } } | null;
   scene: MapScene | null;
   loading: Promise<MapScene | null> | null;
 }
@@ -454,11 +461,33 @@ function standOn(scene: MapScene, map: ShownMap, spot: WalkSpot): void {
   scene.stage.standAt(tile.x * k, tile.y * k, spot.facing, spot.zoom);
 }
 
-/** Walk from the 3D view on show: the figure on the tile in its middle, facing the way it looks. */
-function standHere(scene: MapScene, map: ShownMap): void {
-  const { target } = scene.stage.controls;
+/**
+ * Walk from the 3D view on show: the figure on the tile in its middle (the ground that view looks
+ * at), facing the way it looks. Returns that ground and the tile's middle, in world units.
+ */
+function standHere(scene: MapScene, map: ShownMap): NonNullable<State["walkFrom"]> {
+  const seen = scene.stage.lookedAt();
   const k = scene.scale;
-  standOn(scene, map, { x: target.x / k, y: target.z / k, facing: scene.stage.heading() });
+  const at = { x: seen.x / k, y: seen.z / k };
+  standOn(scene, map, { ...at, facing: scene.stage.heading() });
+  return { at, tile: tileCentre(map, at) };
+}
+
+/** How far the figure may be from where it was stood and still not have moved, in world units. */
+const STOOD = 1e-6;
+
+/**
+ * Leaving Walk: the ground the view left for Walk looked at, in 3D units, while the figure still
+ * stands where that put it, so there and back shows the same spot. Null once it has walked, or
+ * was stood elsewhere: the view then looks at the figure.
+ */
+function spotLeft(scene: MapScene, s: State): { x: number; z: number } | null {
+  const from = s.walkFrom;
+  const walker = scene.stage.walker();
+  if (!from || !walker) return null;
+  const k = scene.scale;
+  const moved = Math.hypot(walker.feet[0] / k - from.tile.x, walker.feet[2] / k - from.tile.y);
+  return moved < STOOD ? { x: from.at.x * k, z: from.at.y * k } : null;
 }
 
 /**
@@ -581,6 +610,7 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
     sceneView: null,
     motion: STILL,
     spot: null,
+    walkFrom: null,
     scene: null,
     loading: null,
   };
@@ -794,8 +824,10 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
       s.camera = camera;
       const scene = s.scene;
       if (!scene || !s.map) return;
-      if (camera !== "walk") scene.stage.switchPreset(camera);
-      else if (!scene.stage.walking) standHere(scene, s.map);
+      if (camera !== "walk") {
+        scene.stage.switchPreset(camera, spotLeft(scene, s) ?? undefined);
+        s.walkFrom = null;
+      } else if (!scene.stage.walking) s.walkFrom = standHere(scene, s.map);
     },
     setEnvironment(env) {
       s.env = env;

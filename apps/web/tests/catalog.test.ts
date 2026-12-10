@@ -37,7 +37,8 @@ describe("Petit Planet's drawer", () => {
     }
     const house = cards.find((c) => c.name === "Small House");
     expect(house?.footprint).toBe("4 × 3 tiles");
-    expect(cards.find((c) => c.name === "Teapot")?.footprint).toBe("½ × ½ tile");
+    expect(cards.find((c) => c.name === "Teapot")?.footprint).toBe("1 × 1 tile");
+    expect(cards.find((c) => c.name === "Chair")?.footprint).toBe("1 × 1 tile");
   });
 });
 

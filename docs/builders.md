@@ -265,10 +265,9 @@ Things the last builder learned that the code does not say. One line each; add y
   size, so every click waits for several frames: a story with four clicks ran past 90 s in CI. When
   a story reads the scene, not its picture, slow the page's frames down while it reads (`frameEvery`
   in `.storybook/stories/petit-planet-layers.stories.tsx`): the 3D stories there went from 90 s to 4 s.
-- **Zoom in in Iso, from where the view starts:** in the test browser the first presses of the
-  Zoom in button moved the view out, not in (a zoom step keeps the camera within the zoom limits,
-  and the Iso framing seems to start outside them). For a close 3D picture press it many times
-  (14 for the selecting picture in `docs/planner/img`).
+- **Zoom in in Iso, from where the view starts:** every press of the Zoom in button goes 25 %
+  closer, from the first one (the view starts inside the zoom limits since Iso went flat; before,
+  the first presses moved it out). For a close 3D picture press it about 14 times.
 - **Reading outlines in a story:** the hover and selection outlines are on their own canvas over the
   map (`canvas[data-layer="marks"]`), in Glade's own colours, so count the pixels of a colour round
   a spot there (`.storybook/stories/petit-planet-selecting.stories.tsx`). Move the mouse to empty
@@ -346,6 +345,15 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
   Where the face takes the bed's colour at its foot, a sunlit face was lighter than the bed and made
   a light line along the bank. Under water the face is now lit as the bed (`TERRAIN_OUT` in
   `render3d/materials.ts`). The runs check in `water.browser.test.ts` finds such lines.
+- **A ref to a later sibling is not set yet** in a component's `useLayoutEffect`: React runs each
+  part's layout effects and sets its refs in order, so the first sibling's effect sees `null` for
+  the second's element. Measure two siblings from their parent's effect (`DeskHud` in
+  `packages/planner/src/viewport-hud.tsx`).
+- **Whether a wheel was taken:** `fireEvent.wheel` from `storybook/test` gives back `false` when a
+  handler cancelled the event (the page won't scroll with it), `true` when it was left to the
+  browser. Await it: ESLint reads it as a promise. A made-up wheel never scrolls by itself, and a
+  `scroll` event comes a frame after `scrollLeft` is set, so update what follows the scroll in the
+  wheel handler too (`useSidewaysRow` in `packages/ui/src/tabs.tsx`).
 - **A new island is flat:** no gap and no cliff, so the rules refuse a bridge (I4) and a ramp
   (I6) anywhere on it until the Cliffs and Water tools exist. To place or show them, open the
   planner on `showcaseGround()` from `@glade/petit-planet-catalog/showcase` (a stream and a raised
@@ -365,3 +373,32 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
   three.js already loaded, so it draws a whole frame in software before its first step can pick
   the Plan: a minute or more on a busy machine, outside its play steps, and it times out. Put the
   stories that show 3D last in their file.
+- **Iso's camera is not three's `OrthographicCamera`**, though it draws like one (`SlantCamera` in
+  `packages/three/src/stage.ts`). Three tells every shader `isOrthographic` for that class, and the
+  looks take it to mean "the camera stands nowhere": no haze (`light.ts`), no lawn leaves
+  (`gladeGroundTiles` in Petit Planet's `land.ts`). Right from straight above, wrong for Iso, which
+  lost both when it was a real orthographic camera. So ask a camera what it draws by its
+  projection (`projectionMatrix.elements[15] === 1`: no lens), never by its class, and aim rays
+  with `stage.aim`: `Raycaster.setFromCamera` would aim Iso's as through a lens.
+- **The middle of a 3D view is not under `controls.target`** unless the target lies on the ground:
+  a target 4 units up at a 35° tilt shows ground 3 tiles farther on in the middle. Ask
+  `stage.lookedAt()` for the ground in the middle of the view.
+- **Measuring a tile on screen in a test:** project its corners at one height. The beach slopes, so
+  a row along the real ground is not a straight line on screen even when the view is flat
+  (`onLevel` in `packages/testkit/three/flat-iso.browser.test.ts`).
+- **Before and after pictures from one dev server:** `git checkout <old> -- <paths>` swaps the old
+  code in and Vite reloads it, but after a few swaps the dev server stopped seeing changes and
+  served the last code it had. Check what it serves before you trust a picture
+  (`curl localhost:<port>/@fs/<file>`), or start it again.
+- **Pictures with the player in them:** `MapScene.capture` shows the figure only for a request with
+  a `pose` (or the live Walk view); a `pose` with a high `pitch` (about 40) is an Iso-like shot
+  with the figure, at `pose.at` in tiles. A throwaway page like `packages/testkit/render/page`
+  with its own doc and Playwright's Chromium takes them; delete the page after. Playwright's
+  ffmpeg can't read PNG: make a JPEG in the page (`canvas.toDataURL("image/jpeg")`).
+- **A night colour fitted in Walk is bluer from Iso.** Walk's near lawn takes the near tint, a
+  green, and Iso's never does: a night green that made Walk's lawn as blue as shot 14 made Iso's
+  a swimming pool. Fit on both. And the lawn table is only 40 % of the way from dusk to night at
+  the Night stop (21:00), so a night column alone barely moves the Night picture.
+- **Reading a reference shot's colours:** Playwright's ffmpeg cannot turn a JPEG into raw pixels.
+  Draw it on a canvas in Playwright's Chromium and read `getImageData` in boxes given as shares of
+  the width and height, so the same boxes fit Glade's picture of another size.

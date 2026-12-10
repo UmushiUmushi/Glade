@@ -136,7 +136,6 @@ export class MapScene {
   private geomKey = "";
   private built: Doc | null = null;
   private readonly ray = new Raycaster();
-  private readonly ndc = new Vector2();
   private readonly lines = new GroundLines();
   /** The areas' labels, drawn over the finished frame. */
   private readonly labelScene = new Scene();
@@ -263,8 +262,7 @@ export class MapScene {
    */
   pickAt(x: number, y: number): { x: number; y: number } | null {
     const size = this.stage.renderer.getSize(new Vector2());
-    this.ndc.set((x / size.x) * 2 - 1, -(y / size.y) * 2 + 1);
-    this.ray.setFromCamera(this.ndc, this.stage.camera);
+    this.stage.aim(this.ray, (x / size.x) * 2 - 1, -(y / size.y) * 2 + 1);
     const hit = this.hitBy(this.ray);
     const curve = shared.uCurve.value;
     if (!hit || !curve || !this.map || !this.r3) return hit?.p ?? null;
@@ -397,8 +395,7 @@ export class MapScene {
   /** The ground drawn under a canvas point, unbent (where it really is), or null for the sky. */
   private groundUnder(x: number, y: number): V3 | null {
     const size = this.stage.renderer.getSize(new Vector2());
-    this.ndc.set((x / size.x) * 2 - 1, -(y / size.y) * 2 + 1);
-    this.ray.setFromCamera(this.ndc, this.stage.camera);
+    this.stage.aim(this.ray, (x / size.x) * 2 - 1, -(y / size.y) * 2 + 1);
     const hit = this.ray.intersectObjects([...this.pickables], false)[0];
     if (!hit) return null;
     const curve = shared.uCurve.value;
@@ -768,8 +765,10 @@ export class MapScene {
 
   private castAt(clientX: number, clientY: number): Raycaster {
     const r = this.canvas.getBoundingClientRect();
-    this.ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
-    this.ray.setFromCamera(this.ndc, this.stage.camera);
-    return this.ray;
+    return this.stage.aim(
+      this.ray,
+      ((clientX - r.left) / r.width) * 2 - 1,
+      -((clientY - r.top) / r.height) * 2 + 1,
+    );
   }
 }

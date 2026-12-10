@@ -211,7 +211,8 @@ and its foot.
 
 The sky is built ([the sky](look/README.md#the-sky)): its stars, a round sun and its clouds, and a
 colour that follows the hour. The sun is round; the game's paw sun is a cosmetic option, left for
-later. Not built yet: the thin low haze and night.
+later. Night is built ([night](look/README.md#night)): blue-grey moonlight, a blue-green lawn,
+purple faces. Not built yet: the thin low haze.
 
 - Far things fade into [haze](look/README.md#haze) by their distance from the camera: blue by day,
   orange at dusk. Nothing is blurred (line 7).
@@ -219,7 +220,8 @@ later. Not built yet: the thin low haze and night.
   (line 8).
 - Water shows soft round lighter patches, and a pit shows the cliff's face above its water (line 9).
   Built: [water](look/README.md#water).
-- At night cliff faces turn purple (line 10).
+- At night the lawn turns blue-green and cliff faces purple; shadows stay (line 10). Built:
+  [night](look/README.md#night).
 
 **Exit:** next to reference shots 3, 8 and 14, a person sees the same sky, the same pond and the
 same night.

@@ -1,7 +1,9 @@
 // The controls over the map (docs/planner/screen.md, Viewport). On the desktop: the view controls
 // in one bar at the bottom, centred on the part of the map the panels leave free (the View tabs
 // Plan, Iso and Walk, zoom out and in, the turn arrows round a north needle, Fit), and at the
-// bottom left the hint (what the tool in hand does) over the FPS and coordinates pills. The top bar
+// bottom left the hint (what the tool in hand does) just over the FPS and coordinates pills. The
+// hint wraps before it reaches the view bar; where the room left of the bar is too small for it or
+// for the pills (a narrow window), the column stands just above the view bar instead. The top bar
 // holds the modes, Undo, Redo, the problems chip and Preview (studio-top-bar.tsx). In Preview only
 // a closed-eye button stays, to come back. The views come from the map, and a map with only one
 // shows no View tabs. Every control has a name, and its key in the tooltip. Undo and Redo are named
@@ -16,7 +18,7 @@
 // they ride on it as it opens and closes.
 
 import { Icon, IconButton, Menu, MenuItem, Pill, Tooltip, type IconId } from "@glade/ui";
-import { useId, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, type ReactNode, type Ref } from "react";
 import {
   Button as AriaButton,
   ToggleButton,
@@ -335,11 +337,11 @@ function BarSplit() {
  * The desktop's view controls, one bar at the bottom: the View tabs, zoom out and in, the turn
  * arrows round the north needle (greyed in the Plan, which stays north up), and Fit.
  */
-function ViewBar(props: ViewportHudProps) {
+function ViewBar({ ref, ...props }: ViewportHudProps & { ref: Ref<HTMLDivElement> }) {
   const { state, dispatch, views } = props;
   const plan = state.view === "2d";
   return (
-    <div role="toolbar" aria-label="View controls" className="glade-view-bar">
+    <div ref={ref} role="toolbar" aria-label="View controls" className="glade-view-bar">
       {viewChoices(views).length > 1 && (
         <>
           <ViewTabs state={state} dispatch={dispatch} views={views} />
@@ -535,15 +537,52 @@ export function ViewportHud(props: ViewportHudProps) {
     );
   }
   if (props.phone) return <PhoneHud {...props} />;
+  return <DeskHud {...props} />;
+}
+
+/** The least room for the hint left of the view bar, in interface pixels, before it rises. */
+const HINT_MIN_ROOM = 240;
+
+/**
+ * The desktop's places: the hint over the FPS and coordinates pills at the bottom left, 8 px apart,
+ * and the view bar at the bottom. Measures the room left of the view bar: the hint wraps to fit it
+ * (`--glade-hint-room`), and when it is too small for the pills or for a hint of a few words, the
+ * column rises above the bar (`data-raised`).
+ */
+function DeskHud(props: ViewportHudProps) {
+  const column = useRef<HTMLDivElement>(null);
+  const pills = useRef<HTMLDivElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  // Here, not in the column: the parent's effect runs once the view bar's ref is set too.
+  useLayoutEffect(() => {
+    const [col, row, viewBar] = [column.current, pills.current, bar.current];
+    if (!col || !row || !viewBar) return;
+    // Written straight on the element, so the place is right in the frame the size changed in.
+    const place = () => {
+      const u = parseFloat(getComputedStyle(col).getPropertyValue("--u")) || 1;
+      const room = viewBar.getBoundingClientRect().left - col.getBoundingClientRect().left - 8 * u;
+      const need = Math.max(HINT_MIN_ROOM * u, row.getBoundingClientRect().width);
+      // Once up, it waits for a little more room to come down: the coordinates change width as
+      // the pointer moves, and the column should not hop up and down with them.
+      const raised = room < need + (col.hasAttribute("data-raised") ? 24 * u : 0);
+      col.toggleAttribute("data-raised", raised);
+      if (raised) col.style.removeProperty("--glade-hint-room");
+      else col.style.setProperty("--glade-hint-room", `${Math.floor(room)}px`);
+    };
+    place();
+    const watch = new ResizeObserver(place);
+    for (const el of [viewBar, row, col.offsetParent ?? document.body]) watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
   return (
     <>
-      <div className="glade-hud-stats">
+      <div ref={column} className="glade-hud-stats">
         {props.hint && <span className="glade-hud-hint">{props.hint}</span>}
-        <div className="glade-hud-pills">
+        <div ref={pills} className="glade-hud-pills">
           <Stats fps={props.fps} coords={props.coords} />
         </div>
       </div>
-      <ViewBar {...props} />
+      <ViewBar {...props} ref={bar} />
     </>
   );
 }

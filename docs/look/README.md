@@ -81,18 +81,20 @@ measured along the ground from the camera, not from the figure and not on the sc
 
 ### The lawn's two greens
 
-The lawn has two base colours, a light green and a deep green. Both change with the season, and
-with the hour in three seasons out of four.
+The lawn has two base colours, a light green and a deep green. Both change with the season and
+with the hour.
 
 | Season | Night, 00:00 to 05:00 | Day, 06:00 to 18:00   | Dusk, 19:00           |
 | ------ | --------------------- | --------------------- | --------------------- |
-| Spring | `#88b943` / `#67963c` | `#88b943` / `#67963c` | `#88b943` / `#67963c` |
+| Spring | `#57c8a9` / `#41a09a` | `#88b943` / `#67963c` | `#57c8a9` / `#41a09a` |
 | Summer | `#5ba65b` / `#358535` | `#81b247` / `#458c2d` | `#69be5e` / `#45983c` |
 | Autumn | `#76a65b` / `#528535` | `#a8b247` / `#678c2d` | `#8cbe5e` / `#66983c` |
 | Winter | `#65a773` / `#2f724d` | `#6cb052` / `#287a3a` | `#66b86f` / `#34834f` |
 
 Each cell is light / deep. Between two columns the colours blend evenly with the hour: from 05:00
-to 06:00, from 18:00 to 19:00, and from 19:00 to midnight.
+to 06:00, from 18:00 to 19:00, and from 19:00 to midnight. Spring's night and dusk greens are
+Glade's, fitted on shot 14 (see [night](#night)); they are one blue-green, so at 21:00 the lawn
+shows it whole although the table is still on its way from dusk to night.
 
 - **The two greens mix by place.** A soft, cloud-like pattern lies on the ground and says, for
   every spot, how much of each green shows. The pattern is fixed to the ground: it does not move
@@ -203,6 +205,30 @@ evenly between the hours of the table.
   the side colour when it stands upright, the colour from below when it faces down, and a smooth
   blend between. The fill is what lights a shadow.
 - A base colour takes the sum of the two.
+
+### Night
+
+At night the island stands in blue moonlight, as in shot 14. Nothing new is drawn for it: the
+chain lights night colours with the moon. The rules are tested in Petit Planet's
+`tests/planet/night.test.ts` and, for the faces, `tests/planet/cliff-face.test.ts`.
+
+- **The moon** is the light of the table from 19:00 to 05:00: `#8f9bb2`, a blue-grey, at the
+  sun's strength. As light it is 0.46 as bright as the noon sun's cream.
+- **The lawn is blue-green.** In spring its two greens at night are the sea greens of the
+  table, `#57c8a9` and `#41a09a`. In the moonlight they show as a blue-green with as much green
+  as blue and little red: `#3fc4c4` and `#29a0b6` on a flat lawn, about 0.6 as bright as at noon.
+  Near the camera the near tint makes the lawn deeper and greener, as by day. The ground, its
+  tufts and a cliff's cap share it, as at every hour.
+- **Cliff faces are purple.** The night has its own face colours, written as they would look in
+  the noon sun, like the day's. They are the day's, all turned by one grade, fitted so that the
+  low block's face of shot 14 shows as there: `#2f3065` in the moonlight, under its cap (shot 14:
+  `#2e3261`). So a tall face keeps its stripes, in the same order of lightness, as a blue-violet,
+  as the far cliffs of shot 14 are.
+- **Shadows stay.** A shadow at night takes the moon away and keeps the fill, as by day: on the
+  lawn a deeper blue-green (`#1c7c84` under the light green), never near black.
+- **Dawn, noon and dusk do not change.** The night's colours belong to the Night stop (21:00)
+  and the lawn's dusk and night columns. The Dawn (07:00), Day (12:00) and Dusk (16:30) stops
+  show none of them; between Dusk and Night the colours blend with the hour.
 
 ### Shadows, cloud shadows and creases
 
@@ -406,7 +432,7 @@ same spot passes a line when a person can see the same thing in it.
 | 7   | Distance        | Sharp all over, in Iso and in Walk. Far cliffs fade into haze: blue by day, orange at dusk.                                                                                                      | 1, 3, 15      | Sharp all over. Far things fade into the haze of the table. At dusk the sky takes the haze's orange low down. The thin low haze is not built.                                                                                                     |
 | 8   | Sky             | A few small gold stars with four points. A glowing sun in the shape of a paw. Small flat clouds.                                                                                                 | 3, 10         | A few small gold stars with four points. A round sun that glows; the paw is a cosmetic option in the game, not drawn. Small flat clouds over the far cliffs. Deep blue above, light at the horizon, orange there at dusk. Compared with 3 and 10. |
 | 9   | Water           | Green and see-through, with soft round lighter patches. In a pit, the cliff's face shows above the water.                                                                                        | 4, 8          | Green and see-through, with soft round lighter patches and no lines. In a pit the face shows above the water, a dark band under it. Compared with 4 and 8.                                                                                        |
-| 10  | Night           | Moonlight is blue-grey and about half as bright as the sun. The lawn turns blue-green. Cliff faces turn purple. Shadows stay.                                                                    | 14            | The moon's light is the table's. The lawn turns a dark green, cliff faces a dull pink. Shadows stay. Not compared with shot 14 yet.                                                                                                               |
+| 10  | Night           | Moonlight is blue-grey and about half as bright as the sun. The lawn turns blue-green. Cliff faces turn purple. Shadows stay.                                                                    | 14            | Blue-grey moonlight, about half as bright as the noon sun. The lawn blue-green, a little greener near the camera than in shot 14. Cliff faces purple. Shadows deeper than the lawn, never near black. Compared with shot 14.                      |
 
 How the lawn got here. Lines 1, 2 and 5 were first built to shots 2, 4, 11 and 12 alone (Look 2),
 and compared near the spots of those shots: shot 2 ([picture](media/look-2-shot-02.png), the "Shot
@@ -481,6 +507,15 @@ right: the spot of shot 10 at noon in spring, the camera low behind the figure a
 shot 3 at noon ([picture](media/look-4-sky-shot-03.png)); and Iso at 17:30, the Petit Planet / Lawn
 story with its hour at 17.5 ([picture](media/look-4-sky-iso-1730.png)). The grey five-pointed
 stars, the blurred cloud and the blue sky over an orange rim are gone.
+
+Then Look 4 drew night (line 10, [night](#night)). Before on the left and after on the right, in
+spring at 21:00: the calibration lawn from shot 14's spot, the figure on its slab and the camera
+above behind it ([picture](media/look-4-night-shot-14.png), the calibration lawn's `LAWN_SHOT_14` pose); and the real-size island from Iso
+([picture](media/look-4-night-iso.png)). Before, the night lawn was the day's green in a blue-grey
+light, a dark green near the camera and a yellow-green from Iso, and the faces a dull pink. Now
+the lawn is blue-green, deepest near the camera, and the faces purple, as in shot 14. Still as
+by day: water, paths, sand and items, and the thin low haze; from Iso the lawn is a light
+blue-green, lighter than the ponds.
 
 Not compared yet: paths and roads, items.
 
@@ -561,6 +596,7 @@ steps; the names of the steps in Settings (Auto, High, Medium, Low, Lowest).
 | Nothing is blurred by distance, in Iso or in Walk. Distance adds haze.                                                          | Nothing in the reference pictures is blurred, and a blurred far half reads as mud.                                                                                                                        |
 | "Quality before exact colour" was a step on the way, not a rule. The five qualities stay as checks.                             | The fault at the time was quality, so colour waited. The goal was always the game's exact look, quality included.                                                                                         |
 | Until a part has its base colours, Glade reads its colour as how the part looks in the noon sun, and works the base colour out. | Glade's colours for cliffs, sand, water, paths and items were picked off pictures taken in the sun. Read this way they stay as they are at noon, and every shadow and every other hour follows the chain. |
+| Iso is flat and has no lens, and its camera still stands somewhere: where a lens showing as much would.                         | Building needs tiles of one size and straight rows (Q-61). Haze and grass detail go by the distance from the camera, so Iso keeps both, as it had them with a lens.                                       |
 | In Iso the haze begins behind what the camera looks at.                                                                         | Iso's camera stands far from the island. Measured from the camera, the whole island would lie in haze.                                                                                                    |
 | The sky's stars, sun and clouds are Glade's own shapes, made by formulas. The sun is round, and its shape is one setting.       | No game files. The game's paw sun is a cosmetic option: a later shape is one more name for the setting, not a new sky.                                                                                    |
 | Until the thin low haze is built, the sky takes the haze's far colour low down, as much as the hour says.                       | Far land fades into that colour. A sky of another colour over it draws a rim the game does not show (Iso at 17:30).                                                                                       |

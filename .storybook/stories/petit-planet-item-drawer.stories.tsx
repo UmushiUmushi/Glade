@@ -14,7 +14,7 @@ import { memoryHistory } from "@glade/web/src/app/routes";
 import type { ApiClient } from "@glade/web/src/platform/api-client";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useMemo } from "react";
-import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
 import { drawerPlace, pickView } from "./planner-steps";
 
 /** The planner never asks the server anything yet (only the home page does). */
@@ -122,6 +122,65 @@ export const Desktop: Story = {
     await userEvent.click(toolbox.getByRole("tab", { name: "Plants" }));
     const plants = islandItems.filter((i) => i.meta.category === "plants").length;
     await expect(toolbox.getByRole("status")).toHaveTextContent(`${plants} items`);
+    await userEvent.click(toolbox.getByRole("tab", { name: "All" }));
+  },
+};
+
+/** Whether `tab` lies wholly inside the row's box, so a person can see and click it. */
+function inView(tab: Element, row: Element) {
+  const t = tab.getBoundingClientRect();
+  const r = row.getBoundingClientRect();
+  return t.left >= r.left - 0.5 && t.right <= r.right + 0.5;
+}
+
+/**
+ * The game's nine categories don't fit the Items panel: a mouse wheel over the tabs scrolls them
+ * sideways to the last one, with a fade at the right while tabs lie past it and at the left once
+ * scrolled. The wheel goes no further: the map under the panel doesn't zoom, the page doesn't scroll.
+ */
+export const DesktopTabsWheel: Story = {
+  play: async ({ canvasElement, step }) => {
+    await showPlan(canvasElement);
+    const toolbox = toolboxOf(canvasElement);
+    const row = toolbox.getByRole("tablist", { name: "Catalog categories" });
+    const last = toolbox.getByRole("tab", { name: "Other" });
+    const map = await within(canvasElement).findByRole("img", { name: /map/ });
+    let onMap = 0;
+    const count = () => onMap++;
+    map.addEventListener("wheel", count);
+    const doc = canvasElement.ownerDocument;
+    const pageAt = doc.scrollingElement?.scrollTop ?? 0;
+
+    await step("at the start the row fades at the right only", async () => {
+      await waitFor(() => expect(row).toHaveAttribute("data-more-after"));
+      await expect(row).not.toHaveAttribute("data-more-before");
+      await expect(inView(last, row)).toBe(false);
+    });
+
+    await step("one notch of a mouse wheel scrolls the tabs; both edges fade", async () => {
+      const notch = { deltaY: 3, deltaMode: 1 };
+      const all = toolbox.getByRole("tab", { name: "All" });
+      await expect(await fireEvent.wheel(all, notch)).toBe(false);
+      await expect(row.scrollLeft).toBeGreaterThan(0);
+      await expect(row).toHaveAttribute("data-more-before");
+      await expect(row).toHaveAttribute("data-more-after");
+      for (let i = 0; i < 40 && row.hasAttribute("data-more-after"); i++)
+        await fireEvent.wheel(row, notch);
+    });
+
+    await step("the last category is reached: the right fade goes, the left stays", async () => {
+      await expect(inView(last, row)).toBe(true);
+      await expect(row).not.toHaveAttribute("data-more-after");
+      await expect(row).toHaveAttribute("data-more-before");
+      await userEvent.click(last);
+      await expect(last).toHaveAttribute("aria-selected", "true");
+    });
+
+    await step("the map and the page never took the wheel", async () => {
+      map.removeEventListener("wheel", count);
+      await expect(onMap).toBe(0);
+      await expect(doc.scrollingElement?.scrollTop ?? 0).toBe(pageAt);
+    });
     await userEvent.click(toolbox.getByRole("tab", { name: "All" }));
   },
 };
