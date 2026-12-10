@@ -175,6 +175,8 @@ export function pathCells(map: MapDoc): { X: number; Y: number; type: string }[]
 }
 
 export type CornerShape = "cut" | "round";
+/** Every corner shape: cut (clipped straight) and round. Square is no shape (null). */
+export const CORNER_SHAPES: readonly CornerShape[] = ["cut", "round"];
 export type CornerLayer = "terrainCorners" | "pathCorners";
 
 /** A corner layer's cells; maps from before corner shapes read as all square. */

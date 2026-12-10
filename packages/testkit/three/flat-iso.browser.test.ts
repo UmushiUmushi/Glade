@@ -9,8 +9,8 @@
 // hover or a click picks.
 
 import { bind, type Doc, type Entity, type ThingRef } from "@glade/core";
-import { petitPlanet, putPlant, type MapDoc } from "@glade/petit-planet-profile";
-import { islandCatalog } from "@glade/petit-planet-profile/samples";
+import { petitPlanet, putPlant } from "@glade/petit-planet-profile";
+import { flatIsland, islandCatalog } from "@glade/petit-planet-profile/samples";
 import { resolveLook } from "@glade/render";
 import { CAMERA_PRESETS, ISO_FOV, light, MapScene, shared } from "@glade/three";
 import { createViewport, tileCentre, type Viewport } from "@glade/viewport";
@@ -27,8 +27,9 @@ const MIDDLE = { x: W / 2, y: H / 2 };
 const cornerTree: Entity = { id: "corner", type: "island-oak", X: 3, Y: 3 };
 const middleTree: Entity = { id: "middle", type: "island-oak", X: 80, Y: 72 };
 
+/** The island with its lawn all at one level: a new island's hills would stand in the way. */
 function islandDoc(): Doc {
-  const doc = island.newDoc("Iso", {}, new Date("2026-12-01T00:00:00Z")) as MapDoc;
+  const doc = flatIsland("Iso", new Date("2026-12-01T00:00:00Z"));
   putPlant(doc, cornerTree as never);
   putPlant(doc, middleTree as never);
   return doc;

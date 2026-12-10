@@ -66,8 +66,8 @@ describe("the worker's list of games", () => {
       const own = Object.keys(ops).filter((name) => !Object.hasOwn(shared, name));
       expect(own, where).toEqual(planner.map.id === "planet" ? ["brushLayer"] : []);
     }
-    // The island: place, move, rotate and remove things; paint and erase paths; and its own
-    // terrain op, the one layer of Brush and Eraser in Cliffs.
+    // The island: place, move, rotate and remove things; paint and erase paths, shape corners;
+    // and its own terrain op, the one layer of Brush and Eraser in Cliffs.
     expect(Object.keys(editableMap("petit-planet", "planet")?.ops ?? {})).toEqual([
       "place",
       "move",
@@ -75,6 +75,7 @@ describe("the worker's list of games", () => {
       "remove",
       "setPath",
       "clearPath",
+      "setCorner",
       "brushLayer",
     ]);
     // The test game has no terrain, and no such op.
