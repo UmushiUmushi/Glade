@@ -135,6 +135,21 @@ export const LAWN_SHOT_10: ReferencePose = {
 };
 
 /**
+ * Where reference shot 14 was taken (shot 13's spot, at night), as a reference pose: the figure on
+ * its slab facing north, the camera behind it and higher than the walk camera, a lens a little
+ * wider, so the L of posts, the two raised blocks and the row of three posts frame as in the shot.
+ * Fitted by eye, not by points (docs/look/README.md, Look 4's night pictures).
+ */
+export const LAWN_SHOT_14: ReferencePose = {
+  at: [LAWN_SPOT.X + 0.5, LAWN_SPOT.Y + 0.5],
+  yaw: 0,
+  pitch: 30,
+  distance: 20.5,
+  fov: 30,
+  aspect: look.world.camera.walk.aspect,
+};
+
+/**
  * The lawn as a map. Places are in tiles from the middle of the figure's tile, x east and z south:
  * terrain blocks have their edges on whole numbers (a block is a tile wide, centred on a tile's
  * corner), paths and items take the tiles and half tiles round them.
