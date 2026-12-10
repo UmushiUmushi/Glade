@@ -3,8 +3,10 @@
 // tip, from the game's rule text. The same rule again counts up on its message ("×3") and makes it
 // the newest; at most 6 are kept, the oldest going first. Messages stay until they are dismissed.
 // A new message shows on the chip, which widens with its title, and closes by itself after
-// 4 seconds; the pointer or the keyboard on the chip pause the 4 seconds (`messageTimer`). Pure
-// functions, so these rules are tested without a screen.
+// 4 seconds; the pointer or the keyboard on the chip pause the 4 seconds (`messageTimer`). A
+// message can come from something other than a rule, by its own id: a save that failed
+// ("Couldn't save your changes"), which goes again once a save works. Pure functions, so these
+// rules are tested without a screen.
 
 import type { RuleDoc } from "@glade/core";
 
@@ -31,7 +33,7 @@ export const MESSAGE_SHOW_MS = 4000;
 export const MESSAGE_LEAVE_MS = 1500;
 
 export interface ProblemMessage extends RuleText {
-  /** The rule it is about: one message per rule. */
+  /** The rule it is about, or the id of a message no rule sent ("save"): one message per id. */
   ruleId: string;
   /** How many times the rule refused a change: 1, then "×2", "×3"… */
   count: number;
@@ -51,8 +53,21 @@ export const NO_PROBLEMS: Problems = { messages: [], arrivals: 0, heard: "" };
 export type ProblemsAction =
   /** A change was refused by these rules (in the rulebook's order). */
   | { type: "refused"; rules: readonly string[]; text: RuleTextTable }
+  /** A message no rule sent, by its own id: a failed save. It arrives as a rule's does. */
+  | { type: "note"; id: string; text: RuleText }
   | { type: "dismiss"; ruleId: string }
   | { type: "dismiss-all" };
+
+/** The id of the message a failed save adds. */
+export const SAVE_PROBLEM_ID = "save";
+
+/** The message a failed save adds (docs/planner/screen.md, Save status and sharing). */
+export const SAVE_PROBLEM: RuleText = {
+  title: "Couldn't save your changes",
+  explanation:
+    "This browser can't keep changes on this device. A private window keeps nothing, and a full disk has no room.",
+  fix: "Your changes stay while this page is open. Try again from the save status.",
+};
 
 /** A rule's words, or plain ones for a rule the table lacks (the contract tests prevent it). */
 export function ruleTextOf(ruleId: string, text: RuleTextTable): RuleText {
@@ -61,13 +76,11 @@ export function ruleTextOf(ruleId: string, text: RuleTextTable): RuleText {
     : { title: "Can't do that here", explanation: `Rule ${ruleId} refused the change.`, fix: "" };
 }
 
-/** One rule's message arrives: a new one, or its old one counted up; either way the newest. */
-function arrive(messages: readonly ProblemMessage[], ruleId: string, text: RuleTextTable) {
+/** One message arrives: a new one, or its old one counted up; either way the newest. */
+function arrive(messages: readonly ProblemMessage[], ruleId: string, text: RuleText) {
   const old = messages.find((m) => m.ruleId === ruleId);
   const others = messages.filter((m) => m.ruleId !== ruleId);
-  const message = old
-    ? { ...old, count: old.count + 1 }
-    : { ...ruleTextOf(ruleId, text), ruleId, count: 1 };
+  const message = old ? { ...old, count: old.count + 1 } : { ...text, ruleId, count: 1 };
   return [message, ...others].slice(0, MAX_PROBLEMS);
 }
 
@@ -78,12 +91,18 @@ export function problemsReducer(state: Problems, action: ProblemsAction): Proble
       if (rules.length === 0) return state;
       // The first rule is the main reason: it arrives last, so it is the newest.
       const messages = rules.reduceRight(
-        (list, id) => arrive(list, id, action.text),
+        (list, id) => arrive(list, id, ruleTextOf(id, action.text)),
         state.messages,
       );
       return { messages, arrivals: state.arrivals + 1, heard: arrivalText(messages) };
     }
+    case "note": {
+      const messages = arrive(state.messages, action.id, action.text);
+      return { messages, arrivals: state.arrivals + 1, heard: arrivalText(messages) };
+    }
     case "dismiss":
+      // A message that isn't there (a save that worked with nothing to take back) changes nothing.
+      if (!state.messages.some((m) => m.ruleId === action.ruleId)) return state;
       return { ...state, messages: state.messages.filter((m) => m.ruleId !== action.ruleId) };
     case "dismiss-all":
       return { ...state, messages: [] };

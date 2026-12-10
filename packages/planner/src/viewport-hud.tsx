@@ -18,7 +18,15 @@
 // they ride on it as it opens and closes.
 
 import { Icon, IconButton, Menu, MenuItem, Pill, Tooltip, type IconId } from "@glade/ui";
-import { useId, useLayoutEffect, useRef, type ReactNode, type Ref } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from "react";
 import {
   Button as AriaButton,
   ToggleButton,
@@ -66,7 +74,7 @@ export interface ViewportHudProps {
   coords: string | null;
   /** Undo and Redo; left out, both are greyed (nothing to undo yet). */
   history?: UndoRedo;
-  /** The save status pill, once the map saves (Phase 2). */
+  /** The save status pill (SaveStatus): on a phone, under Undo and Redo. */
   saveStatus?: ReactNode;
   /** The problems chip (problems-chip.tsx), left of the viewport menu: on a phone only. */
   problems?: ReactNode;
@@ -589,45 +597,72 @@ function DeskHud(props: ViewportHudProps) {
 
 export type SaveState = "saved" | "saving" | "failed";
 
-const SAVE_WORDS: Record<SaveState, { label: string; icon: IconId }> = {
-  saved: { label: "Saved", icon: "save" },
-  saving: { label: "Saving…", icon: "save" },
-  failed: { label: "Couldn't save", icon: "alert" },
+/** The pill's words and icon in each state; on a phone a shorter word (`phone`). */
+const SAVE_WORDS: Record<SaveState, { label: string; phone: string; icon: IconId }> = {
+  saved: { label: "Saved", phone: "Saved", icon: "file-check" },
+  saving: { label: "Saving…", phone: "Saving", icon: "loader" },
+  failed: { label: "Not saved", phone: "Retry", icon: "file-alert" },
 };
 
-/** The phone's shorter words, under the icon (docs/planner/screen.md, Save status). */
-const SAVE_WORDS_PHONE: Record<SaveState, string> = {
-  saved: "Saved",
-  saving: "Saving",
-  failed: "Retry",
-};
+/** How long a tap on the phone's save status shows its detail line. */
+const TAP_DETAIL_MS = 2000;
 
 /**
- * The save status pill: "Saved", "Saving…" or "Couldn't save" (then a click tries again). Its
- * tooltip says where the map lives; screen readers hear the changes as they happen. On a phone
- * it is a small square chip under Undo and Redo, the icon over a short word.
+ * The save status's detail line (docs/planner/screen.md, Save status and sharing): where the map
+ * was saved ("on this device", until accounts exist), what is happening, or how to try again.
+ */
+export function saveDetail(state: SaveState, where?: string, phone?: boolean): string {
+  if (state === "saving") return "Saving your changes…";
+  if (state === "failed") return `Couldn't save. ${phone ? "Tap" : "Click"} to try again`;
+  return where ? `Saved ${where} just now` : "Saved just now";
+}
+
+/**
+ * The save status pill: "Saved", "Saving…" (a turning icon) or "Not saved" in the alert colour,
+ * which tries again on a click. Its detail line shows on hover or focus, and on a phone on a tap
+ * too; screen readers hear the changes as they happen. On a phone it is a small square chip under
+ * Undo and Redo, the icon over a short word: "Saved", "Saving", "Retry".
  */
 export function SaveStatus(props: {
   state: SaveState;
-  where: string;
+  /** Where the map is saved, for the detail line: "on this device". */
+  where?: string;
   onRetry: () => void;
   compact?: boolean;
 }) {
-  const words = SAVE_WORDS[props.state];
-  const detail = props.state === "failed" ? "Try saving again" : `Saved ${props.where}`;
+  const { state, compact } = props;
+  const words = SAVE_WORDS[state];
+  const detail = saveDetail(state, props.where, compact);
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const tapped = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(tapped.current), []);
   return (
-    <Tooltip text={detail} placement={props.compact ? "start" : "bottom"}>
+    <Tooltip
+      text={detail}
+      placement={compact ? "start" : "bottom"}
+      isOpen={open}
+      onOpenChange={setOpen}
+    >
       <AriaButton
         className="glade-save"
-        data-compact={props.compact ? "" : undefined}
-        data-state={props.state}
-        aria-label={`${words.label}. ${detail}`}
-        onPress={() => {
-          if (props.state === "failed") props.onRetry();
+        data-compact={compact ? "" : undefined}
+        data-state={state}
+        aria-label={compact ? words.phone : words.label}
+        aria-describedby={`${id}-detail`}
+        onPress={(e) => {
+          if (state === "failed") return props.onRetry();
+          if (e.pointerType !== "touch") return;
+          setOpen(true);
+          clearTimeout(tapped.current);
+          tapped.current = setTimeout(() => setOpen(false), TAP_DETAIL_MS);
         }}
       >
-        <Icon id={words.icon} size={18} strokeWidth={2.6} />
-        <span>{props.compact ? SAVE_WORDS_PHONE[props.state] : words.label}</span>
+        <Icon id={words.icon} size={18} strokeWidth={2.4} />
+        <span aria-hidden="true">{compact ? words.phone : words.label}</span>
+        <span id={`${id}-detail`} className="glade-visually-hidden">
+          {detail}
+        </span>
         <span role="status" className="glade-visually-hidden">
           {words.label}
         </span>

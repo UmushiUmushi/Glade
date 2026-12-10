@@ -32,6 +32,7 @@ describe("theme", () => {
       "onStrong",
       "float",
       "onFloat",
+      "alertOnFloat",
     ] as const) {
       expect(petitPlanetTheme.dark[token], token).toBe(petitPlanetTheme.light[token]);
     }

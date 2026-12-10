@@ -57,12 +57,12 @@ card frames the map: the sea runs to the window's edges, under every control.
 - `Tab` goes through the parts in this order: the top bar, the tool rail, the options bar, the map
   and its view controls, the panels.
 
-Built so far: the top bar with the Menu, the game picker, the map's name, the modes, Undo, Redo,
-the problems chip and Preview; the tool rail with Pointer and Select; the options bar for the
-Pointer, Select, Place and the Camera; the Items, Layers and Environment panels; the view controls;
-the hint, FPS and the coordinates. Not yet: the save status and Share in the top bar, the paint
-tools and their options, the Paths panel, the zoom number between **−** and **+**, and someone
-else's map. FPS and the coordinates are two pills.
+Built so far: the top bar with the Menu, the game picker, the map's name, the save status, the
+modes, Undo, Redo, the problems chip and Preview; the tool rail with Pointer and Select; the options
+bar for the Pointer, Select, Place and the Camera; the Items, Layers and Environment panels; the view
+controls; the hint, FPS and the coordinates. Not yet: Share in the top bar, the paint tools and
+their options, the Paths panel, the zoom number between **−** and **+**, and someone else's map.
+FPS and the coordinates are two pills.
 
 At 1440 × 900, in Items with the Pointer in hand, light and dark:
 
@@ -623,6 +623,28 @@ opens the Share dialog.
 | Not saved   | —                                                          | A click on the pill tries again. The problems chip also gets the message "Couldn't save your changes".                                                                                |
 | Yellow dot  | On the pill, top right                                     | The map is Public and has changes that are not shared yet. The detail reads "Saved just now · only you see changes until you update", and a click on the pill opens the Share dialog. |
 | Share state | In the Menu, beside the map's name                         | A **Private** or **Public** pill ([Menu](#menu)). It opens the Share dialog ([sharing](../server/sharing.md#share-a-map-step-by-step)).                                               |
+
+Built so far: the save status, saving on this device
+([drafts and autosave](../server/sharing.md#drafts-and-autosave)). Its icon is a page with a tick
+(Saved), a turning ring (Saving…) or a page with an alert (Not saved). "Saving…" shows from a change
+until it is kept, about a second later. On a phone a tap shows the detail line. A save the browser
+refused adds "Couldn't save your changes" to the problems chip, with the Details "This browser
+can't keep changes on this device. A private window keeps nothing, and a full disk has no room.
+Your changes stay while this page is open. Try again from the save status." The message goes once
+a save works. Not yet: the yellow dot and Share.
+
+| Saved, light                                                       | Saved, dark                                          |
+| ------------------------------------------------------------------ | ---------------------------------------------------- |
+| ![The save status after the map's name](img/save-status-light.png) | ![The save status in dark](img/save-status-dark.png) |
+
+A browser that stores nothing: "Not saved" in the alert colour, and the problems chip's message.
+The pill stays cream in dark, so "Not saved" keeps the colour that reads on cream
+(`alert-on-float`), not the light alert colour that dark cards use.
+
+| Not saved, light and dark                                                                                       |
+| --------------------------------------------------------------------------------------------------------------- |
+| ![Not saved, and "Couldn't save your changes" on the problems chip](img/save-status-not-saved.png)              |
+| ![Not saved in dark, and "Couldn't save your changes" on the problems chip](img/save-status-not-saved-dark.png) |
 
 ### Someone else's map (view only)
 

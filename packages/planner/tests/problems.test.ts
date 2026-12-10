@@ -1,7 +1,8 @@
 // The problems chip's messages: a refusal adds one message per rule, with the rule's words; the
-// same rule again counts up and comes first; at most 6 are kept; Dismiss and Dismiss all; the
-// chip's name and what screen readers hear; a rule text table that lacks a rule fails the check;
-// and a new message closes by itself after 4 seconds, paused while the pointer or keyboard is on it.
+// same rule again counts up and comes first; at most 6 are kept; Dismiss and Dismiss all; a failed
+// save's own message; the chip's name and what screen readers hear; a rule text table that lacks a
+// rule fails the check; and a new message closes by itself after 4 seconds, paused while the
+// pointer or keyboard is on it.
 
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -15,6 +16,8 @@ import {
   problemsReducer,
   ruleTextGaps,
   ruleTextOf,
+  SAVE_PROBLEM,
+  SAVE_PROBLEM_ID,
   timesText,
   type Problems,
   type ProblemsAction,
@@ -87,6 +90,20 @@ describe("problem messages", () => {
       refused("I3"),
     );
     expect(again.messages[0].count).toBe(1);
+  });
+
+  it("a failed save adds its own message, which counts up and goes once a save works", () => {
+    const failed: ProblemsAction = { type: "note", id: SAVE_PROBLEM_ID, text: SAVE_PROBLEM };
+    const p = run(refused("I3"), failed);
+    expect(ids(p)).toEqual(["save", "I3"]);
+    expect(p.messages[0]).toMatchObject({ title: "Couldn't save your changes", count: 1 });
+    expect(p.heard).toBe("New: Couldn't save your changes. 2 messages.");
+    expect(p.arrivals).toBe(2);
+    expect(problemsReducer(p, failed).messages[0].count).toBe(2);
+    const saved = problemsReducer(p, { type: "dismiss", ruleId: SAVE_PROBLEM_ID });
+    expect(ids(saved)).toEqual(["I3"]);
+    // Taking back a message that isn't there changes nothing.
+    expect(problemsReducer(saved, { type: "dismiss", ruleId: SAVE_PROBLEM_ID })).toBe(saved);
   });
 
   it("a rule the table lacks still says something", () => {

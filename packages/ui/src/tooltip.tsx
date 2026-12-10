@@ -32,6 +32,9 @@ export interface TooltipProps {
   children: ReactElement;
   placement?: "top" | "bottom" | "start" | "end";
   delay?: number;
+  /** Shown or not, when the control decides (a tap shows the save status's detail line). */
+  isOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 /** Ends the press `down` began without a press: React Aria hears it cancelled, the control unused. */
@@ -147,9 +150,10 @@ function LongPressName() {
   return null;
 }
 
-export function Tooltip({ text, shortcut, children, placement = "top", delay }: TooltipProps) {
+export function Tooltip({ text, shortcut, children, placement = "top", ...props }: TooltipProps) {
+  const { delay, isOpen, onOpenChange } = props;
   return (
-    <TooltipTrigger delay={delay ?? TOOLTIP_DELAY_MS}>
+    <TooltipTrigger delay={delay ?? TOOLTIP_DELAY_MS} isOpen={isOpen} onOpenChange={onOpenChange}>
       {children}
       <AriaTooltip className="glade-tooltip" placement={placement} offset={8}>
         {text}

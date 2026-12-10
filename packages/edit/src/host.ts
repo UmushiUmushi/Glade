@@ -1,18 +1,21 @@
 // The worker's side of the editor: it owns the real map, the bound map type and the editor with
 // its undo history, and answers the screen's requests one at a time (docs/edit/README.md, The
 // editor worker). It knows no thread: `serveEditor` joins it to a worker's messages, and tests
-// call it directly.
+// call it directly. A map file it is asked to load is read by the map type's `read`, which the
+// app gives (its file format), so this package knows no file format.
 
-import { bind, type MapDefinition } from "@glade/core";
+import { bind, type Doc, type MapDefinition } from "@glade/core";
 import { err, gladeError, ok, tryCatch, type GladeError, type Result } from "@glade/errors";
 import { createEditor, type Editor } from "./editor";
-import type { EditorAnswers, EditorReply, EditorRequest, TxAnswer } from "./messages";
+import type { EditorAnswers, EditorReply, EditorRequest, MapSource, TxAnswer } from "./messages";
 import type { OpTable, TxResult } from "./transaction";
 
 /** A map type the editor can open: its definition and its ops. */
 export interface EditableMap {
   map: MapDefinition;
   ops: OpTable;
+  /** Reads a map file of this map type; without it, no file of it opens. */
+  read?(text: string): Result<Doc, GladeError>;
 }
 
 export interface EditorHostDeps {
@@ -43,6 +46,25 @@ function txAnswer(result: Result<TxResult, GladeError>): Answer<"transact"> {
   return ok({ status, patch, violations, added, region, leftOut });
 }
 
+/** The map type a load asks for, and its map: new, the screen's own, or read from a file of it. */
+function opening(
+  source: MapSource,
+  find: EditorHostDeps["find"],
+): Result<{ found: EditableMap; doc: Doc }, GladeError> {
+  const [game, map] =
+    source.kind === "doc" ? [source.doc.game, source.doc.map] : [source.game, source.map];
+  const found = find(game, map);
+  if (!found) return refuse("no such map");
+  if (source.kind === "new") return ok({ found, doc: found.map.newDoc(source.name) });
+  if (source.kind === "doc") return ok({ found, doc: source.doc });
+  if (!found.read) return refuse("this map type reads no files");
+  const read = found.read(source.text);
+  if (!read.ok) return read;
+  const doc = read.value;
+  if (doc.game === game && doc.map === map) return ok({ found, doc });
+  return err(gladeError("GLD-FILE-001", { detail: { reason: `a map of ${doc.game}/${doc.map}` } }));
+}
+
 export function createEditorHost(deps: EditorHostDeps): EditorHost {
   let open: { map: MapDefinition; editor: Editor } | null = null;
   /** The preview that runs next, and the newest token seen. */
@@ -50,15 +72,13 @@ export function createEditorHost(deps: EditorHostDeps): EditorHost {
   let newest = -Infinity;
 
   function load({ source, catalog }: Request<"load">): Answer<"load"> {
-    const [game, map] =
-      source.kind === "new" ? [source.game, source.map] : [source.doc.game, source.doc.map];
-    const found = deps.find(game, map);
-    if (!found) return refuse("no such map");
-    const doc = source.kind === "new" ? found.map.newDoc(source.name) : source.doc;
+    const opened = opening(source, deps.find);
+    if (!opened.ok) return opened;
+    const { found, doc } = opened.value;
     // A new editor: its undo history starts empty.
     const editor = createEditor({ game: bind(found.map, catalog), ops: found.ops, doc });
     open = { map: found.map, editor };
-    return ok(source.kind === "new" ? { doc: editor.doc() } : {});
+    return ok(source.kind === "doc" ? {} : { doc: editor.doc() });
   }
 
   /** The answer to any request but a preview. */
