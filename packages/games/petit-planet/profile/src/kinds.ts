@@ -9,6 +9,18 @@ import { z } from "zod";
 import { kindChain, type Catalog as CoreCatalog, type KindDef } from "@glade/core";
 import { MODEL_LIMITS, modelProblems, modelSchema, type ModelLimits } from "@glade/render";
 import { BLOCK_TILES } from "./items";
+import { params as planetParams } from "./maps/planet/data";
+
+/** How wide an incline can be, in tiles. Its length is the island's `params.inclineLength`. */
+export const INCLINE_WIDTHS: readonly number[] = [1, 2];
+
+/**
+ * Whether an incline's footprint (half tiles, rotation 0: w across, h from the high end to the
+ * foot) is one the game has: 1 or 2 tiles across and `length` tiles long.
+ */
+export function inclineSizeFits(footprint: { w: number; h: number }, length: number): boolean {
+  return INCLINE_WIDTHS.some((w) => footprint.w === 2 * w) && footprint.h === 2 * length;
+}
 
 /** Fields every catalog entry has (paths: type, kind, glyph and description only). */
 export const commonFields: Record<string, string> = {
@@ -88,8 +100,9 @@ export const kinds: KindDef[] = [
   {
     kind: "incline",
     description:
-      "Ramps up a cliff, 1 or 2 tiles wide and 2 long. The high end faces north at rotation 0 " +
-      "and sits on the cliff edge; the rest stands on the ground one level below.",
+      "Ramps up a cliff, 1 or 2 tiles wide and 3 long (params.inclineLength). The high end faces " +
+      "north at rotation 0: its top half tile rests on the cliff top along the edge, and the " +
+      "other 2.5 tiles stand on the ground one level below.",
     rules: ["O1", "O2", "I1", "I3", "I6"],
   },
   {
@@ -216,7 +229,8 @@ function baseOfKind(k: unknown, catalog?: CoreCatalog): BaseKind | undefined {
 /**
  * Problems with one catalog entry, each naming the field or model part, or [] when it is fine:
  * its kind, its fields (entrySchemas, by base kind), then its model against its footprint and
- * the map's params.modelLimits, linking pieces one tile, and bridges sized as they are named.
+ * the map's params.modelLimits, linking pieces one tile, bridges sized as they are named, and
+ * inclines 1 or 2 tiles across and params.inclineLength long.
  * Pass the app's catalog when its kinds include its own. Apps that draw blocks at another height
  * pass their own blockSize (tiles per block).
  */
@@ -253,6 +267,14 @@ export function entryProblems(
   ) {
     out.push(
       `footprint: a ${e.majorSize.w}x${e.majorSize.l} bridge is { w: ${2 * e.majorSize.w}, h: ${2 * e.majorSize.l} }`,
+    );
+  }
+  const long = (map.params as { inclineLength?: number } | undefined)?.inclineLength;
+  const length = long ?? planetParams.inclineLength;
+  if (base === "incline" && !inclineSizeFits(e.footprint, length)) {
+    const sizes = INCLINE_WIDTHS.map((w) => `{ w: ${2 * w}, h: ${2 * length} }`).join(" or ");
+    out.push(
+      `footprint: an incline is ${INCLINE_WIDTHS.join(" or ")} tiles across and ${length} long, ${sizes}`,
     );
   }
   if (e.model) {

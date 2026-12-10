@@ -123,8 +123,8 @@ export const testCatalog: Catalog = {
     bridge(1, 7),
     bridge(2, 5),
     bridge(2, 6),
-    { type: "incline-1x2", kind: "incline", footprint: { w: 2, h: 4 }, shape: "steps", glyph: "/" },
-    { type: "incline-2x2", kind: "incline", footprint: { w: 4, h: 4 }, shape: "steps", glyph: "/" },
+    { type: "incline-1x3", kind: "incline", footprint: { w: 2, h: 6 }, shape: "steps", glyph: "/" },
+    { type: "incline-2x3", kind: "incline", footprint: { w: 4, h: 6 }, shape: "steps", glyph: "/" },
     // Tables (things can stand on their tops) and things that can stand on them.
     table("table-2x2", { w: 4, h: 4 }, { w: 12, h: 12 }),
     table("table-1x1", { w: 2, h: 2 }, { w: 6, h: 6 }),

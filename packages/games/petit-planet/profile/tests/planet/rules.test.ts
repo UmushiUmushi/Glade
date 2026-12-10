@@ -1,21 +1,24 @@
 // The island's rulebook as a whole, then one group of tests per rule.
 
 import { describe, expect, it } from "vitest";
-import { setCornerAt, type MapDoc } from "../../src/maps/planet/model";
+import { itemRect, itemsOf, setCornerAt, type MapDoc } from "../../src/maps/planet/model";
 import type { Params } from "../../src/maps/planet/profile";
-import { petitPlanet, rulesDoc } from "../../src";
-import { customizeMap, validate } from "@glade/core";
+import { petitPlanet, planet, rulesDoc } from "../../src";
+import { testCatalog } from "../../samples";
+import { bind, customizeMap, validate } from "@glade/core";
 import { deserializeMap, serializeMap } from "@glade/core";
 import {
   addItems,
   addPlants,
   blankMap,
+  catalog,
   fillTerrain,
   game,
   item,
   plant,
   setPathAt,
   stamp,
+  T,
 } from "./helpers";
 
 /** Violations with the game's rules, optionally with some params changed (customizeMap). */
@@ -739,74 +742,155 @@ function withHouse(rot: 0 | 90 | 180 | 270 = 0) {
 describe("I6 incline-on-cliff-edge", () => {
   // A cliff at level 2 to the north (ty 50..59) above flat ground at level 1 (ty 60 on). Terrain
   // block 59's half along the edge is minor row 118; an incline facing north (rotation 0) at minor
-  // y 118 covers 118..121: the edge row, then blocks 60 and 61 below.
+  // y 118 covers 118..123: the edge row (its top half tile, on the cliff top), then 2.5 tiles of
+  // low ground: blocks 60 and 61 and half of 62.
   const cliffNorth = () => fillTerrain(blankMap(), 40, 50, 31, 10, 2);
+  /** The beta's incline, 2 tiles long: catalogs made before today's size still have it. */
+  const beta = {
+    type: "incline-1x2",
+    kind: "incline",
+    footprint: { w: 2, h: 4 },
+    shape: "steps",
+    glyph: "/",
+  };
+  const withBeta = bind(planet, { entries: [...testCatalog.entries, beta] });
+
+  it("is 1 or 2 tiles across and 3 long: 6 half tiles from the high end to the foot", () => {
+    for (const type of ["incline-1x3", "incline-2x3"]) {
+      const { w, h } = itemRect(catalog, item(type, 100, 118));
+      expect([w, h]).toEqual([type === "incline-1x3" ? 2 : 4, 6]);
+      expect(itemRect(catalog, item(type, 100, 118, 90))).toMatchObject({ w: 6, h: w });
+    }
+    expect(game.params.inclineLength).toBe(3);
+  });
 
   it("accepts inclines climbing one level onto a straight cliff edge, 1 and 2 tiles wide", () => {
     const map = cliffNorth();
-    addItems(map, item("incline-1x2", 100, 118), item("incline-2x2", 110, 118));
+    addItems(map, item("incline-1x3", 100, 118), item("incline-2x3", 110, 118));
     expect(violations(map, "I6")).toEqual([]);
     expect(violations(map, "I2")).toEqual([]);
   });
 
+  it("rests its top half tile on the cliff top and the other 2.5 tiles on the low ground", () => {
+    const map = cliffNorth();
+    const ramp = item("incline-1x3", 100, 118);
+    const rows = Array.from({ length: itemRect(catalog, ramp).h }, (_, k) => 118 + k);
+    // Minor row m is in terrain block ceil(m / 2): the first row on level 2, five on level 1.
+    expect(rows.map((m) => T(map, 50, Math.ceil(m / 2)).h)).toEqual([2, 1, 1, 1, 1, 1]);
+  });
+
   it("follows rotation: south, east and west facing high ends", () => {
     const south = fillTerrain(blankMap(), 40, 60, 31, 10, 2); // cliff from ty 60
-    addItems(south, item("incline-1x2", 100, 116, 180)); // high end row 119 = block 60's edge
+    addItems(south, item("incline-1x3", 100, 114, 180)); // high end row 119 = block 60's edge
     expect(violations(south, "I6")).toEqual([]);
     const east = fillTerrain(blankMap(), 60, 40, 10, 31, 2); // cliff from tx 60
-    addItems(east, item("incline-1x2", 116, 100, 90));
+    addItems(east, item("incline-1x3", 114, 100, 90)); // high end column 119
     expect(violations(east, "I6")).toEqual([]);
     const west = fillTerrain(blankMap(), 50, 40, 10, 31, 2); // cliff up to tx 59
-    addItems(west, item("incline-1x2", 118, 100, 270));
+    addItems(west, item("incline-1x3", 118, 100, 270));
     expect(violations(west, "I6")).toEqual([]);
   });
 
-  it("rejects a high end that is not on the half block along the edge, with a shift hint", () => {
+  it("rejects a top half tile that is not on the half block along the edge, with a shift hint", () => {
     const map = cliffNorth();
-    addItems(map, item("incline-1x2", 100, 117));
+    addItems(map, item("incline-1x3", 100, 117));
     const [v] = violations(map, "I6");
-    expect(v.message).toMatch(/high end must sit on the half block along a cliff edge/);
+    expect(v.message).toMatch(/top half tile must rest on the half block along a cliff edge/);
     expect(v.hint).toMatch(/y=116 or y=118/);
+  });
+
+  it("rejects an incline a tile too far up: its high end on the cliff top, its foot on the face", () => {
+    const map = cliffNorth();
+    addItems(map, item("incline-1x3", 100, 116)); // high end on block 58, foot rows 117..121
+    expect(violations(map, "I6")[0].message).toMatch(/not flat \(levels 1, 2\)/);
   });
 
   it("rejects an incline facing away from the cliff", () => {
     const map = cliffNorth();
-    addItems(map, item("incline-1x2", 100, 116, 180));
+    // Its foot on the cliff top (blocks 57..59) and its high end beyond the edge, on block 60.
+    addItems(map, item("incline-1x3", 100, 114, 180));
     expect(violations(map, "I6")[0].message).toMatch(/straight cliff edge exactly 1 level/);
   });
 
   it("rejects a cliff two levels high, unless the params allow it", () => {
     const map = fillTerrain(blankMap(), 40, 50, 31, 10, 3);
-    addItems(map, item("incline-1x2", 100, 118));
+    addItems(map, item("incline-1x3", 100, 118));
     expect(violations(map, "I6")[0].message).toMatch(/exactly 1 level/);
     expect(violations(map, "I6", { inclineRise: 2 })).toEqual([]);
   });
 
   it("rejects a corner: the cliff must run along the incline's whole width", () => {
     const map = fillTerrain(blankMap(), 40, 50, 16, 10, 2); // cliff ends at tx 55
-    addItems(map, item("incline-2x2", 108, 118)); // across tx 54..56
+    addItems(map, item("incline-2x3", 108, 118)); // across tx 54..56
     const [v] = violations(map, "I6");
     expect(v.message).toMatch(/part of it is not \(a corner\?\)/);
   });
 
-  it("rejects water or uneven ground at the foot", () => {
-    const wet = fillTerrain(cliffNorth(), 50, 61, 2, 1, 1, true);
-    addItems(wet, item("incline-1x2", 100, 118));
-    expect(violations(wet, "I6")[0].message).toMatch(/water or off the map/);
-    const uneven = fillTerrain(cliffNorth(), 50, 61, 2, 1, 0);
-    addItems(uneven, item("incline-1x2", 100, 118));
-    expect(violations(uneven, "I6")[0].message).toMatch(/not flat/);
+  it("rejects water or uneven ground anywhere under its 2.5 tiles, the foot's half tile too", () => {
+    for (const ty of [60, 61, 62]) {
+      const wet = fillTerrain(cliffNorth(), 50, ty, 2, 1, 1, true);
+      addItems(wet, item("incline-1x3", 100, 118));
+      expect(violations(wet, "I6")[0].message, `ty ${ty}`).toMatch(/water or off the map/);
+      const uneven = fillTerrain(cliffNorth(), 50, ty, 2, 1, 0);
+      addItems(uneven, item("incline-1x3", 100, 118));
+      expect(violations(uneven, "I6")[0].message, `ty ${ty}`).toMatch(/not flat/);
+    }
+    // Block 63 is past the foot.
+    const beyond = fillTerrain(cliffNorth(), 50, 63, 2, 1, 0);
+    addItems(beyond, item("incline-1x3", 100, 118));
+    expect(violations(beyond, "I6")).toEqual([]);
+  });
+
+  it("rejects an incline of the beta's size, 2 tiles long, naming today's size", () => {
+    const map = cliffNorth();
+    addItems(map, item("incline-1x2", 100, 118));
+    const [v] = validate(map, withBeta).filter((x) => x.ruleId === "I6");
+    expect(v.message).toMatch(/is 1 x 2 tiles; inclines are 1 or 2 tiles across and 3 long/);
+    expect(v.hint).toBe("use an incline 3 tiles long");
+    // An app that keeps the beta's inclines says so in the params.
+    const betaRules = customizeMap(withBeta, { params: { inclineLength: 2 } });
+    expect(validate(map, betaRules).filter((x) => x.ruleId === "I6")).toEqual([]);
   });
 
   it("lets a path run underneath, but not plants", () => {
     const map = cliffNorth();
-    addItems(map, item("incline-1x2", 100, 118));
-    setPathAt(map, 50, 60, "stone");
+    addItems(map, item("incline-1x3", 100, 118));
+    setPathAt(map, 50, 62, "stone"); // under the foot
     addPlants(map, plant("bush", 50, 60));
     expect(violations(map, "I6")).toEqual([]);
     expect(violations(map, "P2")).toEqual([]);
     expect(violations(map, "L5").map((v) => v.message)).toEqual([
-      expect.stringMatching(/bush p\d+ .*incline-1x2/),
+      expect.stringMatching(/bush p\d+ .*incline-1x3/),
+    ]);
+  });
+});
+
+describe("a map saved with the beta's 2-tile inclines", () => {
+  // A map stores where an incline is and how it is turned, never its size: its size is its
+  // catalog entry's. So a map saved with 2-tile inclines loads as it was, and each one keeps the
+  // footprint its catalog gives.
+  const cliff = () => fillTerrain(blankMap(), 40, 50, 31, 10, 2);
+  const beta = {
+    type: "incline-1x2",
+    kind: "incline",
+    footprint: { w: 2, h: 4 },
+    shape: "steps",
+    glyph: "/",
+  };
+  const oldCatalog = { entries: [...testCatalog.entries, beta] };
+
+  it("still loads, its inclines where they were and as big as their catalog says", () => {
+    const saved = cliff();
+    addItems(saved, { id: "ramp", type: "incline-1x2", mx: 100, my: 118, rot: 0 });
+    const loaded = deserializeMap(serializeMap(saved, game), petitPlanet) as MapDoc;
+    expect(itemsOf(loaded)).toEqual([
+      { id: "ramp", type: "incline-1x2", mx: 100, my: 118, rot: 0 },
+    ]);
+    const old = bind(planet, oldCatalog);
+    expect(itemRect(old.catalog, itemsOf(loaded)[0])).toMatchObject({ w: 2, h: 4 });
+    // Today's rules name its size, so the planner shows it among the problems.
+    expect(validate(loaded, old).map((v) => [v.ruleId, v.message])).toEqual([
+      ["I6", expect.stringMatching(/is 1 x 2 tiles; inclines are 1 or 2 tiles across and 3 long/)],
     ]);
   });
 });

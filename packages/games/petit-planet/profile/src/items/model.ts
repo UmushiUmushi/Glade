@@ -58,15 +58,17 @@ export function doorPart(model: Model, w: number): ModelPart | null {
 }
 
 /**
- * An incline's default look at rotation 0 (high end north, z = 0): four steps across its width
- * `w` (tiles), each half a tile deep, climbing `rise` blocks to the cliff top.
+ * An incline's default look at rotation 0 (high end north, z = 0): steps across its width `w`
+ * (tiles), one for each half tile of its length `d` (tiles), climbing `rise` blocks to the cliff
+ * top. The last step is the top half tile, which rests on the cliff top.
  */
-export function inclineModel(w: number, rise: number, color = "#b8a888"): Model {
+export function inclineModel(w: number, d: number, rise: number, color = "#b8a888"): Model {
+  const n = Math.max(1, Math.round(2 * d));
   return {
-    parts: [0, 1, 2, 3].map((k) => ({
+    parts: Array.from({ length: n }, (_, k) => ({
       shape: "box" as const,
-      at: [w / 2, 0, 2 - 0.25 - 0.5 * k] as [number, number, number],
-      size: [w, (rise * (k + 1)) / 4, 0.5] as [number, number, number],
+      at: [w / 2, 0, d - 0.25 - 0.5 * k] as [number, number, number],
+      size: [w, (rise * (k + 1)) / n, 0.5] as [number, number, number],
       color,
     })),
   };
@@ -75,8 +77,8 @@ export function inclineModel(w: number, rise: number, color = "#b8a888"): Model 
 /**
  * How the catalog entry named `type` looks: its own model (or `model` in its place, e.g. an app's
  * model for one of its states), a plain block of its size when it has none, or a small grey stub
- * for a type the catalog lacks. An incline without a model is four steps climbing `rise` blocks
- * (default 1); a building gets a door on its front.
+ * for a type the catalog lacks. An incline without a model is steps, one a half tile, climbing
+ * `rise` blocks (default 1); a building gets a door on its front.
  */
 export function itemModel(
   catalog: Catalog,
@@ -86,7 +88,9 @@ export function itemModel(
   const e = catalogEntry(catalog, type);
   const own = opts.model ?? e?.model;
   const w = (e?.footprint.w ?? 1) / 2;
-  if (!own && e && baseOf(catalog, type) === "incline") return inclineModel(w, opts.rise ?? 1);
+  if (!own && e && baseOf(catalog, type) === "incline") {
+    return inclineModel(w, e.footprint.h / 2, opts.rise ?? 1);
+  }
   const model = own ?? standIn(e);
   const door = isA(catalog, type, "building") ? doorPart(model, w) : null;
   return door ? { parts: [...model.parts, door] } : model;

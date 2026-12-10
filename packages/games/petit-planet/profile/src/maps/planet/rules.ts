@@ -51,6 +51,7 @@ import {
   pathEntry,
   type CatalogEntry,
 } from "../../catalog";
+import { INCLINE_WIDTHS, inclineSizeFits } from "../../kinds";
 import {
   rulesDoc as describeRules,
   type Rule as CoreRule,
@@ -355,22 +356,24 @@ function checkBridge(map: MapDoc, ctx: RuleContext, item: Item, entry: CatalogEn
 
 // ---- inclines ----
 //
-// An incline climbs one level (params.inclineRise) from flat ground up onto a cliff. It is always
-// two tiles long: its high end sits on the half block along the cliff edge (one minor row) and
-// the other 1.5 tiles on the ground below. At rotation 0 the high end faces north, turning
-// clockwise with rotation (90 east, 180 south, 270 west). Terrain block t covers minor 2t-1..2t,
-// so a high end facing north or west sits on an even minor row, one facing south or east on an
-// odd one.
+// An incline climbs one level (params.inclineRise) from flat ground up onto a cliff. It is
+// params.inclineLength tiles long (3 in the game): its top half tile rests on the half block along
+// the cliff edge (one minor row) and the rest, 2.5 tiles, stands on the ground below. At rotation
+// 0 the high end faces north, turning clockwise with rotation (90 east, 180 south, 270 west).
+// Terrain block t covers minor 2t-1..2t, so a high end facing north or west sits on an even minor
+// row, one facing south or east on an odd one.
 
 interface InclineGeometry {
   alongY: boolean;
   /** Minor coordinate of the high end's row along the incline's length. */
   edgeRow: number;
-  /** Length along the incline in minor cells (4 for every incline in the game). */
+  /** Length along the incline in minor cells (6 for every incline in the game). */
   length: number;
+  /** Width across the incline in minor cells (2 or 4). */
+  width: number;
   /** Terrain index of the cliff block the high end sits on, and of the blocks below it. */
   upper: number;
-  lower: [number, number];
+  lower: number[];
   /** Terrain index range across the incline's width. */
   c0: number;
   c1: number;
@@ -382,18 +385,25 @@ export function inclineGeometry(item: Item, rect: Rect): InclineGeometry {
   const alongY = item.rot === 0 || item.rot === 180;
   const lo = alongY ? rect.y : rect.x;
   const length = alongY ? rect.h : rect.w;
+  const width = alongY ? rect.w : rect.h;
   const across0 = alongY ? rect.x : rect.y;
-  const across1 = across0 + (alongY ? rect.w : rect.h) - 1;
+  const across1 = across0 + width - 1;
   const highFirst = item.rot === 0 || item.rot === 270;
   const edgeRow = highFirst ? lo : lo + length - 1;
   const upper = terrainOfMinor(edgeRow);
   const step = highFirst ? 1 : -1;
+  // The rows below the edge row reach half into the last block: 5 rows cover 3 blocks.
+  const lower = Array.from(
+    { length: Math.ceil((length - 1) / 2) },
+    (_, k) => upper + step * (k + 1),
+  );
   return {
     alongY,
     edgeRow,
     length,
+    width,
     upper,
-    lower: [upper + step, upper + 2 * step],
+    lower,
     c0: terrainOfMinor(across0),
     c1: terrainOfMinor(across1),
     onEdge: Math.abs(edgeRow % 2) === (highFirst ? 0 : 1),
@@ -407,13 +417,17 @@ function checkIncline(map: MapDoc, ctx: RuleContext, item: Item): Violation[] {
   const base = { ruleId: "I6", objectIds: [item.id] };
   const name = `${item.type} ${item.id}`;
   const rise = ctx.profile.inclineRise;
+  const long = ctx.profile.inclineLength;
 
-  if (g.length !== 4) {
+  if (!inclineSizeFits({ w: g.width, h: g.length }, long)) {
     return [
       {
         ...base,
-        message: `${name} is ${g.length / 2} tiles long; inclines are 2`,
+        message:
+          `${name} is ${g.width / 2} x ${g.length / 2} tiles; inclines are ` +
+          `${INCLINE_WIDTHS.join(" or ")} tiles across and ${long} long`,
         cells: minorCells(rect),
+        hint: `use an incline ${long} tiles long`,
       },
     ];
   }
@@ -422,7 +436,7 @@ function checkIncline(map: MapDoc, ctx: RuleContext, item: Item): Violation[] {
     return [
       {
         ...base,
-        message: `${name}'s high end must sit on the half block along a cliff edge`,
+        message: `${name}'s top half tile must rest on the half block along a cliff edge`,
         cells: minorCells(rect),
         hint: `shift by one minor cell (${axis}=${start - 1} or ${axis}=${start + 1})`,
       },
@@ -1208,9 +1222,10 @@ const ruleList: Rule[] = [
     id: "I6",
     name: "incline-on-cliff-edge",
     description:
-      "An incline (two tiles long) climbs exactly inclineRise levels (default 1) from flat, dry " +
-      "ground up onto a straight cliff edge: its high end sits on the half block along the edge " +
-      "and the other 1.5 tiles on the ground below. Not on a corner. Paths may run underneath.",
+      "An incline (1 or 2 tiles across and inclineLength tiles long, default 3) climbs exactly " +
+      "inclineRise levels (default 1) from flat, dry ground up onto a straight cliff edge: its " +
+      "top half tile rests on the half block along the edge and the other 2.5 tiles stand on the " +
+      "ground below. Not on a corner. Paths may run underneath.",
     local: true,
     check(map, ctx) {
       const out: Violation[] = [];
