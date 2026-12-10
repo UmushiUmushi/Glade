@@ -340,7 +340,7 @@
 }
 
 .glade-save[data-state="failed"] {
-  color: var(--alert);
+  color: var(--alert-on-float);
   cursor: pointer;
 }
 

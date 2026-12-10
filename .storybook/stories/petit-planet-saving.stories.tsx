@@ -3,9 +3,10 @@
 // IndexedDB (a database of its own for each story). A chair placed shows the save status after the
 // map's name reading "Saving…", then "Saved" ("Saved on this device just now"); a reload (the app
 // started again, with nothing kept but what the browser stored) opens the island with the chair,
-// Undo and Redo greyed. A browser that refuses to store shows "Not saved" in the alert colour and
-// the problems chip's "Couldn't save your changes"; a click tries again. On a phone the status sits
-// under Undo and Redo. The checks run in the Plan: the test browser draws 3D in software.
+// Undo and Redo greyed. A browser that refuses to store shows "Not saved" in the alert colour,
+// readable on the cream pill in light and dark, and the problems chip's "Couldn't save your
+// changes"; a click tries again. On a phone the status sits under Undo and Redo. The checks run in
+// the Plan: the test browser draws 3D in software.
 
 import { bind, entityLayer, type Doc } from "@glade/core";
 import { petitPlanet } from "@glade/petit-planet-profile";
@@ -22,7 +23,9 @@ import {
   type EditorBridge,
   type OpenEditor,
 } from "@glade/web/src/platform/editor-bridge";
+import { memorySettings, type ThemeSetting } from "@glade/web/src/app/settings/settings";
 import { browserMaps, memoryMaps, type MapStore } from "@glade/web/src/platform/map-store";
+import { contrastRatio } from "@glade/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useEffect, useMemo, useState } from "react";
 import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
@@ -75,6 +78,8 @@ interface PlannerProps {
   onError: () => void;
   layout: "desktop" | "phone";
   storage: "device" | "refusing";
+  /** Light or dark, as Settings picks it. */
+  theme: ThemeSetting;
 }
 
 /**
@@ -87,6 +92,7 @@ function Visit(props: PlannerProps & { database: string }) {
     () => (props.storage === "device" ? browserMaps(indexedDB, props.database) : refusing()),
     [props.storage, props.database],
   );
+  const settings = useMemo(() => memorySettings({ theme: props.theme }), [props.theme]);
   const open = useMemo<OpenEditor>(
     () => () => {
       const bridge = browserEditor(window, props.onError, spawnEditorWorker);
@@ -104,6 +110,7 @@ function Visit(props: PlannerProps & { database: string }) {
       layout={props.layout}
       openEditor={open}
       maps={maps}
+      settings={settings}
     />
   );
 }
@@ -126,7 +133,7 @@ const meta = {
   title: "Petit Planet/Saving",
   component: SavingPlanner,
   // The test browser is narrower than a desktop: force the desktop layout, as Settings can.
-  args: { onError: fn(), layout: "desktop", storage: "device" },
+  args: { onError: fn(), layout: "desktop", storage: "device", theme: "system" },
   parameters: { layout: "fullscreen", viewport: { options: PHONE } },
   beforeEach: () => {
     page.bridge = null;
@@ -179,14 +186,27 @@ async function placeChair(canvasElement: HTMLElement) {
 const pill = (canvasElement: HTMLElement, name: string) =>
   within(canvasElement).findByRole("button", { name }, SLOW);
 
-/** The alert colour of the page's theme, as the browser computes a colour. */
-function alertColour(el: HTMLElement): string {
+/** A problem's colour on a float in the page's theme, as the browser computes it. */
+function alertOnFloat(el: HTMLElement): string {
   const probe = el.ownerDocument.createElement("span");
-  probe.style.color = "var(--alert)";
+  probe.style.color = "var(--alert-on-float)";
   el.appendChild(probe);
   const colour = getComputedStyle(probe).color;
   probe.remove();
   return colour;
+}
+
+/** A colour the browser computed, `rgb(239, 233, 212)`, as `#efe9d4`. */
+const hex = (rgb: string) =>
+  `#${(rgb.match(/\d+/g) ?? [])
+    .slice(0, 3)
+    .map((n) => Number(n).toString(16).padStart(2, "0"))
+    .join("")}`;
+
+/** How far the pill's words stand out from the pill, as the browser draws them. */
+function wordsContrast(el: HTMLElement): number | null {
+  const style = getComputedStyle(el);
+  return contrastRatio(hex(style.color), hex(style.backgroundColor));
 }
 
 /**
@@ -222,8 +242,8 @@ export const KeptAfterReload: Story = {
 };
 
 /**
- * A browser that stores nothing: after a change the status reads "Not saved" in the alert colour
- * and the problems chip says "Couldn't save your changes". Once the browser stores again, a click
+ * A browser that stores nothing: after a change the status reads "Not saved" in the alert colour,
+ * readable on the cream pill (4.5 : 1), and the problems chip says "Couldn't save your changes". Once the browser stores again, a click
  * on the status saves: "Saved", and the message goes.
  */
 export const NotSaved: Story = {
@@ -233,7 +253,8 @@ export const NotSaved: Story = {
     await placeChair(canvasElement);
     const failed = await pill(canvasElement, "Not saved");
     await expect(failed).toHaveAccessibleDescription("Couldn't save. Click to try again");
-    await expect(getComputedStyle(failed).color).toBe(alertColour(failed));
+    await expect(getComputedStyle(failed).color).toBe(alertOnFloat(failed));
+    await expect(wordsContrast(failed)).toBeGreaterThanOrEqual(4.5);
     const canvas = within(canvasElement);
     const chip = await canvas.findByRole("button", { name: /Couldn't save your changes/ }, SLOW);
     await expect(chip).toBeVisible();
@@ -247,6 +268,12 @@ export const NotSaved: Story = {
     await waitFor(() => expect(canvas.queryByRole("button", { name: /message/ })).toBeNull());
   },
 };
+
+/**
+ * The same in dark: the pill stays cream, so "Not saved" keeps the light alert colour and stays
+ * readable on it.
+ */
+export const NotSavedDark: Story = { ...NotSaved, args: { ...NotSaved.args, theme: "dark" } };
 
 /** On a phone the save status is a small chip under Undo and Redo, reading "Saved". */
 export const OnAPhone: Story = {

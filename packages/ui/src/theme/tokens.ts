@@ -37,6 +37,8 @@ export interface ThemeColors {
   float: string;
   onFloat: string;
   floatPress: string;
+  /** A problem's words on a float: "Not saved" on the save status. */
+  alertOnFloat: string;
   /** Destroying things: Delete. */
   danger: string;
   onDanger: string;

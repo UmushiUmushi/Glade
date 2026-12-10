@@ -65,6 +65,7 @@ the same look as the screen they came from.
 | `strong` / `on-strong` (cocoa)   | `#3d3632` / `#f5f0d1` | same                  | Dark buttons, info pills, toasts          |
 | `float` / `on-float` (cream)     | `#efe9d4` / `#3d3632` | same                  | Buttons floating on the map               |
 | `float-press`                    | `#e2dcc4`             | same                  | The stepper's buttons inside a float pill |
+| `alert-on-float`                 | `#a8372a`             | same                  | A problem on a float pill: "Not saved"    |
 | `selected` / `on-selected` (sun) | `#f9e260` / `#3d3632` | same                  | The selected state; the primary button    |
 | `danger` / `on-danger`           | `#a8372a` / `#f5f0d1` | same                  | Delete                                    |
 | `accent` / `on-accent` (lagoon)  | `#89b5b2` / `#3d3632` | same                  | Logged in: the Menu button and picture    |

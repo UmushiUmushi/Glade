@@ -385,3 +385,7 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
 - **Reading a reference shot's colours:** Playwright's ffmpeg cannot turn a JPEG into raw pixels.
   Draw it on a canvas in Playwright's Chromium and read `getImageData` in boxes given as shares of
   the width and height, so the same boxes fit Glade's picture of another size.
+- **Text on a float uses the float's own colours.** A game may keep a float (cream in Petit
+  Planet) the same in dark while `ink` and `alert` turn light for dark cards; Glade's own float
+  turns dark. So words on a float take `on-float` or `alert-on-float`, never `ink` or `alert`, and
+  a new text colour on a surface gets its pair in `TEXT_PAIRS` (`packages/ui/src/theme/contrast.ts`).

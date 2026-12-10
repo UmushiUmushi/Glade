@@ -11,7 +11,7 @@
 // a phone. The phone's places are in phone.stories.tsx.
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Button } from "@glade/ui";
+import { Button, contrastRatio } from "@glade/ui";
 import { useEffect, useMemo, useReducer, useState } from "react";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { keyAction } from "./keys";
@@ -585,20 +585,34 @@ export const OneView: Story = {
   },
 };
 
-/** The alert colour of the theme the story wears, as the browser computes a colour. */
-function alertColour(el: HTMLElement): string {
+/** A problem's colour on a float in the theme the story wears, as the browser computes it. */
+function alertOnFloat(el: HTMLElement): string {
   const probe = el.ownerDocument.createElement("span");
-  probe.style.color = "var(--alert)";
+  probe.style.color = "var(--alert-on-float)";
   el.appendChild(probe);
   const colour = getComputedStyle(probe).color;
   probe.remove();
   return colour;
 }
 
+/** A colour the browser computed, `rgb(239, 233, 212)`, as `#efe9d4`. */
+const hex = (rgb: string) =>
+  `#${(rgb.match(/\d+/g) ?? [])
+    .slice(0, 3)
+    .map((n) => Number(n).toString(16).padStart(2, "0"))
+    .join("")}`;
+
+/** How far a pill's words stand out from the pill, as the browser draws them. */
+function wordsContrast(el: HTMLElement): number | null {
+  const style = getComputedStyle(el);
+  return contrastRatio(hex(style.color), hex(style.backgroundColor));
+}
+
 /**
  * The save pill in its three states: "Saved" (its detail line "Saved on this device just now"),
- * "Saving…" with its turning icon, and "Not saved" in the alert colour, which tries again on a
- * click; a click on the others does nothing. Screen readers hear the state as it changes.
+ * "Saving…" with its turning icon, and "Not saved" in the alert colour, readable on the pill
+ * (4.5 : 1), which tries again on a click; a click on the others does nothing. Screen readers hear
+ * the state as it changes.
  */
 export const SavePill: StoryObj<typeof SaveStatus> = {
   render: (args) => (
@@ -628,8 +642,9 @@ export const SavePill: StoryObj<typeof SaveStatus> = {
     }
     // Saving… turns its icon (stories turn motion off, so the state that turns it is checked).
     await expect(saving).toHaveAttribute("data-state", "saving");
-    await expect(getComputedStyle(failed).color).toBe(alertColour(failed));
-    await expect(getComputedStyle(saved).color).not.toBe(alertColour(saved));
+    await expect(getComputedStyle(failed).color).toBe(alertOnFloat(failed));
+    await expect(getComputedStyle(saved).color).not.toBe(alertOnFloat(saved));
+    await expect(wordsContrast(failed)).toBeGreaterThanOrEqual(4.5);
     await userEvent.click(saved);
     await userEvent.click(saving);
     await expect(onRetry).not.toHaveBeenCalled();
@@ -645,6 +660,9 @@ export const SavePill: StoryObj<typeof SaveStatus> = {
     await userEvent.unhover(saved);
   },
 };
+
+/** The same in dark: "Not saved" stays readable on the pill. */
+export const SavePillDark: StoryObj<typeof SaveStatus> = { ...SavePill, globals: { mode: "dark" } };
 
 /**
  * On a phone: a square chip, the icon over a short word ("Saved", "Saving", "Retry"); "Retry"

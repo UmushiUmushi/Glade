@@ -624,8 +624,13 @@ a save works. Not yet: the yellow dot and Share.
 | ![The save status after the map's name](img/save-status-light.png) | ![The save status in dark](img/save-status-dark.png) |
 
 A browser that stores nothing: "Not saved" in the alert colour, and the problems chip's message.
+The pill stays cream in dark, so "Not saved" keeps the colour that reads on cream
+(`alert-on-float`), not the light alert colour that dark cards use.
 
-![Not saved, and "Couldn't save your changes" on the problems chip](img/save-status-not-saved.png)
+| Not saved, light and dark                                                                                       |
+| --------------------------------------------------------------------------------------------------------------- |
+| ![Not saved, and "Couldn't save your changes" on the problems chip](img/save-status-not-saved.png)              |
+| ![Not saved in dark, and "Couldn't save your changes" on the problems chip](img/save-status-not-saved-dark.png) |
 
 ### Someone else's map (view only)
 
