@@ -3,16 +3,22 @@
 // nothing else. With the Pointer: Clear Selection and the Ruler. With Select: the four shapes
 // (Freehand, Rectangle, Circle, Magic), Set, Add and Subtract, then Clear Selection and the Ruler.
 // With a card in hand: "Place" and the item's name. With the Camera (`H`, or Space held): its name
-// only. It changes the moment another tool is taken; the groups are split by short upright lines.
+// only. With Brush or Eraser: the Size, a slider from 1 to 5 and its number, which they share in
+// each mode (`[` and `]` step it). It changes the moment another tool is taken; the groups are split by short upright lines.
 //
 // The hint at the bottom left of the map says what the tool in hand does (toolHint).
 
-import { Button, Checkbox, Tooltip } from "@glade/ui";
+import { Button, Checkbox, Slider, Tooltip } from "@glade/ui";
 import type { ReactNode } from "react";
+import type { ModeDef } from "./mode-buttons";
 import { MODE_DEFS, ToolGroup, type ToolDef } from "./tools";
 import {
   activeTool,
+  PAINT_SIZE,
+  PAINT_TOOLS,
+  paintSize,
   SELECT_TOOLS,
+  toolInHandName,
   type PlannerAction,
   type PlannerState,
   type SelectMode,
@@ -30,11 +36,7 @@ export const SHAPE_DEFS: ToolDef[] = [
 
 /** The name of the tool in hand, as the options bar starts with it. */
 export function toolTitle(state: PlannerState): string {
-  const now = activeTool(state);
-  if (now === "hand") return "Camera";
-  if (now === "place") return "Place";
-  if (now === "pointer") return "Pointer";
-  return "Select";
+  return toolInHandName(state);
 }
 
 const HINTS: Partial<Record<ToolId, string>> = {
@@ -45,9 +47,16 @@ const HINTS: Partial<Record<ToolId, string>> = {
   magic: "Click to select everything connected",
 };
 
-/** What the tool in hand does, in one line for the hint; null when there is none to give. */
-export function toolHint(state: PlannerState): string | null {
-  return HINTS[activeTool(state)] ?? null;
+/**
+ * What the tool in hand does, in one line for the hint; null when there is none to give. Brush and
+ * Eraser say what they paint in `mode`: "Paint paths", "Erase paths".
+ */
+export function toolHint(state: PlannerState, mode?: ModeDef): string | null {
+  const now = activeTool(state);
+  const what = mode?.paint?.what;
+  if (now === "brush") return what ? `Paint ${what}` : null;
+  if (now === "eraser") return what ? `Erase ${what}` : null;
+  return HINTS[now] ?? null;
 }
 
 export interface OptionsBarProps {
@@ -106,10 +115,34 @@ function SelectOptions({ state, dispatch }: OptionsBarProps) {
   );
 }
 
+/** Brush and Eraser's size: the word, a slider from 1 to 5 and its number, on an inset pill. */
+function SizeOption({ state, dispatch }: OptionsBarProps) {
+  const size = paintSize(state, state.mode);
+  return (
+    <div className="glade-options-size" role="group" aria-label="Brush size">
+      <span className="glade-options-word" aria-hidden="true">
+        Size
+      </span>
+      <Slider
+        label="Size"
+        value={size}
+        min={PAINT_SIZE.min}
+        max={PAINT_SIZE.max}
+        width={120}
+        onChange={(value) => dispatch({ type: "size", mode: state.mode, size: value })}
+      />
+      <span className="glade-options-number" aria-hidden="true">
+        {size}
+      </span>
+    </div>
+  );
+}
+
 export function OptionsBar(props: OptionsBarProps) {
   const now = activeTool(props.state);
   let rest: ReactNode = null;
   if (now === "pointer") rest = <SelectionActions {...props} />;
+  else if (PAINT_TOOLS.includes(now)) rest = <SizeOption {...props} />;
   else if (SELECT_TOOLS.includes(now)) {
     rest = (
       <>

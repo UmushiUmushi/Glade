@@ -400,6 +400,129 @@ export const RailAndOptions: Story = {
   },
 };
 
+/** The rail's buttons by name, top to bottom, with "—" for a thin line between two of them. */
+function railNames(canvasElement: HTMLElement): string[] {
+  const rail = within(canvasElement).getByRole("region", { name: "Tool rail" });
+  return [...rail.querySelectorAll(".glade-tool, .glade-tool-split")].map((el) =>
+    el.classList.contains("glade-tool-split") ? "—" : (el.getAttribute("aria-label") ?? ""),
+  );
+}
+
+/** The hint over the FPS pill, or null when there is none. */
+const hintText = (canvasElement: HTMLElement) =>
+  canvasElement.querySelector(".glade-hud-hint")?.textContent ?? null;
+
+/** The story's tools: the page's parts and one keyboard for the whole story. */
+async function inPlan(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  await showPlan(canvasElement);
+  return {
+    canvas,
+    user: userEvent.setup(),
+    blur: () => (canvasElement.ownerDocument.activeElement as HTMLElement | null)?.blur(),
+    options: within(canvas.getByRole("region", { name: "Tool options" })),
+    radio: (name: string) => canvas.getByRole("radio", { name }),
+  };
+}
+
+/**
+ * Brush and Eraser on the rail in Paths (issue #102): a thin line, then Brush and Eraser; Items,
+ * Cliffs and Water show neither. B takes Brush and X Eraser, in Paths only. A second click on the
+ * tool in hand gives the Pointer back, and so does leaving Paths, by a key or a mode button.
+ * Nothing is painted yet.
+ */
+export const PathsBrushAndEraser: Story = {
+  args: { history: memoryHistory("/petit-planet/planner") },
+  play: async ({ canvasElement }) => {
+    const { canvas, user, blur, radio } = await inPlan(canvasElement);
+    for (const key of ["1", "3", "4"]) {
+      await user.keyboard(key);
+      await expect(railNames(canvasElement)).toEqual(["Pointer", "Select"]);
+      await user.keyboard("bx");
+      await expect(toolName(canvasElement)).toBe("Pointer");
+    }
+    await user.keyboard("2");
+    await expect(railNames(canvasElement)).toEqual(["Pointer", "Select", "—", "Brush", "Eraser"]);
+    await expect(radio("Pointer")).toBeChecked();
+    await user.keyboard("b");
+    await expect(radio("Brush")).toBeChecked();
+    await expect(radio("Pointer")).not.toBeChecked();
+    await user.keyboard("x");
+    await expect(radio("Eraser")).toBeChecked();
+    await expect(radio("Brush")).not.toBeChecked();
+
+    // A second click on the tool in hand gives the Pointer back.
+    await user.click(radio("Eraser"));
+    await expect(radio("Pointer")).toBeChecked();
+    await expect(radio("Eraser")).not.toBeChecked();
+    await user.click(radio("Brush"));
+    await expect(radio("Brush")).toBeChecked();
+    await user.click(radio("Brush"));
+    await expect(radio("Pointer")).toBeChecked();
+    blur();
+
+    // Leaving Paths gives the Pointer back, and coming back arms nothing.
+    for (const key of ["1", "3", "4"]) {
+      await user.keyboard(`2b${key}`);
+      await expect(toolName(canvasElement)).toBe("Pointer");
+      await expect(railNames(canvasElement)).toEqual(["Pointer", "Select"]);
+    }
+    await user.keyboard("2");
+    await expect(radio("Pointer")).toBeChecked();
+    await user.keyboard("x");
+    const modes = within(canvas.getByRole("toolbar", { name: "Viewport mode" }));
+    await user.click(modes.getByRole("button", { name: "Items mode" }));
+    await expect(toolName(canvasElement)).toBe("Pointer");
+  },
+};
+
+/**
+ * The options bar and the hint with Brush and Eraser in Paths (issue #102): the bar reads "Brush"
+ * or "Eraser", then Size, a slider from 1 to 5 that both share and `[` and `]` change; the hint
+ * reads "Paint paths" or "Erase paths". The Pointer's bar and hint come back with the Pointer.
+ */
+export const PathsBrushOptions: Story = {
+  args: { history: memoryHistory("/petit-planet/planner") },
+  play: async ({ canvasElement }) => {
+    const { user, blur, options, radio } = await inPlan(canvasElement);
+    const sized = () => options.getByRole("group", { name: "Brush size" });
+    await user.keyboard("2b");
+    await expect(toolName(canvasElement)).toBe("Brush");
+    await expect(hintText(canvasElement)).toBe("Paint paths");
+    const size = options.getByRole("slider", { name: "Size" });
+    await expect(size).toHaveAttribute("min", "1");
+    await expect(size).toHaveAttribute("max", "5");
+    await expect(size).toHaveValue("2");
+    await expect(sized()).toHaveTextContent("Size2");
+
+    // ] and [ change it; X takes Eraser, which has the same size. In user-event, "[[" is one "[".
+    await user.keyboard("]]");
+    await expect(size).toHaveValue("4");
+    await user.keyboard("x");
+    await expect(toolName(canvasElement)).toBe("Eraser");
+    await expect(hintText(canvasElement)).toBe("Erase paths");
+    const eraserSize = options.getByRole("slider", { name: "Size" });
+    await expect(eraserSize).toHaveValue("4");
+    await user.keyboard("[[".repeat(5));
+    await expect(eraserSize).toHaveValue("1");
+    await expect(sized()).toHaveTextContent("Size1");
+    await user.keyboard("]".repeat(7));
+    await expect(eraserSize).toHaveValue("5");
+    // The slider itself changes it too, for both.
+    await fireEvent.change(eraserSize, { target: { value: "3" } });
+    await expect(eraserSize).toHaveValue("3");
+    blur();
+    await user.keyboard("b");
+    await expect(options.getByRole("slider", { name: "Size" })).toHaveValue("3");
+
+    // With the Pointer back, its own bar and hint.
+    await user.click(radio("Brush"));
+    await expect(toolName(canvasElement)).toBe("Pointer");
+    await expect(options.queryByRole("slider", { name: "Size" })).toBeNull();
+    await expect(hintText(canvasElement)).toBe("Click to select. Drag a selected thing to move it");
+  },
+};
+
 /**
  * The layer over the map, as drawn once the next frames are: its picture, and how many of its
  * pixels are drawn on (the grid and area lines, and the hover marks).

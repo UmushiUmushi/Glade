@@ -435,3 +435,9 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
 - **CI stops at installing Chromium** with "Unable to locate package fonts-…": the runner is
   broken, not the change. Its package list (`apt update`) reached only packages.microsoft.com, not
   Ubuntu's archive. Run the failed job again (`gh run rerun <id> --failed`); it passes on another runner.
+- **`[` and `{` in a story's keys:** `userEvent.keyboard` reads them as the start of a key name, so
+  `"["` fails with "Expected key descriptor". Double them: `"[["` types one `[` (`]` and `}` are
+  plain). The paint tools' size keys are tested so (`PathsBrushOptions` in `app.stories.tsx`).
+- **A click on the chosen button of a `ToolGroup`** reaches React Aria as an empty selection, so
+  `onChoose` never hears it. The rail's paint tools need that click (it gives the Pointer back):
+  `onChooseAgain` gets it.

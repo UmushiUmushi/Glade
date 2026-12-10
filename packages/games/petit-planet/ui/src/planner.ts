@@ -5,7 +5,7 @@
 // each with the grid it works on (tiles, or terrain blocks), the coordinates readout in each mode's
 // words, and an area's name. Items mode's toolbox holds the item drawer (drawer.ts), and there the
 // Pointer selects the items, the things on them and the plants. Paths mode's first panel holds the
-// palette of path types (palette.ts).
+// palette of path types (palette.ts), and its rail Brush and Eraser, which paint paths.
 
 import type { Doc } from "@glade/core";
 import {
@@ -56,6 +56,7 @@ export const islandModes = [
     grid: "major",
     palette: true,
     panels: ["layers"],
+    paint: { tools: ["brush", "eraser"], what: "paths" },
   },
   {
     id: "cliffs",

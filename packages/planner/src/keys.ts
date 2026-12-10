@@ -7,20 +7,30 @@
 // controls. Holding Space gives the Hand, and Esc steps back one thing at a time. `/` opens the
 // item drawer's search in a mode that has the drawer, and F8 the problems tray at its newest
 // message. With something selected, R turns it right and Shift + R left, and Delete or Backspace
-// deletes it (the selection bar's buttons); U shows or hides the ruler. The camera's own held keys
+// deletes it (the selection bar's buttons); U shows or hides the ruler. B takes the Brush and X the
+// Eraser in a mode that has them, and with either in hand [ and ] make their size smaller and
+// bigger. The camera's own held keys
 // (W A S D, the arrows, Q, E, + and -) are the viewport's.
 
 import type { SelectionCommand } from "./pipeline/steps";
-import type { PlannerAction, PlannerState, ToolId, ViewKind } from "./state";
+import {
+  paintSize,
+  PAINT_TOOLS,
+  type PlannerAction,
+  type PlannerState,
+  type ToolId,
+  type ViewKind,
+} from "./state";
 
 /**
- * What the keys need to know of the map: its modes in order (keys 1, 2, 3…), its views, and the
- * modes whose toolbox holds the item drawer.
+ * What the keys need to know of the map: its modes in order (keys 1, 2, 3…), its views, the modes
+ * whose toolbox holds the item drawer, and the paint tools each mode has (ModeDef.paint).
  */
 export interface MapKeys {
   modes: readonly string[];
   views: readonly ViewKind[];
   drawers?: readonly string[];
+  paints?: Readonly<Record<string, readonly ToolId[]>>;
 }
 
 /** What a key does: a change to the planner's state, or a command for the page. */
@@ -72,6 +82,9 @@ const TOOL_KEYS: Record<string, ToolId> = {
   o: "select-circle",
   y: "magic",
 };
+
+/** The paint tools' keys: each does something only in a mode that has the tool. */
+const PAINT_KEYS: Record<string, ToolId> = { b: "brush", x: "eraser" };
 
 /**
  * Esc steps back one thing at a time: it leaves Preview, else it puts the card in hand down
@@ -136,6 +149,13 @@ function selectionKey(
   return null;
 }
 
+/** `[` and `]`: Brush and Eraser's size one smaller or bigger, with either in hand. */
+function sizeKey(key: "[" | "]", state: PlannerState): PlannerAction | null {
+  if (!PAINT_TOOLS.includes(state.tool) || state.handHeld) return null;
+  const size = paintSize(state, state.mode) + (key === "]" ? 1 : -1);
+  return { type: "size", mode: state.mode, size };
+}
+
 /**
  * The key's action, given the planner's state, the map's modes and views, and whether anything is
  * selected.
@@ -163,9 +183,19 @@ export function keyAction(
     return selectionKey(key, press, state, selected);
   const tool = TOOL_KEYS[key];
   if (tool) return { type: "tool", tool };
+  const paint = PAINT_KEYS[key];
+  if (paint)
+    return map.paints?.[state.mode]?.includes(paint) ? { type: "tool", tool: paint } : null;
+  if (key === "[" || key === "]") return sizeKey(key, state);
   if (/^[1-9]$/.test(key)) {
     const mode = map.modes[Number(key) - 1];
-    return mode ? { type: "mode", mode, drawer: !!map.drawers?.includes(mode) } : null;
+    if (!mode) return null;
+    return {
+      type: "mode",
+      mode,
+      drawer: !!map.drawers?.includes(mode),
+      paint: map.paints?.[mode] ?? [],
+    };
   }
   switch (key) {
     case "u":

@@ -307,7 +307,7 @@ export function PlannerPage(props: PlannerPageProps) {
             problems={phone ? undefined : problemsChipHere}
           />
         }
-        rail={!phone && <ToolRail state={plan.state} dispatch={plan.dispatch} />}
+        rail={!phone && <ToolRail state={plan.state} dispatch={plan.dispatch} mode={mode} />}
         options={
           !phone && (
             <OptionsBar
