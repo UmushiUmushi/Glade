@@ -268,7 +268,8 @@ Things the last builder learned that the code does not say. One line each; add y
   in `.storybook/stories/petit-planet-layers.stories.tsx`): the 3D stories there went from 90 s to 4 s.
 - **Zoom in in Iso, from where the view starts:** every press of the Zoom in button goes 25 %
   closer, from the first one (the view starts inside the zoom limits since Iso went flat; before,
-  the first presses moved it out). For a close 3D picture press it about 14 times.
+  the first presses moved it out). From Fit at 1440 × 900 it takes about 18 presses to the closest
+  zoom.
 - **Reading outlines in a story:** the hover and selection outlines are on their own canvas over the
   map (`canvas[data-layer="marks"]`), in Glade's own colours, so count the pixels of a colour round
   a spot there (`.storybook/stories/petit-planet-selecting.stories.tsx`). Move the mouse to empty
@@ -385,13 +386,11 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
   three.js already loaded, so it draws a whole frame in software before its first step can pick
   the Plan: a minute or more on a busy machine, outside its play steps, and it times out. Put the
   stories that show 3D last in their file.
-- **Iso's camera is not three's `OrthographicCamera`**, though it draws like one (`SlantCamera` in
-  `packages/three/src/stage.ts`). Three tells every shader `isOrthographic` for that class, and the
-  looks take it to mean "the camera stands nowhere": no haze (`light.ts`), no lawn leaves
-  (`gladeGroundTiles` in Petit Planet's `land.ts`). Right from straight above, wrong for Iso, which
-  lost both when it was a real orthographic camera. So ask a camera what it draws by its
-  projection (`projectionMatrix.elements[15] === 1`: no lens), never by its class, and aim rays
-  with `stage.aim`: `Raycaster.setFromCamera` would aim Iso's as through a lens.
+- **A 3D view from a slant must not be three's `OrthographicCamera`.** Three tells every shader
+  `isOrthographic` for that class, and the looks take it to mean "the camera stands nowhere": no
+  haze (`light.ts`), no lawn leaves (`gladeGroundTiles` in Petit Planet's `land.ts`). Iso tried a
+  camera with no lens (#83) and read as a skewed board; it looks through a gentle lens now (#94).
+  Ask a camera what it draws by its projection (`projectionMatrix.elements[15]`), never its class.
 - **The middle of a 3D view is not under `controls.target`** unless the target lies on the ground:
   a target 4 units up at a 35° tilt shows ground 3 tiles farther on in the middle. Ask
   `stage.lookedAt()` for the ground in the middle of the view.
@@ -454,6 +453,26 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
 - **CI stops at installing Chromium** with "Unable to locate package fonts-…": the runner is
   broken, not the change. Its package list (`apt update`) reached only packages.microsoft.com, not
   Ubuntu's archive. Run the failed job again (`gh run rerun <id> --failed`); it passes on another runner.
+- **Framing a map through a lens:** the middle of the range of camera places that keeps every
+  corner in the picture is not the place that puts the map in the middle of it: near corners move
+  more on screen than far ones. Centre by what shows, then step the camera in (`lensFit` in
+  `packages/three/src/pick.ts`).
+- **What blotched the lawn from far off** was mostly its own two greens (`gladePattern` in Petit
+  Planet's `land.ts`), not the clouds' shadows: with the clouds' strength at 0 in the look, the whole
+  island in Iso still showed big light and deep green patches. The pattern now fades far off
+  (`pattern.far` in `look/planet.json`). Test a change to one with the other turned off.
+- **In 3D `viewport.pointAt` finds the island's ground only:** over the sea it gives null, so a sweep
+  of points across the view hits only where the island shows (`flat-iso.browser.test.ts`).
+- **A dev server of your own:** another job may hold ports 5173 and 3000. Start the server with
+  `PORT=<n> pnpm --filter @glade/server exec tsx src/main.ts` and the web app with
+  `GLADE_SERVER=http://127.0.0.1:<n> pnpm --filter @glade/web exec vite --port <m> --strictPort`.
+- **The sample island is made again now and then** (the ramps, #99, did): what stands where changes
+  with it, such as the things on the market stall. A story that counts things on the island reads
+  the count from the map at its start, not a number written in.
+- **The `browser` tests and the stories share one Chromium**, and one GPU process: while a 3D
+  browser test draws in software, a story's page gets no frame at all, for as long as they
+  overlap. A story's first wait for frames allows a minute (`framesReported` in
+  `.storybook/stories/viewport-demo.tsx`); a longer 3D test file there lengthens the stall.
 - **`[` and `{` in a story's keys:** `userEvent.keyboard` reads them as the start of a key name, so
   `"["` fails with "Expected key descriptor". Double them: `"[["` types one `[` (`]` and `}` are
   plain). The paint tools' size keys are tested so (`PathsBrushOptions` in `app.stories.tsx`).
@@ -463,3 +482,7 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
 - **Cropping or comparing pictures:** Playwright's own ffmpeg reads no PNG or JPEG and has no
   `hstack`, and there is no Python imaging library. Load the pictures in a Playwright page instead
   (an `img` scaled with CSS, `image-rendering: pixelated`, in a clipped box) and take a screenshot.
+- **Pictures of the sample island in the whole app:** a new map in `pnpm dev` has no items, plants or paths.
+  The story `Petit Planet/Planner layers`, Sample island (`iframe.html?viewMode=story&id=petit-planet-planner-layers--sample-island`),
+  opens the real-size sample island in the planner, whole-screen; add `&args=layout:phone` for a
+  phone at 390 × 844. The `iso-lens*.jpg` pictures were taken so.

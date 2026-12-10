@@ -7,9 +7,12 @@ import { hitToMinor } from "../../games/petit-planet/profile/src/maps/planet/ren
 import { spaceOf } from "../../games/petit-planet/profile/src/maps/planet/space";
 import {
   boxBounds,
+  CAMERA_PRESETS,
+  cloudShare,
   distanceRange,
   fitDistance,
-  lensDistance,
+  isoHazeBegins,
+  lensFit,
   ORBIT_PITCH,
   orbitPosition,
   orbitStep,
@@ -20,9 +23,6 @@ import {
   yawPitch,
   shadowFit,
   shadowMapSize,
-  slantHalfHeight,
-  slantHalfRange,
-  slantShadowFit,
   topHalfRange,
   facingOf,
   walkMove,
@@ -35,7 +35,7 @@ import {
   type V3,
 } from "../../three/src/pick";
 import { poseCamera } from "../../three/src/capture";
-import { Vector3 } from "three";
+import { PerspectiveCamera, Vector3 } from "three";
 
 const spec = { majorW: 160, majorH: 144, areaSize: 16 };
 
@@ -328,72 +328,113 @@ describe("zoom limits", () => {
   });
 });
 
-describe("the flat view from a slant", () => {
+describe("Iso, through a gentle lens", () => {
   // A map 100 × 60 wide and 10 high.
   const world = { x0: 0, x1: 100, y0: 0, y1: 10, z0: 0, z1: 60 };
-  const flat = { ...world, y1: 0 };
-  const sin = (deg: number) => Math.sin((deg * Math.PI) / 180);
-  const cos = (deg: number) => Math.cos((deg * Math.PI) / 180);
+  const fov = 35;
 
-  it("from straight above it is the top view's fit", () => {
-    expect(slantHalfHeight(flat, 0, 90, 2, 1)).toBeCloseTo(orthoHalfHeight(flat, 2, 1));
-    expect(slantHalfHeight(flat, 0, 90, 0.5, 1)).toBeCloseTo(orthoHalfHeight(flat, 0.5, 1));
+  /** Where the map's corners show, -1 to 1 across and up the picture, for a lensFit. */
+  function shown(b: typeof world, yaw: number, pitch: number, aspect: number, margin = 0.04) {
+    const fit = lensFit(b, yaw, pitch, fov, aspect, margin, b.y0);
+    const cam = new PerspectiveCamera(fov, aspect, 0.1, 5000);
+    cam.position.set(...orbitPosition(fit.target, fit.distance, yaw, pitch));
+    cam.lookAt(...fit.target);
+    cam.updateMatrixWorld();
+    const at = (x: number, y: number, z: number) => new Vector3(x, y, z).project(cam);
+    const corners = [b.x0, b.x1].flatMap((x) =>
+      [b.y0, b.y1].flatMap((y) => [b.z0, b.z1].map((z) => at(x, y, z))),
+    );
+    return { fit, at, corners };
+  }
+
+  it("opens north up, square to the screen, looking down at 50°", () => {
+    expect(CAMERA_PRESETS.iso.yaw).toBe(0);
+    expect(facingOf(CAMERA_PRESETS.iso.yaw)).toBe(0);
+    expect(CAMERA_PRESETS.iso.pitch).toBeGreaterThanOrEqual(50);
+    expect(CAMERA_PRESETS.iso.pitch).toBeLessThanOrEqual(55);
   });
 
-  it("fits a map seen from a slant: the ground's depth shrinks by the tilt, its width does not", () => {
-    // From the south at 30°: 60 deep shows 30 tall; 100 wide needs a half-height of 50 at 1:1.
-    expect(slantHalfHeight(flat, 0, 30, 4, 1)).toBeCloseTo(15);
-    expect(slantHalfHeight(flat, 0, 30, 1, 1)).toBeCloseTo(50);
-    // From a corner, a square is as wide as its diagonal.
-    const square = { x0: 0, x1: 100, y0: 0, y1: 0, z0: 0, z1: 100 };
-    expect(slantHalfHeight(square, 45, 35, 1, 1)).toBeCloseTo(50 * Math.SQRT2);
-    expect(slantHalfHeight(square, 45, 35, 4, 1)).toBeCloseTo(50 * Math.SQRT2 * sin(35));
-    // The margin is room round it.
-    expect(slantHalfHeight(square, 45, 35, 1)).toBeCloseTo(50 * Math.SQRT2 * 1.04);
-  });
-
-  it("fits the map's height too, round the middle of the map or round a point looked at", () => {
-    // 10 high stands 10 × cos(30°) tall on screen: half above the map's middle, half below.
-    expect(slantHalfHeight(world, 0, 30, 4, 1)).toBeCloseTo(15 + 5 * cos(30));
-    // Looking at the ground under the middle, all of the height is above.
-    expect(slantHalfHeight(world, 0, 30, 4, 1, [50, 0, 30])).toBeCloseTo(15 + 10 * cos(30));
-  });
-
-  it("stands its camera where a lens showing as much would", () => {
-    const d = lensDistance(30, 40);
-    expect(d * Math.tan((20 * Math.PI) / 180)).toBeCloseTo(30);
-    expect(lensDistance(60, 40)).toBeCloseTo(2 * d);
-  });
-
-  it("zooms in to 4 tiles across, and out to the whole map with 10 % round it, however it is turned", () => {
-    const limits = { margin: 0.1, tiles: 4, tile: 2 };
-    const range = slantHalfRange(world, limits, 2);
-    // Twice as wide as tall: 8 units across is a half-height of 2.
-    expect(2 * range.min * 2).toBeCloseTo(8);
-    // The ball round the map fills the middle 80 % of the view's height.
-    const r = 0.5 * Math.hypot(100, 10, 60);
-    expect(range.max).toBeCloseTo(r / 0.8);
-    // Turned any way, and tilted any way, the whole map is inside that.
-    for (const yaw of [0, 45, 90, 200]) {
-      for (const pitch of [15, 35, 89]) {
-        expect(slantHalfHeight(world, yaw, pitch, 2, 1)).toBeLessThanOrEqual(r);
-      }
+  it("fits the whole map, filling the picture with 4 % round it where it is tightest", () => {
+    for (const aspect of [1.6, 390 / 844]) {
+      const { corners } = shown(world, 0, 50, aspect);
+      const xs = corners.map((p) => p.x);
+      const ys = corners.map((p) => p.y);
+      // Every corner in the picture, inside the margin.
+      for (const v of [...xs, ...ys]) expect(Math.abs(v)).toBeLessThanOrEqual(0.92 + 1e-6);
+      // In the middle: as much room left as right, and above as below.
+      expect(Math.max(...xs)).toBeCloseTo(-Math.min(...xs), 4);
+      expect(Math.max(...ys)).toBeCloseTo(-Math.min(...ys), 4);
+      // And as big as it can be: one way round it touches the margin.
+      expect(Math.max(Math.max(...xs), Math.max(...ys))).toBeCloseTo(0.92, 4);
     }
-    // A view taller than wide fits the map in its width.
-    expect(slantHalfRange(world, limits, 0.5).max).toBeCloseTo(r / 0.5 / 0.8);
-    const tiny = { x0: 0, x1: 4, y0: 0, y1: 0, z0: 0, z1: 4 };
-    const near = slantHalfRange(tiny, limits, 1);
-    expect(near.min).toBe(near.max);
   });
 
-  it("fits the sun's shadow box to all the ground it shows, round what it looks at", () => {
-    // From straight above, 30 up and down and 60 left and right: the corner is the farthest.
-    expect(slantShadowFit(30, 90, 2, 215)).toBeCloseTo(Math.hypot(30, 60));
-    // From a slant the ground shown runs farther: by 1 / sin of the tilt.
-    expect(slantShadowFit(30, 30, 2, 215)).toBeCloseTo(Math.hypot(60, 60));
-    // Never smaller than close up needs, never bigger than the map.
-    expect(slantShadowFit(2, 35, 2, 215)).toBe(18);
-    expect(slantShadowFit(300, 15, 2, 215)).toBe(215);
+  it("looks at the ground in the middle of the picture, a little short of the map's middle", () => {
+    const { fit, at } = shown({ ...world, y1: 0 }, 0, 50, 1.6);
+    expect(fit.target[1]).toBe(0);
+    const mid = at(...fit.target);
+    expect(mid.x).toBeCloseTo(0, 6);
+    expect(mid.y).toBeCloseTo(0, 6);
+    // North is -z. The near half of the map is bigger on screen, so the middle of the picture
+    // lies short of (south of) the map's middle, and the camera is south of the map.
+    expect(fit.target[0]).toBeCloseTo(50, 6);
+    expect(fit.target[2]).toBeGreaterThan(30);
+    expect(fit.target[2]).toBeLessThan(45);
+    expect(orbitPosition(fit.target, fit.distance, 0, 50)[2]).toBeGreaterThan(60);
+  });
+
+  it("draws the far edge a little narrower than the near one, and straight", () => {
+    const flat = { ...world, y1: 0 };
+    const { at } = shown(flat, 0, 50, 1.6);
+    const wide = (z: number) => at(100, 0, z).x - at(0, 0, z).x;
+    const [far, near] = [wide(0), wide(60)];
+    // Gently: the far edge is a fifth to a third narrower, not a point and not the same.
+    expect(far / near).toBeGreaterThan(0.65);
+    expect(far / near).toBeLessThan(0.85);
+    // Square to the screen: both edges level, and the middle of each on the picture's middle.
+    expect(at(0, 0, 0).y).toBeCloseTo(at(100, 0, 0).y, 6);
+    expect(at(0, 0, 60).y).toBeCloseTo(at(100, 0, 60).y, 6);
+    expect(at(50, 0, 0).x).toBeCloseTo(0, 6);
+    // A row of tiles is a straight line: its middle point is on the line between its ends.
+    const [a, m, b] = [at(0, 0, 20), at(37, 0, 20), at(100, 0, 20)];
+    expect(m.y).toBeCloseTo(a.y + ((b.y - a.y) * (m.x - a.x)) / (b.x - a.x), 6);
+  });
+
+  it("fits a turned view too", () => {
+    const { corners } = shown(world, 70, 30, 1.6);
+    for (const p of corners) {
+      expect(Math.abs(p.x)).toBeLessThanOrEqual(0.92 + 1e-6);
+      expect(Math.abs(p.y)).toBeLessThanOrEqual(0.92 + 1e-6);
+    }
+  });
+
+  it("frames a view with no size yet as a square one, and a very narrow one too", () => {
+    const square = lensFit(world, 0, 50, fov, 1);
+    for (const aspect of [0, Number.NaN])
+      expect(lensFit(world, 0, 50, fov, aspect)).toEqual(square);
+    expect(Number.isFinite(lensFit(world, 0, 50, fov, 1e-6).distance)).toBe(true);
+  });
+
+  it("begins its haze past the map's farthest corner, and behind what it looks at", () => {
+    const map = { x0: 0, x1: 100, z0: 0, z1: 60 };
+    // From the south (north is -z): the far corners are the north ones.
+    expect(isoHazeBegins([50, 200], [50, 30], map, 20)).toBeCloseTo(Math.hypot(50, 200));
+    // Looking at a spot close to the far edge, the haze stays as far behind it as in Walk.
+    expect(isoHazeBegins([50, 100], [50, 5], map, 40)).toBeCloseTo(135);
+  });
+
+  it("shows the clouds' shadows whole close in and faint over the whole island", () => {
+    // Walk's picture is about 10 units tall; a cloud 166 across.
+    expect(cloudShare(10, 166)).toBe(1);
+    expect(cloudShare(83, 166)).toBe(1);
+    expect(cloudShare(270, 166)).toBe(0.25);
+    expect(cloudShare(800, 166)).toBe(0.25);
+    // In between it eases down.
+    const mid = cloudShare(166, 166);
+    expect(mid).toBeGreaterThan(0.25);
+    expect(mid).toBeLessThan(1);
+    // No clouds: nothing to fade.
+    expect(cloudShare(800, 0)).toBe(1);
   });
 });
 

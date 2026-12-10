@@ -257,6 +257,12 @@ export interface PatternLook {
    */
   from: number;
   to: number;
+  /**
+   * Far off the lawn is even: along the ground this many tiles from the camera (groundTiles) the
+   * pattern fades, whole to the first and gone by the second, where the two greens are one even
+   * blend (evenPattern). The whole island seen from above is then calm, not blotched.
+   */
+  far: [number, number];
 }
 
 /** The lawn's two greens by season and hour (greens.ts) and the pattern that mixes them. */
@@ -505,13 +511,36 @@ export function lawnPattern(P: PatternLook, x: number, z: number): number {
   return sstep(P.from, P.to, big + (wisp - big) * P.share);
 }
 
-/** The pattern for the shaders (uPattern): size, wisps (3D units), share, from, to. */
+/**
+ * How much of the pattern shows `d` tiles from the camera along the ground (groundTiles), 0..1:
+ * all of it to pattern.far[0], none by pattern.far[1]. GLSL gladePatternShows.
+ */
+export const patternShows = (P: PatternLook, d: number) => 1 - sstep(P.far[0], P.far[1], d);
+
+/**
+ * The pattern far off, where it shows not at all: as in the middle of the field, so the lawn there
+ * is one even blend of its two greens, about the pattern's average (0..1, 0 the deep green).
+ */
+export const evenPattern = (P: PatternLook) => sstep(P.from, P.to, 0.5);
+
+/**
+ * The pattern at (x, z), 3D units on the ground, as it shows `d` tiles from the camera along the
+ * ground: lawnPattern there, fading to evenPattern far off (patternShows). GLSL gladeGreen.
+ */
+export function lawnPatternSeen(P: PatternLook, x: number, z: number, d: number): number {
+  const even = evenPattern(P);
+  return even + (lawnPattern(P, x, z) - even) * patternShows(P, d);
+}
+
+/** The pattern for the shaders (uPattern): size, wisps (3D units), share, from, to, far (tiles). */
 export const patternUniform = (P: PatternLook) => [
   P.size * TILE,
   P.wisps * TILE,
   P.share,
   P.from,
   P.to,
+  P.far[0],
+  P.far[1],
 ];
 
 // ---- by the distance from the camera ----
@@ -980,7 +1009,7 @@ export const LAND_PARS = /* glsl */ `
 uniform sampler2D uField;
 uniform float uTone[19];
 uniform vec3 uGreens[2];
-uniform float uPattern[5];
+uniform float uPattern[7];
 uniform vec3 uRefSunDir, uRefSun, uRefSky, uRefSide, uRefBelow;
 // tone.ground on grass at the land's default level, set before the tone is read.
 float gladeLift = 0.0;
@@ -1060,10 +1089,19 @@ float gladePattern(vec2 xz, bool exact) {
   float wisp = exact ? gladeField0(qb).r : gladeField(qb).r;
   return smoothstep(uPattern[3], uPattern[4], mix(big, wisp, uPattern[2]));
 }
-// The lawn's green at xz, sRGB: its deep green and its light green mixed by the pattern
-// (land.ts lawnGreen).
+// How much of the pattern shows at xz, by its distance from the camera along the ground
+// (land.ts patternShows): all of it near, none far off. An orthographic view is far.
+float gladePatternShows(vec2 xz) {
+  if (isOrthographic) return 0.0;
+  float d = length(xz - cameraPosition.xz) / ${TILE.toFixed(1)};
+  return 1.0 - smoothstep(uPattern[5], uPattern[6], d);
+}
+// The lawn's green at xz, sRGB: its deep green and its light green mixed by the pattern, which
+// fades far off to one even blend of the two (land.ts lawnGreen, lawnPatternSeen).
 vec3 gladeGreen(vec2 xz, bool exact) {
-  return mix(gladeToSRGB(uGreens[1]), gladeToSRGB(uGreens[0]), gladePattern(xz, exact));
+  float even = smoothstep(uPattern[3], uPattern[4], 0.5);
+  float w = mix(even, gladePattern(xz, exact), gladePatternShows(xz));
+  return mix(gladeToSRGB(uGreens[1]), gladeToSRGB(uGreens[0]), w);
 }
 // What grass's colour is multiplied by at tone t: 1 on the open lawn (land.ts grassShade).
 float gladeGrassShade(float t) {
