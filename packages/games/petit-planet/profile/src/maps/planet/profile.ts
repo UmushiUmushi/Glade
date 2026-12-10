@@ -64,6 +64,11 @@ export interface Params {
   /** How many levels an incline climbs (rule I6). */
   inclineRise: number;
   /**
+   * How long an incline is, foot to top, in tiles (rule I6): its top half tile rests on the cliff
+   * top and the rest stands on the ground below.
+   */
+  inclineLength: number;
+  /**
    * Limits on a catalog entry's model (entryProblems): solids once groups are mirrored and
    * repeated, height in blocks, triangles drawn, and how deep groups nest.
    */

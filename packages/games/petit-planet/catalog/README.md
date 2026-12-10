@@ -42,9 +42,16 @@ Footprints in tiles; the drawer shows them on hover.
 |                   | Bush          | shrub    | 1 × 1     |                                              |
 |                   | Daffodils     | flower   | 1 × 1     |                                              |
 | Other             | Wooden Bridge | bridge   | 1 × 4     | spans a gap: its ends rest on the cliffs     |
-|                   | Ramp          | incline  | 1 × 2     | climbs a cliff one level high                |
+|                   | Ramp          | incline  | 1 × 3     | logs up a one-level cliff, over its top      |
 
 The category names are the ui package's (`islandCategories`); the items name them by id.
+
+**The ramp** is today's incline (the profile's Inclines): one tile across and three long, logs
+laid crosswise in one run from the low ground up to the cliff top, where the last half tile carries
+on over the grass cap and rests on it. Two posts stand on the low ground against the face and carry
+the logs where they cross the edge. Its model is worked out in `src/items.ts` (`rampModel`).
+
+![The ramp up the showcase's bank, in Iso](../../../../docs/planner/img/ramp-iso.jpg)
 
 ## Adding an item
 

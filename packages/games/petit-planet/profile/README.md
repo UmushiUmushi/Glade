@@ -64,7 +64,7 @@ follows every rule of its parent: a tree is a plant, a building is an item.
 | `item`      |           | furniture and decorations; on half tiles, rotated        | `onWater`, `connects`, `surface`, `placeable` | O1 O2 I1–I3 S1–S3 |
 | `building`  | `item`    | houses and shops; the front faces south at rotation 0    |                                               | L6                |
 | `bridge`    |           | spans water or gaps; long axis north-south at rotation 0 | `majorSize`                                   | O1 O2 I1 I3 I4 I5 |
-| `incline`   |           | ramps up a cliff; 1 or 2 tiles wide, 2 long              | —                                             | O1 O2 I1 I3 I6    |
+| `incline`   |           | ramps up a cliff; 1 or 2 tiles wide, 3 long              | —                                             | O1 O2 I1 I3 I6    |
 | `path`      |           | paths on whole tiles; different paths never merge        | `allowsPlants`, `color`, `pattern`            | P1–P3 L4          |
 | `wallpaper` |           | covers a room's walls (homes)                            | `pattern`                                     | H4                |
 | `flooring`  |           | covers a room's floor (homes)                            | `pattern`                                     | H4                |
@@ -125,7 +125,7 @@ a block is 0.825 tiles tall (`BLOCK_TILES`).
 read their model in a special way:
 
 - **Buildings** get a door on the front of their lowest wall.
-- **Inclines** without a model are drawn as four steps.
+- **Inclines** without a model are drawn as steps, one for each half tile of their length.
 - **Entries without a model** are a plain block of their size, and a type the catalog lacks is a
   small grey stub.
 
@@ -251,7 +251,7 @@ wallpaper and one flooring a room) and S1 to S3 (surfaces).
 | I3  | item-no-overlap       | items don't overlap                                                                |
 | I4  | bridge-span           | bridges rest on cliffs either side of a gap (see Bridges)                          |
 | I5  | nothing-under-bridge  | nothing but paths under a bridge                                                   |
-| I6  | incline-on-cliff-edge | inclines climb one level onto a straight cliff edge (see Inclines)                 |
+| I6  | incline-on-cliff-edge | inclines, 3 tiles long, climb one level onto a straight cliff edge (see Inclines)  |
 | S1  | on-a-surface          | things on surfaces are placeable, on an item with a surface, and never stack       |
 | S2  | fits-the-surface      | a thing on a surface stands wholly on it, on its half cells                        |
 | S3  | surface-overlap       | things on one surface do not overlap                                               |
@@ -279,24 +279,40 @@ So gaps of 2 to 6 blocks can be bridged. The lengths come from `bridge.minLength
 
 ### Inclines
 
-An incline is a ramp up a cliff, 1x2 or 2x2 tiles. It climbs **exactly one level**
+An incline is a ramp up a cliff, **1 or 2 tiles across and 3 tiles long**: a 1x3 or a 2x3, so its
+footprint is `{ w: 2, h: 6 }` or `{ w: 4, h: 6 }` in half tiles. It climbs **exactly one level**
 (`inclineRise`) from flat, dry ground onto a **straight** cliff edge.
 
-- Its **high end** sits on the half block along the cliff edge, like a bridge's end.
-- The other **1.5 tiles** stand on the ground below, which must be flat and dry.
+- Its **top 0.5 tile** rests on the cliff top: the half block along the cliff edge, like a
+  bridge's end.
+- The other **2.5 tiles** stand on the ground below, which must be flat and dry.
+- It is **one run**: it reaches the cliff top's height at the edge and carries on over the top's
+  half tile, resting on it, with no step, gap or seam.
+- **Posts** under the high end stand on the low ground against the cliff face and carry the ramp
+  where it crosses the edge.
 - It can't sit on a corner: the cliff must run along its whole width.
 - Paths can run underneath. Plants and items can't overlap it.
 - At rotation 0 the high end faces north, turning clockwise (90 east, 180 south, 270 west).
 
 ```
-                ▓▓▓▓▓▓  cliff top
-             ╱  ▓▓▓▓▓▓
-  ground   ╱    ▓▓▓▓▓▓
- ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
-      └ 1.5 ┘└½┘
+                 o o o o  logs over the cliff top
+             o o   ┃▓▓▓▓▓▓▓▓▓
+         o o       ┃▓▓▓▓▓▓▓▓▓  cliff, one level up
+     o o           ┃▓▓▓▓▓▓▓▓▓
+ o o               ┃▓▓▓▓▓▓▓▓▓  ┃ a post against the face
+▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
+└──── 2.5 tiles ───┘└½─┘
+   on the ground    on the top
 ```
 
-Viewers draw an incline as steps unless its catalog entry has its own model.
+The length comes from `inclineLength` and `entryProblems` checks that an incline's footprint has
+it. Viewers draw an incline as steps unless its catalog entry has its own model.
+
+**Older maps.** Inclines were 2 tiles long in the game's beta. A map stores where an incline is
+and how it is turned, never its size: its size is its catalog entry's. So a map saved with 2-tile
+inclines loads as it was, and each one keeps the footprint its catalog gives. A catalog that still
+has a 2-tile incline gets a problem from `entryProblems`, and rule I6 names its size on the map.
+An app that wants the beta's inclines sets `inclineLength: 2`.
 
 ## Params
 
@@ -311,6 +327,7 @@ The rules read these numbers from the game's `params`, so apps can change them.
 | `waterfallMinRun`         | 3                                | shortest cliff face a waterfall can sit in           |
 | `bridge`                  | `{ minLength: 4, maxLength: 7 }` | shortest and longest bridge, in tiles                |
 | `inclineRise`             | 1                                | how many levels an incline climbs                    |
+| `inclineLength`           | 3                                | how long an incline is, in tiles                     |
 | `modelLimits`             | see below                        | limits on catalog entries' models (`entryProblems`)  |
 
 `modelLimits` is `{ maxParts: 256, maxHeight: 6, maxTriangles: 10000, maxDepth: 6 }`: solids

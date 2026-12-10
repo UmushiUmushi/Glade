@@ -147,15 +147,16 @@ function drawShape(
   };
   switch (shape) {
     case "incline": {
-      // Four steps, lighter toward the high end (north at rotation 0, turning clockwise), with a
-      // notch pointing up the incline.
+      // A step for each half tile (r is in half tiles), lighter toward the high end (north at
+      // rotation 0, turning clockwise), with a notch pointing up the incline.
       const alongY = rot === 0 || rot === 180;
       const highFirst = rot === 0 || rot === 270;
       const len = alongY ? r.h : r.w;
-      const d = len / 4;
-      for (let k = 0; k < 4; k++) {
+      const n = Math.max(1, Math.round(len));
+      const d = len / n;
+      for (let k = 0; k < n; k++) {
         const off = highFirst ? k * d : len - (k + 1) * d;
-        const shade = 230 - k * 18;
+        const shade = Math.round(230 - (k * 54) / Math.max(1, n - 1));
         ctx.fillStyle = `rgb(${shade},${shade - 8},${shade - 30})`;
         if (alongY) ctx.fillRect(r.x, r.y + off, r.w, d);
         else ctx.fillRect(r.x + off, r.y, d, r.h);

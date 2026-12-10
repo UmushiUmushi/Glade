@@ -78,6 +78,26 @@ describe("entryProblems", () => {
     expect(entryProblems(game, bridge)).toEqual(["footprint: a 1x4 bridge is { w: 2, h: 8 }"]);
   });
 
+  it("checks inclines are 1 or 2 tiles across and 3 long, as params.inclineLength says", () => {
+    const incline = (w: number, h: number) => ({
+      type: "test:ramp",
+      kind: "incline",
+      footprint: { w, h },
+      shape: "steps",
+      glyph: "/",
+    });
+    expect(entryProblems(game, incline(2, 6))).toEqual([]);
+    expect(entryProblems(game, incline(4, 6))).toEqual([]);
+    const size =
+      "footprint: an incline is 1 or 2 tiles across and 3 long, { w: 2, h: 6 } or { w: 4, h: 6 }";
+    expect(entryProblems(game, incline(2, 4))).toEqual([size]); // the beta's 1x2
+    expect(entryProblems(game, incline(4, 4))).toEqual([size]);
+    expect(entryProblems(game, incline(6, 6))).toEqual([size]);
+    // An app that keeps the beta's 2-tile inclines changes the param.
+    const beta = customizeMap(game, { params: { inclineLength: 2 } });
+    expect(entryProblems(beta, incline(2, 4))).toEqual([]);
+  });
+
   it("reads the model limits from the game's params, which apps can change", () => {
     const lantern = sample("sample-lantern");
     expect(entryProblems(game, lantern)).toEqual([]);

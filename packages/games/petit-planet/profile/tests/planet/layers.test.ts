@@ -48,7 +48,7 @@ const others = () => [
   at("f1", "fence", 120, 110),
   at("f2", "fence", 122, 110),
   at("r1", "bridge-1x4", 130, 110),
-  at("s1", "incline-1x2", 140, 110),
+  at("s1", "incline-1x3", 140, 110),
   at("t1", "table-2x2", 150, 110),
 ];
 
@@ -100,7 +100,7 @@ describe("the layer an item hides with", () => {
   it("is buildings for a building and a kind under it, items for the rest", () => {
     expect(itemLayer(catalog, "house")).toBe("buildings");
     expect(itemLayer(catalog, "little-cottage")).toBe("buildings");
-    for (const type of ["bench", "fence", "bridge-1x4", "incline-1x2", "table-2x2", "cup"]) {
+    for (const type of ["bench", "fence", "bridge-1x4", "incline-1x3", "table-2x2", "cup"]) {
       expect(itemLayer(catalog, type), type).toBe("items");
     }
   });

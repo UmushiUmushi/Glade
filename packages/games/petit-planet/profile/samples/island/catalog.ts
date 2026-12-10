@@ -890,8 +890,8 @@ const plants: IslandItem[] = [
 // ---- Other: ramps and a bridge ----
 
 const other: IslandItem[] = [
-  item("wood-ramp", "incline", [2, 4], "/", ["Wooden Ramp", "other", ["wood"]], undefined),
-  item("stone-ramp", "incline", [4, 4], "/", ["Stone Ramp", "other", ["stone"]], undefined),
+  item("wood-ramp", "incline", [2, 6], "/", ["Wooden Ramp", "other", ["wood"]], undefined),
+  item("stone-ramp", "incline", [4, 6], "/", ["Stone Ramp", "other", ["stone"]], undefined),
   item(
     "plank-bridge",
     "bridge",

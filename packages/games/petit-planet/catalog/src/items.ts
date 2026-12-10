@@ -4,8 +4,8 @@
 // table with small things that stand on it, a fence that links, a bridge and a ramp. Footprints
 // are in half tiles; models in tiles across and blocks up (docs/profiles/models.md).
 
-import type { CatalogEntry } from "@glade/petit-planet-profile";
-import type { Model } from "@glade/render";
+import { BLOCK_TILES, type CatalogEntry } from "@glade/petit-planet-profile";
+import type { Model, Vec3 } from "@glade/render";
 import {
   COLOR as C,
   ball,
@@ -16,6 +16,7 @@ import {
   model,
   repeat,
   ring,
+  tube,
   wedge,
 } from "./shapes";
 
@@ -395,19 +396,74 @@ const bridge = item(
   { majorSize: { w: 1, l: 4 } },
 );
 
+// The ramp: logs laid crosswise in one run, from the low ground up and on over the cliff's grass
+// cap. At rotation 0 the high end is north (z = 0): the top half tile (z 0..0.5) rests on the cliff
+// top, one block up, and the cliff's face is at z = 0.5. The run reaches the cliff top's height at
+// the face and bends smoothly down to the foot (z = 3), so there is no step, gap or seam where it
+// meets the cliff. Two posts stand on the low ground against the face and carry the logs there.
+// Heights are worked out in tiles and given in blocks.
+const RAMP = {
+  /** A log's radius and how long it is across (tiles). */
+  r: 0.1,
+  span: 0.92,
+  /** Where the face is, and how long the bend from level to slope is (tiles along z). */
+  face: 0.5,
+  bend: 0.4,
+  /** The first log's middle (top end) and the last's (foot), along z. */
+  first: 0.12,
+  last: 2.875,
+  logs: 13,
+};
+
+/** The middle of the log run at z (tiles up from the low ground): level on the cap, then down. */
+function rampHeight(z: number): number {
+  const { r, face, bend, last } = RAMP;
+  const top = BLOCK_TILES + r; // resting on the cliff top
+  const foot = r + 0.005; // resting on the low ground
+  // A slope that leaves the level run with a parabola `bend` long and lands the last log on the ground.
+  const slope = (top - foot) / (last - face - bend / 2);
+  if (z <= face) return top;
+  if (z <= face + bend) return top - (slope * (z - face) ** 2) / (2 * bend);
+  return top - slope * (bend / 2) - slope * (z - face - bend);
+}
+
+function rampModel(): Model {
+  const { r, span, first, last, logs, face } = RAMP;
+  const x0 = (1 - span) / 2;
+  const blocks = (tiles: number) => tiles / BLOCK_TILES;
+  const across = { rotate: [0, 0, -90] as Vec3 }; // a cylinder's height then runs along +x
+  const zs = Array.from({ length: logs }, (_, k) => first + ((last - first) * k) / (logs - 1));
+  const parts = zs.flatMap((z, k) => {
+    const y = blocks(rampHeight(z));
+    return [
+      cylinder([x0, y, z], r, blocks(span), C.wood, { ...across, name: `log ${k + 1}` }),
+      // A dark lashing round each log, a little in from each end.
+      ...[0.16, 0.79].map((x) => cylinder([x, y, z], r + 0.012, blocks(0.05), C.darkWood, across)),
+    ];
+  });
+  // The rope the lashings hold, running the length of the run along the logs' middles.
+  const rope = zs.map((z) => [0, blocks(rampHeight(z)), z] as Vec3);
+  // The posts: on the low ground, just off the face, up to the logs that cross the edge.
+  const postZ = face + 0.075;
+  const postTop = blocks(rampHeight(postZ) - r);
+  return model(
+    ...parts,
+    ...[0.185, 0.815].map((x) => tube([x, 0, 0], rope, 0.018, C.darkWood, { name: "rope" })),
+    ...[0.2, 0.8].map((x) => cylinder([x, 0, postZ], 0.065, postTop, C.darkWood, { name: "post" })),
+    box([0.5, postTop - blocks(0.07), postZ], [0.84, blocks(0.07), 0.12], C.darkWood, {
+      name: "beam",
+    }),
+  );
+}
+
 const ramp = item(
   "ramp",
   "incline",
-  [2, 4],
+  [2, 6],
   "/",
   ["Ramp", "other", ["wood"]],
-  // At rotation 0 the high end is north (z = 0): a landing on the cliff edge's half tile, then a
-  // slope down to the ground one level below.
-  model(
-    box([0.5, 0.95, 0.25], [0.9, 0.06, 0.5], C.wood, { name: "landing" }),
-    wedge([0.5, 0, 1.25], [0.9, 1, 1.5], C.wood, { name: "slope" }),
-    mirror([0.5, 0, 1.25], ["x"], [wedge([0.47, 0, 0], [0.06, 1.08, 1.5], C.darkWood)]),
-  ),
+  // One tile across and three long, climbing one level (rule I6).
+  rampModel(),
 );
 
 /** Every base item, in the drawer's category order. */

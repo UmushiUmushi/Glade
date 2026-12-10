@@ -6,6 +6,7 @@
 import { bind, catalogProblems, entityLayer, validate } from "@glade/core";
 import {
   BLOCK_TILES,
+  inclineSizeFits,
   isA,
   itemsOf,
   onSurfaces,
@@ -16,7 +17,7 @@ import {
   type CatalogEntry,
   type MapDoc,
 } from "@glade/petit-planet-profile";
-import { modelMesh } from "@glade/render";
+import { modelMesh, type CylinderPart } from "@glade/render";
 import { describe, expect, it } from "vitest";
 import { catalog, items, TYPE_PREFIX } from "../src";
 import { CROSSINGS, showcase, showcaseGround } from "../showcase";
@@ -124,6 +125,64 @@ describe("the items", () => {
       ].sort(),
     );
     for (const { meta } of items) expect(meta.tags.length, meta.name).toBeGreaterThan(0);
+  });
+});
+
+describe("the ramp", () => {
+  // At rotation 0 its high end is north (z = 0); the cliff's face is half a tile in (z = 0.5).
+  const ramp = entry("ramp");
+  const parts = (ramp.model?.parts ?? []) as CylinderPart[];
+  const logs = parts.filter((p) => p.name?.startsWith("log"));
+  /** A log's middle and its underside, in tiles up from the low ground. */
+  const middle = (log: CylinderPart) => log.at[1] * BLOCK_TILES;
+  const under = (log: CylinderPart) => middle(log) - log.radius;
+
+  it("is one tile across and three long, as the game's inclines are", () => {
+    expect(ramp.footprint).toEqual({ w: 2, h: 6 });
+    expect(inclineSizeFits(ramp.footprint, planet.params.inclineLength)).toBe(true);
+  });
+
+  it("is logs laid crosswise, each about a tile long, in a line from the foot to the top", () => {
+    expect(logs.length).toBeGreaterThanOrEqual(10);
+    for (const log of logs) {
+      expect(log.rotate).toEqual([0, 0, -90]); // lying down, along x: across the ramp
+      expect(log.height * BLOCK_TILES).toBeCloseTo(0.92);
+    }
+    const zs = logs.map((l) => l.at[2]);
+    expect(zs).toEqual([...zs].sort((a, b) => a - b));
+    expect(zs[0]).toBeLessThan(0.25); // the top end, on the cap
+    expect(zs.at(-1)).toBeGreaterThan(2.75); // the foot
+  });
+
+  it("rests its foot on the low ground and its top half tile on the cliff top, one block up", () => {
+    expect(under(logs.at(-1) as CylinderPart)).toBeCloseTo(0, 1);
+    const onCap = logs.filter((l) => l.at[2] + l.radius <= 0.5);
+    expect(onCap.length).toBeGreaterThanOrEqual(2);
+    for (const log of onCap) expect(under(log)).toBeCloseTo(BLOCK_TILES);
+  });
+
+  it("is one run into the cliff top: level with the cap at the face, then down with no step", () => {
+    const heights = logs.map(middle);
+    // From the top end down: never rising, never dropping by more than a log's radius at once.
+    for (let k = 1; k < heights.length; k++) {
+      expect(heights[k]).toBeLessThanOrEqual(heights[k - 1] + 1e-9);
+      expect(heights[k - 1] - heights[k]).toBeLessThan(logs[k].radius);
+    }
+    // The first log past the face is still at the cap's height (within a hundredth of a tile).
+    const past = logs.find((l) => l.at[2] > 0.5) as CylinderPart;
+    expect(heights[0] - middle(past)).toBeLessThan(0.01);
+  });
+
+  it("has posts on the low ground against the face, carrying the logs where they cross it", () => {
+    const posts = parts.filter((p) => p.name === "post");
+    expect(posts).toHaveLength(2);
+    const past = logs.find((l) => l.at[2] > 0.5) as CylinderPart;
+    for (const post of posts) {
+      expect(post.at[1]).toBe(0);
+      expect(post.at[2] - post.radius).toBeGreaterThan(0.5); // just off the face
+      expect(post.at[2] - post.radius).toBeLessThan(0.55);
+      expect(post.height * BLOCK_TILES).toBeCloseTo(under(past), 1);
+    }
   });
 });
 

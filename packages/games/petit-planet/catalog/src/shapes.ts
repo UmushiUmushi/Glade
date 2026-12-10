@@ -12,6 +12,7 @@ import type {
   ModelPart,
   SpherePart,
   TorusPart,
+  TubePart,
   Vec3,
   WedgePart,
 } from "@glade/render";
@@ -90,6 +91,15 @@ export const ring = (
   color: string,
   look: Look<TorusPart> = {},
 ): TorusPart => ({ shape: "torus", at, radius, tube, color, ...look });
+
+/** A round pipe through `points` (around `at`: x and z in tiles, y in blocks): a rope, a rail. */
+export const tube = (
+  at: Vec3,
+  points: Vec3[],
+  radius: number,
+  color: string,
+  look: Look<TubePart> = {},
+): TubePart => ({ shape: "tube", at, points, radius, color, ...look });
 
 /** Parts drawn twice, mirrored across the group's origin on x, z or both (four times). */
 export const mirror = (at: Vec3, axes: ("x" | "z")[], parts: ModelPart[]): GroupPart => ({

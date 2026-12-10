@@ -643,15 +643,15 @@ describe("paths and objects", () => {
 });
 
 describe("inclines", () => {
-  it("stand on the low ground as four steps climbing to the cliff top", () => {
+  it("stand on the low ground as six steps climbing to the cliff top", () => {
     // A level-2 cliff to the north of level-1 ground; the incline's high end on its edge.
     const map = fillTerrain(blankMap(), 40, 50, 31, 10, 2);
-    addItems(map, item("incline-1x2", 100, 118));
+    addItems(map, item("incline-1x3", 100, 118));
     const s = sampler(map, profile, g, spec);
     const inst = buildInstances(map, catalog, s, g.heightScale);
     const boxes = inst.items.box.matrices;
-    expect(inst.items.box.colors).toHaveLength(4);
-    const steps = [0, 1, 2, 3].map((k) => ({
+    expect(inst.items.box.colors).toHaveLength(6);
+    const steps = [0, 1, 2, 3, 4, 5].map((k) => ({
       base: boxes[k * 16 + 13],
       height: boxes[k * 16 + 5],
     }));
