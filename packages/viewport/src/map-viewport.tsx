@@ -22,7 +22,7 @@ import {
   type Picking,
   type SelectionBox,
 } from "./pick-things";
-import { screenToPlan } from "./plan-camera";
+import { screenToPlan, type FitRoom } from "./plan-camera";
 import { useCameraInput, type ClickKeys, type ThingDrag } from "./use-camera-input";
 import type { CameraKind, ViewKind } from "./views";
 import {
@@ -45,6 +45,12 @@ export interface MapViewportProps {
   layers?: Record<string, boolean>;
   /** The host's lines that show: a grid's cell lines and the areas. None when left out. */
   lines?: MapLines;
+  /**
+   * What the page's own bars take along the map's top and bottom, in interface pixels: the plan's
+   * Fit keeps the map and the names along its edges clear of them while the names show. None when
+   * left out.
+   */
+  fitRoom?: FitRoom;
   /**
    * Whether the Hand is in hand: a left drag slides the ground, in the plan and in 3D, and the
    * cursor is an open hand. Off, a left drag is the tool's. A middle drag slides and a right drag
@@ -222,6 +228,12 @@ export function areaLookOf(el: Element): AreaLook {
   };
 }
 
+/** The room the page's bars take along the map's top and bottom, in CSS px: interface px times its size. */
+function fitRoomOf(el: Element, room: FitRoom | undefined): FitRoom {
+  const unit = areaLookOf(el).unit;
+  return { top: (room?.top ?? 0) * unit, bottom: (room?.bottom ?? 0) * unit };
+}
+
 /** What the viewport needs of the page: its frames, the 3D code, and the props' callbacks. */
 function pageDeps(latest: RefObject<MapViewportProps>): ViewportDeps {
   return {
@@ -268,10 +280,12 @@ function useThemeLooks(
   box: RefObject<HTMLElement | null>,
   ghost: Ghost | null,
   selected: readonly ThingRef[],
+  room: FitRoom | undefined,
 ) {
   useLayoutEffect(() => {
     const el = box.current;
     if (el) viewport.current?.setAreaLook(areaLookOf(el));
+    if (el) viewport.current?.setFitRoom(fitRoomOf(el, room));
     viewport.current?.setGhost(ghost, el ? ghostLookOf(el) : DEFAULT_GHOST_LOOK);
   });
   useLayoutEffect(() => {
@@ -315,6 +329,7 @@ export function MapViewport(props: MapViewportProps) {
     viewport.current = vp;
     const el = box.current;
     vp.setAreaLook(areaLookOf(el));
+    vp.setFitRoom(fitRoomOf(el, latest.current.fitRoom));
     const fitBox = () =>
       vp.resize({ w: el.clientWidth, h: el.clientHeight }, devicePixelRatio || 1);
     fitBox();
@@ -329,7 +344,7 @@ export function MapViewport(props: MapViewportProps) {
   }, [latest]);
 
   useViewportProps(viewport, props);
-  useThemeLooks(viewport, box, props.ghost ?? null, props.selected ?? NOTHING);
+  useThemeLooks(viewport, box, props.ghost ?? null, props.selected ?? NOTHING, props.fitRoom);
   const pointer = usePointerAt(viewport, latest);
   const camera = useCameraInput(box, viewport, props);
 

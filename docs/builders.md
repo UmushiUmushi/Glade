@@ -472,3 +472,11 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
   The story `Petit Planet/Planner layers`, Sample island (`iframe.html?viewMode=story&id=petit-planet-planner-layers--sample-island`),
   opens the real-size sample island in the planner, whole-screen; add `&args=layout:phone` for a
   phone at 390 × 844. The `iso-lens*.jpg` pictures were taken so.
+- **A Playwright script outside the repo** (in your job's tmp folder) can't find `playwright` by
+  name: import it by path, `<repo>/node_modules/playwright/index.mjs`. Don't write it into the
+  repo while Storybook runs: Storybook reloads and the script times out. Chromium draws 3D on the
+  GPU with `--use-angle=gl-egl --ignore-gpu-blocklist`, far faster than in software.
+- **Names on the ground can't overlap:** shapes apart on the ground stay apart on screen in any
+  view, Plan or Iso, so the areas' names along the edges (`edgeLabels`) each keep to their own
+  row's or column's strip, and no check on screen is needed. `area-names.browser.test.ts` checks
+  it anyway, at 1440 × 900 and on a phone.

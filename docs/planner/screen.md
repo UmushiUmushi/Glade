@@ -448,7 +448,7 @@ stroke. Cliffs has no Fill. To move a whole selection up or down, use
 | Plants          | Trees, bushes, flowers, crops                           | `plants`             |
 | Paths           | Paths                                                   | `paths`              |
 | Grid            | Cell lines for the current mode's grid                  | host grid lines      |
-| Area            | Area lines and labels (16 × 16 tiles)                   | host area grid       |
+| Area            | Area lines and names (16 × 16 tiles)                    | host area grid       |
 | Always on: Area | Tick box                                                | —                    |
 | Always on: Grid | Tick box                                                | —                    |
 
@@ -475,10 +475,37 @@ the land moves ([the Pointer](behaviour.md#the-pointer)).
 | ✅ Ticked       | Enabled. Its eye works.              | Eye open: grid everywhere. Eye closed: no grid.                                                                                        |
 | ⬜ Not ticked   | Disabled (greyed). Tooltip says why. | **Grid spotlight**: the grid shows only under the hovered, selected or dragged thing, about 3 tiles around it, fading out at the edge. |
 
-| Always on: Area | Area row                | What you see                                                                |
-| --------------- | ----------------------- | --------------------------------------------------------------------------- |
-| ✅ Ticked       | Enabled. Its eye works. | Eye open: all area lines and labels. Eye closed: none.                      |
-| ⬜ Not ticked   | Disabled (greyed).      | Only the **active area** shows: the area under the cursor or the selection. |
+| Always on: Area | Area row                | What you see                                                                                                                                                    |
+| --------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ✅ Ticked       | Enabled. Its eye works. | Eye open: every area's line, thin and faint, and the areas named once along the map's edges. The **active area** as when unticked, over them. Eye closed: none. |
+| ⬜ Not ticked   | Disabled (greyed).      | Only the **active area** shows: the area under the cursor or the selection.                                                                                     |
+
+**How areas are shown**
+
+- An area is 16 × 16 tiles, named by its row's letter and its column's number: **Area C3** is in
+  row C, column 3. The coordinates name it the same way ("Tile 34.5, 40 · Area C3").
+- **Every area** (Always on: Area ticked): each area's sides are one thin line in the grid's own
+  ink, faint, so the map stays calm. Each row and each column is named once, on the sea just
+  outside the island: the rows' letters (A, B, C…) down its left side, the columns' numbers (1,
+  2, 3…) along its near side, the bottom in the Plan, the side nearest you in Iso. Each name
+  stands by the middle of its row or column.
+- The names lie on the ground. In Iso they take the view's lens, so the far ones are smaller,
+  and turn with the view so they read upright. They are about as big on screen at every zoom,
+  never bigger than a share of their row, so no two names ever cover each other, and none covers
+  the island.
+- **The active area**: the area under the pointer. Its line is a stronger dashed line just inside
+  its edge, with a faint fill, and its full name shows in one pill at its top left corner.
+- **Close in**: from about 6 areas across the view the faint lines and the names fade, and at 4
+  they are gone, so close up only the grid and the land show. The active area still shows.
+- **Fit** frames the island and its names while they show. In the Plan it also keeps them clear
+  of the bars along the top and bottom. Ticking or unticking while at Fit fits again.
+
+| Always on: Area               | Plan                                                            | Iso                                                           |
+| ----------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------- |
+| Ticked, at Fit                | ![Plan, every area](img/areas-plan.png)                         | ![Iso, every area](img/areas-iso.jpg)                         |
+| Not ticked, pointer on a hill | ![Plan, the area under the pointer](img/areas-plan-pointer.png) | ![Iso, the area under the pointer](img/areas-iso-pointer.jpg) |
+| Ticked, zoomed in             | ![Plan, close in](img/areas-plan-close.png)                     | ![Iso, close in](img/areas-iso-close.jpg)                     |
+| Ticked, at Fit, on a phone    | ![Plan on a phone](img/areas-plan-phone.png)                    | ![Iso on a phone](img/areas-iso-phone.jpg)                    |
 
 ### Environment
 

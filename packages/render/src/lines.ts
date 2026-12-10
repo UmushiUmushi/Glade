@@ -302,7 +302,11 @@ export interface AreaLook {
   unit: number;
 }
 
-/** The design's sizes for an area, in interface pixels, and its line's and fill's alphas. */
+/**
+ * How areas look. The area under the pointer: the design's sizes, in interface pixels, and its
+ * line's and fill's alphas, and its name in a pill. Every area, when all show: a thin, faint line
+ * and the names along the map's edges, which fade as the view closes in.
+ */
 export const AREA_LOOK = {
   lineWidth: 2.5,
   dash: [7, 5],
@@ -311,7 +315,186 @@ export const AREA_LOOK = {
   fillAlpha: 0.08,
   /** The label: a pill this far right of the area's corner and down from its top line. */
   label: { left: 8, top: -13, size: 12, height: 18, padX: 10, padY: 2 },
+  /** Every area's line when all show: one interface pixel, faint, in the map's grid colour. */
+  faint: { lineWidth: 1, alpha: 0.35 },
+  /**
+   * The names along the map's edges, lying on the ground: about `px` interface pixels tall at the
+   * middle of the view, but between `min` and `max` of an area, and so that two side by side keep
+   * `room` of an area round them, however they turn; `gap` of their height off the map's edge; in
+   * white (`color`, r,g,b) at `alpha`. A name's box is `em` times its font's size.
+   */
+  edge: { px: 22, min: 0.18, max: 0.4, room: 0.9, gap: 0.35, color: "255,255,255", alpha: 0.85 },
+  em: 1.25,
+  /** The faint lines and the names show with `full` areas or more across the view, none at `gone`. */
+  fade: { full: 6, gone: 4 },
 } as const;
+
+/** How a map names its areas: each column, each row, and each area. */
+export interface AreaNames {
+  /** A column's name, along the map's south side: "3" for the third. */
+  column(column: number): string;
+  /** A row's name, down the map's west side: "C" for the third. */
+  row(row: number): string;
+  /** An area's whole name, in its pill: "Area C3", its row's and its column's. */
+  area(column: number, row: number): string;
+}
+
+/** A row's letters, from 0: A to Z, then AA, AB… */
+export function rowLetters(row: number): string {
+  let n = Math.max(0, Math.floor(row)) + 1;
+  let out = "";
+  while (n > 0) {
+    const r = (n - 1) % 26;
+    out = String.fromCharCode(65 + r) + out;
+    n = Math.floor((n - 1) / 26);
+  }
+  return out;
+}
+
+/** Areas' names when the game gives none: rows are letters, columns numbers, "Area C3". */
+export const DEFAULT_AREA_NAMES: AreaNames = {
+  column: (column) => String(column + 1),
+  row: rowLetters,
+  area: (column, row) => `Area ${rowLetters(row)}${column + 1}`,
+};
+
+/** A name along the map's edge: a row's down the west side, a column's along the south side. */
+export interface EdgeLabel {
+  text: string;
+  edge: "west" | "south";
+  /** Its middle along its edge, in world units: its row's middle y, or its column's middle x. */
+  along: number;
+  /** How wide its box is for a height of 1. */
+  aspect: number;
+}
+
+/** An edge label laid on the ground: its middle outside the map and its size, in world units. */
+export interface PlacedLabel extends EdgeLabel {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * The names along an area grid's edges, once each: every row's down the map's west side, every
+ * column's along its south side (the near side, north up). `aspect` says how wide a text's box is
+ * for a height of 1.
+ */
+export function edgeLabels(
+  space: Space,
+  grid: string,
+  names: Pick<AreaNames, "column" | "row">,
+  aspect: (text: string) => number,
+): EdgeLabel[] {
+  const g = gridDef(space, grid);
+  const out: EdgeLabel[] = [];
+  for (let row = 0; row < g.size[1]; row++) {
+    const a = areaOf(space, grid, 0, row);
+    if (!a) continue;
+    const text = names.row(row);
+    out.push({ text, edge: "west", along: a.box.y + a.box.h / 2, aspect: aspect(text) });
+  }
+  for (let column = 0; column < g.size[0]; column++) {
+    const a = areaOf(space, grid, column, 0);
+    if (!a) continue;
+    const text = names.column(column);
+    out.push({ text, edge: "south", along: a.box.x + a.box.w / 2, aspect: aspect(text) });
+  }
+  return out;
+}
+
+/** Half the widest label's diagonal, for a height of 1: how far it reaches from its middle as it turns. */
+const reachOf = (labels: readonly EdgeLabel[]) =>
+  Math.max(0.5, ...labels.map((l) => Math.hypot(l.aspect, 1) / 2));
+
+/**
+ * How tall the edge labels are, in world units, in a view that shows `perPx` world units a CSS px
+ * at its middle: about AREA_LOOK.edge.px interface pixels (`unit` CSS px each), so they stay
+ * readable zoomed out, but between `min` and `max` of an area, and never so big that two side by
+ * side would meet, however they turn.
+ */
+export function edgeLabelHeight(
+  space: Space,
+  grid: string,
+  labels: readonly EdgeLabel[],
+  perPx: number,
+  unit: number,
+): number {
+  const E = AREA_LOOK.edge;
+  const area = Math.min(...gridDef(space, grid).cell);
+  const most = Math.min(E.max * area, (E.room * area) / (2 * reachOf(labels)));
+  return Math.min(most, Math.max(E.min * area, E.px * unit * perPx));
+}
+
+/**
+ * The edge labels laid on the ground at a height `h`: each in the middle of its row or column,
+ * outside the map, `gap` of its height clear of the map's edge however it turns about its middle.
+ * Each lies inside its own row's or column's strip, so no two ever cover each other, in any view.
+ */
+export function placeEdgeLabels(
+  space: Space,
+  labels: readonly EdgeLabel[],
+  h: number,
+): PlacedLabel[] {
+  const B = space.bounds;
+  const off = (edge: EdgeLabel["edge"]) =>
+    h * (AREA_LOOK.edge.gap + reachOf(labels.filter((l) => l.edge === edge)));
+  const west = off("west");
+  const south = off("south");
+  return labels.map((l) => {
+    const w = l.aspect * h;
+    return l.edge === "west"
+      ? { ...l, x: B.x - west, y: l.along, w, h }
+      : { ...l, x: l.along, y: B.y + B.h + south, w, h };
+  });
+}
+
+/**
+ * The box round the map and its edge labels laid at a height `h`, however they turn, in world
+ * units: what Fit frames while they show.
+ */
+export function labelledBox(space: Space, labels: readonly EdgeLabel[], h: number): Box {
+  const B = space.bounds;
+  let [x0, y0, x1, y1] = [B.x, B.y, B.x + B.w, B.y + B.h];
+  for (const p of placeEdgeLabels(space, labels, h)) {
+    const r = Math.hypot(p.w, p.h) / 2;
+    x0 = Math.min(x0, p.x - r);
+    y0 = Math.min(y0, p.y - r);
+    x1 = Math.max(x1, p.x + r);
+    y1 = Math.max(y1, p.y + r);
+  }
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
+/**
+ * How much of the faint lines and the edge names show in a view `across` areas wide at its
+ * middle: all of them zoomed out, fading as the view closes in, none once it is a few areas wide.
+ * A map narrower than that (`map` areas wide) counts against its own width: its names show whole
+ * when it all shows, and fade as the view closes in to a part of it.
+ */
+export function areaFade(across: number, map = Infinity): number {
+  const { full, gone } = AREA_LOOK.fade;
+  const share = Math.min(1, map / full);
+  const t = Math.min(1, Math.max(0, (across / share - gone) / (full - gone)));
+  return t * t * (3 - 2 * t);
+}
+
+/** An edge label's font, as a canvas font, for a box `h` px tall. */
+export function edgeFont(look: AreaLook, h: number): string {
+  return `${look.weight} ${Math.round((h / AREA_LOOK.em) * 100) / 100}px ${look.font}`;
+}
+
+/** How wide an edge label's box is for a height of 1, measured on a canvas: its text and a little more. */
+export function edgeAspect(
+  ctx: Pick<CanvasRenderingContext2D, "font" | "measureText">,
+  text: string,
+  look: AreaLook,
+): number {
+  const h = 100;
+  ctx.font = edgeFont(look, h);
+  return (ctx.measureText(text).width + 0.2 * h) / h;
+}
 
 /** Area lines and labels when no theme gives their colours: yellow on a dark pill. */
 export const DEFAULT_AREA_LOOK: AreaLook = {

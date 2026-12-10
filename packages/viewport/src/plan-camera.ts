@@ -45,6 +45,24 @@ export function fitPlan(bounds: Box, size: Size, margin = FIT_MARGIN): PlanCamer
   };
 }
 
+/** CSS px along the view's top and bottom that the page's own bars take: Fit keeps clear of them. */
+export interface FitRoom {
+  top: number;
+  bottom: number;
+}
+
+/**
+ * The whole box, centred in the band between the room along the view's top and bottom, with a
+ * small margin: as fitPlan, in the part of the view the bars leave free.
+ */
+export function fitPlanIn(bounds: Box, size: Size, room: FitRoom, margin = FIT_MARGIN): PlanCamera {
+  const free = { w: size.w, h: Math.max(1, size.h - room.top - room.bottom) };
+  const cam = fitPlan(bounds, free, margin);
+  // The free band's middle lies this far below the view's.
+  const shift = (room.top - room.bottom) / 2;
+  return { ...cam, cy: cam.cy - shift / cam.pxPerUnit };
+}
+
 /** The world box on screen. */
 export function planVisible(cam: PlanCamera, size: Size): Box {
   const w = size.w / cam.pxPerUnit;

@@ -24,6 +24,7 @@ export {
 } from "./palette";
 export {
   islandAreaLabel,
+  islandAreaNames,
   islandCoords,
   islandLayers,
   islandModes,

@@ -164,6 +164,14 @@ function SelectionBarOver(props: { at: BoxStore; selecting?: Selecting; moving?:
 }
 
 /**
+ * What the desktop's bars take along the map's top and bottom, in interface pixels (the Studio
+ * layout, docs/planner/screen.md): the top bar and the options bar under it, each 56 high with a
+ * gap of 12 round them, and the view bar along the bottom. The plan's Fit keeps the names along the
+ * map's edges clear of them.
+ */
+const STUDIO_ROOM = { top: 12 + 56 + 12 + 56 + 12, bottom: 12 + 56 + 12 };
+
+/**
  * The page's copy of the map, drawn as the planner's state says, and the selection bar over where
  * the selection shows.
  */
@@ -180,6 +188,7 @@ function MapCopy(props: {
   placing?: Placing;
   selecting?: Selecting;
   moving?: Moving;
+  phone?: boolean;
 }) {
   const { planner, plan, placing, selecting, moving } = props;
   // Where the selection shows: it moves with every frame the view moves, so only the bar hears it.
@@ -194,6 +203,7 @@ function MapCopy(props: {
         environment={plan.environment}
         layers={plan.layers}
         lines={props.lines}
+        fitRoom={props.phone ? undefined : STUDIO_ROOM}
         handDrag={activeTool(plan.state) === "hand"}
         label={`${props.title} map, new and empty`}
         onFps={props.onFps}
@@ -233,8 +243,8 @@ function useLines(planner: GamePlanner, plan: Plan): MapLines {
   const mode = planner.modes.find((m) => m.id === state.mode);
   const { grid, areas } = hostLines(state, planner.layers, mode, mainGrid(planner));
   return useMemo(
-    () => ({ grid, areas, areaLabel: planner.areaLabel }),
-    [grid, areas, planner.areaLabel],
+    () => ({ grid, areas, areaNames: planner.areaNames }),
+    [grid, areas, planner.areaNames],
   );
 }
 

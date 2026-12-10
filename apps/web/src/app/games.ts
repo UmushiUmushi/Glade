@@ -23,7 +23,7 @@ import {
 } from "@glade/petit-planet-catalog";
 import { petitPlanet } from "@glade/petit-planet-profile";
 import {
-  islandAreaLabel,
+  islandAreaNames,
   islandCategories,
   islandCoords,
   islandDrawerItems,
@@ -48,7 +48,7 @@ import type {
   TimeStopName,
 } from "@glade/planner";
 import "@glade/petit-planet-ui/fonts.css";
-import type { RenderableMap } from "@glade/render";
+import type { AreaNames, RenderableMap } from "@glade/render";
 import type { GameIcons, Theme } from "@glade/ui";
 
 export interface GladeGame {
@@ -90,8 +90,11 @@ export interface GamePlanner {
   modes: readonly ModeDef[];
   /** Where a map point is, in the mode's words, for the coordinates pill. */
   coords?: (mode: string, doc: Doc, p: { x: number; y: number }) => string | null;
-  /** An area's name on the map, from its column and row (from 0): "Area C3". */
-  areaLabel?: (column: number, row: number) => string;
+  /**
+   * How the map's areas are named: each row (down the west side), each column (along the south
+   * side) and each area ("Area C3"). Rows letters and columns numbers when left out.
+   */
+  areaNames?: AreaNames;
   /** The map's rules in plain words, by rule id: what the problems chip says when one refuses. */
   ruleText: RuleTextTable;
   /**
@@ -159,7 +162,7 @@ export const games: readonly GladeGame[] = [
       snowSeason: islandSnowSeason,
       modes: islandModes,
       coords: islandCoords,
-      areaLabel: islandAreaLabel,
+      areaNames: islandAreaNames,
       ruleText: islandRuleText,
       drawer: { categories: islandCategories, items: islandDrawerItems(island, petitPlanetItems) },
       palette: {

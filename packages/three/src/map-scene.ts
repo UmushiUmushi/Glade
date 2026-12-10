@@ -4,8 +4,8 @@
 // objects, rebuilds only the chunks a change touched, and draws them on a stage with the look's
 // sky, light, fog, curvature and post-processing. No UI: apps add their own overlays to
 // `overlays`, and drive the cameras and input themselves. It lays the host's lines on the ground
-// when asked (a grid's cell lines and areas, setLines), with the overlays; the areas' labels are
-// drawn over the finished frame. For the planner's Pointer it shows where things are on the canvas
+// when asked (a grid's cell lines and areas, setLines), with the overlays; the pill naming the area
+// under the pointer is drawn over the finished frame. For the planner's Pointer it shows where things are on the canvas
 // (thingShapes): each thing's triangles as the map builds it alone, bent and projected as drawn,
 // and whether a point of one is in front of the ground there (inFront).
 
@@ -16,6 +16,7 @@ import {
   Matrix4,
   Mesh,
   MeshToonMaterial,
+  PerspectiveCamera,
   Plane,
   Raycaster,
   Scene,
@@ -36,7 +37,7 @@ import type {
 } from "@glade/render";
 import { capture, type CaptureHost } from "./capture";
 import { geometryOf, unitGeometry } from "./geometry";
-import { GroundLines, type SceneLines } from "./ground-lines";
+import { GroundLines, type LinesView, type SceneLines } from "./ground-lines";
 import { lit, MaterialSet, shared, texturesReady } from "./materials";
 import { rayBentGround, rayPlaneY, type V3 } from "./pick";
 import { Stage } from "./stage";
@@ -510,12 +511,68 @@ export class MapScene {
     return this.ground && this.r3 ? this.ground(x / this.r3.scale, z / this.r3.scale) : 0;
   }
 
+  /**
+   * How the view sees the ground at its middle: how many 3D units a CSS px covers there, and which
+   * way it looks along the ground (for the areas' faint lines and the names along the edges).
+   */
+  private linesView(size: Vector2): LinesView {
+    const cam = this.stage.camera;
+    cam.updateMatrixWorld();
+    let perPx: number;
+    if (cam instanceof PerspectiveCamera) {
+      const far = cam.position.distanceTo(this.stage.lookedAt());
+      perPx = (2 * far * Math.tan((cam.fov * Math.PI) / 360)) / cam.zoom / Math.max(1, size.y);
+    } else perPx = (cam.top - cam.bottom) / cam.zoom / Math.max(1, size.y);
+    // Up on the screen, along the ground: the camera's ahead and up both lean that way.
+    const e = cam.matrixWorld.elements;
+    const x = e[4] - e[8];
+    const z = e[6] - e[10];
+    return { perPx, yaw: Math.atan2(-x, -z) };
+  }
+
+  /**
+   * Where the names along the map's edges show, for the view as it is now: each name's four
+   * corners in CSS px from the canvas's top left, and its text (none while they are faded out).
+   */
+  edgeNamesOnScreen(): { text: string; corners: { x: number; y: number }[] }[] {
+    const size = this.stage.renderer.getSize(new Vector2());
+    this.lines.update({ w: size.x, h: size.y }, this.linesView(size));
+    if (this.lines.areaFade <= 0) return [];
+    const cam = this.stage.camera;
+    return this.lines.edgeNames.map(({ text, mesh }) => {
+      mesh.updateMatrixWorld();
+      const corners = [
+        [-0.5, 0.5],
+        [0.5, 0.5],
+        [0.5, -0.5],
+        [-0.5, -0.5],
+      ].map(([u, v]) => {
+        const p = new Vector3(u, 0, v).applyMatrix4(mesh.matrixWorld).project(cam);
+        return { x: ((p.x + 1) / 2) * size.x, y: ((1 - p.y) / 2) * size.y };
+      });
+      return { text, corners };
+    });
+  }
+
+  /** How many world units a CSS px covers at the middle of the view as it is now. */
+  viewPerPx(): number {
+    const size = this.stage.renderer.getSize(new Vector2());
+    return this.linesView(size).perPx / this.scale;
+  }
+
+  /** How much of the areas' faint lines and edge names shows in the view as it is now (0 to 1). */
+  areaFade(): number {
+    const size = this.stage.renderer.getSize(new Vector2());
+    this.lines.update({ w: size.x, h: size.y }, this.linesView(size));
+    return this.lines.areaFade;
+  }
+
   /** Advances animations and draws a frame. */
   render(dt: number): void {
     this.stage.tick(dt);
     const { renderer } = this.stage;
     const size = renderer.getSize(new Vector2());
-    this.lines.update({ w: size.x, h: size.y });
+    this.lines.update({ w: size.x, h: size.y }, this.linesView(size));
     this.stage.render();
     if (!this.lines.labels.children.length || !this.overlays.visible) return;
     // Over the finished frame, after its grade: the labels keep the theme's colours.

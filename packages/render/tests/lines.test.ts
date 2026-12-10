@@ -6,9 +6,19 @@
 import type { Space } from "@glade/core";
 import { describe, expect, it } from "vitest";
 import {
+  AREA_LOOK,
   areaAt,
+  areaFade,
   areaSides,
   areasIn,
+  DEFAULT_AREA_NAMES,
+  edgeAspect,
+  edgeFont,
+  edgeLabelHeight,
+  edgeLabels,
+  labelledBox,
+  placeEdgeLabels,
+  rowLetters,
   drapeLine,
   drapeLines,
   gridLines,
@@ -228,5 +238,102 @@ describe("how areas look", () => {
     expect(labelSize(ctx, "Area C3", look)).toEqual({ w: Math.ceil(42 + 16), h: 22 * 0.8 });
     expect(ctx.font).toBe("900 9.6px Nunito");
     expect(labelFont(DEFAULT_AREA_LOOK)).toBe("900 12px system-ui, sans-serif");
+  });
+});
+
+describe("the areas' names", () => {
+  it("are letters for rows and numbers for columns, unless the game names them", () => {
+    expect(DEFAULT_AREA_NAMES.area(2, 2)).toBe("Area C3");
+    expect(DEFAULT_AREA_NAMES.area(4, 1)).toBe("Area B5");
+    expect([0, 25, 26, 27].map(rowLetters)).toEqual(["A", "Z", "AA", "AB"]);
+    expect(DEFAULT_AREA_NAMES.column(9)).toBe("10");
+  });
+});
+
+describe("the names along the map's edges", () => {
+  /** Every text a box as wide as tall, but "10" half as wide again. */
+  const aspect = (t: string) => (t.length > 1 ? 1.5 : 1);
+  const labels = edgeLabels(space, "area", DEFAULT_AREA_NAMES, aspect);
+
+  it("are each row's down the west side and each column's along the south side, once", () => {
+    expect(labels.map((l) => `${l.edge} ${l.text} ${l.along}`)).toEqual([
+      // Rows of 16 tiles; the map is 24 tall, so the second row is cut to 8.
+      "west A 8",
+      "west B 20",
+      "south 1 8",
+      "south 2 24",
+      "south 3 36",
+    ]);
+  });
+
+  it("lie outside the map, clear of its edge by a gap however they turn", () => {
+    const h = 4;
+    const placed = placeEdgeLabels(space, labels, h);
+    for (const p of placed) {
+      const reach = Math.hypot(p.w, p.h) / 2;
+      if (p.edge === "west") expect(p.x + reach).toBeLessThanOrEqual(-AREA_LOOK.edge.gap * h);
+      else expect(p.y - reach).toBeGreaterThanOrEqual(24 + AREA_LOOK.edge.gap * h - 1e-9);
+    }
+    // All along one edge line up: the widest sets how far out they lie.
+    expect(new Set(placed.filter((p) => p.edge === "west").map((p) => p.x)).size).toBe(1);
+  });
+
+  it("never meet, however big the view would have them: each keeps to its own row or column", () => {
+    for (const perPx of [0.01, 0.1, 1, 10]) {
+      const h = edgeLabelHeight(space, "area", labels, perPx, 1);
+      const placed = placeEdgeLabels(space, labels, h);
+      for (const a of placed) {
+        for (const b of placed) {
+          if (a === b) continue;
+          // Discs round each, as far as it reaches turned any way: apart.
+          const reach = (p: typeof a) => Math.hypot(p.w, p.h) / 2;
+          expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(reach(a) + reach(b));
+        }
+      }
+    }
+  });
+
+  it("are about the same size on screen at every zoom, between a least and a most of an area", () => {
+    const E = AREA_LOOK.edge;
+    // 0.15 world units a px: 22 px is 3.3 units.
+    expect(edgeLabelHeight(space, "area", labels, 0.15, 1)).toBeCloseTo(E.px * 0.15);
+    // At half as big again an interface, half as tall again.
+    expect(edgeLabelHeight(space, "area", labels, 0.15, 1.5)).toBeCloseTo(E.px * 0.225);
+    expect(edgeLabelHeight(space, "area", labels, 0.001, 1)).toBeCloseTo(E.min * 16);
+    expect(edgeLabelHeight(space, "area", labels, 10, 1)).toBeCloseTo(E.max * 16);
+  });
+
+  it("make a box round the map and themselves, for Fit", () => {
+    const box = labelledBox(space, labels, 4);
+    expect(box.x).toBeLessThan(0);
+    expect(box.y).toBe(0);
+    expect(box.x + box.w).toBe(40);
+    expect(box.y + box.h).toBeGreaterThan(24);
+    expect(labelledBox(space, [], 4)).toEqual(space.bounds);
+  });
+
+  it("measure their text in the look's font", () => {
+    const ctx = { font: "", measureText: (t: string) => ({ width: t.length * 60 }) as TextMetrics };
+    expect(edgeAspect(ctx, "10", DEFAULT_AREA_LOOK)).toBeCloseTo((120 + 20) / 100);
+    expect(ctx.font).toBe(edgeFont(DEFAULT_AREA_LOOK, 100));
+    expect(edgeFont(DEFAULT_AREA_LOOK, 100)).toBe("900 80px system-ui, sans-serif");
+  });
+});
+
+describe("the faint lines and edge names", () => {
+  it("show whole zoomed out, fade as the view closes in to a few areas, and are gone closer", () => {
+    const { full, gone } = AREA_LOOK.fade;
+    expect(areaFade(20)).toBe(1);
+    expect(areaFade(full)).toBe(1);
+    expect(areaFade((full + gone) / 2)).toBeCloseTo(0.5);
+    expect(areaFade(gone)).toBe(0);
+    expect(areaFade(1)).toBe(0);
+  });
+
+  it("show whole on a map narrower than that when it all shows, and fade closer in", () => {
+    // A map 2.5 areas wide, seen whole: a view 2.7 areas wide.
+    expect(areaFade(2.7, 2.5)).toBe(1);
+    expect(areaFade(1, 2.5)).toBe(0);
+    expect(areaFade(2.7, 10)).toBe(0);
   });
 });
