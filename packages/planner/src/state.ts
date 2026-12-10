@@ -2,8 +2,8 @@
 // in Preview; the tool id stays "hand"), the item card in hand (Place), how a new selection
 // combines with the old, the ruler, which layer rows are hidden, the "Always on" ticks, the time of
 // day and snow, the viewport's mode, view and camera, Preview, which panels a person has folded or
-// opened, whether the phone's viewport menu and toolbox sheet are open, and the item drawer's tab,
-// search and order in each mode; and the lines the Grid and Area rows draw on the map. A pure
+// opened, whether the phone's viewport menu and toolbox sheet are open, the item drawer's tab,
+// search and order in each mode, and the swatch picked in each mode's palette; and the lines the Grid and Area rows draw on the map. A pure
 // reducer, so the rules in docs/planner/screen.md are tested without a screen.
 
 import { DRAWER_START, type DrawerView } from "./drawer-items";
@@ -82,6 +82,11 @@ export interface PlannerState {
    * a change of mode. A mode not here has the drawer's start (drawerView).
    */
   drawers: Readonly<Record<string, DrawerView>>;
+  /**
+   * The swatch picked in each mode's palette (Paths: the path type), by its id: each mode keeps
+   * its own through a change of mode. A mode not here has its first swatch picked (pickedSwatch).
+   */
+  palettes: Readonly<Record<string, string>>;
 }
 
 export type PlannerAction =
@@ -104,7 +109,9 @@ export type PlannerAction =
   /** A click on a panel's heading line: it folds the panel, or opens it again. */
   | { type: "fold"; panel: PanelId; open: boolean }
   | { type: "sheet"; open: boolean }
-  | { type: "drawer"; mode: string; change: Partial<DrawerView> };
+  | { type: "drawer"; mode: string; change: Partial<DrawerView> }
+  /** A swatch picked in `mode`'s palette. */
+  | { type: "palette"; mode: string; pick: string };
 
 /**
  * A new planner: the Pointer, Set, no ruler, every layer shown, the grid always on, no snow, at
@@ -134,6 +141,7 @@ export function initialPlanner(
     panels: {},
     sheetOpen: true,
     drawers: {},
+    palettes: {},
   };
 }
 
@@ -215,6 +223,10 @@ export function plannerReducer(state: PlannerState, action: PlannerAction): Plan
       }
       return { ...state, drawers: { ...state.drawers, [action.mode]: next } };
     }
+    case "palette":
+      return state.palettes[action.mode] === action.pick
+        ? state
+        : { ...state, palettes: { ...state.palettes, [action.mode]: action.pick } };
   }
 }
 

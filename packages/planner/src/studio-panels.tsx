@@ -1,6 +1,7 @@
 // The panels on the right of the desktop's Studio layout (docs/planner/screen.md, Panels): a column
 // under the top bar, each panel its own card. First the mode's own panel (the item drawer in a mode
-// that places items), then Layers, then Environment (on a map whose look changes with the time).
+// that places items, which takes the height that is left; the palette in Paths), then Layers, then
+// Environment (on a map whose look changes with the time).
 //
 // A click on a heading line folds the panel to that line, or opens it again; a small arrow at the
 // line's right end shows which, and folded, the line still says the most important thing ("19
@@ -86,8 +87,11 @@ export interface StudioPanelsProps {
   mode?: ModeDef;
   /** A tablet or a small laptop: every panel starts folded. */
   folded?: boolean;
-  /** The mode's own panel (the item drawer), if it has one: its title, its line, what it holds. */
-  first?: { title: string; detail?: string; content: ReactNode };
+  /**
+   * The mode's own panel (the item drawer, the palette), if it has one: its title, its line, what
+   * it holds, and whether it takes the height that is left (the item drawer).
+   */
+  first?: { title: string; detail?: string; content: ReactNode; grow?: boolean };
   layers: readonly LayerRow[];
   /** The time of day and snow, for a map whose look changes with them. */
   time?: { stops: readonly TimeStop[]; hasSnow: boolean };
@@ -111,7 +115,7 @@ export function StudioPanels(props: StudioPanelsProps) {
           detail={first.detail}
           open={open("first")}
           onOpenChange={fold("first")}
-          grow
+          grow={first.grow}
         >
           {first.content}
         </FoldPanel>

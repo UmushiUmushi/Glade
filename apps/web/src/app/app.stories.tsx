@@ -560,6 +560,126 @@ export const PreviewKeepsThePanels: Story = {
   },
 };
 
+/** The palette's swatches: each one's box, its tile's box, its name and whether it is picked. */
+function swatches(canvasElement: HTMLElement) {
+  const group = within(canvasElement).getByRole("radiogroup", { name: "Path patterns" });
+  return within(group)
+    .getAllByRole("radio")
+    .map((el) => {
+      const radio = el as HTMLInputElement;
+      const swatch = el.closest<HTMLElement>(".glade-swatch") as HTMLElement;
+      const tile = swatch.querySelector(".glade-swatch-tile") as HTMLElement;
+      const name = swatch.querySelector(".glade-swatch-name") as HTMLElement;
+      return { radio, swatch, box: tile.getBoundingClientRect(), tile, name };
+    });
+}
+
+/**
+ * Paths mode's first panel is the palette of the base catalog's 8 path types, four to a row, each
+ * a picture of the surface over its name on one line (cut with "…"). The first is picked, on the
+ * selected colour; a click picks another, and so do the arrow keys once the palette has the
+ * keyboard. The heading line says "Paths" and the picked name, open or folded, and the pick is
+ * still there after a visit to Items and Cliffs.
+ */
+export const PathsPalette: Story = {
+  args: { history: memoryHistory("/petit-planet/planner") },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await showPlan(canvasElement);
+    await userEvent.keyboard("2");
+    const panels = canvas.getByRole("complementary", { name: "Panels" });
+    const titles = () =>
+      within(panels)
+        .getAllByRole("heading", { level: 2 })
+        .map((h) => h.textContent);
+    await expect(titles()).toEqual([
+      "Paths Cream Stone",
+      "Layers 5 of 6 visible",
+      "Environment Day",
+    ]);
+    await expect(panel(canvasElement, "Paths").open()).toBe(true);
+
+    // 8 swatches, four to a row, each a picture of its surface over its name.
+    const all = swatches(canvasElement);
+    await expect(all.map((s) => s.radio.getAttribute("aria-label"))).toEqual([
+      "Cream Stone",
+      "Red Brick",
+      "Rose Tile",
+      "Slate",
+      "Mossy Stone",
+      "Dirt Track",
+      "Sandy Trail",
+      "Dark Road",
+    ]);
+    const tops = all.map((s) => Math.round(s.box.top));
+    await expect(new Set(tops.slice(0, 4)).size).toBe(1);
+    await expect(new Set(tops.slice(4)).size).toBe(1);
+    await expect(tops[4]).toBeGreaterThan(tops[0] + all[0].box.height);
+    const lefts = all.map((s) => Math.round(s.box.left));
+    await expect(lefts.slice(4)).toEqual(lefts.slice(0, 4));
+    const u = unit(panels);
+    for (const s of all) {
+      await expect(s.box.width).toBeCloseTo(64 * u, 0);
+      await expect(s.tile.querySelectorAll("svg rect, svg circle").length).toBeGreaterThan(1);
+      // The name on one line, cut with "…" when it is too long; the whole name on hover.
+      await expect(s.name.getBoundingClientRect().height).toBeLessThanOrEqual(17 * u);
+      await expect(getComputedStyle(s.name).textOverflow).toBe("ellipsis");
+      await expect(s.swatch.querySelector(".glade-swatch-body")?.getAttribute("title")).toBe(
+        s.radio.getAttribute("aria-label"),
+      );
+    }
+    await expect(all[0].name.scrollWidth).toBeGreaterThan(all[0].name.clientWidth);
+
+    // One is always picked, on the selected colour.
+    const selected = getComputedStyle(panels).getPropertyValue("--selected").trim();
+    const picked = () => swatches(canvasElement).filter((s) => s.radio.checked);
+    const fill = (el: HTMLElement) => getComputedStyle(el).backgroundColor;
+    const probe = document.createElement("span");
+    probe.style.background = selected;
+    panels.append(probe);
+    const selectedFill = fill(probe);
+    probe.remove();
+    await expect(picked().map((s) => s.radio.getAttribute("aria-label"))).toEqual(["Cream Stone"]);
+    await expect(fill(all[0].swatch)).toBe(selectedFill);
+    await expect(fill(all[1].swatch)).not.toBe(selectedFill);
+
+    // A click picks another.
+    await userEvent.click(all[1].swatch);
+    await expect(picked().map((s) => s.radio.getAttribute("aria-label"))).toEqual(["Red Brick"]);
+    await expect(fill(all[1].swatch)).toBe(selectedFill);
+    await expect(fill(all[0].swatch)).not.toBe(selectedFill);
+    await expect(titles()[0]).toBe("Paths Red Brick");
+
+    // With the keyboard on the palette, the arrow keys pick.
+    all[1].radio.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    await expect(picked().map((s) => s.radio.getAttribute("aria-label"))).toEqual(["Rose Tile"]);
+    await userEvent.keyboard("{ArrowRight}{ArrowRight}");
+    await expect(picked().map((s) => s.radio.getAttribute("aria-label"))).toEqual(["Mossy Stone"]);
+    await userEvent.keyboard("{ArrowLeft}");
+    await expect(picked().map((s) => s.radio.getAttribute("aria-label"))).toEqual(["Slate"]);
+    await expect(titles()[0]).toBe("Paths Slate");
+    (canvasElement.ownerDocument.activeElement as HTMLElement | null)?.blur();
+
+    // Folded, the line still says the picked name.
+    await userEvent.click(panel(canvasElement, "Paths").head);
+    await expect(panel(canvasElement, "Paths").open()).toBe(false);
+    await expect(canvas.queryByRole("radiogroup", { name: "Path patterns" })).toBeNull();
+    await expect(titles()[0]).toBe("Paths Slate");
+    await userEvent.click(panel(canvasElement, "Paths").head);
+    (canvasElement.ownerDocument.activeElement as HTMLElement | null)?.blur();
+
+    // A visit to Items and Cliffs keeps the pick.
+    await userEvent.keyboard("1");
+    await expect(titles()[0]).toBe("Items 20 items");
+    await userEvent.keyboard("3");
+    await expect(canvas.queryByRole("radiogroup", { name: "Path patterns" })).toBeNull();
+    await userEvent.keyboard("2");
+    await expect(titles()[0]).toBe("Paths Slate");
+    await expect(picked().map((s) => s.radio.getAttribute("aria-label"))).toEqual(["Slate"]);
+  },
+};
+
 /**
  * On a tablet or a small laptop, the same Studio layout: every panel starts folded, and only the
  * chosen mode shows its name (each keeps it for screen readers).
