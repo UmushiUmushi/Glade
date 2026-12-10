@@ -823,8 +823,8 @@ const ruleList: Rule[] = [
       "A cut or rounded path corner needs a path cell standing out at its vertex (one of the four " +
       "cells a path, the other three open ground): its corner is trimmed. Outer corners only: the " +
       "inside of an L stays square. Never on a lone path cell, never between two path types, and " +
-      "at most one shaped corner per cell (a corner reaches a whole cell). A shape inside a path " +
-      "or on a straight edge does nothing.",
+      "at most one shaped corner per cell (a corner reaches a whole cell), and never where no path " +
+      "is. A shape inside a path or on a straight edge does nothing.",
     local: true,
     check(map, ctx) {
       const out: Violation[] = [];

@@ -158,8 +158,8 @@ deletes what stands on it, in one undo step. Petit Planet: `onTop: { onSurfaces:
 **Paths.** If people paint paths on your map, say where they are in `paths`, and the shared edits
 paint and erase them ([path ops](../edit/README.md#path-ops)): the grid layer that holds a path's
 type per cell (null for none), the entries that are paths, and, if paths have cut or rounded
-corners, the grid layer of corners (its cell (x, y) is where cells x − 1..x and y − 1..y meet) with
-`allowed`, your rules' verdict on the shape stored at one corner. Where a path may lie is your
+corners, the grid layer of corners (its cell (x, y) is where cells x − 1..x and y − 1..y meet), the
+`shapes` a corner can take, and `allowed`, your rules' verdict on the shape stored at one corner. Where a path may lie is your
 local rules' to say: a rule that a path breaks names the path's cell, in the path layer's grid.
 Petit Planet's island:
 
@@ -167,7 +167,11 @@ Petit Planet's island:
 paths: {
   layer: "paths",
   takes: [{ kind: "path" }],
-  corners: { layer: "pathCorners", allowed: (game, doc, x, y) => /* rule P3's verdict */ true },
+  corners: {
+    layer: "pathCorners",
+    shapes: ["cut", "round"],
+    allowed: (game, doc, x, y) => /* rule P3's verdict */ true,
+  },
 },
 ```
 

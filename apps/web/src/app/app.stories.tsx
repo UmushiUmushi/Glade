@@ -119,6 +119,7 @@ export const Environment: Story = {
   args: { history: memoryHistory("/petit-planet/planner") },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await showPlan(canvasElement);
     const heading = canvas.getByRole("heading", { level: 2, name: /^Environment/ });
     const line = within(heading).getByRole("button");
     await expect(line).toHaveAttribute("aria-expanded", "false");
@@ -139,6 +140,7 @@ export const ModesAndPreview: Story = {
   args: { history: memoryHistory("/petit-planet/planner") },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await showPlan(canvasElement);
     await expect(canvas.getByRole("button", { name: "Items mode" })).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -647,6 +649,8 @@ export const PanelsFold: Story = {
   args: { history: memoryHistory("/petit-planet/planner") },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    // The panels don't need 3D, which the test browser draws slowly: the island's hills more so.
+    await showPlan(canvasElement);
     const panels = canvas.getByRole("complementary", { name: "Panels" });
     const titles = within(panels)
       .getAllByRole("heading", { level: 2 })
@@ -684,6 +688,7 @@ export const PreviewKeepsThePanels: Story = {
   args: { history: memoryHistory("/petit-planet/planner") },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await showPlan(canvasElement);
     await userEvent.click(panel(canvasElement, "Layers").head);
     await userEvent.click(panel(canvasElement, "Items").head);
     (canvasElement.ownerDocument.activeElement as HTMLElement | null)?.blur();

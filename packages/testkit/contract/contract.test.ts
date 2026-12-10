@@ -9,6 +9,7 @@ import {
   deserializeMap,
   encodeDoc,
   gridDef,
+  gridLayer,
   matchingPattern,
   serializeMap,
   validate,
@@ -355,6 +356,54 @@ for (const { game, map, demo, samples } of MAPS) {
           { numRuns: 40 },
         );
         expect(changed).toBeGreaterThan(5);
+      },
+    );
+
+    it.runIf(map.paths?.corners)(
+      "a corner edit on its demo's paths leaves no shape its rules refuse, and undo gives the map back (property)",
+      () => {
+        const spec = map.paths!;
+        const corners = spec.corners!;
+        expect(corners.shapes.length).toBeGreaterThan(0);
+        // The demo's path cells, so the edits meet paths and some are kept.
+        const base = freezeDoc(demo());
+        const tiles = gridLayer<unknown>(base, spec.layer).cells.flatMap((row, y) =>
+          row.flatMap((t, x) => (t === null || t === undefined ? [] : [[x, y] as const])),
+        );
+        expect(tiles.length).toBeGreaterThan(0);
+        const edit: fc.Arbitrary<Op> = fc.record({
+          op: fc.constant("setCorner"),
+          cell: fc.constantFrom(...tiles),
+          corner: fc.constantFrom("nw", "ne", "sw", "se"),
+          shape: fc.constantFrom(null, ...corners.shapes),
+        });
+        let kept = 0;
+        fc.assert(
+          fc.property(fc.array(edit, { minLength: 1, maxLength: 4 }), (list) => {
+            const editor = createEditor({ game: map, ops: pathOps, doc: base });
+            for (const op of list) {
+              const before = editor.doc();
+              const result = editor.transact([op], "Cut");
+              if (!result.ok) throw new Error(result.error.code);
+              const { status, added } = result.value;
+              if (status === "committed") kept++;
+              else expect(editor.doc()).toBe(before);
+              if (status === "rejected") expect(added.length).toBeGreaterThan(0);
+              else expect(added).toEqual([]);
+              const doc = editor.doc();
+              gridLayer<unknown>(doc, corners.layer).cells.forEach((row, y) =>
+                row.forEach((shape, x) => {
+                  if (shape !== null && shape !== undefined)
+                    expect(corners.allowed(map, doc, x, y), `${x},${y}`).toBe(true);
+                }),
+              );
+            }
+            while (editor.undo());
+            expect(deepEqual(editor.doc(), base)).toBe(true);
+          }),
+          { numRuns: 30 },
+        );
+        expect(kept).toBeGreaterThan(0);
       },
     );
 

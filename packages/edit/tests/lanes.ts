@@ -1,7 +1,8 @@
 // A made-up map type for the path tests: a 5 × 4 field of lettered cells ("g" ground, "r" rock),
 // a path per cell, corner shapes on the corners between cells, and seeds on cells. Three local
 // rules: no path on rock (Q1), a seed only on a soft path (Q2), and a corner shape only where
-// exactly one of the four cells around it holds a path (Q3). Shared packages can't import a game.
+// exactly one of the four cells around it holds a path, and never on a lone cell (Q3). Shared
+// packages can't import a game.
 
 import {
   bind,
@@ -125,17 +126,31 @@ const around = (x: number, y: number) =>
     [x, y],
   ].filter(([cx, cy]) => cx >= 0 && cy >= 0 && cx < W && cy < H);
 
-/** Whether a corner shape is allowed: exactly one of the four cells around it holds a path. */
+/**
+ * Whether a corner shape is allowed: exactly one of the four cells around it holds a path (an
+ * outer corner), and that path is not a lone cell.
+ */
 export function bendAllowed(doc: Doc, x: number, y: number): boolean {
   if (!bendsOf(doc)[y]?.[x]) return true;
-  return around(x, y).filter(([cx, cy]) => lanesOf(doc)[cy][cx]).length === 1;
+  const lanes = lanesOf(doc);
+  const held = around(x, y).filter(([cx, cy]) => lanes[cy][cx]);
+  if (held.length !== 1) return false;
+  const [[cx, cy]] = held;
+  const steps = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ];
+  return steps.some(([dx, dy]) => lanes[cy + dy]?.[cx + dx]);
 }
 
-/** A corner shape only on an outer corner. */
+/** A corner shape only on an outer corner of a path at least 2 cells long. */
 const bendRule: Rule = {
   id: "Q3",
   name: "corner-shape",
-  description: "a corner shape only where one of the four cells around it holds a path",
+  description:
+    "a corner shape only where one of the four cells around it holds a path, never on a lone cell",
   local: true,
   check(doc, { scope }) {
     const out: Violation[] = [];
@@ -172,6 +187,7 @@ const field = {
     takes: [{ kind: "path" }],
     corners: {
       layer: "bends",
+      shapes: ["cut", "round"],
       allowed: (_game: Bound, doc: Doc, x: number, y: number) => bendAllowed(doc, x, y),
     },
   },
