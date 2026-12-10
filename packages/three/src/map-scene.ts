@@ -64,13 +64,12 @@ export interface LookOptions {
 }
 
 /**
- * The see-through copy that placing carries: a thing of the entity layer `layer`, standing where
- * its own fields put it, in its own colours, or all in `tint` (where it can't stand). Left out or
- * white, it keeps its colours.
+ * The see-through copy that placing or a drag carries: things of entity layers, each standing
+ * where its own fields put it, in their own colours, or all in `tint` (where they can't stand).
+ * White, they keep their colours.
  */
 export interface SceneGhost {
-  layer: string;
-  thing: Entity;
+  things: readonly { layer: string; thing: Entity }[];
   tint: string;
 }
 
@@ -175,9 +174,9 @@ export class MapScene {
   }
 
   /**
-   * The see-through copy that placing carries, or null for none: the thing as the map builds it
-   * alone (Render3D.buildThing), on the ground of the document shown, see-through and tinted. It
-   * follows the document and the look. A map that can't build one thing shows none.
+   * The see-through copy that placing or a drag carries, or null for none: each thing as the map
+   * builds it alone (Render3D.buildThing), on the ground of the document shown, see-through and
+   * tinted. It follows the document and the look. A map that can't build one thing shows none.
    */
   setGhost(ghost: SceneGhost | null): void {
     const now = this.ghost;
@@ -185,14 +184,16 @@ export class MapScene {
       now === ghost ||
       (!!now &&
         !!ghost &&
-        now.layer === ghost.layer &&
-        now.thing === ghost.thing &&
-        now.tint === ghost.tint);
+        now.tint === ghost.tint &&
+        now.things.length === ghost.things.length &&
+        now.things.every(
+          (t, i) => t.layer === ghost.things[i].layer && t.thing === ghost.things[i].thing,
+        ));
     this.ghost = ghost;
     if (!same) this.buildGhost();
   }
 
-  /** How many meshes the copy placing carries is made of now (0: none shows). */
+  /** How many meshes the copy placing or a drag carries is made of now (0: none shows). */
   ghostParts(): number {
     return this.ghostGroup.children.length;
   }
@@ -669,7 +670,7 @@ export class MapScene {
     this.chunks.set(id, out);
   }
 
-  /** The copy placing carries, built again for the document and look shown. */
+  /** The copy placing or a drag carries, built again for the document and look shown. */
   private buildGhost(): void {
     for (const o of [...this.ghostGroup.children]) {
       this.ghostGroup.remove(o);
@@ -682,7 +683,10 @@ export class MapScene {
     const tinted = ghost.tint.toLowerCase() !== "#ffffff";
     const material = tinted ? this.ghostTinted : this.ghostMaterial;
     if (tinted) this.ghostTinted.emissive.set(ghost.tint);
-    for (const spec of r3.buildThing(doc, map, look, ghost.layer, ghost.thing)) {
+    const specs = ghost.things.flatMap(
+      (t) => r3.buildThing?.(doc, map, look, t.layer, t.thing) ?? [],
+    );
+    for (const spec of specs) {
       if (spec.kind === "mesh") {
         if (spec.arrays.vertexCount) {
           this.ghostGroup.add(new Mesh(geometryOf(spec.arrays), material));

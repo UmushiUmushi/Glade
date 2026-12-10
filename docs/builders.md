@@ -73,8 +73,9 @@ Things the last builder learned that the code does not say. One line each; add y
   a new message's title, the check fails it (`label-content-name-mismatch`: title and count run
   together). A story that ends on a new message waits for the title to close, 4 seconds.
 - **On the sample island, not every item turns or deletes freely.** The bench by the town square
-  can't turn (a maple stands where it would reach), and the market stall and café tables carry
-  vases (`onSurfaces`), which go with them. The market stall at tiles (75, 80) turns either way.
+  can't turn (a maple stands where it would reach), and the market stalls and café tables carry
+  vases and lanterns (`onSurfaces`), which go with them. The market stall at tiles (75, 80) turns
+  either way; since the ramps change (#99) it carries one lantern, not two vases.
 - **Pointing at a story's picture:** the 24 px frame clipped off a picture moves it: a point in
   the picture is the page's point less 24 px on each axis. Aim the mouse in page points (the map's
   box from `getBoundingClientRect`), or a copy under the pointer looks off by 24 px. In the Plan, a
@@ -427,6 +428,13 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
   item on the real-size island (`GLADE_PERF=1`) took a median of 10 ms in one run and 24 ms in
   another. Time a new op against that move in the same run, not against a fixed number of ms
   (`packages/testkit/edit/paths.test.ts`).
+- **A second mouse button pressed during a drag comes as a `pointermove`**, not a `pointerdown`:
+  Chrome sends no new pointerdown while a button is held, so a right press mid-drag shows only as
+  `buttons & 2` on the next move (`rightHeld` in `packages/viewport/src/use-camera-input.ts`). A
+  story makes one with two pointermoves (`rightClick` in `petit-planet-moving.stories.tsx`).
+- **To check where an outline is on a canvas, take the box round its pixels**, not a count of
+  pixels near a spot's edge: spots half a tile apart share their top and bottom edges, so a count
+  finds the copy on both (`copyIs` in `.storybook/stories/petit-planet-moving.stories.tsx`).
 - **Text on a float uses the float's own colours.** A game may keep a float (cream in Petit
   Planet) the same in dark while `ink` and `alert` turn light for dark cards; Glade's own float
   turns dark. So words on a float take `on-float` or `alert-on-float`, never `ink` or `alert`, and
@@ -454,3 +462,9 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
   browser test draws in software, a story's page gets no frame at all, for as long as they
   overlap. A story's first wait for frames allows a minute (`framesReported` in
   `.storybook/stories/viewport-demo.tsx`); a longer 3D test file there lengthens the stall.
+- **`[` and `{` in a story's keys:** `userEvent.keyboard` reads them as the start of a key name, so
+  `"["` fails with "Expected key descriptor". Double them: `"[["` types one `[` (`]` and `}` are
+  plain). The paint tools' size keys are tested so (`PathsBrushOptions` in `app.stories.tsx`).
+- **A click on the chosen button of a `ToolGroup`** reaches React Aria as an empty selection, so
+  `onChoose` never hears it. The rail's paint tools need that click (it gives the Pointer back):
+  `onChooseAgain` gets it.

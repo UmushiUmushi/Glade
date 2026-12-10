@@ -10,9 +10,10 @@
 // looked at before, when the figure has not moved.
 // It says where north is as the view turns, for the compass. It draws the host's lines too (a
 // grid's cell lines and the areas, map-lines): over the plan on the hover layer, on the ground in 3D.
-// And it draws the see-through copy that placing carries (the ghost): over the plan, as the map
-// draws that thing, with its footprint outlined, or filled in the danger colour where it can't go;
-// in 3D with the overlays, as the map builds it, tinted that colour there. And it picks things for
+// And it draws the see-through copy that placing or a drag carries (the ghost, one thing or
+// several): over the plan, as the map draws each thing, with its footprint outlined, or filled in
+// the danger colour where they can't go; in 3D with the overlays, as the map builds each, tinted
+// that colour there. And it picks things for
 // the tool in hand (pick-things): what the pointer touches, or the nearest within its reach, in
 // either view, skipping things whose layer is hidden; it says which thing is under the pointer as
 // that changes, and outlines the hovered thing and the selected ones on a canvas over the map. It
@@ -132,12 +133,12 @@ export interface ViewportDeps {
 export type ShownMap = Bound<RenderableMap>;
 
 /**
- * The see-through copy that placing carries: a thing of the entity layer `layer`, standing where
- * its own fields put it, and whether it can't go there (`bad`: drawn in the danger colour).
+ * The see-through copy that placing or a drag carries: things of entity layers, each standing where
+ * its own fields put it (one for a card in hand; every thing a drag moves), and whether they can't
+ * go there (`bad`: drawn in the danger colour).
  */
 export interface Ghost {
-  layer: string;
-  thing: Entity;
+  things: readonly LayerThing[];
   bad: boolean;
 }
 
@@ -222,9 +223,10 @@ export interface Viewport {
   /**
    * Where the pointer is over the map, in CSS px from its top left, or null when it leaves. In 3D
    * the area under it shows when only that area's lines show (the plan uses `setHover`'s point).
-   * A mouse or a pen (not a finger, `pointerType` "touch") also hovers over things.
+   * A mouse or a pen (not a finger, `pointerType` "touch") also hovers over things, unless `hover`
+   * is false (while a drag carries things).
    */
-  setPointer(at: { x: number; y: number } | null, pointerType?: string): void;
+  setPointer(at: { x: number; y: number } | null, pointerType?: string, hover?: boolean): void;
   /**
    * What the tool in hand picks (the things of some entity layers), or null for nothing: the
    * thing under the pointer then follows it (`onHover`).
@@ -243,7 +245,7 @@ export interface Viewport {
   setSelected(selected: readonly ThingRef[], look?: HighlightLook): void;
   /** Which of the host's lines show: a grid's cell lines, and every area, the pointer's or none. */
   setLines(lines: MapLines): void;
-  /** The see-through copy placing carries, or null for none; `look` gives its danger colour. */
+  /** The see-through copy placing or a drag carries, or null for none; `look`: its red. */
   setGhost(ghost: Ghost | null, look?: GhostLook): void;
   /**
    * The map point under a point of the map's box (CSS px from its top left), in world units: in
@@ -369,19 +371,32 @@ export function footprintBox(
 }
 
 /**
- * The ghost over the plan: the thing as the map draws it, see-through, and its footprint outlined;
- * where it can't go, the footprint is filled and outlined in the danger colour. A map that can't
- * draw one thing shows its footprint only.
+ * The ghost over the plan: each thing as the map draws it, see-through, and its footprint outlined;
+ * where they can't go, each footprint is filled and outlined in the danger colour. A map that
+ * can't draw one thing shows the footprints only.
  */
 function drawGhost(ctx: CanvasRenderingContext2D, map: ShownMap, doc: Doc, s: State): void {
   const ghost = s.ghost;
   if (!ghost || !s.plan) return;
-  const px = 1 / s.plan.pxPerUnit;
-  const box = footprintBox(map, doc, ghost.layer, ghost.thing);
+  for (const t of ghost.things) drawGhostThing(ctx, map, doc, s, t);
+}
+
+/** One thing of the ghost over the plan, see-through, its footprint outlined (or filled). */
+function drawGhostThing(
+  ctx: CanvasRenderingContext2D,
+  map: ShownMap,
+  doc: Doc,
+  s: State,
+  t: LayerThing,
+): void {
+  const { ghost, plan } = s;
+  if (!ghost || !plan) return;
+  const px = 1 / plan.pxPerUnit;
+  const box = footprintBox(map, doc, t.layer, t.thing);
   const drawThing = map.views.plan?.drawThing;
   ctx.save();
   ctx.globalAlpha = GHOST_ALPHA;
-  if (drawThing) drawThing(ctx, doc, map, ghost.layer, ghost.thing, s.plan.pxPerUnit);
+  if (drawThing) drawThing(ctx, doc, map, t.layer, t.thing, plan.pxPerUnit);
   else if (box) {
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(box.x, box.y, box.w, box.h);
@@ -414,15 +429,20 @@ function drawOverlay(canvas: HTMLCanvasElement, s: State): void {
   drawGhost(ctx, s.map, s.doc, s);
 }
 
-/** What the 3D scene draws for the ghost: the thing, white or tinted the danger colour. */
+/** What the 3D scene draws for the ghost: the things, white or tinted the danger colour. */
 function sceneGhostOf(s: State) {
   const g = s.ghost;
-  return g ? { layer: g.layer, thing: g.thing, tint: g.bad ? s.ghostLook.bad : "#ffffff" } : null;
+  return g ? { things: g.things, tint: g.bad ? s.ghostLook.bad : "#ffffff" } : null;
 }
 
-/** Whether two ghosts draw the same: the same layer and thing, both good or both bad. */
+/** Whether two lists of things are the same things of the same layers, in the same order. */
+export const sameThings = (a: readonly LayerThing[], b: readonly LayerThing[]) =>
+  a === b ||
+  (a.length === b.length && a.every((t, i) => t.layer === b[i].layer && t.thing === b[i].thing));
+
+/** Whether two ghosts draw the same: the same things, both good or both bad. */
 const sameGhost = (a: Ghost | null, b: Ghost | null) =>
-  a === b || (!!a && !!b && a.layer === b.layer && a.thing === b.thing && a.bad === b.bad);
+  a === b || (!!a && !!b && a.bad === b.bad && sameThings(a.things, b.things));
 
 /** The map's area grid, if it has one. */
 function areaGridOf(map: ShownMap): string | undefined {
@@ -910,11 +930,11 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
       s.hover = p ? { x: p.x, y: p.y } : null;
       s.overlayDirty = true;
     },
-    setPointer(at, pointerType = "mouse") {
+    setPointer(at, pointerType = "mouse", hover = true) {
       s.pointer = at ? { x: at.x, y: at.y } : null;
       s.pointerMoved = true;
       // A finger shows no hover: it is only where it is while it presses.
-      s.hoverAt = at && pointerType !== "touch" ? { x: at.x, y: at.y } : null;
+      s.hoverAt = at && hover && pointerType !== "touch" ? { x: at.x, y: at.y } : null;
       s.hoverDirty = true;
     },
     setPicking(picking) {
@@ -941,7 +961,7 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
     },
     setGhost(ghost, look = s.ghostLook) {
       if (sameGhost(ghost, s.ghost) && look.bad === s.ghostLook.bad) return;
-      s.ghost = ghost ? { ...ghost } : null;
+      s.ghost = ghost ? { things: [...ghost.things], bad: ghost.bad } : null;
       s.ghostLook = { ...look };
       s.overlayDirty = true;
       s.scene?.setGhost(sceneGhostOf(s));

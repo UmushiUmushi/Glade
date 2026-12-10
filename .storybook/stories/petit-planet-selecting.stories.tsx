@@ -2,8 +2,8 @@
 // app opens it, in Items mode: the thing under the mouse is outlined in yellow and named in a
 // tooltip; a click selects it (a blue outline with a soft glow); Shift + click adds, Alt + click
 // takes out, and so do the Add and Subtract buttons; a click on empty ground, Esc and Clear
-// Selection clear it. A thing on a hidden layer is neither outlined nor selected. A drag still
-// slides the map, and a card in hand still places. The checks run in the Plan, reading the
+// Selection clear it. A thing on a hidden layer is neither outlined nor selected. A drag on empty
+// ground slides the map, and a card in hand still places. The checks run in the Plan, reading the
 // outlines off their own canvas (the test browser draws 3D in software, which holds the page up;
 // docs/planner/behaviour.md, The Pointer). "Selected in Iso" is for pictures.
 
@@ -372,15 +372,18 @@ const chairCard = (canvasElement: HTMLElement) =>
     name: /^Wooden Chair,/,
   });
 
-/** A drag on a thing slides the map and keeps the selection; a card in hand still places. */
+/**
+ * A drag on empty ground slides the map and keeps the selection (a drag on an item moves it:
+ * petit-planet-moving.stories.tsx); a card in hand still places.
+ */
 export const DragAndPlaceInThePlan: Story = {
   play: async ({ canvasElement, args }) => {
     const map = await opened(canvasElement);
     await map.click(BENCH);
     await waitFor(async () => expect(await selection(map)).toEqual([BENCH.name]));
 
-    // A drag that starts on the chair slides the map: the bench's outline goes with it.
-    await map.drag(CHAIR, 60, 20);
+    // A drag that starts on empty ground slides the map: the bench's outline goes with it.
+    await map.drag(EMPTY, 60, 20);
     map.slid.x = 60;
     map.slid.y = 20;
     await waitFor(async () => expect(await selection(map)).toEqual([BENCH.name]));

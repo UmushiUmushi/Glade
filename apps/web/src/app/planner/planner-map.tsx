@@ -8,10 +8,11 @@
 // editor worker has sent one there is no map to draw, and if it never can, a line says so. With an
 // item card in hand the map shows its see-through copy and takes clicks (use-placing.ts); with the
 // Pointer in a mode that selects things it outlines and names the thing under the mouse, and a
-// click selects (use-selecting.ts). The selection is outlined in every mode, and the selection bar
-// floats above it while it shows, following it as the view or the things move. Undo and Redo name
-// the steps they would take back and bring again (use-undo.ts). On a phone the problems chip sits
-// left of the viewport menu, and the save status under Undo and Redo.
+// click selects (use-selecting.ts); a drag on an item, or on the selection, moves it, its copy
+// following the pointer (use-moving.ts). The selection is outlined in every mode, and the
+// selection bar floats above it while it shows, following it as the view or the things move. Undo
+// and Redo name the steps they would take back and bring again (use-undo.ts). On a phone the
+// problems chip sits left of the viewport menu, and the save status under Undo and Redo.
 
 import {
   activeTool,
@@ -34,6 +35,7 @@ import {
 } from "@glade/viewport";
 import { useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { GamePlanner } from "../games";
+import type { Moving } from "./use-moving";
 import type { Placing } from "./use-placing";
 import type { Plan } from "./use-planner";
 import type { Selecting } from "./use-selecting";
@@ -61,6 +63,8 @@ export function PlannerMap(props: {
   problems?: ReactNode;
   /** The Pointer's hover and clicks, and the selection's outlines. */
   selecting?: Selecting;
+  /** The Pointer's drags that move things, and their copy. */
+  moving?: Moving;
   /** Undo and Redo; left out, both are greyed. */
   history?: UndoRedo;
   /** The save status, under Undo and Redo: on a phone only. */
@@ -110,7 +114,10 @@ export function PlannerMap(props: {
         problems={props.problems}
         history={props.history}
         saveStatus={props.saveStatus}
-        hint={toolHint(plan.state)}
+        hint={toolHint(
+          plan.state,
+          planner.modes.find((m) => m.id === plan.state.mode),
+        )}
       />
     </div>
   );
@@ -141,12 +148,12 @@ function boxStore(): BoxStore {
 
 /**
  * The selection bar over where the selection shows, while it shows (Selecting.bar); none while
- * nothing selected shows on screen.
+ * nothing selected shows on screen, or while things are dragged or a red copy waits.
  */
-function SelectionBarOver(props: { at: BoxStore; selecting?: Selecting }) {
+function SelectionBarOver(props: { at: BoxStore; selecting?: Selecting; moving?: Moving }) {
   const box = useSyncExternalStore(props.at.subscribe, props.at.get);
   const { selecting } = props;
-  if (!box || !selecting?.bar) return null;
+  if (!box || !selecting?.bar || props.moving?.busy) return null;
   return (
     <SelectionBar
       anchor={box}
@@ -172,8 +179,9 @@ function MapCopy(props: {
   onReady: (viewport: Viewport) => void;
   placing?: Placing;
   selecting?: Selecting;
+  moving?: Moving;
 }) {
-  const { planner, plan, placing, selecting } = props;
+  const { planner, plan, placing, selecting, moving } = props;
   // Where the selection shows: it moves with every frame the view moves, so only the bar hears it.
   const [selectionAt] = useState(boxStore);
   return (
@@ -193,17 +201,18 @@ function MapCopy(props: {
         onView={(view) => plan.dispatch({ type: "view", view })}
         onHeading={props.onHeading}
         onReady={props.onReady}
-        ghost={placing?.ghost}
+        ghost={placing?.ghost ?? moving?.ghost}
         onMapPoint={placing?.onMapPoint}
-        onClick={placing?.onClick ?? selecting?.onClick}
-        onRightClick={placing?.onRightClick}
-        cursor={placing?.cursor}
+        onClick={placing?.onClick ?? moving?.onClick ?? selecting?.onClick}
+        onRightClick={placing?.onRightClick ?? moving?.onRightClick}
+        onThingDrag={moving?.onThingDrag}
+        cursor={placing?.cursor ?? moving?.cursor}
         picking={selecting?.picking}
         onHover={selecting?.onHover}
         selected={selecting?.selected}
         onSelectionBox={selectionAt.set}
       />
-      <SelectionBarOver at={selectionAt} selecting={selecting} />
+      <SelectionBarOver at={selectionAt} selecting={selecting} moving={moving} />
     </>
   );
 }

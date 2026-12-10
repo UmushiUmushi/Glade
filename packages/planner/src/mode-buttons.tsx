@@ -10,7 +10,7 @@
 import { Icon, Tooltip, type IconId } from "@glade/ui";
 import { useState, type FocusEvent, type KeyboardEvent } from "react";
 import { Button as AriaButton } from "react-aria-components";
-import type { PlannerAction, PlannerState } from "./state";
+import type { PaintToolId, PlannerAction, PlannerState } from "./state";
 import "./mode-buttons.css";
 
 /** One of a map's modes, from its game: "Items", with its icon and what it is for. */
@@ -39,6 +39,17 @@ export interface ModeDef {
    * items and the things standing on them). None when left out: the Pointer selects nothing yet.
    */
   selects?: readonly string[];
+  /**
+   * The paint tools on the tool rail in this mode, in the rail's order (Brush, Eraser), and what
+   * they paint in the hint's words: "paths" makes "Paint paths" and "Erase paths". None when left
+   * out: the rail holds the Pointer and Select only.
+   */
+  paint?: { tools: readonly PaintToolId[]; what: string };
+}
+
+/** The action that goes to `mode`: it says whether the mode has the drawer and which paint tools. */
+export function modeAction(mode: ModeDef): PlannerAction {
+  return { type: "mode", mode: mode.id, drawer: !!mode.drawer, paint: mode.paint?.tools ?? [] };
 }
 
 export interface ModeButtonsProps {
@@ -90,7 +101,7 @@ function ModeTab(props: {
         data-id={mode.id}
         excludeFromTabOrder={!props.tabbable}
         data-on={on ? "" : undefined}
-        onPress={() => props.dispatch({ type: "mode", mode: mode.id, drawer: !!mode.drawer })}
+        onPress={() => props.dispatch(modeAction(mode))}
       >
         <Icon id={mode.icon} size={24} />
         {props.named && <span className="glade-mode-tab-name">{mode.label}</span>}
@@ -123,7 +134,7 @@ function ModeButton(props: {
         data-id={mode.id}
         excludeFromTabOrder={!props.tabbable}
         data-on={on ? "" : undefined}
-        onPress={() => props.dispatch({ type: "mode", mode: mode.id, drawer: !!mode.drawer })}
+        onPress={() => props.dispatch(modeAction(mode))}
       >
         <span className="glade-mode-base">
           <span className="glade-mode-icon">

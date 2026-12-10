@@ -28,7 +28,7 @@ function setup(things = true) {
 }
 
 const chair: Entity = { id: "ghost", type: "chair", x: 4, y: 6 };
-const ghost = (bad = false): Ghost => ({ layer: "things", thing: chair, bad });
+const ghost = (bad = false): Ghost => ({ things: [{ layer: "things", thing: chair }], bad });
 const RED = "#ff0000";
 
 describe("the ghost over the plan", () => {
@@ -69,6 +69,28 @@ describe("the ghost over the plan", () => {
     expect(thingCalls).toHaveLength(2);
   });
 
+  it("is every thing a drag carries, each drawn and outlined, all red where they can't go", () => {
+    const { vp, frames, parts } = setup();
+    const table: Entity = { id: "ghost-2", type: "chair", x: 8, y: 2 };
+    const two = [
+      { layer: "things", thing: chair },
+      { layer: "things", thing: table },
+    ];
+    vp.setGhost({ things: two, bad: true }, { bad: RED });
+    frames.step(16);
+    expect(thingCalls.map((c) => c.thing)).toEqual([chair, table]);
+    const fills = parts.hover.ctx.ops.filter((o) => o.startsWith("fillRect"));
+    expect(fills).toEqual([`fillRect 4,6,2,1 ${RED} 0.4`, `fillRect 8,2,2,1 ${RED} 0.4`]);
+    // The same things again draw nothing new; another list does.
+    const clears = parts.hover.ctx.clears;
+    vp.setGhost({ things: [...two], bad: true }, { bad: RED });
+    frames.step(32);
+    expect(parts.hover.ctx.clears).toBe(clears);
+    vp.setGhost({ things: two.slice(1), bad: true }, { bad: RED });
+    frames.step(48);
+    expect(parts.hover.ctx.clears).toBe(clears + 1);
+  });
+
   it("is its footprint alone on a map that can't draw one thing", () => {
     const { vp, frames, parts } = setup(false);
     vp.setGhost(ghost());
@@ -83,9 +105,9 @@ describe("the ghost in 3D", () => {
     vp.setGhost(ghost(true), { bad: RED });
     await vp.setView("3d");
     const scene = FakeScene.made[0];
-    expect(scene.ghost).toEqual({ layer: "things", thing: chair, tint: RED });
+    expect(scene.ghost).toEqual({ things: [{ layer: "things", thing: chair }], tint: RED });
     vp.setGhost(ghost(false), { bad: RED });
-    expect(scene.ghost).toEqual({ layer: "things", thing: chair, tint: "#ffffff" });
+    expect(scene.ghost).toEqual({ things: [{ layer: "things", thing: chair }], tint: "#ffffff" });
     vp.setGhost(null);
     expect(scene.ghost).toBeNull();
   });

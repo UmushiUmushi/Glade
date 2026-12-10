@@ -100,7 +100,7 @@ export function usePlacing(deps: PlacingDeps): Placing {
     [tool, x, y],
   );
   const ghost = useMemo(
-    () => (tool && ghostThing ? { layer: tool.layer, thing: ghostThing, bad } : null),
+    () => (tool && ghostThing ? { things: [{ layer: tool.layer, thing: ghostThing }], bad } : null),
     [tool, ghostThing, bad],
   );
 

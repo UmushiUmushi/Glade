@@ -23,7 +23,7 @@ import {
   type SelectionBox,
 } from "./pick-things";
 import { screenToPlan } from "./plan-camera";
-import { useCameraInput, type ClickKeys } from "./use-camera-input";
+import { useCameraInput, type ClickKeys, type ThingDrag } from "./use-camera-input";
 import type { CameraKind, ViewKind } from "./views";
 import {
   createViewport,
@@ -75,6 +75,19 @@ export interface MapViewportProps {
    * left drag or one finger slides the map once it has moved a drag's length.
    */
   onClick?: (at: { x: number; y: number }, pointerType: string, keys: ClickKeys) => void;
+  /**
+   * A left press of a mouse or a pen that has moved a drag's length, with `onClick`: asked with
+   * where the press went down (CSS px from the map's top left), the pointer's type and the keys
+   * held then. It gives what hears a drag that carries things (the Pointer's drag on the
+   * selection: it follows the pointer, is let go, or cancelled by Esc or a right press), or null:
+   * the drag slides the map. While a drag carries things nothing is outlined or named under it,
+   * and the cursor is four arrows.
+   */
+  onThingDrag?: (
+    from: { x: number; y: number },
+    pointerType: string,
+    keys: ClickKeys,
+  ) => ThingDrag | null;
   /**
    * What the tool in hand picks (the things of some entity layers), or null (or left out) for
    * nothing: the thing under a mouse or a pen is then outlined in yellow, and `onHover` hears it.
@@ -157,10 +170,11 @@ function usePointerAt(viewport: RefObject<Viewport | null>, latest: RefObject<Ma
     latest.current.onPointer?.(p && vp?.state().view === "2d" ? p : null);
   };
   return {
-    move(e: React.PointerEvent<HTMLElement>) {
+    /** The pointer moved; `hover` false while a drag carries things: nothing is outlined. */
+    move(e: React.PointerEvent<HTMLElement>, hover = true) {
       at(planPoint(e, viewport.current));
       const canvas = canvasPoint(e);
-      viewport.current?.setPointer(canvas, e.pointerType);
+      viewport.current?.setPointer(canvas, e.pointerType, hover);
       const onMapPoint = latest.current.onMapPoint;
       if (onMapPoint) onMapPoint(viewport.current?.pointAt(canvas) ?? null);
     },
@@ -329,7 +343,7 @@ export function MapViewport(props: MapViewportProps) {
       onPointerDown={camera.start}
       onPointerMove={(e) => {
         camera.move(e);
-        pointer.move(e);
+        pointer.move(e, !camera.carrying());
       }}
       onPointerUp={camera.end}
       onPointerCancel={camera.end}

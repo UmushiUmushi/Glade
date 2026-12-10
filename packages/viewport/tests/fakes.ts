@@ -301,8 +301,8 @@ export class FakeScene {
     this.calls.push("lines");
   }
   /** The ghost it was last told to show. */
-  ghost: { layer: string; thing: unknown; tint: string } | null = null;
-  setGhost(ghost: { layer: string; thing: unknown; tint: string } | null) {
+  ghost: { things: readonly { layer: string; thing: unknown }[]; tint: string } | null = null;
+  setGhost(ghost: { things: readonly { layer: string; thing: unknown }[]; tint: string } | null) {
     this.ghost = ghost;
     this.calls.push(ghost ? `ghost ${ghost.tint}` : "no ghost");
   }

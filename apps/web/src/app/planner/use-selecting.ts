@@ -34,12 +34,16 @@ export interface Selecting {
   selected: readonly ThingRef[];
   /** Hears the thing under the mouse as it changes, and where the pointer was then. */
   onHover: (thing: ThingRef | null, at: Point | null) => void;
+  /** The thing under the mouse, while the Pointer picks; null for none. */
+  hovered: ThingRef | null;
   /** The name of the thing under the mouse, and where it shows; null for none. */
   tip: { text: string; at: Point } | null;
   /** A click or a tap on the map, while the Pointer picks; undefined otherwise. */
   onClick?: (at: Point, pointerType: string, keys: ClickKeys) => void;
   /** Clear Selection and Esc. */
   clear: () => void;
+  /** Selects these things, as a drag that starts on a thing does (use-moving.ts). */
+  select: (selected: readonly ThingRef[]) => void;
   /** Whether anything is selected (Esc clears it before it puts the tool down). */
   has: () => boolean;
   /** The selection bar, while it shows: what is selected, in words ("Park Bench", "3 items"). */
@@ -198,8 +202,10 @@ export function useSelecting(deps: SelectingDeps): Selecting {
     selected,
     onHover,
     tip: shown && hover ? { text: shown, at: hover.at } : null,
+    hovered: picking ? (hover?.thing ?? null) : null,
     onClick: picking ? onClick : undefined,
     clear: () => setSelected([]),
+    select: setSelected,
     has: () => latest.current.selected.length > 0,
     bar: bar ? { title: barTitle(planner, doc, selected) } : null,
     command: (command, from) => runCommand(deps, read, setSelected, { command, from }),

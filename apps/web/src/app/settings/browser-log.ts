@@ -70,14 +70,20 @@ const COMMAND_WORD: Record<string, string> = {
   delete: "Delete",
 };
 
-/** Step 1's line: "a mouse click in the Plan, on a thing", or "the Rotate left key in 3D". */
+/**
+ * Step 1's line: "a mouse click in the Plan, on a thing", "a mouse drag let go in 3D", or "the
+ * Rotate left key in 3D".
+ */
 function captureText(a: LogLine["attrs"]): string {
   const view = VIEW_WORD[text(a.view)] ?? text(a.view);
   if (a.input === "key" || a.input === "button") {
     const command = COMMAND_WORD[text(a.command)] ?? text(a.command);
     return `Capture: the ${command} ${text(a.input)} in ${view}`;
   }
-  return `Capture: a ${text(a.pointer)} click in ${view}${a.onMap ? "" : ", off the ground"}${a.onThing ? ", on a thing" : ""}`;
+  const ground = a.onMap ? "" : ", off the ground";
+  if (a.input === "drop") return `Capture: a ${text(a.pointer)} drag let go in ${view}${ground}`;
+  const thing = a.onThing ? ", on a thing" : "";
+  return `Capture: a ${text(a.pointer)} click in ${view}${ground}${thing}`;
 }
 
 /** Op names and counts: "place 1". */

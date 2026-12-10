@@ -259,6 +259,16 @@ describe("hover", () => {
     expect(hovers).toEqual([ref("chair"), null]);
   });
 
+  it("shows nothing while a drag carries things, and the thing under the mouse after", () => {
+    const { vp, step, hovers } = setup();
+    vp.setPointer({ x: 50, y: 65 }, "mouse", false);
+    step();
+    expect(hovers).toEqual([]);
+    vp.setPointer({ x: 50, y: 65 }, "mouse");
+    step();
+    expect(hovers).toEqual([ref("chair")]);
+  });
+
   it("shows nothing for a finger, or when the pointer leaves, or the tool picks nothing", () => {
     const { vp, step, hovers } = setup();
     vp.setPointer({ x: 50, y: 65 }, "touch");

@@ -25,6 +25,8 @@ export interface ToolDef {
   shortcut?: string;
   /** The tooltip, when it says more than the name. */
   tip?: string;
+  /** A thin line before it splits it from the buttons above (the rail's paint tools). */
+  split?: boolean;
 }
 
 /**
@@ -79,6 +81,8 @@ export function ToolGroup(props: {
   tools: ToolDef[];
   chosen: string;
   onChoose: (id: string) => void;
+  /** A click on the chosen one (the rail: the paint tool in hand goes back to the Pointer). */
+  onChooseAgain?: (id: string) => void;
   variant?: "tool" | "segment";
   /** The chosen tool is only held (the Camera while Space is held): it shows a small dot. */
   held?: boolean;
@@ -110,9 +114,13 @@ export function ToolGroup(props: {
         onSelectionChange={(keys) => {
           const [first] = keys as Set<Key>;
           if (first !== undefined) props.onChoose(String(first));
+          else props.onChooseAgain?.(props.chosen);
         }}
       >
-        {props.tools.map((t) => (
+        {props.tools.flatMap((t) => [
+          ...(t.split
+            ? [<span key={`${t.id}-split`} className="glade-tool-split" aria-hidden="true" />]
+            : []),
           <Tooltip
             key={t.id}
             text={t.tip ?? t.label}
@@ -129,8 +137,8 @@ export function ToolGroup(props: {
             >
               <Icon id={t.icon} size={segment ? 18 : 24} strokeWidth={2.6} />
             </ToggleButton>
-          </Tooltip>
-        ))}
+          </Tooltip>,
+        ])}
       </ToggleButtonGroup>
     </div>
   );

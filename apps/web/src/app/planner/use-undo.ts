@@ -4,7 +4,7 @@
 // and the page's copy follows the patch, so the Plan and 3D show it at once. Each step goes back to
 // the mode it was made in. A load or a replaced worker starts the steps again: both buttons grey.
 
-import type { UndoRedo } from "@glade/planner";
+import { modeAction, type UndoRedo } from "@glade/planner";
 import { useCallback, useState, useSyncExternalStore } from "react";
 import type { EditorBridge, SteppedNote } from "../../platform/editor-bridge";
 import type { GamePlanner } from "../games";
@@ -23,7 +23,7 @@ export function useUndo(editor: EditorBridge, planner: GamePlanner, plan: Plan):
   const done = useCallback(
     (step: SteppedNote, words: string) => {
       const mode = planner.modes.find((m) => m.id === step.mode);
-      if (mode) dispatch({ type: "mode", mode: mode.id, drawer: !!mode.drawer });
+      if (mode) dispatch(modeAction(mode));
       setSaid(`${words}: ${step.label}`);
     },
     [dispatch, planner],
