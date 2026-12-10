@@ -495,7 +495,14 @@ describe("previews", () => {
     expect(answers).toEqual([{ ok: true, value: { status: "superseded" } }]);
     const answer = (status: "rejected" | "committed"): EditorReply["result"] => ({
       ok: true,
-      value: { status, patch: { changes: [] }, violations: [], added: [], region: null },
+      value: {
+        status,
+        patch: { changes: [] },
+        violations: [],
+        added: [],
+        region: null,
+        leftOut: [],
+      },
     });
     worker().silent = false;
     worker().say({ id: first.id, result: answer("rejected") });
@@ -677,6 +684,7 @@ describe("a worker that dies", () => {
           violations: [],
           added: [],
           region: null,
+          leftOut: [],
         },
       },
     });
@@ -766,6 +774,7 @@ describe("a worker that dies", () => {
           violations: [],
           added: [],
           region: null,
+          leftOut: [],
         },
       },
     });

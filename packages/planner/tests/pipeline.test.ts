@@ -107,8 +107,8 @@ function setup(): Setup {
     async transact(ops, label) {
       const r = editor.transact(ops, label);
       if (!r.ok) return r;
-      const { status, patch, violations, added, region } = r.value;
-      return ok<TxAnswer>({ status, patch, violations, added, region });
+      const { status, patch, violations, added, region, leftOut } = r.value;
+      return ok<TxAnswer>({ status, patch, violations, added, region, leftOut });
     },
     present: (outcome) => presented.push(outcome),
   };

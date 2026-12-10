@@ -388,3 +388,10 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
 - **Turning the Iso view in a script:** a right-button drag turns it (0.4° a pixel; a drag to the
   left of 50 px turns north 20° towards the right of the screen), and a left drag on empty ground
   slides it. The Base catalog's "One of each in Iso" story is a ready island with a one-level bank.
+- **A game's facts in the web app's tests:** `apps/web` may not import a game's packages, tests
+  included (ESLint). Take the map from the registry (`games` in `app/games.ts`) and make up the
+  catalog entries a test needs in the test itself (`apps/web/tests/editor/paths.browser.test.ts`).
+- **Speed numbers on the build machine swing with its load:** other jobs share it, and moving one
+  item on the real-size island (`GLADE_PERF=1`) took a median of 10 ms in one run and 24 ms in
+  another. Time a new op against that move in the same run, not against a fixed number of ms
+  (`packages/testkit/edit/paths.test.ts`).

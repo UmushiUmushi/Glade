@@ -3,7 +3,7 @@
 
 import { entityLayer, gridLayer } from "@glade/core";
 import { describe, expect, it } from "vitest";
-import { createDraft } from "../src/draft";
+import { createDraft, plainDoc } from "../src/draft";
 import { freezeDoc } from "../src/freeze";
 import { newYard, thing, type Thing } from "./toy";
 
@@ -151,5 +151,29 @@ describe("the draft map", () => {
     expect(() => {
       doc.layers.ground = {};
     }).toThrow(TypeError);
+  });
+});
+
+describe("a plain copy of the draft's map", () => {
+  it("is the map with every write so far, plain and frozen, and the draft goes on", () => {
+    const base = start();
+    const draft = createDraft(base);
+    expect(plainDoc(draft.doc)).toEqual(base);
+    gridLayer<string>(draft.doc, "ground").cells[1][2] = "w";
+    entityLayer<Thing>(draft.doc, "things").items.a = thing("a", 0, 0);
+    const now = plainDoc(draft.doc);
+    expect(gridLayer<string>(now, "ground").cells[1][2]).toBe("w");
+    expect(Object.keys(entityLayer(now, "things").items)).toEqual(["a"]);
+    expect(Object.isFrozen(now) && Object.isFrozen(gridLayer(now, "ground").cells[1])).toBe(true);
+    // Rows it didn't write are the base map's own.
+    expect(gridLayer(now, "ground").cells[0]).toBe(gridLayer(base, "ground").cells[0]);
+    gridLayer<string>(draft.doc, "ground").cells[1][2] = "x";
+    expect(gridLayer<string>(plainDoc(draft.doc), "ground").cells[1][2]).toBe("x");
+    expect(draft.finish().doc).toEqual(plainDoc(draft.doc));
+  });
+
+  it("of any other map is that map", () => {
+    const base = start();
+    expect(plainDoc(base)).toBe(base);
   });
 });
