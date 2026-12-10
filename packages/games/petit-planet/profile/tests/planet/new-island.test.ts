@@ -70,6 +70,19 @@ describe("a new island", () => {
     expect(cornerCells(map, "pathCorners")).toEqual([]);
   });
 
+  it("keeps its land to itself: a change to one new island leaves the others as they were", () => {
+    const land = structuredClone(map.layers);
+    const changed = fresh();
+    const hill = blocks(changed, (b) => b.cell.h > lawnLevel);
+    const pond = blocks(changed, (b) => b.cell.water);
+    expect(hill.length).toBeGreaterThan(0);
+    expect(pond.length).toBeGreaterThan(0);
+    Object.assign(hill[0].cell, { h: lawnLevel });
+    Object.assign(pond[0].cell, { water: false });
+    expect(map.layers).toEqual(land);
+    expect(fresh().layers).toEqual(land);
+  });
+
   it("keeps the beach, the ring of land by it and the town center as on a bare map", () => {
     const bare = terrainGrid(blankMap());
     const locked = blocks(map, (b) => isTerrainLocked(profile, b.x, b.y));

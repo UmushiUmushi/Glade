@@ -12,7 +12,7 @@
 // the ring of land next to it and the town center stay as they are (T2, T4, W1).
 
 import { cellsInRect } from "./space";
-import { newMap, setTerrain, terrainAt, terrainSize, type MapDoc } from "./model";
+import { newMap, setTerrain, terrainAt, terrainSize, type MapDoc, type TerrainCell } from "./model";
 import { isTerrainLocked, type Profile } from "./profile";
 
 /** A squarish oval of terrain blocks (SQUARENESS): its middle and its half widths. */
@@ -200,9 +200,38 @@ export function shapeLand(map: MapDoc, profile: Profile): void {
   }
 }
 
+/** A block the hills and ponds change: where it is and what it becomes. */
+type Shaped = readonly [tx: number, ty: number, cell: TerrainCell];
+
+/**
+ * The blocks the hills and ponds change, worked out once per profile. The land is the same every
+ * time, and shaping it takes ten times as long as making a flat map: a test that makes many new
+ * islands would spend most of its time on it.
+ */
+const shapedLand = new WeakMap<Profile, readonly Shaped[]>();
+
+function shapedBlocks(profile: Profile): readonly Shaped[] {
+  const known = shapedLand.get(profile);
+  if (known) return known;
+  const flat = newMap(profile, "");
+  const map = newMap(profile, "");
+  shapeLand(map, profile);
+  const { w, h } = terrainSize(map);
+  const out: Shaped[] = [];
+  for (let ty = 0; ty < h; ty++)
+    for (let tx = 0; tx < w; tx++) {
+      const [before, after] = [terrainAt(flat, tx, ty), terrainAt(map, tx, ty)];
+      if (after && (after.h !== before?.h || after.water !== before.water))
+        out.push([tx, ty, after]);
+    }
+  shapedLand.set(profile, out);
+  return out;
+}
+
 /** A new island: the beach, the town center and a lawn with the hills and ponds above. */
 export function newIsland(profile: Profile, name: string, now = new Date()): MapDoc {
   const map = newMap(profile, name, now);
-  shapeLand(map, profile);
+  // A copy of each block, so a change to one map never reaches the next.
+  for (const [tx, ty, cell] of shapedBlocks(profile)) setTerrain(map, tx, ty, { ...cell });
   return map;
 }
