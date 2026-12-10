@@ -142,6 +142,18 @@ function draftEntities(id: string, base: EntityLayer, firsts: Firsts): EntityLay
   return Object.freeze({ ...base, items });
 }
 
+/** Each draft's map, and how to make a plain map of it as it is now. */
+const plainMaps = new WeakMap<Doc, () => Doc>();
+
+/**
+ * A draft's map as it is now, with every write so far, as a plain frozen map: quick to read, for an
+ * op that asks the rules about its own work (reads through a draft go through its proxies). It
+ * costs about as much as the writes so far. Any other map comes back as it is.
+ */
+export function plainDoc(doc: Doc): Doc {
+  return plainMaps.get(doc)?.() ?? doc;
+}
+
 export function createDraft(base: Doc): Draft {
   const firsts: Firsts = new Map();
   const layers: Record<string, Layer> = {};
@@ -150,15 +162,15 @@ export function createDraft(base: Doc): Draft {
       layer.kind === "grid" ? draftGrid(id, layer, firsts) : draftEntities(id, layer, firsts);
   }
   const doc = Object.freeze({ ...base, layers: Object.freeze(layers) });
-  return {
-    doc,
-    finish() {
-      const changes = [...firsts.values()].map((change) => change()).filter((c) => c !== null);
-      const patch = { changes: orderChanges(base, changes) };
-      const next = applyPatch(base, patch);
-      // A patch made from this map's own values always applies; if not, it is a bug in the draft.
-      if (!next.ok) throw new Error("draft: its own patch didn't apply");
-      return { patch, doc: next.value };
-    },
+  /** The patch from the base to the draft as it is now, and the map it makes. */
+  const now = () => {
+    const changes = [...firsts.values()].map((change) => change()).filter((c) => c !== null);
+    const patch = { changes: orderChanges(base, changes) };
+    const next = applyPatch(base, patch);
+    // A patch made from this map's own values always applies; if not, it is a bug in the draft.
+    if (!next.ok) throw new Error("draft: its own patch didn't apply");
+    return { patch, doc: next.value };
   };
+  plainMaps.set(doc, () => now().doc);
+  return { doc, finish: now };
 }

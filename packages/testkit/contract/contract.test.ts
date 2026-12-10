@@ -9,6 +9,7 @@ import {
   deserializeMap,
   encodeDoc,
   gridDef,
+  matchingPattern,
   serializeMap,
   validate,
   type Doc,
@@ -22,6 +23,7 @@ import {
   freezeDoc,
   objectLayerFor,
   objectOps,
+  pathOps,
   type Op,
   type TxMode,
 } from "@glade/edit";
@@ -78,6 +80,30 @@ function objectOpsOn(map: Shown, doc: Doc): fc.Arbitrary<Op> {
     fc.record({ op: fc.constant("move"), id, dx: step, dy: step }),
     fc.record({ op: fc.constant("rotate"), id, turns: step }),
     fc.record({ op: fc.constant("remove"), id }),
+  );
+}
+
+/**
+ * A shared path op on a map's demo: one sample path type painted, or paths erased, on a list of
+ * cells anywhere on the path layer's grid (a stroke from 1 to 8 cells, some off it).
+ */
+function pathOpsOn(map: Shown): fc.Arbitrary<Op> {
+  const spec = map.paths!;
+  const grid = (map.layers[spec.layer] as { grid: string }).grid;
+  const [w, h] = gridDef(map.space, grid).size;
+  const types = map.catalog.entries
+    .map((e) => e.type)
+    .filter((t) => matchingPattern(map, t, spec.takes));
+  const cells = fc.array(
+    fc.tuple(fc.integer({ min: 0, max: w - 1 }), fc.integer({ min: 0, max: h - 1 })),
+    {
+      minLength: 1,
+      maxLength: 8,
+    },
+  );
+  return fc.oneof(
+    fc.record({ op: fc.constant("setPath"), cells, type: fc.constantFrom(...types) }),
+    fc.record({ op: fc.constant("clearPath"), cells }),
   );
 }
 
@@ -250,6 +276,47 @@ for (const { game, map, demo, samples } of MAPS) {
           { numRuns: 60 },
         );
         // Not a test of refusals only: many of the edits changed the map before the undo.
+        expect(changed).toBeGreaterThan(5);
+      },
+    );
+
+    it.runIf(map.paths)(
+      "its paths: a grid layer, taking a known kind; its corners a grid layer",
+      () => {
+        const spec = map.paths!;
+        expect(map.layers[spec.layer]?.kind).toBe("grid");
+        expect(spec.takes.length).toBeGreaterThan(0);
+        for (const p of spec.takes)
+          if (p.kind) expect(map.kinds.map((k) => k.kind)).toContain(p.kind);
+        if (spec.corners) expect(map.layers[spec.corners.layer]?.kind).toBe("grid");
+        // Its sample items have a path, so its demo shows the paths working.
+        expect(map.catalog.entries.some((e) => matchingPattern(map, e.type, spec.takes))).toBe(
+          true,
+        );
+      },
+    );
+
+    it.runIf(map.paths)(
+      "paint or erase is never refused, adds no problem, and undo gives back its demo map (property)",
+      () => {
+        const base = freezeDoc(demo());
+        let changed = 0;
+        fc.assert(
+          fc.property(pathOpsOn(map), (op) => {
+            const editor = createEditor({ game: map, ops: pathOps, doc: base });
+            const result = editor.transact([op], op.op);
+            if (!result.ok) throw new Error(result.error.code);
+            // What a rule refuses is left out, so a strict stroke is never rejected.
+            expect(result.value.status).not.toBe("rejected");
+            expect(result.value.added).toEqual([]);
+            if (result.value.status === "committed") {
+              changed++;
+              editor.undo();
+            }
+            expect(deepEqual(editor.doc(), base)).toBe(true);
+          }),
+          { numRuns: 40 },
+        );
         expect(changed).toBeGreaterThan(5);
       },
     );

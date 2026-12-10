@@ -291,6 +291,17 @@ export function resolvePathCorner(
   };
 }
 
+/**
+ * Whether rule P3 allows the shape stored at path vertex (tx, ty), with the paths as they are: a
+ * shape that resolves (or does nothing there), and the only shaped corner of its path cell. True
+ * where no shape is stored.
+ */
+export function pathCornerAllowed(map: MapDoc, profile: Profile, tx: number, ty: number): boolean {
+  const r = resolvePathCorner(map, profile, tx, ty);
+  if (r.status !== "shaped") return r.status === "inert";
+  return pathCellCorners(map, profile, r.corner.cell.x, r.corner.cell.y).length < 2;
+}
+
 export function resolveCorner(
   map: MapDoc,
   profile: Profile,

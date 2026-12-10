@@ -10,6 +10,7 @@ export * from "./history";
 export * from "./host";
 export * from "./messages";
 export * from "./objects";
+export * from "./paths";
 export * from "./patch";
 export * from "./region";
 export * from "./transaction";

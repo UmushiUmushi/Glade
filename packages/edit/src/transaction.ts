@@ -11,8 +11,20 @@ import { changedRegion } from "./region";
 /** One edit, by name, with its arguments: `{ op: "move", id: "chair-1", dx: 2, dy: 0 }`. */
 export type Op = { readonly op: string } & Readonly<Record<string, unknown>>;
 
-/** Changes a draft map. Returns an error for input it can't use, or nothing when it worked. */
-export type OpFn = (doc: Doc, op: Op, game: Bound) => Result<void, GladeError> | void;
+/**
+ * What an op tells about its work beyond the draft: the cells it left out because changing them
+ * would break a rule, as the problems a change there would have added (each names the cells it
+ * left out for that rule).
+ */
+export interface OpReport {
+  leftOut?: Violation[];
+}
+
+/**
+ * Changes a draft map. Returns an error for input it can't use, or nothing (or its report) when it
+ * worked.
+ */
+export type OpFn = (doc: Doc, op: Op, game: Bound) => Result<OpReport | void, GladeError> | void;
 
 /** A map type's ops, by name: the shared ones it uses and its own. */
 export type OpTable = Readonly<Record<string, OpFn>>;
@@ -35,6 +47,8 @@ export interface TxResult {
   added: Violation[];
   /** The changed area, or null when nothing changed. */
   region: Box | null;
+  /** Cells the ops left out because changing them would break a rule, by rule (OpReport). */
+  leftOut: Violation[];
 }
 
 export interface TxContext {
@@ -49,8 +63,12 @@ function problemKey(v: Violation): string {
   return `${v.ruleId}|${cells.join(" ")}|${[...(v.objectIds ?? [])].sort().join(" ")}`;
 }
 
-/** Step 2: every op, in order, on the draft. The first one that fails stops the rest. */
-function runOps(doc: Doc, ops: readonly Op[], ctx: TxContext): Result<void, GladeError> {
+/**
+ * Step 2: every op, in order, on the draft. The first one that fails stops the rest. Gives the
+ * cells they left out.
+ */
+function runOps(doc: Doc, ops: readonly Op[], ctx: TxContext): Result<Violation[], GladeError> {
+  const leftOut: Violation[] = [];
   for (const op of ops) {
     const run = ctx.ops[op.op];
     const detail = { op: op.op.slice(0, 32) };
@@ -59,11 +77,12 @@ function runOps(doc: Doc, ops: readonly Op[], ctx: TxContext): Result<void, Glad
     try {
       const result = run(doc, op, ctx.game);
       if (result && !result.ok) return result;
+      if (result?.value?.leftOut) leftOut.push(...result.value.leftOut);
     } catch (cause) {
       return err(gladeError("GLD-CHECK-001", { detail: { ...detail, reason: "op threw" }, cause }));
     }
   }
-  return ok(undefined);
+  return ok(leftOut);
 }
 
 export function runTransaction(
@@ -76,10 +95,12 @@ export function runTransaction(
   // 2. The ops change it.
   const ran = runOps(draft.doc, ops, ctx);
   if (!ran.ok) return ran;
+  const leftOut = ran.value;
   // 3. The patch, and the new map.
   const { patch, doc } = draft.finish();
   if (isEmptyPatch(patch)) {
-    return ok({ status: "unchanged", doc: base, patch, violations: [], added: [], region: null });
+    const nothing = { patch, violations: [], added: [], region: null, leftOut };
+    return ok({ status: "unchanged", doc: base, ...nothing });
   }
   // 4. Where it changed.
   const region = changedRegion(ctx.game, base, doc, patch);
@@ -103,5 +124,6 @@ export function runTransaction(
     violations,
     added,
     region,
+    leftOut,
   });
 }

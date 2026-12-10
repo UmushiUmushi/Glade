@@ -339,7 +339,10 @@ with the typed accessors for each layer (`terrainAt` and `setTerrain`, `pathAt` 
 path, corner, plant or item covers, so a change can be checked with `validate(map, game, { region })`.
 `planet.objects` says where plants and items keep their cell and turn (items: `mx`, `my` on the
 minor grid, `rot` in `ROTATIONS`; plants: `X`, `Y` on the major grid, never turned), which is what
-`@glade/edit`'s shared object ops read to place, move, turn and remove them.
+`@glade/edit`'s shared object ops read to place, move, turn and remove them. `planet.paths` says
+the same of paths (the `paths` layer, entries of the `path` kind, and the `pathCorners` layer, with
+`pathCornerAllowed`: rule P3's verdict on one corner's shape), for the shared path ops that paint
+and erase them; rules P1, P2 and L4 say which tiles a path may take.
 `resolveTerrainCorner` and `resolvePathCorner` say what a corner shape does where it is.
 
 ## Look

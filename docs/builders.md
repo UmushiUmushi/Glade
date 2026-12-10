@@ -376,3 +376,10 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
 - **Reading a reference shot's colours:** Playwright's ffmpeg cannot turn a JPEG into raw pixels.
   Draw it on a canvas in Playwright's Chromium and read `getImageData` in boxes given as shares of
   the width and height, so the same boxes fit Glade's picture of another size.
+- **A game's facts in the web app's tests:** `apps/web` may not import a game's packages, tests
+  included (ESLint). Take the map from the registry (`games` in `app/games.ts`) and make up the
+  catalog entries a test needs in the test itself (`apps/web/tests/editor/paths.browser.test.ts`).
+- **Speed numbers on the build machine swing with its load:** other jobs share it, and moving one
+  item on the real-size island (`GLADE_PERF=1`) took a median of 10 ms in one run and 24 ms in
+  another. Time a new op against that move in the same run, not against a fixed number of ms
+  (`packages/testkit/edit/paths.test.ts`).
