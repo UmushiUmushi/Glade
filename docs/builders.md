@@ -431,3 +431,6 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
 - **A dev server of your own:** another job may hold ports 5173 and 3000. Start the server with
   `PORT=<n> pnpm --filter @glade/server exec tsx src/main.ts` and the web app with
   `GLADE_SERVER=http://127.0.0.1:<n> pnpm --filter @glade/web exec vite --port <m> --strictPort`.
+- **The sample island is made again now and then** (the ramps, #99, did): what stands where changes
+  with it, such as the things on the market stall. A story that counts things on the island reads
+  the count from the map at its start, not a number written in.
