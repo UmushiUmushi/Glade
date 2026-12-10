@@ -18,7 +18,16 @@ validate(doc, island); // [T3: a step of 4 between neighbors; 3 at most]
 ## The island
 
 The island is 10 x 9 **areas** of 16 x 16 tiles: 160 x 144 tiles in all. The outer ring of areas
-is beach at level 0. New maps start with flat land at level 1.
+is beach at level 0, and the land inside it is at level 1. A new map (`newDoc`) starts with three
+terraced hills and three ponds on that land, one of them up on a hill: Glade's own made-up land,
+the same every time, with nothing on it (`src/maps/planet/new-island.ts`). Each terrace is one
+level over the one under it, so a ramp climbs it, and at least two blocks wide. The beach, the
+ring of land next to it and the town center are untouched, and about three quarters of the land
+stays flat at level 1. The game's own coast and landmarks come later (Rethink 4 in the roadmap).
+
+![A new island in the Plan](../../../../docs/planner/img/new-island-plan.jpg)
+![A new island in Iso](../../../../docs/planner/img/new-island-iso.jpg)
+![The west hill's terraces and its pond, nearer](../../../../docs/planner/img/new-island-iso-hill.jpg)
 
 Coordinates start at the top-left, with x to the right and y down, from 0.
 

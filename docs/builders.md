@@ -355,10 +355,15 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
   browser. Await it: ESLint reads it as a promise. A made-up wheel never scrolls by itself, and a
   `scroll` event comes a frame after `scrollLeft` is set, so update what follows the scroll in the
   wheel handler too (`useSidewaysRow` in `packages/ui/src/tabs.tsx`).
-- **A new island is flat:** no gap and no cliff, so the rules refuse a bridge (I4) and a ramp
-  (I6) anywhere on it until the Cliffs and Water tools exist. To place or show them, open the
-  planner on `showcaseGround()` from `@glade/petit-planet-catalog/showcase` (a stream and a raised
-  bank), the way `.storybook/stories/petit-planet-catalog.stories.tsx` does.
+- **A new island has hills and ponds, but no gap:** the rules refuse a bridge (I4) anywhere on it
+  until the Cliffs and Water tools exist, and a ramp (I6) except against a hill's terrace. To place
+  or show them, open the planner on `showcaseGround()` from `@glade/petit-planet-catalog/showcase`
+  (a stream and a raised bank), the way `.storybook/stories/petit-planet-catalog.stories.tsx` does.
+- **Tests and stories place things on a new island's lawn north-west of the town** (blocks 36–74 ×
+  36–70, and 62–80 × 60–82 at the town's corner), and the showcase builds there too. The new
+  island's hills and ponds keep out of it (`new-island.test.ts` checks it stays flat). For a test
+  about level ground everywhere (the Iso projection), use `flatIsland()` from
+  `@glade/petit-planet-profile/samples`.
 - **A tooltip in a whole-planner story:** the tooltip waits 600 ms, which leaves `findBy`'s default
   1 s only 400 ms, and CI's coverage run holds the page up longer than that. Pass a long timeout
   (`SLOW`) when you wait for one there. A 1.2 s busy loop in a `setTimeout` after the hover makes
