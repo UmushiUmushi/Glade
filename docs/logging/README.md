@@ -49,7 +49,7 @@ export const plannerEvents = defineEvents({
 ```
 
 The others are `planner.action.captured` (a click: the pointer, the view, whether it was on the
-ground), `interpreted` (the tool in hand and the intent, or "none"), `planned` (the ops and the
+ground; or a key or a button of the selection bar: which command, and the view), `interpreted` (the tool in hand and the intent, or "none"), `planned` (the ops and the
 mode), `unchanged` and `presented` (the result and the whole action's time). Every line of one
 action carries its id; [the pipeline](../planner/internals.md#the-action-pipeline) says when each is
 logged.

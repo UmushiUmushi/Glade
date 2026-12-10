@@ -7,7 +7,7 @@ import { z } from "zod";
 import { defineEvents } from "../registry";
 
 /** The intents the pipeline knows so far (docs/edit/README.md, Intents and ops). */
-export const INTENT_NAMES = ["Place", "Select"] as const;
+export const INTENT_NAMES = ["Place", "Select", "Rotate", "Delete"] as const;
 
 export type IntentName = (typeof INTENT_NAMES)[number];
 
@@ -24,13 +24,17 @@ export const plannerEvents = defineEvents({
   "planner.action.captured": {
     severity: "INFO",
     fields: {
-      input: z.enum(["click"]),
-      pointer: z.enum(["mouse", "pen", "touch"]),
+      /** A click on the map, or a command for the selection by its key or its button. */
+      input: z.enum(["click", "key", "button"]),
+      /** A click's. */
+      pointer: z.enum(["mouse", "pen", "touch"]).optional(),
       view: z.enum(["2d", "3d"]),
-      /** Whether the press was over the map's ground (in 3D, not the sky). */
-      onMap: z.boolean(),
-      /** Whether it picked a thing (with a tool that picks things). */
-      onThing: z.boolean(),
+      /** A click's: whether the press was over the map's ground (in 3D, not the sky). */
+      onMap: z.boolean().optional(),
+      /** A click's: whether it picked a thing (with a tool that picks things). */
+      onThing: z.boolean().optional(),
+      /** A command's: what the selection bar's button, or its key, asks. */
+      command: z.enum(["rotate-left", "rotate-right", "delete"]).optional(),
     },
   },
   "planner.action.interpreted": {

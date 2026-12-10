@@ -9,7 +9,13 @@ import type { RenderableMap, Style as CoreStyle } from "@glade/render";
 import type { Catalog } from "../../catalog";
 import { GAME_ID } from "../../ids";
 import { entryProblems, kinds } from "../../kinds";
-import { coveringCells, onSurfaceBox, ON_SURFACES, type OnSurface } from "../../surfaces";
+import {
+  coveringCells,
+  onSurfaceBox,
+  ON_SURFACES,
+  ON_SURFACES_ON_TOP,
+  type OnSurface,
+} from "../../surfaces";
 import styleJson from "../../../look/home.json" with { type: "json" };
 import { layoutProblems, type HomeLayout } from "./layout";
 import home10 from "./layouts/interior_home_1_10.json" with { type: "json" };
@@ -60,6 +66,8 @@ export function homeMap(layout: HomeLayout): RenderableMap {
       { kind: "building" },
     ],
     entryProblems: (entry, catalog) => entryProblems(map, entry, { catalog }),
+    // A cup on a table goes with the table.
+    onTop: ON_SURFACES_ON_TOP,
     rules: homeRules(layout),
     rulebook: () => map.rules.map((r) => ({ id: r.id, name: r.name, description: r.description })),
     newDoc: (name, _opts, now) => newHome(layout, name, now),

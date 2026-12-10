@@ -4,8 +4,10 @@
 // here); where it can't stand (on another thing, in the pond) nothing is placed. Each placing is
 // one undo step, "place 1 item", made in the mode the planner is in. Without a card, or off the
 // ground, nothing is planned. With the Pointer in a mode that selects things, a click selects what
-// it picks (Shift adds, Alt takes out) and changes no map. A step that fails ends in Present with
-// its error.
+// it picks (Shift adds, Alt takes out) and changes no map. A command for the selection (the
+// selection bar's buttons, R, Shift + R, Delete) turns the selected things in place or takes them
+// off the map, one undo step each; a turn the rules refuse changes nothing. A step that fails ends
+// in Present with its error.
 
 import { entityLayer, type Doc } from "@glade/core";
 import { createEditor, objectOps, type Editor, type TxAnswer } from "@glade/edit";
@@ -17,7 +19,9 @@ import {
   fitsGrid,
   placeCell,
   placeTool,
+  planOps,
   runAction,
+  type CommandPress,
   type MapClick,
   type Outcome,
   type PipelineDeps,
@@ -257,6 +261,142 @@ describe("a click with the Pointer, in a mode that selects things", () => {
     pointer(chair);
     await runAction(click(2, 2), s.deps);
     expect(JSON.stringify(lines().map((l) => l.attrs))).not.toMatch(/c1|things/);
+  });
+});
+
+describe("a command for the selection (the selection bar, R, Shift + R, Delete)", () => {
+  /** Three things on the yard: two tables apart, and a lamp. */
+  function yardWithThings() {
+    for (const op of [
+      { op: "place", type: "table", x: 0, y: 0, id: "t1" },
+      { op: "place", type: "table", x: 4, y: 0, id: "t2" },
+      { op: "place", type: "lamp", x: 0, y: 6, id: "l1" },
+    ]) {
+      const r = s.editor.transact([op], "set up");
+      if (!r.ok || r.value.status !== "committed") throw new Error("the yard won't set up");
+    }
+  }
+  const t1 = { layer: "things", id: "t1" };
+  const t2 = { layer: "things", id: "t2" };
+  const l1 = { layer: "things", id: "l1" };
+  /** The Pointer in hand, with `selected` selected. */
+  function selecting(selected: (typeof t1)[]) {
+    s.hand.tool = "pointer";
+    s.hand.place = null;
+    s.hand.selects = true;
+    const context = s.deps.context;
+    s.deps.context = () => ({ ...context()!, selected });
+  }
+  const press = (command: CommandPress["command"], from: "key" | "button" = "button") => ({
+    command,
+    from,
+    view: "2d" as const,
+  });
+  const thing = (id: string) => entityLayer<Thing>(s.editor.doc(), "things").items[id];
+
+  beforeEach(() => yardWithThings());
+
+  it("Rotate right turns each selected thing clockwise in place, through the five steps", async () => {
+    selecting([t1, l1]);
+    const outcome = await runAction(press("rotate-right"), s.deps);
+    expect(outcome.result).toBe("committed");
+    expect(thing("t1")).toMatchObject({ x: 0, y: 0, rot: 90 });
+    // The 2 × 1 lamp turns about its middle: 1 × 2, its corner moved by the half it can.
+    expect(thing("l1")).toMatchObject({ x: 0, y: 6, rot: 90 });
+    expect(thing("t2")).toMatchObject({ rot: 0 });
+    expect(lines().map((l) => [l.span, l.attrs])).toEqual([
+      ["capture", { input: "button", command: "rotate-right", view: "2d" }],
+      ["interpret", { tool: "pointer", intent: "Rotate" }],
+      ["plan", { intent: "Rotate", ops: { rotate: 2 }, mode: "items" }],
+      ["check", expect.objectContaining({ intent: "Rotate", ops: { rotate: 2 }, changes: 2 })],
+      ["present", expect.objectContaining({ result: "committed" })],
+    ]);
+  });
+
+  it("Rotate left turns the other way; each turn is one undo step, named", async () => {
+    selecting([t1, t2]);
+    await runAction(press("rotate-left", "key"), s.deps);
+    expect(thing("t1").rot).toBe(270);
+    expect(thing("t2").rot).toBe(270);
+    selecting([t1]);
+    await runAction(press("rotate-right", "key"), s.deps);
+    expect(thing("t1").rot).toBe(0);
+    expect(s.editor.history().labels().undo.slice(-2)).toEqual(["rotate 2 items", "rotate 1 item"]);
+    s.editor.undo();
+    expect(thing("t1").rot).toBe(270);
+    s.editor.undo();
+    expect([thing("t1").rot, thing("t2").rot]).toEqual([0, 0]);
+    expect(lines()[0].attrs).toEqual({ input: "key", command: "rotate-left", view: "2d" });
+  });
+
+  it("Delete takes the selected things off the map: one undo step that brings them back", async () => {
+    selecting([t1, l1]);
+    const outcome = await runAction(press("delete"), s.deps);
+    expect(outcome.result).toBe("committed");
+    expect(placed(s.editor.doc()).map((t) => t.id)).toEqual(["t2"]);
+    expect(s.editor.history().labels().undo.at(-1)).toBe("delete 2 items");
+    expect(lines().find((l) => l.span === "plan")!.attrs).toMatchObject({ ops: { remove: 2 } });
+    s.editor.undo();
+    expect(
+      placed(s.editor.doc())
+        .map((t) => t.id)
+        .sort(),
+    ).toEqual(["l1", "t1", "t2"]);
+  });
+
+  it("Delete plans things standing on others first, and leaves out what no edit can take off", () => {
+    // A cup on t1 (the map's onTop: what stands on a thing goes with it): taken off before t1,
+    // it is not gone by its own turn. A thing of a layer neither placed nor on top: left out.
+    const game = { ...yardGame, onTop: { cups: { field: "on" } } };
+    const cup = { layer: "cups", id: "c1" };
+    const other = { layer: "notes", id: "n1" };
+    const planned = planOps(
+      { kind: "Delete", things: [t1, cup, other, l1] },
+      { game, doc: s.editor.doc(), mode: "items" },
+    );
+    expect(planned.ok && planned.value).toEqual({
+      ops: [
+        { op: "remove", id: "c1" },
+        { op: "remove", id: "t1" },
+        { op: "remove", id: "l1" },
+      ],
+      label: "delete 3 items",
+    });
+  });
+
+  it("changes nothing when a rule refuses the turn, and says which rule", async () => {
+    // A second lamp just under the first: the first, turned upright, would stand on it.
+    const r = s.editor.transact([{ op: "place", type: "lamp", x: 0, y: 7, id: "l2" }], "set up");
+    expect(r.ok && r.value.status).toBe("committed");
+    selecting([l1]);
+    const before = s.editor.doc();
+    const outcome = await runAction(press("rotate-right"), s.deps);
+    expect(outcome.result).toBe("rejected");
+    expect(outcome.result === "rejected" && outcome.answer.added.map((v) => v.ruleId)).toEqual([
+      "P2",
+    ]);
+    expect(s.editor.doc()).toBe(before);
+    expect(s.editor.history().labels().undo.at(-1)).toBe("set up");
+  });
+
+  it("means nothing with nothing selected", async () => {
+    selecting([]);
+    const before = s.editor.doc();
+    expect((await runAction(press("delete"), s.deps)).result).toBe("none");
+    expect((await runAction(press("rotate-left"), s.deps)).result).toBe("none");
+    expect(s.editor.doc()).toBe(before);
+    expect(
+      lines()
+        .filter((l) => l.trace === "a_0001")
+        .map((l) => l.span),
+    ).toEqual(["capture", "interpret", "present"]);
+  });
+
+  it("logs the command, never the things", async () => {
+    selecting([t1]);
+    await runAction(press("rotate-right"), s.deps);
+    await runAction(press("delete"), s.deps);
+    expect(JSON.stringify(lines().map((l) => l.attrs))).not.toMatch(/t1|things|table/);
   });
 });
 

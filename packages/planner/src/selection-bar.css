@@ -1,0 +1,24 @@
+/* The selection bar (selection-bar.tsx). From the Studio canvas: a pill in the popups' colour with
+   the soft float shadow, 5 px round its 36 px buttons and 4 px between them. Its room is the view
+   less its edges: on a desktop the top bar floats over the map, so the room starts under it
+   (--map-safe-top, set by the Studio layout). Only the bar takes the pointer. */
+
+.glade-selection-bar-room {
+  position: absolute;
+  inset: var(--map-safe-top, var(--gap)) var(--gap) var(--gap) var(--gap);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.glade-selection-bar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  gap: calc(4 * var(--u));
+  padding: calc(5 * var(--u));
+  background: var(--pop);
+  border-radius: calc(999 * var(--u));
+  box-shadow: var(--shadow-float);
+  pointer-events: auto;
+}

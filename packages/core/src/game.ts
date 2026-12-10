@@ -62,6 +62,12 @@ export interface MapDefinition {
    * out: the shared edits place nothing on this map.
    */
   objects?: Record<string, ObjectLayer>;
+  /**
+   * The entity layers whose things stand on another thing (a cup on a table), by layer id: the
+   * field that holds that thing's id. They go with it: the shared edits take them off the map
+   * with it. Left out: nothing stands on anything.
+   */
+  onTop?: Record<string, { field: string }>;
   rules: Rule[];
   /**
    * Values the map's rules read (a height limit, a span range), so apps can change them with

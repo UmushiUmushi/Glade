@@ -4,15 +4,19 @@
 // together. Capture, Interpret and Plan are pure; Check is the editor worker's transaction; only
 // Present changes the screen. A step that fails goes straight to Present, with its error. Select
 // changes no map: Plan works out the new selection, Check has nothing to run, and Present shows it.
+// A command for the selection (the selection bar's buttons and their keys) runs the same steps:
+// Rotate and Delete act on the things selected.
 
 import type { ThingRef } from "@glade/core";
-import type { PlaceOp, TxAnswer } from "@glade/edit";
+import type { ObjectOp, TxAnswer } from "@glade/edit";
 import { err, toGladeError, type GladeError, type Result } from "@glade/errors";
 import type { IntentName, Logger, plannerEvents } from "@glade/logging";
 import {
   capture,
   interpret,
   planOps,
+  type CommandPress,
+  type InputEvent,
   type MapClick,
   type PlanContext,
   type ToolInHand,
@@ -20,7 +24,10 @@ import {
 
 /** How an action ended, for the screen. */
 export type Outcome =
-  /** Nothing to do: no card in hand, or the click was off the ground or the grid. */
+  /**
+   * Nothing to do: no card in hand, the click was off the ground or the grid, or a command came
+   * with nothing selected.
+   */
   | { action: string; result: "none" }
   /** The map changed (`answer.patch`), the copy has followed; or the rules refused (`answer.added`). */
   | { action: string; result: "committed" | "rejected" | "unchanged"; answer: TxAnswer }
@@ -47,7 +54,7 @@ export interface PipelineDeps {
    * undo step, named `label` ("place 1 item"), made in `mode`.
    */
   transact(
-    ops: readonly PlaceOp[],
+    ops: readonly ObjectOp[],
     label: string,
     mode: string,
   ): Promise<Result<TxAnswer, GladeError>>;
@@ -87,7 +94,7 @@ function logCheck(
 /** Step 4, Check: the editor worker's transaction, a throw turned into an error. */
 async function check(
   deps: PipelineDeps,
-  ops: readonly PlaceOp[],
+  ops: readonly ObjectOp[],
   step: { label: string; mode: string },
 ): Promise<Result<TxAnswer, GladeError>> {
   try {
@@ -120,8 +127,24 @@ function presenter(deps: PipelineDeps, action: string, started: number) {
   };
 }
 
-/** Runs one action, from a click on the map to the screen. Never throws. */
-export async function runAction(click: MapClick, deps: PipelineDeps): Promise<Outcome> {
+/** Step 1's line: a click (the pointer, the view, where it landed), or a command and its source. */
+function captured(input: InputEvent) {
+  if (input.input !== "click") {
+    const { input: from, command, view } = input;
+    return { input: from, command, view };
+  }
+  const { pointer, view, point, thing } = input;
+  return { input: "click", pointer, view, onMap: point !== null, onThing: thing !== null } as const;
+}
+
+/**
+ * Runs one action, from a click on the map, or a command for the selection, to the screen. Never
+ * throws.
+ */
+export async function runAction(
+  press: MapClick | CommandPress,
+  deps: PipelineDeps,
+): Promise<Outcome> {
   const action = deps.newAction();
   const { log } = deps;
   const at = (span: string) => ({ trace: action, span });
@@ -129,21 +152,17 @@ export async function runAction(click: MapClick, deps: PipelineDeps): Promise<Ou
   const failed = (error: GladeError) => present({ action, result: "failed", error });
 
   // Step 1, Capture.
-  const input = capture(click, { pointAt: deps.pointAt, thingAt: deps.thingAt });
+  const input = capture(press, { pointAt: deps.pointAt, thingAt: deps.thingAt });
   if (!input.ok) return failed(input.error);
-  const { pointer, view, point, thing } = input.value;
-  const onMap = point !== null;
-  const onThing = thing !== null;
-  const captured = { input: "click", pointer, view, onMap, onThing } as const;
-  log.log("planner.action.captured", captured, at("capture"));
+  log.log("planner.action.captured", captured(input.value), at("capture"));
 
-  // Step 2, Interpret.
+  // Step 2, Interpret: a command acts on what is selected.
   const hand = deps.hand();
-  const intent = interpret(input.value, hand);
+  const context = deps.context();
+  const intent = interpret(input.value, hand, context?.selected ?? []);
   if (!intent.ok) return failed(intent.error);
   const kind = intent.value?.kind ?? "none";
   log.log("planner.action.interpreted", { tool: hand.tool, intent: kind }, at("interpret"));
-  const context = deps.context();
   if (!intent.value || !context) return present({ action, result: "none" });
 
   // Step 3, Plan.

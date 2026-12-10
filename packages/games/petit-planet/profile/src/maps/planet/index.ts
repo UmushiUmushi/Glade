@@ -7,7 +7,13 @@ import type { RenderableMap, Style as CoreStyle } from "@glade/render";
 import type { Catalog } from "../../catalog";
 import { GAME_ID, PLANET } from "../../ids";
 import { entryProblems, kinds } from "../../kinds";
-import { coveringCells, onSurfaceBox, ON_SURFACES, type OnSurface } from "../../surfaces";
+import {
+  coveringCells,
+  onSurfaceBox,
+  ON_SURFACES,
+  ON_SURFACES_ON_TOP,
+  type OnSurface,
+} from "../../surfaces";
 import { vertexCells } from "./corners";
 import { params, profile } from "./data";
 import { fitToProfile, migrateV1 } from "./migrate";
@@ -124,6 +130,8 @@ export const planet: PlanetMap = {
     },
     plants: { grid: "major", at: { x: "X", y: "Y" }, takes: [{ kind: "plant" }] },
   },
+  // A cup on a table goes with the table.
+  onTop: ON_SURFACES_ON_TOP,
   rules,
   rulebook: rulesDoc,
   newDoc: (name, _opts, now) => newMap(profile, name, now),

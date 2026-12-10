@@ -40,7 +40,7 @@ says, so sizes come from the profile and the catalog, and the ops never read a f
 | `place`  | `type`, `x`, `y`, `turn?`, `id?` | A new thing in the first layer that takes `type`, at cell (x, y) of that layer's grid, `turn` steps clockwise (ignored where things don't turn). Its id is `id`, or the type and a new number (`island-wood-chair-1`). |
 | `move`   | `id`, `dx`, `dy`, `grid?`        | Moves it by (dx, dy) cells of `grid` (left out: its own). A step that is part of one of its own cells is refused: a plant can't move half a tile.                                                                      |
 | `rotate` | `id`, `turns?`                   | Turns it in place, `turns` steps clockwise (left out: 1; negative: the other way), about the middle of its footprint. A thing that doesn't turn stays as it is.                                                        |
-| `remove` | `id`                             | Takes it off the map, from whichever layer holds it.                                                                                                                                                                   |
+| `remove` | `id`                             | Takes it off the map, from whichever layer holds it, with whatever stands on it (the map's `onTop`). A thing that stands on another can be taken off alone.                                                            |
 
 - **Turning keeps the middle.** A 4 × 2 bench turned once becomes 2 × 4 and its corner moves one
   cell right and one up, so it stays where it was. When the middle needs half a cell (a 2 × 1
@@ -49,6 +49,10 @@ says, so sizes come from the profile and the catalog, and the ops never read a f
   a step that isn't whole is `GLD-CHECK-001`: the transaction stops and nothing is kept. Whether
   the thing may stand there is the rules' job: a chair on a chair is a strict transaction rejected
   by the island's rule I3, the test game's rule F1 rejects a thing on a thing.
+- **What stands on a thing goes with it.** A map lists the layers of things that stand on another
+  thing in `onTop`, with the field that names it (the island: `onSurfaces`, field `on`: a vase on
+  a market stall). `remove` takes them off with the thing, in the same step, so Undo brings them
+  all back. Without it the island's rule S1 would refuse deleting any table with a cup on it.
 - A game's op table adds them to its own: `{ ...objectOps, ...ownOps }`. Until a game has an
   edit package, the worker's registry (`game-edits.ts`) gives every map that lists `objects` these
   ops alone; the island places items with them (a clicked card). Homes don't list `objects` yet: a
@@ -129,7 +133,7 @@ The planner turns input into an **intent**; the game's mode planner turns the in
 | `MoveSelection { dx, dy, turn }`            | Drag on the selection, **Move**, keyboard move                 | `move` per item (things on tables come along), then `rotate` when it was turned; `transplant` for terrain, with the turn | `objects`, `locate`, `setTerrain`, `setPathAt`, `setCornerAt`       |
 | `Rotate { ids, dir }`                       | `R`, selection bar (Items)                                     | `rotate`                                                                                                                 | `objects`, `locate`                                                 |
 | `RotateSelection { dir }`                   | `R`, selection bar (Paths, Cliffs, Water)                      | Paths: `setPath` and `setCorner` on the turned cells. Terrain: `transplant` with a 90° turn, plus live terraces          | `setPathAt`, `setCornerAt`, `setTerrain`, `maxStepBetweenNeighbors` |
-| `Delete { scope }`                          | `Delete` / `Backspace`, 🗑 on the selection bar, Cut            | `remove`, `clearPath`, `lower` each cell by its selected depth (with terraces), `setWater off`                           | `objects`, `setPathAt`, `setTerrain`                                |
+| `Delete { scope }`                          | `Delete` / `Backspace`, 🗑 on the selection bar, Cut            | `remove`, `clearPath`, `lower` each cell by its selected depth (with terraces), `setWater off`                           | `objects`, `onTop`, `setPathAt`, `setTerrain`                       |
 | `PaintPath { cells, type }`                 | Brush stroke                                                   | `setPath`                                                                                                                | `setPathAt`                                                         |
 | `ErasePath { cells }`                       | Eraser stroke                                                  | `clearPath`                                                                                                              | `setPathAt`                                                         |
 | `Fill { cells, type }`                      | Fill tool (Paths)                                              | `setPath`                                                                                                                | `setPathAt`                                                         |
@@ -274,7 +278,8 @@ again, and a screen reader hears "Undid: place 1 item".
 - Every op has unit tests: the shared ones on a made-up map in `packages/edit/tests`, and on the
   real games (the real-size island, the test game) in `packages/testkit/edit`.
 - The contract tests run place, move, rotate and remove, then undo, on every map that lists
-  `objects`, and check they give back the map.
+  `objects`, and check they give back the map. On a map with `onTop`, removing each thing that has
+  something on it takes those along, and undo gives them back.
 - Property tests: "any op, then undo, gives back the map you started with", and "the recording
   draft gives the same patch as a full diff".
 - After any terrain op, the profile's rules hold in the changed area (for Petit Planet: rule T3,

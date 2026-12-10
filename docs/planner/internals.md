@@ -62,7 +62,14 @@ combine }` (`Shift` adds, `Alt` takes out, else the options bar's Set, Add or Su
 works out the selection after it (`combineSelection` in `packages/planner/src/selection.ts`, no
 ops). A selection is not a map edit, so Check has nothing to run: a Select run logs four lines,
 the last one `presented` with `selected`. The page wires it in
-`apps/web/src/app/planner/use-selecting.ts`. Place and Select are the intents so far.
+`apps/web/src/app/planner/use-selecting.ts`. The selection bar's buttons and their keys (`R`,
+`Shift + R`, `Delete`, `Backspace`) are actions too: Capture logs the command and where it came
+from (`input` is `key` or `button`), Interpret makes `Rotate { things, dir }` or
+`Delete { things }` from the selection (nothing selected: no intent), Plan makes a `rotate` op for
+each selected thing whose layer turns, or a `remove` op for each, labelled "rotate 2 items" or
+"delete 1 item", and Check runs them as one strict transaction. A turn the rules refuse is
+`rejected`: the map is unchanged, and the page hands the rules that refused it to the problems
+chip. Place, Select, Rotate and Delete are the intents so far.
 
 ## Intents and ops
 

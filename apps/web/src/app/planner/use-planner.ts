@@ -2,12 +2,14 @@
 // of the game's modes, the map's first view, the look's starting time; the map layer toggles the layer rows give the
 // viewport, the time stops, and the look the time and snow ask for. Space, held, gives the Hand,
 // Z switches between the Plan and 3D on a map that has both, `/` opens the item drawer's search
-// in a mode that has the drawer, F8 the problems tray at its newest message, and Ctrl + Z, Ctrl + Y
-// and Ctrl + Shift + Z undo and redo (⌘ in place of Ctrl on a Mac).
+// in a mode that has the drawer, F8 the problems tray at its newest message, Ctrl + Z, Ctrl + Y
+// and Ctrl + Shift + Z undo and redo (⌘ in place of Ctrl on a Mac), and R, Shift + R, Delete and
+// Backspace do what the selection bar's buttons do.
 
 import {
   initialPlanner,
   keyAction,
+  type SelectionCommand,
   mapLayers,
   plannerReducer,
   spaceKey,
@@ -46,6 +48,8 @@ type Commands = {
   /** Ctrl + Z, and Ctrl + Y or Ctrl + Shift + Z. */
   undo: () => void;
   redo: () => void;
+  /** R, Shift + R, Delete and Backspace: the selection bar's buttons. */
+  selectionCommand: (command: SelectionCommand) => void;
 };
 
 /** What a key event says, for the key tables. */
@@ -127,6 +131,7 @@ function usePlannerKeys(
       else if (action.type === "problems") run.problems();
       else if (action.type === "undo") run.undo();
       else if (action.type === "redo") run.redo();
+      else if (action.type === "selection") run.selectionCommand(action.command);
       else dispatch(action);
     };
     window.addEventListener("keydown", onKey);

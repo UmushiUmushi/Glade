@@ -14,6 +14,8 @@
   position: absolute;
   inset: 0;
   z-index: 0;
+  /* The top of the view that shows: under the top bar, which floats over the map. */
+  --map-safe-top: calc(2 * var(--gap) + 56 * var(--u));
 }
 
 .glade-studio-card {

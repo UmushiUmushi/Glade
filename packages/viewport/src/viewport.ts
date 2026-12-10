@@ -13,7 +13,8 @@
 // in 3D with the overlays, as the map builds it, tinted that colour there. And it picks things for
 // the tool in hand (pick-things): what the pointer touches, or the nearest within its reach, in
 // either view, skipping things whose layer is hidden; it says which thing is under the pointer as
-// that changes, and outlines the hovered thing and the selected ones on a canvas over the map.
+// that changes, and outlines the hovered thing and the selected ones on a canvas over the map. It
+// says where the selection shows on screen as that changes (the selection bar floats above it).
 
 import {
   rectToWorld,
@@ -71,6 +72,8 @@ import {
   PICK_REACH_PX,
   pickReach,
   planShape,
+  sameBox,
+  selectionBox,
   shownThings,
   thingOf,
   thingShows,
@@ -78,6 +81,7 @@ import {
   type HighlightShapes,
   type LayerThing,
   type Picking,
+  type SelectionBox,
 } from "./pick-things";
 import { tileCentre, tileOf, viewsOf, type CameraKind, type ViewKind } from "./views";
 
@@ -113,6 +117,12 @@ export interface ViewportDeps {
    * is then, in CSS px from the map's top left (for its name).
    */
   onHover?(thing: ThingRef | null, at: { x: number; y: number } | null): void;
+  /**
+   * Where the selection shows on screen as that changes (the view moved, the things or the
+   * selection changed): the box round its outlines, in CSS px from the map's top left; null when
+   * nothing selected shows (none selected, all hidden, or in 3D all behind the camera).
+   */
+  onSelectionBox?(box: SelectionBox | null): void;
   /** Makes an empty path for the outlines (the browser's Path2D); tests pass their own. */
   makePath?(): Path2D;
 }
@@ -282,6 +292,8 @@ interface State {
   /** The outlines need drawing again; and whether any are drawn now. */
   marksDirty: boolean;
   marked: boolean;
+  /** Where the selection showed on screen when last said (onSelectionBox). */
+  selectionBox: SelectionBox | null;
   /** The 3D view as last seen by the hover and the outlines: they follow it when it moves. */
   sceneView: number[] | null;
   motion: Motion;
@@ -565,6 +577,7 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
     highlightLook: DEFAULT_HIGHLIGHT_LOOK,
     marksDirty: false,
     marked: false,
+    selectionBox: null,
     sceneView: null,
     motion: STILL,
     spot: null,
@@ -681,12 +694,23 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
     deps.onHover?.(now, now && s.hoverAt ? { ...s.hoverAt } : null);
   }
 
-  /** The outlines, drawn again when they or the map moved. */
+  /** Says where the selection shows, when that changed. */
+  function reportSelection(selected: HighlightShapes["selected"]): void {
+    const box = selectionBox(selected);
+    if (sameBox(box, s.selectionBox)) return;
+    s.selectionBox = box;
+    deps.onSelectionBox?.(box && { ...box });
+  }
+
+  /** The outlines, drawn again when they or the map moved, and where the selection shows. */
   function drawMarks(): void {
+    if (!s.marksDirty) return;
     const canvas = canvases.marks;
-    if (!canvas || !s.marksDirty) return;
+    if (!canvas && !deps.onSelectionBox) return;
     s.marksDirty = false;
     const shapes = highlightShapes(s);
+    reportSelection(shapes.selected);
+    if (!canvas) return;
     const any = !!shapes.hover?.length || shapes.selected.length > 0;
     if (!any && !s.marked) return;
     const ctx = canvas.getContext("2d");

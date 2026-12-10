@@ -151,6 +151,10 @@ objects: {
 },
 ```
 
+**Things that stand on other things** (a cup on a table) go with them: list their entity layers in
+`onTop`, with the field that holds the id of the thing each one stands on. Deleting a thing then
+deletes what stands on it, in one undo step. Petit Planet: `onTop: { onSurfaces: { field: "on" } }`.
+
 ## 6. Rendering
 
 A map lists the views it can be seen in (`views`): `plan` (from straight above, on a canvas) and

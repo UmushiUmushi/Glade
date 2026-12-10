@@ -65,6 +65,16 @@ Things the last builder learned that the code does not say. One line each; add y
   `window.__STORYBOOK_PREVIEW__.currentRender.phase` is `"finished"`: the play steps are done. Add
   `&globals=theme:petit-planet;mode:dark` for a game's look. Storybook frames every story with
   24 px, so clip it off. This is how the Menu and Settings pictures were taken, logged in too.
+- **A whole-screen picture from a story:** give the picture story `parameters: { frame: false }` and
+  the page 1280 × 800: the picture is the app, nothing to clip. For 3D, launch Chromium with the
+  graphics card (below), and press Zoom in from the script after the 3D view shows: presses in the
+  play steps, before it shows, do nothing (`selection-bar-iso.jpg`).
+- **The page's accessibility check runs after a story's last step.** While the problems chip shows
+  a new message's title, the check fails it (`label-content-name-mismatch`: title and count run
+  together). A story that ends on a new message waits for the title to close, 4 seconds.
+- **On the sample island, not every item turns or deletes freely.** The bench by the town square
+  can't turn (a maple stands where it would reach), and the market stall and café tables carry
+  vases (`onSurfaces`), which go with them. The market stall at tiles (75, 80) turns either way.
 - **Pointing at a story's picture:** the 24 px frame clipped off a picture moves it: a point in
   the picture is the page's point less 24 px on each axis. Aim the mouse in page points (the map's
   box from `getBoundingClientRect`), or a copy under the pointer looks off by 24 px. In the Plan, a

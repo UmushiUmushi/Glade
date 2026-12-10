@@ -1,6 +1,7 @@
 // The shared object ops on a made-up map: place, move, rotate and remove each read the grid, the
 // fields, the turns and the footprints from the map (its `objects` and `locate`), each is one
-// transaction and one undo step, and a strict one that crowds a cell is rejected.
+// transaction and one undo step, and a strict one that crowds a cell is rejected. What stands on a
+// removed thing (the map's `onTop`) goes with it.
 
 import { deepEqual, entityLayer, type Doc } from "@glade/core";
 import fc from "fast-check";
@@ -34,6 +35,14 @@ function refused(base: Doc, op: Op): string | null {
 
 const things = (doc: Doc) => entityLayer<Thing>(doc, "things").items;
 const posts = (doc: Doc) => entityLayer<Thing>(doc, "posts").items;
+const cups = (doc: Doc) => entityLayer<{ id: string; type: string; on: string }>(doc, "cups").items;
+
+/** The map with cups standing on things: each an id and the id of the thing it stands on. */
+function cupsOn(base: Doc, ...on: [string, string][]): Doc {
+  const doc = structuredClone(base) as Doc;
+  for (const [id, thingId] of on) cups(doc)[id] = { id, type: "cup", on: thingId };
+  return freezeDoc(doc);
+}
 
 describe("reading the map's object layers", () => {
   it("finds the layer that takes an entry, by kind; none for an entry no layer takes", () => {
@@ -231,6 +240,34 @@ describe("remove", () => {
 
   it("refuses a thing it can't find", () => {
     expect(refused(yard(), { op: "remove", id: "a" })).toBe("no such thing");
+  });
+
+  it("takes what stands on a thing with it, one step, and alone what stands on another", () => {
+    const base = cupsOn(
+      yard(thing("a", 0, 0), thing("b", 2, 0)),
+      ["c1", "a"],
+      ["c2", "a"],
+      ["c3", "b"],
+    );
+    const r = tx(base, [{ op: "remove", id: "a" }]);
+    expect(Object.keys(things(r.doc))).toEqual(["b"]);
+    expect(Object.keys(cups(r.doc))).toEqual(["c3"]);
+    expect(r.patch.changes).toHaveLength(3);
+    // A cup alone; then a thing whose cup was taken off first, in one transaction.
+    expect(Object.keys(cups(tx(base, [{ op: "remove", id: "c3" }]).doc))).toEqual(["c1", "c2"]);
+    const both = tx(base, [
+      { op: "remove", id: "c3" },
+      { op: "remove", id: "b" },
+    ]);
+    expect([Object.keys(things(both.doc)), Object.keys(cups(both.doc))]).toEqual([
+      ["a"],
+      ["c1", "c2"],
+    ]);
+    // Undo gives back the thing and its cups.
+    const editor = createEditor({ game, ops: objectOps, doc: base });
+    editor.transact([{ op: "remove", id: "a" }], "delete 1 item");
+    editor.undo();
+    expect(deepEqual(editor.doc(), base)).toBe(true);
   });
 });
 

@@ -1,6 +1,7 @@
 // The shared ops for things placed on a map (docs/edit/README.md, Shared ops): place, move, rotate
 // and remove. Game-free: each reads the grid, the fields, the turns and the footprints from the
 // map's profile (its `objects`, and `locate`), so every game's things are edited the same way.
+// What stands on a thing (the map's `onTop`: a cup on a table) goes with it when it is removed.
 
 import { entityLayer, inGrid, type Bound, type Doc, type Entity } from "@glade/core";
 import { err, gladeError, type GladeError, type Result } from "@glade/errors";
@@ -12,6 +13,8 @@ import {
   freshId,
   idTaken,
   objectLayerFor,
+  onTopLayerOf,
+  standingOn,
   turnOf,
   type Placed,
 } from "./layers";
@@ -40,7 +43,10 @@ export type MoveOp = { op: "move"; id: string; dx: number; dy: number; grid?: st
  */
 export type RotateOp = { op: "rotate"; id: string; turns?: number };
 
-/** Take a thing off the map. */
+/**
+ * Take a thing off the map, with whatever stands on it (the map's `onTop`), and what stands on
+ * that. A thing that stands on another can be taken off alone.
+ */
 export type RemoveOp = { op: "remove"; id: string };
 
 export type ObjectOp = PlaceOp | MoveOp | RotateOp | RemoveOp;
@@ -133,10 +139,17 @@ const rotate: OpFn = (doc, op, game) => {
 };
 
 const remove: OpFn = (doc, op, game) => {
-  const p = named(game, doc, op);
-  if (!p) return refuse(op, "no such thing");
-  delete entityLayer(doc, p.layer).items[p.thing.id];
+  const id = typeof op.id === "string" ? op.id : "";
+  const layer = named(game, doc, op)?.layer ?? onTopLayerOf(game, doc, id);
+  if (!layer) return refuse(op, "no such thing");
+  takeOff(game, doc, layer, id);
 };
+
+/** Take a thing off its layer, and everything that stands on it. */
+function takeOff(game: Bound, doc: Doc, layer: string, id: string): void {
+  delete entityLayer(doc, layer).items[id];
+  for (const above of standingOn(game, doc, id)) takeOff(game, doc, above.layer, above.id);
+}
 
 /** The shared ops for things on a map, by name. A map type's op table adds them to its own. */
 export const objectOps: OpTable = { place, move, rotate, remove };
