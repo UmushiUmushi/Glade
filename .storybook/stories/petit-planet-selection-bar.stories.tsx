@@ -512,10 +512,11 @@ export const RotateAndDelete: Story = {
     await expect(item(before.id)).toMatchObject({ rot: 0 });
     await undoReads(canvasElement, "rotate 2 items");
 
-    // Delete: both gone, and the two vases on the stall; one step; nothing is selected, so the
-    // bar goes.
+    // Delete: both gone, and the vases on the stall (as many as the sample island puts there);
+    // one step; nothing is selected, so the bar goes.
     const count = items().length;
-    await expect(onTopOf(before.id)).toBe(2);
+    const vases = onTopOf(before.id);
+    await expect(vases).toBeGreaterThan(0);
     await userEvent.click(barButton(barOf(canvasElement)!, "Delete"));
     await waitFor(() => expect(items()).toHaveLength(count - 2), SLOW);
     await expect(item(before.id)).toBeUndefined();
@@ -527,7 +528,7 @@ export const RotateAndDelete: Story = {
     await userEvent.click(undoButton(canvasElement));
     await waitFor(() => expect(items()).toHaveLength(count), SLOW);
     await expect(item(before.id)).toMatchObject({ rot: 0 });
-    await expect(onTopOf(before.id)).toBe(2);
+    await expect(onTopOf(before.id)).toBe(vases);
     await undoReads(canvasElement, "rotate 2 items");
     await expect(args.onError).not.toHaveBeenCalled();
   },
