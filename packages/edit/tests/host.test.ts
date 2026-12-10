@@ -182,7 +182,14 @@ describe("a transaction, an undo and a redo", () => {
     expect(done.patch.changes).toEqual([
       { kind: "cell", layer: "ground", x: 0, y: 0, before: "g", after: "w" },
     ]);
-    expect(Object.keys(done).sort()).toEqual(["added", "patch", "region", "status", "violations"]);
+    expect(Object.keys(done).sort()).toEqual([
+      "added",
+      "leftOut",
+      "patch",
+      "region",
+      "status",
+      "violations",
+    ]);
     const undone = h.ask("undo", {});
     expect(undone).toEqual({
       label: "Paint",

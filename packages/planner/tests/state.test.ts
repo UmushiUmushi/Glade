@@ -1,6 +1,7 @@
 // The planner's own state: one active tool, the select mode and ruler, hiding layer rows, the
 // "Always on" ticks locking the grid and area rows, the panels, the phone's toolbox sheet, and the
-// map layers and host lines that follow; and the item drawer's tab, search and order in each mode.
+// map layers and host lines that follow; the item drawer's tab, search and order in each mode; and
+// the swatch picked in each mode's palette.
 
 import { describe, expect, it } from "vitest";
 import {
@@ -20,6 +21,7 @@ import {
   type PlannerAction,
   type PlannerState,
 } from "../src/state";
+import { pickedSwatch, type Swatch } from "../src/palette";
 
 const run = (...actions: PlannerAction[]): PlannerState =>
   actions.reduce(plannerReducer, initialPlanner());
@@ -384,6 +386,40 @@ describe("the item drawer", () => {
     expect(plannerReducer(s, { type: "drawer", mode: "items", change: { tab: "all" } })).toBe(s);
     const t = plannerReducer(s, { type: "drawer", mode: "items", change: { query: "a" } });
     expect(plannerReducer(t, { type: "drawer", mode: "items", change: { query: "a" } })).toBe(t);
+  });
+});
+
+describe("the palette's pick", () => {
+  const swatch = (id: string): Swatch => ({
+    id,
+    name: id.toUpperCase(),
+    picture: { color: "#808080", size: 1, shapes: [] },
+  });
+  const swatches = ["stone", "brick", "dirt"].map(swatch);
+  const pick = (id: string) => ({ type: "palette", mode: "paths", pick: id }) as const;
+
+  it("is the first swatch until one is picked: one is always picked", () => {
+    const s = initialPlanner();
+    expect(pickedSwatch(swatches, s.palettes.paths)?.id).toBe("stone");
+    expect(pickedSwatch(swatches, "gone")?.id).toBe("stone");
+    expect(pickedSwatch([], undefined)).toBeUndefined();
+  });
+
+  it("is kept for each mode, through a visit to another mode", () => {
+    const s = run(
+      { type: "mode", mode: "paths" },
+      pick("brick"),
+      { type: "palette", mode: "decor", pick: "rose" },
+      { type: "mode", mode: "items" },
+      { type: "mode", mode: "paths" },
+    );
+    expect(pickedSwatch(swatches, s.palettes.paths)?.id).toBe("brick");
+    expect(s.palettes).toEqual({ paths: "brick", decor: "rose" });
+  });
+
+  it("stays the same object when the picked swatch is picked again", () => {
+    const s = run(pick("dirt"));
+    expect(plannerReducer(s, pick("dirt"))).toBe(s);
   });
 });
 

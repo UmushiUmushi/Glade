@@ -19,6 +19,7 @@ import {
 import {
   catalog as petitPlanetCatalog,
   items as petitPlanetItems,
+  paths as petitPlanetPaths,
 } from "@glade/petit-planet-catalog";
 import { petitPlanet } from "@glade/petit-planet-profile";
 import {
@@ -28,6 +29,8 @@ import {
   islandDrawerItems,
   islandLayers,
   islandModes,
+  islandPaletteLabel,
+  islandPathSwatches,
   islandRuleText,
   islandSnowSeason,
   islandTimeStops,
@@ -41,6 +44,7 @@ import type {
   LayerRow,
   ModeDef,
   RuleTextTable,
+  Swatch,
   TimeStopName,
 } from "@glade/planner";
 import "@glade/petit-planet-ui/fonts.css";
@@ -95,6 +99,11 @@ export interface GamePlanner {
    * and a card for each catalog item the map takes.
    */
   drawer?: { categories: readonly DrawerCategory[]; items: readonly DrawerItem[] };
+  /**
+   * What the palette shows, in the modes that have it (ModeDef.palette): its name for screen
+   * readers and a swatch for each of the catalog's path types the map takes.
+   */
+  palette?: { label: string; swatches: readonly Swatch[] };
 }
 
 /** What a game's planner opens: its first map, or the map `?map=` names; null if there is none. */
@@ -153,6 +162,10 @@ export const games: readonly GladeGame[] = [
       areaLabel: islandAreaLabel,
       ruleText: islandRuleText,
       drawer: { categories: islandCategories, items: islandDrawerItems(island, petitPlanetItems) },
+      palette: {
+        label: islandPaletteLabel,
+        swatches: islandPathSwatches(island, petitPlanetPaths),
+      },
     },
   },
   { id: "palworld", title: "Palworld", theme: null, planner: null },

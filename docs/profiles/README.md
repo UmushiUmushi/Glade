@@ -55,6 +55,9 @@ Each map is a `MapDefinition`. It is the only way shared code talks to a game. I
 - `objects`: the layers of things people place (their grid, the fields of a thing's cell and turn,
   and what each takes), so the shared edits place, move, turn and remove them
   ([object ops](../edit/README.md#object-ops))
+- `paths`: the grid layer of paths (one type a cell), the entries that are paths, and its corner
+  shapes with a check of which ones the rules allow, so the shared edits paint and erase them
+  ([path ops](../edit/README.md#path-ops))
 
 Other packages extend the contract instead of adding to it. `@glade/render` defines
 `RenderableMap`, which adds `style`, `ui` and `views`. The app side extends it again with its own

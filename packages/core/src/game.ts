@@ -62,6 +62,11 @@ export interface MapDefinition {
    * out: the shared edits place nothing on this map.
    */
   objects?: Record<string, ObjectLayer>;
+  /**
+   * The grid layer that holds a path per cell, as the shared edits see it (@glade/edit's paths).
+   * Left out: the shared edits paint no paths on this map.
+   */
+  paths?: PathLayer;
   rules: Rule[];
   /**
    * Values the map's rules read (a height limit, a span range), so apps can change them with
@@ -99,4 +104,29 @@ export interface ObjectLayer {
   turn?: { field: string; steps: readonly (number | string)[] };
   /** The entries it takes: any that matches one of these (a kind and its sub-kinds, or a field). */
   takes: KindPattern[];
+}
+
+/**
+ * Paths on a map: a grid layer with one path type per cell, or null where there is none. Where a
+ * path may lie is the local rules' to say: a local rule that a path breaks names the path's cell,
+ * in this layer's grid, so the shared edits can leave that cell out.
+ */
+export interface PathLayer {
+  /** The grid layer that holds a path's type per cell, or null. */
+  layer: string;
+  /** The entries that are paths: any that matches one of these (a kind and its sub-kinds, or a field). */
+  takes: KindPattern[];
+  /** Cut or rounded path corners, when the map has them. */
+  corners?: PathCorners;
+}
+
+/** Corner shapes on paths: a grid layer of corners, each a shape or null. */
+export interface PathCorners {
+  /** The grid layer of corners. Its cell (x, y) is where path cells x − 1..x and y − 1..y meet. */
+  layer: string;
+  /**
+   * Whether the shape stored at corner (x, y) is one the map's rules allow there, with the paths
+   * as they are in `doc` (true where none is stored). A read-only check.
+   */
+  allowed(game: Bound, doc: Doc, x: number, y: number): boolean;
 }

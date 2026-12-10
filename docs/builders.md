@@ -369,6 +369,9 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
   code in and Vite reloads it, but after a few swaps the dev server stopped seeing changes and
   served the last code it had. Check what it serves before you trust a picture
   (`curl localhost:<port>/@fs/<file>`), or start it again.
+- **Dark pictures of the app:** a new browser context with `colorScheme: "dark"` shows the planner
+  dark, as Settings starts on Match system; no Settings clicks needed. A script that imports
+  `playwright` finds it only from inside the worktree (its `node_modules`), not from a temp folder.
 - **A tooltip after a key, in Playwright:** React Aria shows a tooltip on hover only when the last
   input was a pointer. Press a key (Escape) and then `hover()`, and no tooltip comes: click
   something first.
@@ -390,6 +393,13 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
 - **Reading a reference shot's colours:** Playwright's ffmpeg cannot turn a JPEG into raw pixels.
   Draw it on a canvas in Playwright's Chromium and read `getImageData` in boxes given as shares of
   the width and height, so the same boxes fit Glade's picture of another size.
+- **A game's facts in the web app's tests:** `apps/web` may not import a game's packages, tests
+  included (ESLint). Take the map from the registry (`games` in `app/games.ts`) and make up the
+  catalog entries a test needs in the test itself (`apps/web/tests/editor/paths.browser.test.ts`).
+- **Speed numbers on the build machine swing with its load:** other jobs share it, and moving one
+  item on the real-size island (`GLADE_PERF=1`) took a median of 10 ms in one run and 24 ms in
+  another. Time a new op against that move in the same run, not against a fixed number of ms
+  (`packages/testkit/edit/paths.test.ts`).
 - **Text on a float uses the float's own colours.** A game may keep a float (cream in Petit
   Planet) the same in dark while `ink` and `alert` turn light for dark cards; Glade's own float
   turns dark. So words on a float take `on-float` or `alert-on-float`, never `ink` or `alert`, and

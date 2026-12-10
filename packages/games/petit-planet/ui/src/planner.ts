@@ -4,7 +4,8 @@
 // (the map's `buildings` toggle) and Furniture every other item (`items`). Also the modes,
 // each with the grid it works on (tiles, or terrain blocks), the coordinates readout in each mode's
 // words, and an area's name. Items mode's toolbox holds the item drawer (drawer.ts), and there the
-// Pointer selects the items, the things on them and the plants.
+// Pointer selects the items, the things on them and the plants. Paths mode's first panel holds the
+// palette of path types (palette.ts).
 
 import type { Doc } from "@glade/core";
 import {
@@ -53,6 +54,7 @@ export const islandModes = [
     icon: "mode-paths",
     tip: "Paths mode: items turn see-through",
     grid: "major",
+    palette: true,
     panels: ["layers"],
   },
   {

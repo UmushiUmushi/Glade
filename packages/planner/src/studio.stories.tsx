@@ -154,7 +154,7 @@ function Panels(props: {
       folded={props.narrow}
       first={
         mode?.drawer
-          ? { title: mode.label, detail: drawerCount(ITEMS, [], view), content: drawer }
+          ? { title: mode.label, detail: drawerCount(ITEMS, [], view), content: drawer, grow: true }
           : undefined
       }
       layers={ROWS}

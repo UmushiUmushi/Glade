@@ -42,8 +42,8 @@ const refuse = (reason: string) => err(gladeError("GLD-CHECK-001", { detail: { r
 /** A transaction's result as it is sent: everything but the map. */
 function txAnswer(result: Result<TxResult, GladeError>): Answer<"transact"> {
   if (!result.ok) return result;
-  const { status, patch, violations, added, region }: TxAnswer = result.value;
-  return ok({ status, patch, violations, added, region });
+  const { status, patch, violations, added, region, leftOut }: TxAnswer = result.value;
+  return ok({ status, patch, violations, added, region, leftOut });
 }
 
 /** The map type a load asks for, and its map: new, the screen's own, or read from a file of it. */

@@ -379,6 +379,20 @@ The Paths panel holds the palette: each path type as a swatch with its pattern (
 and its name, four to a row. One swatch is selected. The paint tools are on the
 [tool rail](#tool-rail).
 
+Built so far: the palette. Each swatch is a 64 px tile that reads as the surface itself (cobble:
+rounded stones in a light grout, two to a tile; plain: the colour with a soft mottle), with the
+name on one line under it, cut with "…" (the whole name on hover). The first swatch is picked until
+another is: a click picks one, and so do the arrow keys once the palette has the keyboard (`Tab`).
+The picked one sits on the selected colour, and its name is in the heading line, folded too. Each
+mode keeps its pick through a visit to another mode. Petit Planet's palette shows its base
+catalog's 8 path types (`@glade/petit-planet-catalog`). The paint tools and the phone's sheet come
+later.
+
+| Open                                             | Folded                                                            |
+| ------------------------------------------------ | ----------------------------------------------------------------- |
+| ![Paths mode at 1440 × 900](img/paths-light.png) | ![The Paths panel folded to its line](img/paths-folded-light.png) |
+| ![Paths mode in dark](img/paths-dark.png)        | ![Folded, in dark](img/paths-folded-dark.png)                     |
+
 | Tool       | Does                                                                                                                                                                                                                                                                                     | Key |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
 | **Brush**  | Paint the chosen path.                                                                                                                                                                                                                                                                   | `B` |

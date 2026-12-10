@@ -41,6 +41,7 @@ export interface TxAnswer {
   violations: Violation[];
   added: Violation[];
   region: Box | null;
+  leftOut: Violation[];
 }
 
 /** A preview's answer, or word that a newer preview took its place. */
