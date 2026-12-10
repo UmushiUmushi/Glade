@@ -434,3 +434,7 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
 - **The sample island is made again now and then** (the ramps, #99, did): what stands where changes
   with it, such as the things on the market stall. A story that counts things on the island reads
   the count from the map at its start, not a number written in.
+- **The `browser` tests and the stories share one Chromium**, and one GPU process: while a 3D
+  browser test draws in software, a story's page gets no frame at all, for as long as they
+  overlap. A story's first wait for frames allows a minute (`framesReported` in
+  `.storybook/stories/viewport-demo.tsx`); a longer 3D test file there lengthens the stall.

@@ -76,10 +76,15 @@ export function ViewportDemo(props: ViewportDemoProps) {
   );
 }
 
-/** Waits for the FPS pill to show a number. */
+/**
+ * Waits for the FPS pill to show a number. Alone this takes a second or two, but the `browser`
+ * test project runs beside the stories in the same Chromium, with one GPU process for both: while
+ * its 3D tests draw in software, the page here gets no frame at all (15 s in CI and 37 s on a busy
+ * laptop for `flat-iso.browser.test.ts` beside the first story file).
+ */
 export async function framesReported(canvasElement: HTMLElement): Promise<void> {
   await waitFor(() => expect(within(canvasElement).getByText(/^\d+ FPS$/)).toBeVisible(), {
-    timeout: 15000,
+    timeout: 60_000,
   });
 }
 
