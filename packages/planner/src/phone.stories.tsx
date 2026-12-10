@@ -462,7 +462,7 @@ async function controlsRideOnTheSheet(canvasElement: HTMLElement, sideways: bool
   const menu = canvas.getByRole("toolbar", { name: "Viewport menu" });
   const undo = canvas.getByRole("button", { name: "Nothing to undo" });
   const redo = canvas.getByRole("button", { name: "Nothing to redo" });
-  const save = canvas.getByRole("button", { name: /^Saved\./ });
+  const save = canvas.getByRole("button", { name: "Saved" });
   await expect(save).toBeVisible();
   await expect(save).toHaveTextContent(/^Saved/);
 

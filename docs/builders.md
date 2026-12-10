@@ -369,3 +369,12 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
   code in and Vite reloads it, but after a few swaps the dev server stopped seeing changes and
   served the last code it had. Check what it serves before you trust a picture
   (`curl localhost:<port>/@fs/<file>`), or start it again.
+- **A tooltip after a key, in Playwright:** React Aria shows a tooltip on hover only when the last
+  input was a pointer. Press a key (Escape) and then `hover()`, and no tooltip comes: click
+  something first.
+- **Stories and saving:** the app keeps maps in memory unless `maps` is passed. A story that needs
+  the browser's real IndexedDB passes `browserMaps(indexedDB, <a name of its own>)`, so no two
+  stories share what they keep, and a "reload" is a new `<App>` with a new store over that name
+  (`.storybook/stories/petit-planet-saving.stories.tsx`).
+- **The test game's board takes things** only with a catalog that has a `thing` entry; the
+  registry's is empty (`apps/web/tests/saving.browser.test.ts` passes its own).

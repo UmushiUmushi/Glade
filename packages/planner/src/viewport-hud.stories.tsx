@@ -7,8 +7,8 @@
 // from the View tabs, fit, go into Preview and out; go along the view bar by keyboard, each control
 // naming itself and its key; zoom, turn and turn north up; a map with one view has no View tabs and
 // greyed turn arrows; a map without modes has no mode tabs; the hint, just over the FPS pill and
-// clear of the view bar at every width; and the save pill in its three states. The phone's places
-// are in phone.stories.tsx.
+// clear of the view bar at every width; and the save pill in its three states, on a desktop and on
+// a phone. The phone's places are in phone.stories.tsx.
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Button } from "@glade/ui";
@@ -585,7 +585,21 @@ export const OneView: Story = {
   },
 };
 
-/** The save pill: Saved, Saving…, and Couldn't save, which tries again on a click. */
+/** The alert colour of the theme the story wears, as the browser computes a colour. */
+function alertColour(el: HTMLElement): string {
+  const probe = el.ownerDocument.createElement("span");
+  probe.style.color = "var(--alert)";
+  el.appendChild(probe);
+  const colour = getComputedStyle(probe).color;
+  probe.remove();
+  return colour;
+}
+
+/**
+ * The save pill in its three states: "Saved" (its detail line "Saved on this device just now"),
+ * "Saving…" with its turning icon, and "Not saved" in the alert colour, which tries again on a
+ * click; a click on the others does nothing. Screen readers hear the state as it changes.
+ */
 export const SavePill: StoryObj<typeof SaveStatus> = {
   render: (args) => (
     <div style={{ display: "flex", gap: 12 }}>
@@ -597,9 +611,67 @@ export const SavePill: StoryObj<typeof SaveStatus> = {
   args: { onRetry: fn() } as never,
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole("button", { name: /^Saved\./ })).toBeVisible();
-    await expect(canvas.getByRole("button", { name: /^Saving…/ })).toBeVisible();
-    await userEvent.click(canvas.getByRole("button", { name: /^Couldn't save/ }));
-    await expect((args as unknown as { onRetry: () => void }).onRetry).toHaveBeenCalledOnce();
+    const onRetry = (args as unknown as { onRetry: () => void }).onRetry;
+    const saved = canvas.getByRole("button", { name: "Saved" });
+    const saving = canvas.getByRole("button", { name: "Saving…" });
+    const failed = canvas.getByRole("button", { name: "Not saved" });
+    await expect(saved).toHaveAccessibleDescription("Saved on this device just now");
+    await expect(saving).toHaveAccessibleDescription("Saving your changes…");
+    await expect(failed).toHaveAccessibleDescription("Couldn't save. Click to try again");
+    for (const [pill, words] of [
+      [saved, "Saved"],
+      [saving, "Saving…"],
+      [failed, "Not saved"],
+    ] as const) {
+      await expect(pill).toHaveTextContent(words);
+      await expect(within(pill).getByRole("status")).toHaveTextContent(words);
+    }
+    // Saving… turns its icon (stories turn motion off, so the state that turns it is checked).
+    await expect(saving).toHaveAttribute("data-state", "saving");
+    await expect(getComputedStyle(failed).color).toBe(alertColour(failed));
+    await expect(getComputedStyle(saved).color).not.toBe(alertColour(saved));
+    await userEvent.click(saved);
+    await userEvent.click(saving);
+    await expect(onRetry).not.toHaveBeenCalled();
+    await userEvent.click(failed);
+    await expect(onRetry).toHaveBeenCalledOnce();
+    // The detail line shows on hover, under the pill.
+    await userEvent.hover(saved);
+    const tip = await within(canvasElement.ownerDocument.body).findByRole("tooltip");
+    await expect(tip).toHaveTextContent("Saved on this device just now");
+    await expect(tip.getBoundingClientRect().top).toBeGreaterThan(
+      saved.getBoundingClientRect().bottom,
+    );
+    await userEvent.unhover(saved);
+  },
+};
+
+/**
+ * On a phone: a square chip, the icon over a short word ("Saved", "Saving", "Retry"); "Retry"
+ * says "Tap to try again", and a tap on the others shows their detail line.
+ */
+export const SavePillPhone: StoryObj<typeof SaveStatus> = {
+  render: (args) => (
+    <div style={{ display: "flex", gap: 12, justifyContent: "flex-end" }}>
+      <SaveStatus compact state="saved" where="on this device" onRetry={args.onRetry} />
+      <SaveStatus compact state="saving" where="on this device" onRetry={args.onRetry} />
+      <SaveStatus compact state="failed" where="on this device" onRetry={args.onRetry} />
+    </div>
+  ),
+  args: { onRetry: fn() } as never,
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const onRetry = (args as unknown as { onRetry: () => void }).onRetry;
+    const saved = canvas.getByRole("button", { name: "Saved" });
+    await expect(canvas.getByRole("button", { name: "Saving" })).toHaveTextContent("Saving");
+    const retry = canvas.getByRole("button", { name: "Retry" });
+    await expect(retry).toHaveAccessibleDescription("Couldn't save. Tap to try again");
+    await expect(saved.getBoundingClientRect().width).toBe(saved.getBoundingClientRect().height);
+    const finger = userEvent.setup();
+    await finger.pointer({ keys: "[TouchA]", target: saved });
+    const tip = await within(canvasElement.ownerDocument.body).findByRole("tooltip");
+    await expect(tip).toHaveTextContent("Saved on this device just now");
+    await finger.pointer({ keys: "[TouchA]", target: retry });
+    await expect(onRetry).toHaveBeenCalledOnce();
   },
 };

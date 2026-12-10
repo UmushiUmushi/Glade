@@ -319,6 +319,7 @@
 
 .glade-save {
   position: relative;
+  flex: none;
   height: calc(36 * var(--u));
   border: none;
   border-radius: 999px;
@@ -341,6 +342,17 @@
 .glade-save[data-state="failed"] {
   color: var(--alert);
   cursor: pointer;
+}
+
+/* Saving…: its icon turns, as in the design (less motion stops it). */
+.glade-save[data-state="saving"] .glade-icon {
+  animation: glade-save-turn 0.9s linear infinite;
+}
+
+@keyframes glade-save-turn {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .glade-visually-hidden {

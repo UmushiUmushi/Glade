@@ -10,9 +10,14 @@ import type { Stepped } from "./editor";
 import type { Patch } from "./patch";
 import type { Op, TxMode, TxResult } from "./transaction";
 
-/** The map to load: a new, empty one of a map type, or a map that exists (the screen's copy). */
+/**
+ * The map to load: a new, empty one of a map type, a map that exists (the screen's copy), or a
+ * map file of a map type (the one kept on this device), which the worker reads.
+ */
 export type MapSource =
-  { kind: "new"; game: string; map: string; name: string } | { kind: "doc"; doc: Doc };
+  | { kind: "new"; game: string; map: string; name: string }
+  | { kind: "doc"; doc: Doc }
+  | { kind: "file"; game: string; map: string; text: string };
 
 export interface EditorAsks {
   /** Load a map and bind the catalog. Undo history starts again. */
@@ -42,7 +47,7 @@ export interface TxAnswer {
 export type PreviewAnswer = TxAnswer | { status: "superseded" };
 
 export interface EditorAnswers {
-  /** The map, when the worker made it (a new one); the screen already holds one it sent. */
+  /** The map, when the worker made it (a new one) or read it (a file); none for the copy. */
   load: { doc?: Doc };
   transact: TxAnswer;
   preview: PreviewAnswer;

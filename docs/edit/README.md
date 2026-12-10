@@ -166,12 +166,13 @@ undo history. The page holds a read-only copy (the **mirror**) and reaches the w
 | Message                      | From → to   | Does                                                                                                                                            | Today                         |
 | ---------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
 | `load(source, catalog)`      | UI → worker | Makes a new map of a map type (and returns it), or takes a map the page holds. Binds the catalog. Undo history starts again                     | ✓                             |
-| `load(file, packs)`          | UI → worker | Loads a map file (`loadMap`), binds the catalog, returns the map                                                                                | Later, with Open              |
+| `load(file, catalog)`        | UI → worker | Reads a map file of a map type (the map kept on this device) with the map type's `read`, binds the catalog, returns the map                     | ✓                             |
+| `load(file, packs)`          | UI → worker | Loads a map file with the packs it needs                                                                                                        | Later, with Open              |
 | `transact(ops, label)`       | UI → worker | Runs a strict transaction: one undo step named `label`. Returns status, violations, patch, changed box                                          | ✓                             |
 | `preview(ops, token)`        | UI → worker | Dry run: check only, no commit. Newer tokens cancel older ones                                                                                  | ✓                             |
 | `undo()` / `redo()`          | UI → worker | Returns the patch to apply, with the step's label; nothing when there is no step                                                                | ✓                             |
 | `validateAll()`              | UI → worker | All violations in the map (on load)                                                                                                             | Later, with the problems chip |
-| `export()`                   | UI → worker | Map file text (`serializeMap`)                                                                                                                  | Later, with saving            |
+| `export()`                   | UI → worker | Map file text (`serializeMap`)                                                                                                                  | Not needed yet: see below     |
 | `setCatalog(entries, kinds)` | UI → worker | New packs loaded; binds again with **new arrays** (a catalog's lookup index is rebuilt only when its arrays are replaced). Undo history is kept | ✓                             |
 | `ping()`                     | UI → worker | "Are you there?" The bridge asks a worker that has had nothing to do for 5 s                                                                    | ✓                             |
 
@@ -181,6 +182,13 @@ app shows it.
 
 Every request carries an id and gets exactly one answer with that id: a result, or a
 `GladeError`. An answer is plain data, and after a change it never holds the map.
+
+**Saving and the worker.** The page saves its own copy (`writeMapFile`), which equals the worker's
+map after every change, so a save asks the worker nothing. That also lets the page save on its way
+out, after it has stopped the worker. Writing the island's file takes a few milliseconds. Opening a
+kept map goes the other way: `load` with a `file` source, read in the worker by the map type's
+`read` (each game's reader is in `app/game-edits.ts`), and a file of another map is refused
+(`GLD-FILE-001`).
 
 **Where the code is**
 

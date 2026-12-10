@@ -54,7 +54,20 @@ flowchart LR
 Example: Amy places a brick, then another brick 1 second later. The server only ever sees the
 2-brick map, because the first upload waits for 2 quiet seconds.
 
-**The save status** sits next to Undo and Redo. The save status says where the autosave stands:
+**Built so far: saving on this device.** There is no server for drafts yet, so IndexedDB is the
+only copy. Each game's map is kept apart, as one map file (`glade-maps`, under "game/map"). The
+planner opens the kept map, or a new one when none is kept; a reload brings the map back as it was,
+with Undo and Redo empty. A change is kept 1 second after the last one, at most 10 seconds after the
+first while changes keep coming, and at once when the tab is hidden or the planner is left. The page
+keeps its own copy of the map, which always equals the editor worker's after a change, so a save
+needs no message to the worker; the worker reads the kept file when the map opens
+([the editor worker](../edit/README.md#the-editor-worker)). A browser that refuses (a private
+window, a full disk) logs `GLD-STORE-001`, and every change after it tries again quietly. Code:
+`apps/web/src/platform/map-store.ts` (IndexedDB) and `apps/web/src/platform/saving.ts` (opening the
+kept map, the autosave).
+
+**The save status** sits after the map's name (on a phone under Undo and Redo). The save status
+says where the autosave stands:
 
 | The status reads | On the phone | Meaning                                    | Detail line                                                                    |
 | ---------------- | ------------ | ------------------------------------------ | ------------------------------------------------------------------------------ |
