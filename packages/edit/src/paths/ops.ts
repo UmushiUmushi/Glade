@@ -1,7 +1,9 @@
 // The shared ops for paths (docs/edit/README.md, Path ops): setPath paints one path type on a
-// list of cells, clearPath erases the paths on a list of cells. Game-free: each reads the path
-// layer and its corners from the map's profile (`paths`), and asks the map's own rules where a
-// path may lie, so a stroke never paints what the rules would refuse.
+// list of cells, clearPath erases the paths on a list of cells, setCorner rounds, clips or squares
+// one corner of a path cell. Game-free: each reads the path layer and its corners from the map's
+// profile (`paths`), and asks the map's own rules where a path may lie, so a stroke never paints
+// what the rules would refuse. Whether a corner may take a shape is the rules' to say too: a
+// strict transaction rejects one they refuse, with the rule named.
 //
 // A stroke changes only the cells that differ. A cell where the change would break a rule is left
 // out and named in the op's report with that rule; the rest change. Then no corner shape is left
@@ -36,7 +38,21 @@ export type SetPathOp = { op: "setPath"; cells: readonly PathCell[]; type: strin
 /** Erase the path on every cell of `cells`. */
 export type ClearPathOp = { op: "clearPath"; cells: readonly PathCell[] };
 
-export type PathOp = SetPathOp | ClearPathOp;
+/** A corner of a path cell. */
+export type CellCorner = "nw" | "ne" | "sw" | "se";
+
+/**
+ * Give corner `corner` of path cell `cell` the shape `shape` (one of the map's `corners.shapes`),
+ * or make it square (null).
+ */
+export type SetCornerOp = {
+  op: "setCorner";
+  cell: PathCell;
+  corner: CellCorner;
+  shape: string | null;
+};
+
+export type PathOp = SetPathOp | ClearPathOp | SetCornerOp;
 
 type Done = Result<OpReport | void, GladeError> | void;
 
@@ -251,5 +267,39 @@ const clearPath: OpFn = (doc, op, game) => {
   return stroke(doc, game, spec, cells, null);
 };
 
+/** Each corner of a cell, as the step from the cell to its point in the corner layer. */
+const CORNER_STEP: Record<CellCorner, PathCell> = {
+  nw: [0, 0],
+  ne: [1, 0],
+  sw: [0, 1],
+  se: [1, 1],
+};
+
+/**
+ * One corner, shaped or squared. The op only writes it: whether the map allows the shape there
+ * (an outer corner of a path at least 2 cells long, on the island: rule P3) is the rules' to say,
+ * and a strict transaction rejects one they refuse.
+ */
+const setCorner: OpFn = (doc, op, game) => {
+  const spec = pathsOf(game);
+  const corners = spec?.corners;
+  const layer = corners && game.layers[corners.layer];
+  if (!spec || !corners || layer?.kind !== "grid") return refuse(op, "no path corners on this map");
+  const cells = cellsOf(game, spec, [op.cell]);
+  if (typeof cells === "string") return refuse(op, cells);
+  const { corner, shape } = op;
+  if (typeof corner !== "string" || !Object.hasOwn(CORNER_STEP, corner))
+    return refuse(op, "not a corner");
+  if (shape !== null && (typeof shape !== "string" || !corners.shapes.includes(shape)))
+    return refuse(op, "not a corner shape here");
+  const [[x, y]] = cells;
+  const [dx, dy] = CORNER_STEP[corner as CellCorner];
+  const [vx, vy] = [x + dx, y + dy];
+  const [w, h] = game.space.grids[layer.grid].size;
+  if (vx >= w || vy >= h) return refuse(op, "off the grid");
+  const shapes = gridLayer<unknown>(doc, corners.layer).cells;
+  if ((shapes[vy][vx] ?? null) !== shape) shapes[vy][vx] = shape;
+};
+
 /** The shared ops for paths, by name. A map type's op table adds them to its own. */
-export const pathOps: OpTable = { setPath, clearPath };
+export const pathOps: OpTable = { setPath, clearPath, setCorner };

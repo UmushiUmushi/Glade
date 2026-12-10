@@ -403,6 +403,21 @@ describe("P3 path-corner-shape", () => {
     expect(violations(map, "P3")[0].message).toMatch(/between two path types \(stone, dirt\)/);
   });
 
+  it("rejects a corner with no path around it; one inside a path or on its side does nothing", () => {
+    const map = path(blankMap(), [
+      [40, 40],
+      [41, 40],
+      [40, 41],
+      [41, 41],
+    ]);
+    corner(map, 41, 41); // the middle of the 2x2: inside the path
+    corner(map, 41, 40, "cut"); // the middle of its north side: a straight edge
+    expect(violations(map, "P3")).toEqual([]);
+    corner(map, 60, 60);
+    const [v] = violations(map, "P3");
+    expect(v.message).toMatch(/^round corner at major corner 60,60: no path at this corner/);
+  });
+
   it("rejects two shaped corners on one cell", () => {
     const map = path(blankMap(), [
       [40, 40],

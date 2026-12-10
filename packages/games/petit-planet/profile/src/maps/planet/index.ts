@@ -18,6 +18,7 @@ import { pathCornerAllowed, vertexCells } from "./corners";
 import { params, profile, profileOf } from "./data";
 import { fitToProfile, migrateV1 } from "./migrate";
 import {
+  CORNER_SHAPES,
   fitsProfile,
   itemRect,
   layerSchema,
@@ -138,6 +139,7 @@ export const planet: PlanetMap = {
     takes: [{ kind: "path" }],
     corners: {
       layer: "pathCorners",
+      shapes: CORNER_SHAPES,
       allowed: (game, doc, x, y) =>
         !game.rules.some((r) => r.id === "P3") ||
         pathCornerAllowed(doc, profileOf(game as Planet), x, y),

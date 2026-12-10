@@ -15,7 +15,7 @@ facts it needs from the game's profile.
 | Op family           | Package                                 | Ops                                                                                                                                        | Reads from the profile                                                                           |
 | ------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
 | Objects             | `@glade/edit` (`objects/`)              | place, move, rotate, remove ([object ops](#object-ops)); later copy and things on surfaces                                                 | The map's `objects` (grids, fields, turn steps, what each layer takes); footprints from `locate` |
-| Paths and coverings | `@glade/edit` (`paths/`)                | paint and erase ([path ops](#path-ops)); later fill, shape corners                                                                         | The map's `paths` (layer, path entries, corners); where a path may lie: the map's local rules    |
+| Paths and coverings | `@glade/edit` (`paths/`)                | paint, erase and shape corners ([path ops](#path-ops)); later fill                                                                         | The map's `paths` (layer, path entries, corners); where a path may lie: the map's local rules    |
 | Terrain             | `@glade/petit-planet-edit` (`terrain/`) | one-layer raise and lower, water brush and eraser, level steps for land and for water, lift and drop, live terraces, corners; later sculpt | Height range, step limit (`maxStepBetweenNeighbors`), which cells can change, waterfall helpers  |
 | Other game-only     | `@glade/<id>-edit`                      | Petit Planet: bridges that span a gap                                                                                                      | Whatever that game's rules need                                                                  |
 
@@ -60,21 +60,23 @@ says, so sizes come from the profile and the catalog, and the ops never read a f
 
 ### Path ops
 
-Paths are painted and erased by two shared ops. They know no game: a map says where its paths are
-in its profile (`paths`, in `@glade/core`'s `MapDefinition`), and the map's own rules say where a
-path may lie.
+Paths are painted, erased and their corners shaped by three shared ops. They know no game: a map
+says where its paths are in its profile (`paths`, in `@glade/core`'s `MapDefinition`), and the
+map's own rules say where a path may lie and which corners may take a shape.
 
 | A map's `paths` says                                 | Island                                 |
 | ---------------------------------------------------- | -------------------------------------- |
 | `layer`: the grid layer, one path type a cell (null) | `paths` (`major`, tiles)               |
 | `takes`: the entries that are paths                  | kind `path`                            |
 | `corners.layer`: cut or rounded corners, if any      | `pathCorners` (`terrain`: tile points) |
+| `corners.shapes`: the shapes a corner can take       | `cut` (Clip), `round`                  |
 | `corners.allowed`: the rules' verdict on one shape   | rule P3 (`pathCornerAllowed`)          |
 
-| Op          | Input           | Does                                                                                   |
-| ----------- | --------------- | -------------------------------------------------------------------------------------- |
-| `setPath`   | `cells`, `type` | Paints the path `type` on every cell of `cells` (`[x, y]` pairs), over any older path. |
-| `clearPath` | `cells`         | Erases the path on every cell of `cells`.                                              |
+| Op          | Input                     | Does                                                                                                                                              |
+| ----------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `setPath`   | `cells`, `type`           | Paints the path `type` on every cell of `cells` (`[x, y]` pairs), over any older path.                                                            |
+| `clearPath` | `cells`                   | Erases the path on every cell of `cells`.                                                                                                         |
+| `setCorner` | `cell`, `corner`, `shape` | Gives corner `corner` (`nw`, `ne`, `sw`, `se`) of path cell `cell` (`[x, y]`) the shape `shape`, one of `corners.shapes`; `null` makes it square. |
 
 - **A stroke is one op.** Brush, Eraser and Fill send their whole stroke as one list, so it is one
   transaction and one undo step. Only the cells that differ change; a stroke that changes nothing
@@ -92,8 +94,16 @@ path may lie.
   the map still allows stays: a cut that a new neighbour of the same type straightens comes back
   when the neighbour goes, as in the game. Example: erase three tiles of a four-tile path and the
   last tile's rounded corner goes square (P3: no corner on a lone tile).
+- **A corner edit is checked, not trimmed.** `setCorner` writes the one corner (a corner already
+  so is no step) and leaves the verdict to the rules: a strict transaction that adds a problem is
+  rejected, names the rule in `added`, and keeps the map as it was. On the island that is rule P3:
+  only an outer corner of a path at least 2 tiles long, one shaped corner a tile, never on a lone
+  tile, an inner corner, between two path types or where no path is. Square is never refused.
+  Cut will send it ([`ShapeCorner`](#intents-and-ops-the-island)): one click, one undo step.
 - **Refused input** (`GLD-CHECK-001`): no cells, a cell that isn't a whole `[x, y]` on the grid, a
-  type the map doesn't take as a path, or a map without `paths`.
+  type the map doesn't take as a path, or a map without `paths`. For `setCorner`: a corner that
+  isn't one of the four names, a shape that isn't in `corners.shapes` (or `null`), or a map
+  without path corners.
 - The worker's registry (`game-edits.ts`) gives every map that lists `paths` these ops, next to the
   object ops.
 
@@ -180,7 +190,7 @@ The planner turns input into an **intent**; the game's mode planner turns the in
 | `PaintPath { cells, type }`                 | Brush stroke                                                   | `setPath` ([path ops](#path-ops))                                                                                        | `paths` (layer, corners)                                            |
 | `ErasePath { cells }`                       | Eraser stroke                                                  | `clearPath`                                                                                                              | `paths` (layer, corners)                                            |
 | `Fill { cells, type }`                      | Fill tool (Paths)                                              | `setPath`                                                                                                                | `paths` (layer, corners)                                            |
-| `ShapeCorner { cell, corner, shape }`       | Cut tool                                                       | `setCorner`                                                                                                              | `setCornerAt`, `resolvePathCorner`, `resolveTerrainCorner`          |
+| `ShapeCorner { cell, corner, shape }`       | Cut tool                                                       | `setCorner` (paths, [path ops](#path-ops)); cliffs and water later                                                       | `paths` (corners); `setCornerAt`, `resolveTerrainCorner`            |
 | `RaiseLower { cells, delta }`               | Raise / Lower, `Page Up` / `Page Down`                         | `raise` / `lower` (Cliffs) or `raiseWater` / `lowerWater` (Water), with terraces                                         | `setTerrain`, `isEditableTerrain`, `maxStepBetweenNeighbors`        |
 | `PaintTerrain { cells, level, dir }`        | Brush and Eraser (Cliffs)                                      | `brushLayer`: only cells at `level` change, by `dir` (+1 or −1); no terraces                                             | `setTerrain`, `isEditableTerrain`                                   |
 | `PaintWater { cells, level, on }`           | Water Brush, Eraser and Fill                                   | `setWater` on cells at `level`                                                                                           | `setTerrain`                                                        |
@@ -335,6 +345,10 @@ again, and a screen reader hears "Undid: place 1 item".
   (`packages/testkit/edit/paths.test.ts`), property tests that any strokes, then undo, give back
   the map exactly, and that a stroke changes every cell no rule keeps and leaves no problem, corner
   shapes among them. A profile test checks that the island's `corners.allowed` and rule P3 agree.
+- Corners: on a made-up map (`packages/edit/tests/corners.test.ts`) and on the island and the
+  real-size island (`packages/testkit/edit/corners.test.ts`), property tests that any corner
+  edits, then undo, give back the map exactly and leave no shape the rules refuse. The contract
+  runs corner edits on every map with path corners.
 - Property tests: "any op, then undo, gives back the map you started with", and "the recording
   draft gives the same patch as a full diff".
 - After any terrain op, the profile's rules hold in the changed area (for Petit Planet: rule T3,
