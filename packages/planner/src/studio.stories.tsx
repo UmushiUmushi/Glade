@@ -31,7 +31,7 @@ import { StudioPanels } from "./studio-panels";
 import { StudioTopBar } from "./studio-top-bar";
 import type { TimeStop } from "./time";
 import { ToolRail } from "./tool-rail";
-import { ViewportHud } from "./viewport-hud";
+import { SaveStatus, ViewportHud } from "./viewport-hud";
 
 const MODES: ModeDef[] = [
   { id: "build", label: "Build", icon: "home", tip: "Build mode: place things", drawer: true },
@@ -212,6 +212,7 @@ function Studio(props: { narrow: boolean; onClear: () => void; onAction: (a: str
           menu={<Button variant="strong">Menu</Button>}
           picker={<Button variant="strong">Game</Button>}
           mapName="A made-up map"
+          save={<SaveStatus state="saved" where="on this device" onRetry={() => {}} />}
           modes={MODES}
           narrow={props.narrow}
           problems={
@@ -255,8 +256,8 @@ function panel(canvasElement: HTMLElement, title: string) {
 }
 
 /**
- * The top bar holds the Menu, the game and the map's name, the modes, Undo, Redo, the problems
- * chip and Preview, in that order; the rail holds Pointer and Select, and no Camera.
+ * The top bar holds the Menu, the game, the map's name and its save status, the modes, Undo, Redo,
+ * the problems chip and Preview, in that order; the rail holds Pointer and Select, and no Camera.
  */
 export const TopBarAndRail: Story = {
   play: async ({ canvasElement }) => {
@@ -273,6 +274,8 @@ export const TopBarAndRail: Story = {
     const order = [
       bar.getByRole("button", { name: "Menu" }),
       bar.getByRole("button", { name: "Game" }),
+      bar.getByText("A made-up map"),
+      bar.getByRole("button", { name: "Saved" }),
       modes,
       bar.getByRole("button", { name: "Nothing to undo" }),
       bar.getByRole("button", { name: "Nothing to redo" }),

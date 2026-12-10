@@ -11,7 +11,7 @@
 // click selects (use-selecting.ts). The selection is outlined in every mode, and the selection bar
 // floats above it while it shows, following it as the view or the things move. Undo and Redo name
 // the steps they would take back and bring again (use-undo.ts). On a phone the problems chip sits
-// left of the viewport menu.
+// left of the viewport menu, and the save status under Undo and Redo.
 
 import {
   activeTool,
@@ -63,6 +63,8 @@ export function PlannerMap(props: {
   selecting?: Selecting;
   /** Undo and Redo; left out, both are greyed. */
   history?: UndoRedo;
+  /** The save status, under Undo and Redo: on a phone only. */
+  saveStatus?: ReactNode;
 }) {
   const { planner, plan, doc } = props;
   const [fps, setFps] = useState<number | null>(null);
@@ -107,6 +109,7 @@ export function PlannerMap(props: {
         phone={props.phone}
         problems={props.problems}
         history={props.history}
+        saveStatus={props.saveStatus}
         hint={toolHint(plan.state)}
       />
     </div>

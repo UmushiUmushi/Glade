@@ -462,7 +462,7 @@ async function controlsRideOnTheSheet(canvasElement: HTMLElement, sideways: bool
   const menu = canvas.getByRole("toolbar", { name: "Viewport menu" });
   const undo = canvas.getByRole("button", { name: "Nothing to undo" });
   const redo = canvas.getByRole("button", { name: "Nothing to redo" });
-  const save = canvas.getByRole("button", { name: /^Saved\./ });
+  const save = canvas.getByRole("button", { name: "Saved" });
   await expect(save).toBeVisible();
   await expect(save).toHaveTextContent(/^Saved/);
 
@@ -491,7 +491,9 @@ async function controlsRideOnTheSheet(canvasElement: HTMLElement, sideways: bool
       await expect(box(undo).top).toBeGreaterThanOrEqual(box(menu).bottom);
     }
   };
-  await check();
+  // The layout tells the controls the sheet's height once it has measured it: on a cold page the
+  // play steps can start before that.
+  await waitFor(check);
   const modesAt = box(modes).bottom;
   await userEvent.click(line);
   await expect(line).toHaveAttribute("aria-expanded", "false");

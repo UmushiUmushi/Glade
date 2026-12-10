@@ -392,6 +392,15 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
 - **Dark pictures of the app:** a new browser context with `colorScheme: "dark"` shows the planner
   dark, as Settings starts on Match system; no Settings clicks needed. A script that imports
   `playwright` finds it only from inside the worktree (its `node_modules`), not from a temp folder.
+- **A tooltip after a key, in Playwright:** React Aria shows a tooltip on hover only when the last
+  input was a pointer. Press a key (Escape) and then `hover()`, and no tooltip comes: click
+  something first.
+- **Stories and saving:** the app keeps maps in memory unless `maps` is passed. A story that needs
+  the browser's real IndexedDB passes `browserMaps(indexedDB, <a name of its own>)`, so no two
+  stories share what they keep, and a "reload" is a new `<App>` with a new store over that name
+  (`.storybook/stories/petit-planet-saving.stories.tsx`).
+- **The test game's board takes things** only with a catalog that has a `thing` entry; the
+  registry's is empty (`apps/web/tests/saving.browser.test.ts` passes its own).
 - **Pictures with the player in them:** `MapScene.capture` shows the figure only for a request with
   a `pose` (or the live Walk view); a `pose` with a high `pitch` (about 40) is an Iso-like shot
   with the figure, at `pose.at` in tiles. A throwaway page like `packages/testkit/render/page`
@@ -418,6 +427,13 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
   item on the real-size island (`GLADE_PERF=1`) took a median of 10 ms in one run and 24 ms in
   another. Time a new op against that move in the same run, not against a fixed number of ms
   (`packages/testkit/edit/paths.test.ts`).
+- **Text on a float uses the float's own colours.** A game may keep a float (cream in Petit
+  Planet) the same in dark while `ink` and `alert` turn light for dark cards; Glade's own float
+  turns dark. So words on a float take `on-float` or `alert-on-float`, never `ink` or `alert`, and
+  a new text colour on a surface gets its pair in `TEXT_PAIRS` (`packages/ui/src/theme/contrast.ts`).
+- **CI stops at installing Chromium** with "Unable to locate package fonts-…": the runner is
+  broken, not the change. Its package list (`apt update`) reached only packages.microsoft.com, not
+  Ubuntu's archive. Run the failed job again (`gh run rerun <id> --failed`); it passes on another runner.
 - **Framing a map through a lens:** the middle of the range of camera places that keeps every
   corner in the picture is not the place that puts the map in the middle of it: near corners move
   more on screen than far ones. Centre by what shows, then step the camera in (`lensFit` in

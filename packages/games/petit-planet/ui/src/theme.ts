@@ -14,6 +14,7 @@ const FIXED = {
   float: "#efe9d4",
   onFloat: "#3d3632",
   floatPress: "#e2dcc4",
+  alertOnFloat: "#a8372a",
   danger: "#a8372a",
   onDanger: "#f5f0d1",
   dangerOnStrong: "#ff7a6b",

@@ -5,6 +5,8 @@
 
 import type { GameProfile } from "@glade/core";
 import { objectOps, pathOps, type EditableMap, type OpTable } from "@glade/edit";
+import { ok } from "@glade/errors";
+import { readMapFile } from "@glade/formats";
 import { fixture } from "@glade/fixture-profile";
 import { petitPlanet } from "@glade/petit-planet-profile";
 
@@ -32,7 +34,10 @@ export const gameEdits: readonly GameEdits[] = [
   { profile: fixture, ops: sharedOps(fixture) },
 ];
 
-/** A game's map type and its ops, by their ids; undefined for one Glade doesn't have. */
+/**
+ * A game's map type, its ops and how a map file of it is read (the map kept on this device), by
+ * their ids; undefined for one Glade doesn't have.
+ */
 export function editableMap(
   game: string,
   map: string,
@@ -40,5 +45,13 @@ export function editableMap(
 ): EditableMap | undefined {
   const edits = games.find((g) => g.profile.id === game);
   if (!edits || !Object.hasOwn(edits.profile.maps, map)) return undefined;
-  return { map: edits.profile.maps[map], ops: edits.ops(map) };
+  const { profile } = edits;
+  return {
+    map: profile.maps[map],
+    ops: edits.ops(map),
+    read(text) {
+      const loaded = readMapFile(text, profile);
+      return loaded.ok ? ok(loaded.value.doc) : loaded;
+    },
+  };
 }

@@ -1,6 +1,6 @@
 // Starts Glade in the browser: logging first (so a crash while starting is logged), then the API
-// client, the browser's history, the saved settings and the log for Settings, then the screen.
-// Everything the app needs from the browser is handed in here.
+// client, the browser's history, the saved settings, the maps kept on this device and the log for
+// Settings, then the screen. Everything the app needs from the browser is handed in here.
 
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -8,6 +8,7 @@ import { App } from "./app/app";
 import { browserHistory } from "./app/routes";
 import { browserSettings } from "./app/settings";
 import { createApiClient } from "./platform/api-client";
+import { browserMaps } from "./platform/map-store";
 import { pageLog, saveFile, startLogging } from "./platform/logging";
 
 const glade = {
@@ -40,6 +41,7 @@ if (root) {
         api={api}
         history={browserHistory(window)}
         settings={browserSettings(window)}
+        maps={browserMaps(window.indexedDB)}
         build={glade}
         log={log}
         actions={logging}

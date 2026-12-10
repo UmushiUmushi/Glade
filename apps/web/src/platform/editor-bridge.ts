@@ -102,7 +102,10 @@ export interface EditorBridge {
   history(): UndoSteps;
   /** Hear of a new copy, a new undo step or a replaced worker. Returns how to stop hearing. */
   subscribe(listener: () => void): () => void;
-  /** Load a map into the worker (starting one if none runs) and make it the copy. */
+  /**
+   * Load a map into the worker (starting one if none runs) and make it the copy: a new one, the
+   * page's own, or one the worker reads from a map file.
+   */
   load(source: MapSource, catalog: Catalog): Answered<Doc>;
   /**
    * Run ops as one transaction: `step` names it ("place 1 item"), with the mode it was made in.
@@ -371,7 +374,7 @@ export function createEditorBridge(deps: EditorBridgeDeps): EditorBridge {
         start();
       }
       return ask("load", { source, catalog }, (answer) => {
-        const doc = source.kind === "new" ? answer.doc : source.doc;
+        const doc = source.kind === "doc" ? source.doc : answer.doc;
         if (!doc)
           return err(gladeError("GLD-CHECK-001", { detail: { reason: "no map came back" } }));
         copy = freezeDoc(doc);

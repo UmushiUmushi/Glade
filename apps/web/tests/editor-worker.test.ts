@@ -1,8 +1,10 @@
 // The editor worker's file and its list of games, without a thread: the file answers requests
-// on the scope it runs in, and it can open every map a planner in the registry opens, so the
-// screens' list of games (games.ts) and the worker's (game-edits.ts) can't drift apart.
+// on the scope it runs in, and it can open every map a planner in the registry opens, new or from
+// the map file kept on this device, so the screens' list of games (games.ts) and the worker's
+// (game-edits.ts) can't drift apart.
 
 import { objectOps, pathOps, type EditorReply, type EditorRequest } from "@glade/edit";
+import { writeMapFile } from "@glade/formats";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { editableMap, gameEdits } from "../src/app/game-edits";
 import { games, type GamePlanner } from "../src/app/games";
@@ -29,6 +31,21 @@ describe("the worker's list of games", () => {
   it("lists no game the registry doesn't", () => {
     const listed = games.map((g) => g.id);
     for (const edits of gameEdits) expect(listed).toContain(edits.profile.id);
+  });
+
+  it("reads the map file the page keeps of every planner's map, whole, and no other map's", () => {
+    for (const planner of planners) {
+      const { game, id } = planner.map;
+      const doc = planner.newDoc();
+      const read = editableMap(game, id)?.read?.(writeMapFile(doc, planner.map));
+      expect(read, `${game} ${id}`).toEqual({ ok: true, value: doc });
+    }
+    const board = games.find((g) => g.id === "_fixture")?.maps?.board as GamePlanner;
+    const boardFile = writeMapFile(board.newDoc(), board.map);
+    expect(editableMap("petit-planet", "planet")?.read?.(boardFile)).toMatchObject({
+      ok: false,
+      error: { code: "GLD-FILE-002" },
+    });
   });
 
   it("has nothing for a game or a map Glade doesn't have", () => {
