@@ -21,7 +21,6 @@ import {
   fitsProfile,
   itemRect,
   layerSchema,
-  newMap,
   plantRect,
   ROTATIONS,
   surfaceHosts,
@@ -30,6 +29,7 @@ import {
   type MapDoc,
   type Plant,
 } from "./model";
+import { newIsland } from "./new-island";
 import { gridSpec, type Planet } from "./profile";
 import { plan, ui } from "./render2d";
 import { render3d } from "./render3d";
@@ -145,7 +145,7 @@ export const planet: PlanetMap = {
   },
   rules,
   rulebook: rulesDoc,
-  newDoc: (name, _opts, now) => newMap(profile, name, now),
+  newDoc: (name, _opts, now) => newIsland(profile, name, now),
   migrate,
   locate: (game, doc, layer, at) => locate(game as Planet, doc, layer, at),
   rect: (input) => normRect(profile, input),

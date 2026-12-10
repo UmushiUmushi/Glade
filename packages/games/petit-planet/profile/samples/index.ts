@@ -21,6 +21,7 @@ export {
   TEST_GREEN,
   testLawnStyle,
 } from "./lawn";
+export { flatIsland } from "./flat";
 export { showroomMap } from "./showroom";
 export {
   ISLAND_CATEGORIES,

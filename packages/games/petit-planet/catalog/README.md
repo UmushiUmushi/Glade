@@ -94,9 +94,9 @@ symbol no other entry uses. The showcase lays a short path of each.
 `@glade/petit-planet-catalog/showcase` is for tests, stories and pictures, never for library code.
 `showcase()` is a new island with one of each item: a stream with the bridge over it, a raised bank
 with the house on it and the ramp up it, and the small things beside the table, each on its own
-tile; and a row of short paths, one of each path type, with a bush on the mossy stone. A new island
-is flat,
-so the bridge and the ramp can't stand on it; `showcaseGround()` is the same island with nothing on
-it, for placing them. Storybook's **Petit Planet → Base catalog** opens the planner on it.
+tile; and a row of short paths, one of each path type, with a bush on the mossy stone. A new
+island's lawn is flat where the showcase puts them, so the bridge and the ramp can't stand there on
+a new island; `showcaseGround()` is the showcase with nothing on it, for placing them. Storybook's
+**Petit Planet → Base catalog** opens the planner on it.
 
 ![One of each on the showcase island, in Iso](../../../../docs/planner/img/base-catalog-iso.jpg)
