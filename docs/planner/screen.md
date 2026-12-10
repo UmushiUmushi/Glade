@@ -58,10 +58,11 @@ card frames the map: the sea runs to the window's edges, under every control.
   and its view controls, the panels.
 
 Built so far: the top bar with the Menu, the game picker, the map's name, the save status, the
-modes, Undo, Redo, the problems chip and Preview; the tool rail with Pointer and Select; the options
-bar for the Pointer, Select, Place and the Camera; the Items, Layers and Environment panels; the view
-controls; the hint, FPS and the coordinates. Not yet: Share in the top bar, the paint tools and
-their options, the Paths panel, the zoom number between **−** and **+**, and someone else's map.
+modes, Undo, Redo, the problems chip and Preview; the tool rail with Pointer and Select, and in
+Paths Brush and Eraser; the options bar for the Pointer, Select, Place, the Camera, and Brush and
+Eraser with their Size; the Items, Paths, Layers and Environment panels; the view controls; the
+hint, FPS and the coordinates. Not yet: Share in the top bar, Fill and Cut, the paint tools in
+Cliffs and Water, Shape and Trim, the zoom number between **−** and **+**, and someone else's map.
 FPS and the coordinates are two pills.
 
 At 1440 × 900, in Items with the Pointer in hand, light and dark:
@@ -385,13 +386,27 @@ name on one line under it, cut with "…" (the whole name on hover). The first s
 another is: a click picks one, and so do the arrow keys once the palette has the keyboard (`Tab`).
 The picked one sits on the selected colour, and its name is in the heading line, folded too. Each
 mode keeps its pick through a visit to another mode. Petit Planet's palette shows its base
-catalog's 8 path types (`@glade/petit-planet-catalog`). The paint tools and the phone's sheet come
-later.
+catalog's 8 path types (`@glade/petit-planet-catalog`).
+
+Built so far of the paint tools: Brush and Eraser on the rail, after a thin line under Select. `B`
+takes Brush and `X` Eraser, in Paths only; a second click on the tool in hand, or leaving Paths,
+gives the Pointer back. The options bar reads "Brush" or "Eraser", then Size, a slider from 1 to 5
+on an inset pill with its number, which both share and `[` and `]` change; the size starts at 2, as
+the Studio canvas draws it, and Paths keeps its size through a visit to another mode. The hint
+reads "Paint paths" or "Erase paths". They don't paint yet, and have no drawn cursors; Shape, Trim,
+Fill, Cut and the phone's sheet come later. A game says which paint tools a mode has, and what they
+paint in the hint's words, in its mode list (`paint` on `ModeDef`).
 
 | Open                                             | Folded                                                            |
 | ------------------------------------------------ | ----------------------------------------------------------------- |
 | ![Paths mode at 1440 × 900](img/paths-light.png) | ![The Paths panel folded to its line](img/paths-folded-light.png) |
 | ![Paths mode in dark](img/paths-dark.png)        | ![Folded, in dark](img/paths-folded-dark.png)                     |
+
+At 1440 × 900, in Paths with Brush in hand, light and dark:
+
+| Light                                                                | Dark                                                |
+| -------------------------------------------------------------------- | --------------------------------------------------- |
+| ![Paths with Brush in hand at 1440 × 900](img/paths-brush-light.png) | ![Brush in hand, in dark](img/paths-brush-dark.png) |
 
 | Tool       | Does                                                                                                                                                                                                                                                                                     | Key |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |

@@ -119,6 +119,7 @@ function usePlannerKeys(
         modes: p.modes.map((m) => m.id),
         views: viewsOf(p.map),
         drawers: p.drawer ? p.modes.filter((m) => m.drawer).map((m) => m.id) : [],
+        paints: Object.fromEntries(p.modes.map((m) => [m.id, m.paint?.tools ?? []])),
       };
       const press = pressOf(e, mac);
       const action: PlannerKey | null = keyAction(press, now, map, run.hasSelection());

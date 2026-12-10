@@ -3,19 +3,28 @@
 // combines with the old, the ruler, which layer rows are hidden, the "Always on" ticks, the time of
 // day and snow, the viewport's mode, view and camera, Preview, which panels a person has folded or
 // opened, whether the phone's viewport menu and toolbox sheet are open, the item drawer's tab,
-// search and order in each mode, and the swatch picked in each mode's palette; and the lines the Grid and Area rows draw on the map. A pure
+// search and order in each mode, the swatch picked in each mode's palette and the paint tools' size in
+// each mode; and the lines the Grid and Area rows draw on the map. A pure
 // reducer, so the rules in docs/planner/screen.md are tested without a screen.
 
 import { DRAWER_START, type DrawerView } from "./drawer-items";
 
 /**
- * Tools that share the one "active tool" (paint tools join them on the tool rail). "place" is an
- * item card that was clicked: the card is in hand (PlannerState.card).
+ * Tools that share the one "active tool", the mode's paint tools among them. "place" is an item
+ * card that was clicked: the card is in hand (PlannerState.card).
  */
 export type ToolId =
-  "hand" | "pointer" | "lasso" | "select-rect" | "select-circle" | "magic" | "place";
+  "hand" | "pointer" | "lasso" | "select-rect" | "select-circle" | "magic" | "place" | PaintToolId;
 
 export const SELECT_TOOLS: readonly ToolId[] = ["lasso", "select-rect", "select-circle", "magic"];
+
+/** The paint tools a mode can put on the rail (docs/planner/screen.md, Tool rail). */
+export type PaintToolId = "brush" | "eraser";
+
+export const PAINT_TOOLS: readonly ToolId[] = ["brush", "eraser"];
+
+/** Brush and Eraser share one size, 1 to 5, kept for each mode; a mode starts at this one. */
+export const PAINT_SIZE = { min: 1, max: 5, start: 2 } as const;
 
 /** The two view tools the phone's tools button swaps: the Camera ("hand") and the Pointer. */
 export type ViewToolId = Extract<ToolId, "hand" | "pointer">;
@@ -87,6 +96,11 @@ export interface PlannerState {
    * its own through a change of mode. A mode not here has its first swatch picked (pickedSwatch).
    */
   palettes: Readonly<Record<string, string>>;
+  /**
+   * The size of Brush and Eraser in each mode (they share it), 1 to 5: each mode keeps its own. A
+   * mode not here has the start size (paintSize).
+   */
+  sizes: Readonly<Record<string, number>>;
 }
 
 export type PlannerAction =
@@ -99,8 +113,11 @@ export type PlannerAction =
   | { type: "toggle-layer"; id: string }
   | { type: "always-on"; layer: HostLayer; on: boolean }
   | { type: "hour"; hour: number }
-  /** `drawer`: the new mode has the item drawer, so a card in hand stays in hand. */
-  | { type: "mode"; mode: string; drawer?: boolean }
+  /**
+   * `drawer`: the new mode has the item drawer, so a card in hand stays in hand. `paint`: the
+   * paint tools the new mode has; a paint tool in hand that it lacks gives the Pointer back.
+   */
+  | { type: "mode"; mode: string; drawer?: boolean; paint?: readonly ToolId[] }
   | { type: "view"; view: ViewKind }
   | { type: "camera"; camera: CameraKind }
   | { type: "preview"; on: boolean }
@@ -111,7 +128,9 @@ export type PlannerAction =
   | { type: "sheet"; open: boolean }
   | { type: "drawer"; mode: string; change: Partial<DrawerView> }
   /** A swatch picked in `mode`'s palette. */
-  | { type: "palette"; mode: string; pick: string };
+  | { type: "palette"; mode: string; pick: string }
+  /** Brush and Eraser's size in `mode`, kept between 1 and 5. */
+  | { type: "size"; mode: string; size: number };
 
 /**
  * A new planner: the Pointer, Set, no ruler, every layer shown, the grid always on, no snow, at
@@ -142,7 +161,13 @@ export function initialPlanner(
     sheetOpen: true,
     drawers: {},
     palettes: {},
+    sizes: {},
   };
+}
+
+/** The size Brush and Eraser have in `mode`. */
+export function paintSize(state: PlannerState, mode: string): number {
+  return state.sizes[mode] ?? PAINT_SIZE.start;
 }
 
 /** The item drawer as `mode` left it: its tab, search and order. */
@@ -198,6 +223,10 @@ export function plannerReducer(state: PlannerState, action: PlannerAction): Plan
       if (state.tool === "place" && !action.drawer) {
         return { ...state, mode: action.mode, tool: "pointer", card: null };
       }
+      // A mode change never arms a tool: a paint tool the new mode lacks is put down.
+      if (PAINT_TOOLS.includes(state.tool) && !action.paint?.includes(state.tool)) {
+        return { ...state, mode: action.mode, tool: "pointer" };
+      }
       return { ...state, mode: action.mode };
     case "view":
       return state.view === action.view ? state : { ...state, view: action.view };
@@ -227,6 +256,12 @@ export function plannerReducer(state: PlannerState, action: PlannerAction): Plan
       return state.palettes[action.mode] === action.pick
         ? state
         : { ...state, palettes: { ...state.palettes, [action.mode]: action.pick } };
+    case "size": {
+      const size = Math.min(PAINT_SIZE.max, Math.max(PAINT_SIZE.min, Math.round(action.size)));
+      return paintSize(state, action.mode) === size
+        ? state
+        : { ...state, sizes: { ...state.sizes, [action.mode]: size } };
+    }
   }
 }
 
@@ -240,14 +275,17 @@ export function activeTool(state: PlannerState): ToolId {
 }
 
 /**
- * The tool in hand as the phone's toolbox sheet names it after the mode: "Camera", "Pointer", or
- * "Select" for any select tool (docs/planner/screen.md, Toolbox).
+ * The tool in hand by its name: "Camera", "Pointer", "Place", "Brush", "Eraser", or "Select" for
+ * any select tool. The options bar starts with it, and the phone's toolbox sheet names it after the
+ * mode (docs/planner/screen.md, Toolbox).
  */
 export function toolInHandName(state: PlannerState): string {
   const now = activeTool(state);
   if (now === "hand") return "Camera";
   if (now === "pointer") return "Pointer";
   if (now === "place") return "Place";
+  if (now === "brush") return "Brush";
+  if (now === "eraser") return "Eraser";
   return "Select";
 }
 

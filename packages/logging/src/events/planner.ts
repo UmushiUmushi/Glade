@@ -40,7 +40,17 @@ export const plannerEvents = defineEvents({
   "planner.action.interpreted": {
     severity: "INFO",
     fields: {
-      tool: z.enum(["hand", "pointer", "lasso", "select-rect", "select-circle", "magic", "place"]),
+      tool: z.enum([
+        "hand",
+        "pointer",
+        "lasso",
+        "select-rect",
+        "select-circle",
+        "magic",
+        "place",
+        "brush",
+        "eraser",
+      ]),
       intent: z.enum([...INTENT_NAMES, "none"]),
     },
   },

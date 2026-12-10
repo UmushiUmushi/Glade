@@ -110,7 +110,10 @@ export function PlannerMap(props: {
         problems={props.problems}
         history={props.history}
         saveStatus={props.saveStatus}
-        hint={toolHint(plan.state)}
+        hint={toolHint(
+          plan.state,
+          planner.modes.find((m) => m.id === plan.state.mode),
+        )}
       />
     </div>
   );

@@ -37,11 +37,12 @@ describe("keys", () => {
   });
 
   it("pick the map's modes by number, and nothing past the last", () => {
-    expect(press("2")).toEqual({ type: "mode", mode: "second", drawer: false });
+    expect(press("2")).toEqual({ type: "mode", mode: "second", drawer: false, paint: [] });
     expect(keyAction({ key: "1" }, s, { ...MAP, drawers: ["first"] })).toEqual({
       type: "mode",
       mode: "first",
       drawer: true,
+      paint: [],
     });
     expect(press("4")).toBeNull();
   });
