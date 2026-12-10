@@ -1,8 +1,12 @@
 // Petit Planet's base items: the first 20 that Glade ships, each a catalog entry with its own model
 // (plain shapes, shapes.ts) and its meta (a plain name, the drawer's category, search tags). They
 // cover every kind the island places: a house and a shed, trees, a bush, flowers, furniture, a
-// table with small things that stand on it, a fence that links, a bridge and a ramp. Footprints
+// table and small things that will stand on it, a fence that links, a bridge and a ramp. Footprints
 // are in half tiles; models in tiles across and blocks up (docs/profiles/models.md).
+//
+// Sizes follow the game's rule (the profile's README, Item sizes): a normal item covers 1 x 1 tile
+// and its model fills it; a half-tile item is the exception, for small things. The player is about
+// 2.7 blocks tall (look/planet.json's figure), so a chair's seat comes to their knees.
 
 import { BLOCK_TILES, type CatalogEntry } from "@glade/petit-planet-profile";
 import type { Model, Vec3 } from "@glade/render";
@@ -194,16 +198,17 @@ const roundTable = item(
 const chair = item(
   "chair",
   "item",
-  [1, 1],
+  [2, 2],
   "c",
   ["Chair", "basic-furniture", ["wood", "sittable"]],
+  // The seat is two-thirds of a tile wide; the back is at the north (-z), so it faces south.
   model(
-    mirror([0.25, 0, 0.25], ["x", "z"], [box([0.17, 0, 0.17], [0.05, 0.4, 0.05], C.darkWood)]),
-    box([0.25, 0.4, 0.25], [0.42, 0.06, 0.42], C.wood, { round: 0.02, name: "seat" }),
+    mirror([0.5, 0, 0.5], ["x", "z"], [box([0.27, 0, 0.27], [0.07, 0.62, 0.07], C.darkWood)]),
+    box([0.5, 0.62, 0.5], [0.66, 0.09, 0.66], C.wood, { round: 0.03, name: "seat" }),
     // The back: two posts going up from the back legs, and two rails.
-    mirror([0.25, 0.4, 0.08], ["x"], [box([0.17, 0, 0], [0.05, 0.55, 0.05], C.darkWood)]),
-    box([0.25, 0.6, 0.08], [0.34, 0.06, 0.04], C.wood),
-    box([0.25, 0.83, 0.08], [0.39, 0.1, 0.05], C.wood),
+    mirror([0.5, 0.71, 0.23], ["x"], [box([0.27, 0, 0], [0.07, 0.8, 0.07], C.darkWood)]),
+    box([0.5, 0.95, 0.23], [0.54, 0.09, 0.06], C.wood),
+    box([0.5, 1.33, 0.23], [0.6, 0.16, 0.08], C.wood),
   ),
 );
 
@@ -227,22 +232,25 @@ const bench = item(
   ),
 );
 
+// The teapot, the candle and the potted plant are 1 x 1 tile on the ground, like other normal
+// items. On a table they will be smaller: things on tables come later (the roadmap's Phase 3), and
+// `placeable` is their place on a table's top until then.
 const teapot = item(
   "teapot",
   "item",
-  [1, 1],
+  [2, 2],
   "o",
   ["Teapot", "decorations", ["ceramic", "on tables"]],
   model(
-    ball([0.25, 0.14, 0.25], 0.13, C.sky, { squash: 0.85, name: "pot" }),
-    cylinder([0.25, 0.25, 0.25], 0.07, 0.03, C.sky, { name: "lid" }),
-    ball([0.25, 0.31, 0.25], 0.035, C.cream),
-    cylinder([0.36, 0.1, 0.25], 0.025, 0.18, C.sky, {
-      top: 0.018,
+    ball([0.5, 0.31, 0.5], 0.3, C.sky, { squash: 0.85, name: "pot" }),
+    cylinder([0.5, 0.55, 0.5], 0.16, 0.07, C.sky, { name: "lid" }),
+    ball([0.5, 0.69, 0.5], 0.08, C.cream),
+    cylinder([0.75, 0.22, 0.5], 0.058, 0.4, C.sky, {
+      top: 0.04,
       rotate: [0, 0, -40],
       name: "spout",
     }),
-    ring([0.11, 0.15, 0.25], 0.06, 0.015, C.sky, { rotate: [90, 0, 0], name: "handle" }),
+    ring([0.19, 0.34, 0.5], 0.13, 0.034, C.sky, { rotate: [90, 0, 0], name: "handle" }),
   ),
   { placeable: { w: 2, h: 2 } },
 );
@@ -250,13 +258,13 @@ const teapot = item(
 const candle = item(
   "candle",
   "item",
-  [1, 1],
+  [2, 2],
   "i",
   ["Candle", "decorations", ["wax", "light", "on tables"]],
   model(
-    cylinder([0.25, 0, 0.25], 0.1, 0.03, C.brass, { name: "holder" }),
-    cylinder([0.25, 0.03, 0.25], 0.05, 0.22, C.cream),
-    cone([0.25, 0.26, 0.25], 0.03, 0.08, C.glow, { ...glow, name: "flame" }),
+    cylinder([0.5, 0, 0.5], 0.3, 0.09, C.brass, { name: "holder" }),
+    cylinder([0.5, 0.09, 0.5], 0.15, 0.66, C.cream),
+    cone([0.5, 0.78, 0.5], 0.09, 0.24, C.glow, { ...glow, name: "flame" }),
   ),
   { placeable: { w: 2, h: 2 } },
 );
@@ -264,12 +272,12 @@ const candle = item(
 const pottedPlant = item(
   "potted-plant",
   "item",
-  [1, 1],
+  [2, 2],
   "p",
   ["Potted Plant", "greenery", ["clay", "leaves", "on tables"]],
   model(
-    cylinder([0.25, 0, 0.25], 0.13, 0.2, C.clay, { top: 0.16, name: "pot" }),
-    ball([0.25, 0.34, 0.25], 0.17, C.leaf),
+    cylinder([0.5, 0, 0.5], 0.26, 0.4, C.clay, { top: 0.32, name: "pot" }),
+    ball([0.5, 0.68, 0.5], 0.34, C.leaf),
   ),
   { placeable: { w: 2, h: 2 } },
 );
@@ -277,22 +285,23 @@ const pottedPlant = item(
 const bookcase = item(
   "bookcase",
   "item",
-  [2, 1],
+  [2, 2],
   "k",
   ["Bookcase", "interior-fixtures", ["wood", "storage"]],
+  // A tile wide and a tile deep, its back at the north (-z), four shelves up to the player's chin.
   model(
-    box([0.5, 0, 0.08], [0.9, 1.3, 0.05], C.darkWood, { name: "back" }),
-    mirror([0.5, 0, 0.25], ["x"], [box([0.43, 0, 0], [0.05, 1.3, 0.4], C.darkWood)]),
-    repeat([0.5, 0, 0.25], 4, [0, 0.42, 0], [box([0, 0, 0], [0.86, 0.05, 0.4], C.darkWood)]),
+    box([0.5, 0, 0.1], [0.84, 2, 0.06], C.darkWood, { name: "back" }),
+    mirror([0.5, 0, 0.5], ["x"], [box([0.44, 0, 0], [0.06, 2, 0.84], C.darkWood)]),
+    repeat([0.5, 0, 0.5], 4, [0, 0.64, 0], [box([0, 0, 0], [0.84, 0.08, 0.84], C.darkWood)]),
     // A row of books on each of the lower three shelves.
     repeat(
-      [0.5, 0.05, 0.26],
+      [0.5, 0.08, 0.47],
       3,
-      [0, 0.42, 0],
+      [0, 0.64, 0],
       [
-        box([-0.22, 0, 0], [0.32, 0.3, 0.3], C.berry),
-        box([0.1, 0, 0], [0.22, 0.26, 0.3], C.sky),
-        box([0.3, 0, 0], [0.14, 0.32, 0.3], C.petal),
+        box([-0.2, 0, 0], [0.34, 0.46, 0.62], C.berry),
+        box([0.1, 0, 0], [0.22, 0.4, 0.62], C.sky),
+        box([0.3, 0, 0], [0.14, 0.5, 0.62], C.petal),
       ],
     ),
   ),
@@ -320,14 +329,15 @@ const fence = item(
 const lampPost = item(
   "lamp-post",
   "item",
-  [1, 1],
+  [2, 2],
   "l",
   ["Lamp Post", "outdoor", ["metal", "light"]],
+  // About half as tall again as the player.
   model(
-    cylinder([0.25, 0, 0.25], 0.1, 0.12, C.iron, { sides: 8 }),
-    cylinder([0.25, 0.12, 0.25], 0.035, 1.9, C.iron, { name: "pole" }),
-    box([0.25, 2.02, 0.25], [0.2, 0.3, 0.2], C.glow, { ...glow, name: "lamp" }),
-    cone([0.25, 2.32, 0.25], 0.16, 0.16, C.iron, { sides: 4 }),
+    cylinder([0.5, 0, 0.5], 0.26, 0.22, C.iron, { sides: 8 }),
+    cylinder([0.5, 0.22, 0.5], 0.06, 2.88, C.iron, { name: "pole" }),
+    box([0.5, 3.1, 0.5], [0.32, 0.45, 0.32], C.glow, { ...glow, name: "lamp" }),
+    cone([0.5, 3.55, 0.5], 0.36, 0.28, C.iron, { sides: 4 }),
   ),
 );
 
@@ -346,15 +356,16 @@ const boulder = item(
 const barrel = item(
   "barrel",
   "item",
-  [1, 1],
+  [2, 2],
   "u",
   ["Barrel", "functional", ["wood", "storage"]],
   model(
-    cylinder([0.25, 0, 0.25], 0.16, 0.28, C.wood, { top: 0.19, sides: 12 }),
-    cylinder([0.25, 0.28, 0.25], 0.19, 0.28, C.wood, { top: 0.16, sides: 12 }),
-    ring([0.25, 0.1, 0.25], 0.17, 0.02, C.iron),
-    ring([0.25, 0.46, 0.25], 0.17, 0.02, C.iron),
-    cylinder([0.25, 0.56, 0.25], 0.15, 0.02, C.darkWood, { name: "lid" }),
+    // Up to the player's waist.
+    cylinder([0.5, 0, 0.5], 0.27, 0.58, C.wood, { top: 0.32, sides: 12 }),
+    cylinder([0.5, 0.58, 0.5], 0.32, 0.58, C.wood, { top: 0.27, sides: 12 }),
+    ring([0.5, 0.2, 0.5], 0.29, 0.034, C.iron),
+    ring([0.5, 0.96, 0.5], 0.29, 0.034, C.iron),
+    cylinder([0.5, 1.16, 0.5], 0.255, 0.034, C.darkWood, { name: "lid" }),
   ),
 );
 
