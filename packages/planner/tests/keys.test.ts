@@ -1,10 +1,11 @@
-// The planner's keys: tools (H for the Hand), modes by number, the ruler, Preview, Fit, N for north
+// The planner's keys: tools (H for the Hand), modes by number, the ruler (U), Preview, Fit, N for north
 // up, Z between the Plan and the 3D view used last, and Esc stepping back one thing at a time to the
 // Pointer with nothing selected; Space, held, giving the Hand; nothing while typing or with Ctrl,
 // Cmd or Alt; in Preview only the ways back and the view; never Tab; and Shift swapping nothing.
 // `/` opens the item drawer's search, in a mode whose toolbox holds the drawer; F8 the problems tray.
 // Ctrl + Z undoes, Ctrl + Y and Ctrl + Shift + Z redo, with ⌘ in place of Ctrl on a Mac; not while
-// typing in a field, nor in Preview.
+// typing in a field, nor in Preview. With something selected, R and Shift + R turn it, Delete and
+// Backspace delete it; not with a card in hand, nor in Preview, nor while typing.
 
 import { describe, expect, it } from "vitest";
 import { historyShortcuts, isMacPlatform, keyAction, spaceKey, type PlannerKey } from "../src/keys";
@@ -20,7 +21,7 @@ function after(state: PlannerState, key: PlannerKey | null): PlannerState {
     return state;
   }
   if (key.type === "search" || key.type === "problems") return state;
-  if (key.type === "undo" || key.type === "redo") return state;
+  if (key.type === "undo" || key.type === "redo" || key.type === "selection") return state;
   return plannerReducer(state, key);
 }
 
@@ -46,11 +47,37 @@ describe("keys", () => {
   });
 
   it("toggle the ruler, open Preview, fit, and turn north up with N", () => {
-    expect(press("r")).toEqual({ type: "ruler", on: true });
+    expect(press("u")).toEqual({ type: "ruler", on: true });
+    expect(press("U")).toEqual({ type: "ruler", on: true });
     expect(press("p")).toEqual({ type: "preview", on: true });
     expect(press("f")).toEqual({ type: "fit" });
     expect(press("n")).toEqual({ type: "north" });
     expect(press("N")).toEqual({ type: "north" });
+  });
+
+  it("turn the selection with R (right) and Shift + R (left), delete it with Delete or Backspace", () => {
+    const selected = (key: string, extra = {}, state = s) =>
+      keyAction({ key, ...extra }, state, MAP, true);
+    expect(selected("r")).toEqual({ type: "selection", command: "rotate-right" });
+    expect(selected("R", { shiftKey: true })).toEqual({
+      type: "selection",
+      command: "rotate-left",
+    });
+    expect(selected("Delete")).toEqual({ type: "selection", command: "delete" });
+    expect(selected("Backspace")).toEqual({ type: "selection", command: "delete" });
+    // Nothing selected: nothing to turn or delete, and R is not the ruler.
+    for (const key of ["r", "R", "Delete", "Backspace"]) expect(press(key)).toBeNull();
+    // A card in hand: R will turn the carried thing, not the selection.
+    const carrying = plannerReducer(s, { type: "card", card: "chair" });
+    expect(selected("r", {}, carrying)).toBeNull();
+    expect(selected("Delete", {}, carrying)).toBeNull();
+    // Not in Preview, and not with Ctrl, ⌘ or Alt.
+    const preview = plannerReducer(s, { type: "preview", on: true });
+    expect(selected("r", {}, preview)).toBeNull();
+    expect(selected("Delete", {}, preview)).toBeNull();
+    expect(selected("r", { ctrlKey: true })).toBeNull();
+    expect(selected("Backspace", { metaKey: true })).toBeNull();
+    expect(selected("Delete", { altKey: true })).toBeNull();
   });
 
   it("in Preview, only come back (Esc or P) and move the view (F, N)", () => {
@@ -64,8 +91,10 @@ describe("keys", () => {
   });
 
   it("none fire while typing in a field", () => {
-    for (const key of ["h", "v", "n", "f", "p", "r", "z", "Z", "1", "Escape", " "])
+    for (const key of ["h", "v", "n", "f", "p", "r", "u", "z", "Z", "1", "Escape", " "])
       expect(press(key, { typing: true })).toBeNull();
+    for (const key of ["r", "R", "Delete", "Backspace"])
+      expect(keyAction({ key, typing: true }, s, MAP, true)).toBeNull();
     expect(spaceKey({ key: " ", typing: true }, true)).toBeNull();
   });
 

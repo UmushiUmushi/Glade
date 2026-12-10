@@ -7,7 +7,8 @@
 // can't go. A tool that takes clicks gets the left button's (`onClick`, with the keys held) and the
 // map point under the pointer in either view (`onMapPoint`). A tool that picks things (`picking`)
 // has the thing under the pointer outlined in yellow and named (`onHover`); the selected things
-// are outlined in blue (`selected`), on a canvas of their own over the map.
+// are outlined in blue (`selected`), on a canvas of their own over the map, and `onSelectionBox`
+// hears where they show as the view or the things move.
 
 import type { Doc, ThingRef } from "@glade/core";
 import type { GladeError } from "@glade/errors";
@@ -15,7 +16,12 @@ import { DEFAULT_AREA_LOOK, type AreaLook } from "@glade/render";
 import { useEffect, useLayoutEffect, useRef, type MouseEvent, type RefObject } from "react";
 import type { Environment } from "./environment";
 import { NO_LINES, type MapLines } from "./map-lines";
-import { DEFAULT_HIGHLIGHT_LOOK, type HighlightLook, type Picking } from "./pick-things";
+import {
+  DEFAULT_HIGHLIGHT_LOOK,
+  type HighlightLook,
+  type Picking,
+  type SelectionBox,
+} from "./pick-things";
 import { screenToPlan } from "./plan-camera";
 import { useCameraInput, type ClickKeys } from "./use-camera-input";
 import type { CameraKind, ViewKind } from "./views";
@@ -81,6 +87,11 @@ export interface MapViewportProps {
   onHover?: (thing: ThingRef | null, at: { x: number; y: number } | null) => void;
   /** The selected things, outlined in blue with a soft glow. None when left out. */
   selected?: readonly ThingRef[];
+  /**
+   * Where the selected things show, as that changes: the box round their outlines in CSS px from
+   * the map's top left, or null when none shows.
+   */
+  onSelectionBox?: (box: SelectionBox | null) => void;
   /**
    * The map point under the pointer, in world units, in the plan or in 3D (where it touches the
    * ground), as it moves; null when it leaves the map or points at no ground.
@@ -208,6 +219,7 @@ function pageDeps(latest: RefObject<MapViewportProps>): ViewportDeps {
     onView: (v) => latest.current.onView?.(v),
     onHeading: (deg) => latest.current.onHeading?.(deg),
     onHover: (thing, at) => latest.current.onHover?.(thing, at),
+    onSelectionBox: (box) => latest.current.onSelectionBox?.(box),
   };
 }
 

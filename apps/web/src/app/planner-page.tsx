@@ -2,7 +2,8 @@
 // laptop it is the Studio layout: the map fills the window and the controls float on it. The top
 // bar (the Menu, the game picker, the map's name, the modes, Undo, Redo, the problems chip and
 // Preview), the tool rail (Pointer, Select), the options bar (what the tool in hand needs), the
-// panels at the right (the item drawer in a mode that has it, Layers, Environment) and the view
+// panels at the right (the item drawer or the palette in a mode that has it, Layers, Environment)
+// and the view
 // controls at the bottom of the map drive the planner's own state; the layer rows hide map layers
 // and the time and snow set the look in the viewport. In Preview only the map shows. The Menu's
 // Settings opens the Settings window here, over the planner, on the tab it was left on; View
@@ -14,14 +15,18 @@
 // map, and each click on the map places one (planner/use-placing.ts), through the action pipeline,
 // logging to `actions`. A placing the rules refuse adds a message to the problems chip
 // (planner/use-problems.ts), which F8 opens at its newest message. With the Pointer in Items mode a
-// click selects (planner/use-selecting.ts); Esc and Clear Selection clear it. Undo and Redo, by
-// their buttons or their keys, take a change back and bring it again (planner/use-undo.ts).
+// click selects (planner/use-selecting.ts); Esc and Clear Selection clear it. The selection bar
+// over it, and R, Shift + R, Delete and Backspace, turn and delete the selected items; a turn the
+// rules refuse adds a message to the problems chip too. Undo and Redo, by their buttons or their
+// keys, take a change back and bring it again (planner/use-undo.ts).
 
 import {
   drawerCount,
   drawerView,
   ItemDrawer,
   OptionsBar,
+  Palette,
+  pickedSwatch,
   PlannerLayout,
   ProblemsChip,
   StudioPanels,
@@ -36,7 +41,7 @@ import {
 } from "@glade/planner";
 import { gladeTheme } from "@glade/ui";
 import type { Viewport } from "@glade/viewport";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { OpenEditor } from "../platform/editor-bridge";
 import type { ActionLog } from "./action-log";
 import type { GamePlanner, GladeGame } from "./games";
@@ -121,6 +126,23 @@ function drawerOf(planner: GamePlanner, mode: ModeDef | undefined) {
   return mode?.drawer ? planner.drawer : undefined;
 }
 
+/** The palette's swatches, in a mode that has the palette; else none. */
+function paletteOf(planner: GamePlanner, mode: ModeDef | undefined) {
+  return mode?.palette ? planner.palette : undefined;
+}
+
+/** The desktop's first panel: the item drawer, or the palette, in a mode that has one. */
+function firstPanel(
+  mode: ModeDef | undefined,
+  drawer: { detail: string; content: ReactNode } | undefined,
+  palette: { detail?: string; content: ReactNode } | undefined,
+) {
+  if (!mode) return undefined;
+  if (drawer) return { title: mode.label, ...drawer, grow: true };
+  if (palette) return { title: mode.label, ...palette };
+  return undefined;
+}
+
 /**
  * The phone's toolbox sheet: open or closed, and on its top line the tool in hand, or the item
  * count in a mode with the drawer.
@@ -172,6 +194,7 @@ export function PlannerPage(props: PlannerPageProps) {
     problems: () => problemsChip.current?.openAtNewest(),
     undo,
     redo,
+    selectionCommand: (command) => selection.current?.command(command, "key"),
   });
   const { doc, failed, editor } = useMapCopy(props.openEditor, planner);
   const placing = usePlacing({
@@ -183,7 +206,15 @@ export function PlannerPage(props: PlannerPageProps) {
     viewport,
     onRefused: problems.refused,
   });
-  const selecting = useSelecting({ planner, plan, doc, editor, actions: props.actions, viewport });
+  const selecting = useSelecting({
+    planner,
+    plan,
+    doc,
+    editor,
+    actions: props.actions,
+    viewport,
+    onRefused: problems.refused,
+  });
   const history = useUndo(editor, planner, plan);
   useEffect(() => {
     selection.current = selecting;
@@ -192,6 +223,16 @@ export function PlannerPage(props: PlannerPageProps) {
   const phone = plan.screen === "phone";
   const drawer = drawerOf(planner, mode);
   const view = drawerView(plan.state, plan.state.mode);
+  const palette = paletteOf(planner, mode);
+  const picked = palette && pickedSwatch(palette.swatches, plan.state.palettes[plan.state.mode]);
+  const paletteHere = palette && (
+    <Palette
+      label={palette.label}
+      swatches={palette.swatches}
+      value={picked?.id}
+      onChange={(pick) => plan.dispatch({ type: "palette", mode: plan.state.mode, pick })}
+    />
+  );
   const itemDrawerHere = drawer && (
     <ItemDrawer
       ref={itemDrawer}
@@ -260,15 +301,14 @@ export function PlannerPage(props: PlannerPageProps) {
               dispatch={plan.dispatch}
               mode={mode}
               folded={plan.screen === "tablet"}
-              first={
-                drawer && mode
-                  ? {
-                      title: mode.label,
-                      detail: drawerCount(drawer.items, drawer.categories, view),
-                      content: itemDrawerHere,
-                    }
-                  : undefined
-              }
+              first={firstPanel(
+                mode,
+                drawer && {
+                  detail: drawerCount(drawer.items, drawer.categories, view),
+                  content: itemDrawerHere,
+                },
+                palette && { detail: picked?.name, content: paletteHere },
+              )}
               layers={planner.layers}
               time={plan.time}
             />

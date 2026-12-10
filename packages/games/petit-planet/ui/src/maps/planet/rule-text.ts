@@ -138,8 +138,9 @@ export const islandRuleText: Readonly<Record<string, RuleText>> = {
   },
   I6: {
     title: "Incline needs a cliff edge",
-    explanation: "An incline climbs exactly one level onto a straight cliff edge.",
-    fix: "Place it against a straight one-level cliff.",
+    explanation:
+      "A 3-tile incline climbs exactly one level; its top half tile rests on a straight cliff edge.",
+    fix: "Put its top half tile on a straight one-level cliff.",
   },
   S1: {
     title: "Can't go on a table",

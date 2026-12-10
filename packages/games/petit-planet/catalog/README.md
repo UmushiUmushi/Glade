@@ -1,15 +1,18 @@
 # @glade/petit-planet-catalog
 
-The items Glade ships for Petit Planet: its **base catalog**. The profile names the kinds and
-checks each entry; this package holds the items themselves. Each one is a catalog entry with a
-model of Glade's own, built from plain shapes ([item models](../../../../docs/profiles/models.md)),
-and its meta for the drawer: a plain name, a category and search tags.
+The items and path types Glade ships for Petit Planet: its **base catalog**. The profile names the
+kinds and checks each entry; this package holds the entries themselves. Each item is a catalog
+entry with a model of Glade's own, built from plain shapes
+([item models](../../../../docs/profiles/models.md)), and its meta for the drawer: a plain name, a
+category and search tags. Each path type is a colour and a pattern the island draws, with its name
+for the Paths panel's palette.
 
 ```ts
-import { catalog, items } from "@glade/petit-planet-catalog";
+import { catalog, items, paths } from "@glade/petit-planet-catalog";
 
 const island = bind(petitPlanet.maps.planet, catalog); // rules and drawing read it
 islandDrawerItems(island, items); // the drawer's cards (@glade/petit-planet-ui)
+islandPathSwatches(island, paths); // the Paths panel's swatches (@glade/petit-planet-ui)
 ```
 
 Types are `glade:<id>`, so they never clash with a pack's (`pack:<packId>:<slug>`). It imports
@@ -48,9 +51,35 @@ tables come in Phase 3), and `placeable` keeps their place on a table's top for 
 |                   | Bush          | shrub    | 1 × 1     |                                              |
 |                   | Daffodils     | flower   | 1 × 1     |                                              |
 | Other             | Wooden Bridge | bridge   | 1 × 4     | spans a gap: its ends rest on the cliffs     |
-|                   | Ramp          | incline  | 1 × 2     | climbs a cliff one level high                |
+|                   | Ramp          | incline  | 1 × 3     | logs up a one-level cliff, over its top      |
 
 The category names are the ui package's (`islandCategories`); the items name them by id.
+
+**The ramp** is today's incline (the profile's Inclines): one tile across and three long, logs
+laid crosswise in one run from the low ground up to the cliff top, where the last half tile carries
+on over the grass cap and rests on it. Two posts stand on the low ground against the face and carry
+the logs where they cross the edge. Its model is worked out in `src/items.ts` (`rampModel`).
+
+![The ramp up the showcase's bank, in Iso](../../../../docs/planner/img/ramp-iso.jpg)
+
+## The path types
+
+Each fills whole tiles in its colour and pattern: **cobble** (rounded stones, two to a tile, in a
+light grout) or **plain** (a soft mottle). Some take plants (rule L4).
+
+| Path type   | Pattern | Colour    | Takes plants |
+| ----------- | ------- | --------- | ------------ |
+| Cream Stone | cobble  | `#ebe1c6` |              |
+| Red Brick   | cobble  | `#c4664f` |              |
+| Rose Tile   | cobble  | `#e3a1a7` |              |
+| Slate       | cobble  | `#7e8898` |              |
+| Mossy Stone | cobble  | `#9fb07e` | yes          |
+| Dirt Track  | plain   | `#b27e52` | yes          |
+| Sandy Trail | plain   | `#e6cd90` | yes          |
+| Dark Road   | plain   | `#5c5d62` |              |
+
+Add one to `src/paths.ts` with `path(id, glyph, name, color, pattern, takesPlants)`: its glyph a
+symbol no other entry uses. The showcase lays a short path of each.
 
 ## Adding an item
 
@@ -65,7 +94,8 @@ The category names are the ui package's (`islandCategories`); the items name the
 `@glade/petit-planet-catalog/showcase` is for tests, stories and pictures, never for library code.
 `showcase()` is a new island with one of each item: a stream with the bridge over it, a raised bank
 with the house on it and the ramp up it, and the small things beside the table, each on its own
-tile. A new island is flat,
+tile; and a row of short paths, one of each path type, with a bush on the mossy stone. A new island
+is flat,
 so the bridge and the ramp can't stand on it; `showcaseGround()` is the same island with nothing on
 it, for placing them. Storybook's **Petit Planet → Base catalog** opens the planner on it.
 

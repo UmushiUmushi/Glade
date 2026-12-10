@@ -25,11 +25,14 @@ describe("the item formula", () => {
     expect((house.parts.at(-1) as SolidPart).color).toBe("#3b2a1c");
   });
 
-  it("draws an incline without a model as four steps climbing `rise` blocks", () => {
-    const steps = itemModel(testCatalog, "incline-1x2", { rise: 2 });
-    expect(steps.parts).toHaveLength(4);
-    const top = steps.parts[3] as { size: [number, number, number] };
-    expect(top.size[1]).toBe(2);
+  it("draws an incline without a model as steps, one a half tile, climbing `rise` blocks", () => {
+    const steps = itemModel(testCatalog, "incline-1x3", { rise: 2 });
+    expect(steps.parts).toHaveLength(6); // 3 tiles long
+    const parts = steps.parts as { at: [number, number, number]; size: [number, number, number] }[];
+    // The foot's step at the far end (z 2.75), the top half tile at the high end (z 0.25).
+    expect(parts.map((p) => p.at[2])).toEqual([2.75, 2.25, 1.75, 1.25, 0.75, 0.25]);
+    expect(parts[0].size[1]).toBeCloseTo(2 / 6);
+    expect(parts[5].size[1]).toBe(2);
   });
 
   it("uses an app's model in place of the entry's, and still adds the game's door", () => {

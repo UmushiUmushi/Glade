@@ -6,9 +6,11 @@
 // are the browser's, or copy and paste's, later). Tab is never taken: it moves the keyboard between
 // controls. Holding Space gives the Hand, and Esc steps back one thing at a time. `/` opens the
 // item drawer's search in a mode that has the drawer, and F8 the problems tray at its newest
-// message. The camera's own held keys (W A S D, the
-// arrows, Q, E, + and -) are the viewport's.
+// message. With something selected, R turns it right and Shift + R left, and Delete or Backspace
+// deletes it (the selection bar's buttons); U shows or hides the ruler. The camera's own held keys
+// (W A S D, the arrows, Q, E, + and -) are the viewport's.
 
+import type { SelectionCommand } from "./pipeline/steps";
 import type { PlannerAction, PlannerState, ToolId, ViewKind } from "./state";
 
 /**
@@ -30,7 +32,9 @@ export type PlannerKey =
   | { type: "search" }
   | { type: "problems" }
   | { type: "undo" }
-  | { type: "redo" };
+  | { type: "redo" }
+  /** R, Shift + R, Delete, Backspace: what the selection bar's buttons do. */
+  | { type: "selection"; command: SelectionCommand };
 
 export interface KeyPress {
   key: string;
@@ -116,6 +120,23 @@ function historyKey(press: KeyPress): PlannerKey | null {
 }
 
 /**
+ * R turns the selection right (clockwise), Shift + R left; Delete and Backspace delete it. Only
+ * with something selected, and not with a card in hand (R will turn the carried thing).
+ */
+function selectionKey(
+  key: string,
+  press: KeyPress,
+  state: PlannerState,
+  selected: boolean,
+): PlannerKey | null {
+  if (!selected || state.tool === "place") return null;
+  if (key === "r")
+    return { type: "selection", command: press.shiftKey ? "rotate-left" : "rotate-right" };
+  if (key === "Delete" || key === "Backspace") return { type: "selection", command: "delete" };
+  return null;
+}
+
+/**
  * The key's action, given the planner's state, the map's modes and views, and whether anything is
  * selected.
  */
@@ -138,6 +159,8 @@ export function keyAction(
   if (key === "z") return switchView(state, map.views);
   if (state.preview) return key === "p" ? { type: "preview", on: false } : null;
   if (key === "F8") return { type: "problems" };
+  if (key === "r" || key === "Delete" || key === "Backspace")
+    return selectionKey(key, press, state, selected);
   const tool = TOOL_KEYS[key];
   if (tool) return { type: "tool", tool };
   if (/^[1-9]$/.test(key)) {
@@ -145,7 +168,7 @@ export function keyAction(
     return mode ? { type: "mode", mode, drawer: !!map.drawers?.includes(mode) } : null;
   }
   switch (key) {
-    case "r":
+    case "u":
       return { type: "ruler", on: !state.ruler };
     case "p":
       return { type: "preview", on: true };

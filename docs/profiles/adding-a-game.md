@@ -151,6 +151,10 @@ objects: {
 },
 ```
 
+**Things that stand on other things** (a cup on a table) go with them: list their entity layers in
+`onTop`, with the field that holds the id of the thing each one stands on. Deleting a thing then
+deletes what stands on it, in one undo step. Petit Planet: `onTop: { onSurfaces: { field: "on" } }`.
+
 **Paths.** If people paint paths on your map, say where they are in `paths`, and the shared edits
 paint and erase them ([path ops](../edit/README.md#path-ops)): the grid layer that holds a path's
 type per cell (null for none), the entries that are paths, and, if paths have cut or rounded

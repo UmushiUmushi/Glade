@@ -1,0 +1,65 @@
+/* The palette (palette.tsx). From the Studio canvas's Paths panel: four swatches to a row, 2 px
+   apart and 4 px between rows, 12 px from the panel's sides. Each swatch is a 64 px tile with
+   16 px corners and the chunky shadow, showing the surface, and its name at 13 px on one line
+   under it. The picked swatch sits on the selected colour with 22 px corners. */
+
+.glade-palette {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: calc(4 * var(--u)) calc(2 * var(--u));
+  padding: 0 calc(12 * var(--u)) calc(8 * var(--u));
+}
+
+.glade-swatch {
+  min-width: 0;
+  border-radius: calc(22 * var(--u));
+  padding: calc(8 * var(--u)) calc(4 * var(--u)) calc(6 * var(--u));
+  cursor: pointer;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  outline: none;
+}
+
+.glade-swatch[data-selected] {
+  color: var(--on-selected);
+  background: var(--selected);
+}
+
+.glade-swatch[data-focus-visible] {
+  outline: calc(3 * var(--u)) solid var(--focus);
+  outline-offset: calc(-3 * var(--u));
+}
+
+.glade-swatch-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(6 * var(--u));
+}
+
+.glade-swatch-tile {
+  width: calc(64 * var(--u));
+  height: calc(64 * var(--u));
+  flex: none;
+  display: block;
+  border-radius: calc(16 * var(--u));
+  overflow: hidden;
+  box-shadow: var(--shadow-chunk);
+}
+
+.glade-swatch-sheet {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.glade-swatch-name {
+  max-width: 100%;
+  font-size: calc(13 * var(--u));
+  line-height: calc(16 * var(--u));
+  font-weight: var(--weight-ui);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

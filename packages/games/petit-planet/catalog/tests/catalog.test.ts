@@ -2,25 +2,31 @@
 // broken one would fail them; the set has each kind the island places; names are plain words; and
 // each item has the game's size (a normal item covers 1 x 1 tile and its model fills it); and every
 // item stands on the island with no problems (the showcase: one of each, the bridge over a stream,
-// the ramp up a bank, nothing sharing a tile).
+// the ramp up a bank, nothing sharing a tile). Its 8 path types are each a colour and a pattern the
+// island draws, some take plants, and a path of each lies on the showcase too.
 
 import { bind, catalogProblems, entityLayer, validate } from "@glade/core";
 import {
   BLOCK_TILES,
+  inclineSizeFits,
   isA,
   itemsOf,
   onSurfaces,
+  pathCells,
+  pathEntries,
+  setPathAt,
   petitPlanet,
   planet,
   plantsOf,
   putItem,
+  putPlant,
   type CatalogEntry,
   type MapDoc,
 } from "@glade/petit-planet-profile";
-import { modelBounds, modelMesh, type Model } from "@glade/render";
+import { modelBounds, modelMesh, type CylinderPart, type Model } from "@glade/render";
 import { describe, expect, it } from "vitest";
-import { catalog, items, TYPE_PREFIX } from "../src";
-import { CROSSINGS, showcase, showcaseGround } from "../showcase";
+import { catalog, items, paths, TYPE_PREFIX } from "../src";
+import { CROSSINGS, PATH_ROW, showcase, showcaseGround } from "../showcase";
 
 const maps = Object.values(petitPlanet.maps);
 const entry = (id: string) =>
@@ -65,7 +71,7 @@ describe("the items", () => {
     const types = items.map((i) => i.entry.type);
     expect(new Set(types).size).toBe(types.length);
     for (const t of types) expect(t).toMatch(/^glade:[a-z]+(-[a-z]+)*$/);
-    expect(catalog.entries).toEqual(items.map((i) => i.entry));
+    expect(catalog.entries.slice(0, items.length)).toEqual(items.map((i) => i.entry));
   });
 
   it("have plain names: words, each starting with a capital", () => {
@@ -128,6 +134,118 @@ describe("the items", () => {
   });
 });
 
+describe("the ramp", () => {
+  // At rotation 0 its high end is north (z = 0); the cliff's face is half a tile in (z = 0.5).
+  const ramp = entry("ramp");
+  const parts = (ramp.model?.parts ?? []) as CylinderPart[];
+  const logs = parts.filter((p) => p.name?.startsWith("log"));
+  /** A log's middle and its underside, in tiles up from the low ground. */
+  const middle = (log: CylinderPart) => log.at[1] * BLOCK_TILES;
+  const under = (log: CylinderPart) => middle(log) - log.radius;
+
+  it("is one tile across and three long, as the game's inclines are", () => {
+    expect(ramp.footprint).toEqual({ w: 2, h: 6 });
+    expect(inclineSizeFits(ramp.footprint, planet.params.inclineLength)).toBe(true);
+  });
+
+  it("is logs laid crosswise, each about a tile long, in a line from the foot to the top", () => {
+    expect(logs.length).toBeGreaterThanOrEqual(10);
+    for (const log of logs) {
+      expect(log.rotate).toEqual([0, 0, -90]); // lying down, along x: across the ramp
+      expect(log.height * BLOCK_TILES).toBeCloseTo(0.92);
+    }
+    const zs = logs.map((l) => l.at[2]);
+    expect(zs).toEqual([...zs].sort((a, b) => a - b));
+    expect(zs[0]).toBeLessThan(0.25); // the top end, on the cap
+    expect(zs.at(-1)).toBeGreaterThan(2.75); // the foot
+  });
+
+  it("rests its foot on the low ground and its top half tile on the cliff top, one block up", () => {
+    expect(under(logs.at(-1) as CylinderPart)).toBeCloseTo(0, 1);
+    const onCap = logs.filter((l) => l.at[2] + l.radius <= 0.5);
+    expect(onCap.length).toBeGreaterThanOrEqual(2);
+    for (const log of onCap) expect(under(log)).toBeCloseTo(BLOCK_TILES);
+  });
+
+  it("is one run into the cliff top: level with the cap at the face, then down with no step", () => {
+    const heights = logs.map(middle);
+    // From the top end down: never rising, never dropping by more than a log's radius at once.
+    for (let k = 1; k < heights.length; k++) {
+      expect(heights[k]).toBeLessThanOrEqual(heights[k - 1] + 1e-9);
+      expect(heights[k - 1] - heights[k]).toBeLessThan(logs[k].radius);
+    }
+    // The first log past the face is still at the cap's height (within a hundredth of a tile).
+    const past = logs.find((l) => l.at[2] > 0.5) as CylinderPart;
+    expect(heights[0] - middle(past)).toBeLessThan(0.01);
+  });
+
+  it("has posts on the low ground against the face, carrying the logs where they cross it", () => {
+    const posts = parts.filter((p) => p.name === "post");
+    expect(posts).toHaveLength(2);
+    const past = logs.find((l) => l.at[2] > 0.5) as CylinderPart;
+    for (const post of posts) {
+      expect(post.at[1]).toBe(0);
+      expect(post.at[2] - post.radius).toBeGreaterThan(0.5); // just off the face
+      expect(post.at[2] - post.radius).toBeLessThan(0.55);
+      expect(post.height * BLOCK_TILES).toBeCloseTo(under(past), 1);
+    }
+  });
+});
+
+describe("the path types", () => {
+  it("are 8 of Glade's own, each type used once, after the items in the catalog", () => {
+    expect(paths).toHaveLength(8);
+    const types = paths.map((p) => p.entry.type);
+    for (const t of types) expect(t).toMatch(/^glade:[a-z]+(-[a-z]+)*$/);
+    expect(new Set([...types, ...items.map((i) => i.entry.type)]).size).toBe(types.length + 20);
+    expect(catalog.entries.slice(items.length)).toEqual(paths.map((p) => p.entry));
+    expect(pathEntries(catalog)).toEqual(paths.map((p) => p.entry));
+  });
+
+  it("are each a colour and a pattern the island draws today: cobble or plain", () => {
+    const patterns = new Set<string>();
+    for (const { entry, meta } of paths) {
+      expect(entry.kind, meta.name).toBe("path");
+      expect(entry.color, meta.name).toMatch(/^#[0-9a-f]{6}$/);
+      expect(["cobble", "plain"], meta.name).toContain(entry.pattern);
+      patterns.add(entry.pattern ?? "");
+    }
+    expect([...patterns].sort()).toEqual(["cobble", "plain"]);
+    const colors = paths.map((p) => p.entry.color);
+    expect(new Set(colors).size).toBe(colors.length);
+  });
+
+  it("have plain names, and glyphs that are symbols no item uses", () => {
+    const names = paths.map((p) => p.meta.name);
+    expect(new Set(names).size).toBe(names.length);
+    for (const { entry, meta } of paths) {
+      expect(meta.name).toMatch(/^[A-Z][a-z]+( [A-Z][a-z]+)*$/);
+      expect(entry.description).toBe(meta.name.toLowerCase());
+      expect(entry.glyph).toMatch(/^[^A-Za-z0-9]$/);
+    }
+    const glyphs = paths.map((p) => p.entry.glyph);
+    expect(new Set(glyphs).size).toBe(glyphs.length);
+  });
+
+  it("include some that take plants, and some that don't", () => {
+    const take = paths.filter((p) => p.entry.allowsPlants).map((p) => p.meta.name);
+    expect(take).toEqual(["Mossy Stone", "Dirt Track", "Sandy Trail"]);
+    expect(paths.length - take.length).toBeGreaterThan(0);
+  });
+
+  it("fail the catalog checks when one is broken", () => {
+    const first = paths[0].entry;
+    for (const map of maps) {
+      expect(catalogProblems(map, withBroken({ ...first, pattern: "zigzag" } as never))).toEqual([
+        expect.stringMatching(/^glade:cream-stone: pattern: /),
+      ]);
+      expect(catalogProblems(map, withBroken({ ...first, color: "pink" } as never))).toEqual([
+        expect.stringMatching(/^glade:cream-stone: color: /),
+      ]);
+    }
+  });
+});
+
 describe("their sizes", () => {
   /** Each item's footprint in tiles, as the catalog's README lists them. */
   const FOOTPRINTS: Record<string, [number, number]> = {
@@ -150,7 +268,7 @@ describe("their sizes", () => {
     bush: [1, 1],
     daffodils: [1, 1],
     "wooden-bridge": [1, 4],
-    ramp: [1, 2],
+    ramp: [1, 3],
   };
   const tiles = (e: CatalogEntry) => [(e.footprint?.w ?? 0) / 2, (e.footprint?.h ?? 0) / 2];
   const bounds = (e: CatalogEntry) =>
@@ -220,9 +338,12 @@ describe("on the island", () => {
   it("one of each stands on it with no problems: the bridge over the stream, the ramp up the bank", () => {
     const doc = showcase();
     const placed = [...itemsOf(doc), ...plantsOf(doc)].map((t) => t.type);
-    expect([...new Set(placed)].sort()).toEqual(catalog.entries.map((e) => e.type).sort());
+    expect([...new Set(placed)].sort()).toEqual(items.map((i) => i.entry.type).sort());
     // Things on tables come later: the small things stand on the ground, each on its own tile.
     expect(onSurfaces(doc)).toEqual([]);
+    const laid = pathCells(doc).map((c) => c.type);
+    expect([...new Set(laid)]).toEqual(paths.map((p) => p.entry.type));
+    expect(laid).toHaveLength(paths.length * PATH_ROW.size ** 2);
     expect(validate(doc, island)).toEqual([]);
   });
 
@@ -250,6 +371,17 @@ describe("on the island", () => {
     putItem(ground, { id: "bridge", type: "glade:wooden-bridge", ...bridge, rot: 0 });
     putItem(ground, { id: "ramp", type: "glade:ramp", ...ramp, rot: 0 });
     expect(validate(ground, island)).toEqual([]);
+  });
+
+  it("a plant on a path that takes no plants is a problem (L4)", () => {
+    const doc = showcase();
+    const slate = paths.findIndex((p) => p.entry.type === "glade:slate");
+    const X = PATH_ROW.X + slate * PATH_ROW.step;
+    putPlant(doc, { id: "slate-bush", type: "glade:bush", X, Y: PATH_ROW.Y });
+    expect(validate(doc, island).map((v) => v.ruleId)).toEqual(["L4"]);
+    // The same spot as mossy stone, which takes plants, has no problem.
+    setPathAt(doc, X, PATH_ROW.Y, "glade:mossy-stone");
+    expect(validate(doc, island).map((v) => v.ruleId)).toEqual([]);
   });
 
   it("a small thing hanging off the table's top is a problem", () => {

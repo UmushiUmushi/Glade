@@ -46,6 +46,9 @@ export interface Host {
 
 export const ON_SURFACES = "onSurfaces";
 
+/** Things on surfaces stand on the item their `on` names: they go with it (MapDefinition.onTop). */
+export const ON_SURFACES_ON_TOP = { [ON_SURFACES]: { field: "on" } };
+
 export const onSurfacesLayer: EntityLayerSpec = {
   kind: "entities",
   description: "placeable things standing on items with a surface (tables, stalls, counters)",

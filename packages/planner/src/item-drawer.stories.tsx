@@ -331,6 +331,7 @@ function Planner(props: { phone: boolean }) {
                     title: mode.label,
                     detail: drawerCount(ITEMS, CATEGORIES, view),
                     content: drawerHere,
+                    grow: true,
                   }
                 : undefined
             }

@@ -126,7 +126,7 @@ describe("a building's front marker", () => {
 describe("stairs", () => {
   it("show a small ink triangle pointing up the incline, with soft corners", () => {
     const steps = { x: 0, y: 0, w: 2, h: 4 };
-    const log = draw("incline-1x2", steps);
+    const log = draw("incline-1x3", steps);
     expect(log).toContain(`fillStyle=${PLAN.ink}`);
     expect(log.filter((l) => l.startsWith("arcTo(")).length).toBe(3);
     // Rotation 0 climbs north: the first corner rounded is the tip, above the middle.

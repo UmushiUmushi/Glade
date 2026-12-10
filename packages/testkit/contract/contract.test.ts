@@ -280,6 +280,43 @@ for (const { game, map, demo, samples } of MAPS) {
       },
     );
 
+    it.runIf(map.objects && map.onTop)(
+      "what stands on a thing goes with it: removed with it, one step, back with an undo",
+      () => {
+        // Every layer of things on top is an entity layer of the map.
+        for (const layer of Object.keys(map.onTop ?? {})) {
+          expect(map.layers[layer]?.kind, layer).toBe("entities");
+        }
+        // On its real-size sample (else its demo), every placed thing with something on it.
+        const large = samples?.large;
+        const game = large ? bound(map, { ...samples, items: large.items }) : map;
+        const base = freezeDoc(large ? large.map() : demo());
+        const on = Object.entries(game.onTop ?? {}).flatMap(([layer, { field }]) =>
+          base.layers[layer]
+            ? Object.values((base.layers[layer] as EntityLayer).items).map((t) => ({
+                layer,
+                id: t.id,
+                host: String(t[field]),
+              }))
+            : [],
+        );
+        const hosts = new Set(on.map((t) => t.host));
+        // Its sample shows something standing on something.
+        expect(hosts.size).toBeGreaterThan(0);
+        for (const host of hosts) {
+          const editor = createEditor({ game, ops: objectOps, doc: base });
+          const result = editor.transact([{ op: "remove", id: host }], "remove");
+          expect(result.ok && result.value.status, host).toBe("committed");
+          for (const t of on) {
+            const left = (editor.doc().layers[t.layer] as EntityLayer | undefined)?.items[t.id];
+            expect(left === undefined, `${t.id} on ${t.host}`).toBe(t.host === host);
+          }
+          editor.undo();
+          expect(deepEqual(editor.doc(), base)).toBe(true);
+        }
+      },
+    );
+
     it.runIf(map.paths)(
       "its paths: a grid layer, taking a known kind; its corners a grid layer",
       () => {
