@@ -69,6 +69,18 @@ follows every rule of its parent: a tree is a plant, a building is an item.
 | `wallpaper` |           | covers a room's walls (homes)                            | `pattern`                                     | H4                |
 | `flooring`  |           | covers a room's floor (homes)                            | `pattern`                                     | H4                |
 
+### Item sizes
+
+**A normal item covers 1 x 1 tile** (a footprint of `{ w: 2, h: 2 }`), and its model fills the
+tile: a chair's seat is about two-thirds of a tile wide, a barrel nearly fills its tile. Bigger
+things take whole tiles more (a bench 2 x 1, a house 4 x 3). **Half-tile items are the exception,
+for small things.** The `minor` grid stays half a tile, so items are placed by half tiles: a 1 x 1
+chair can stand half a tile off the tile grid. In the game there is no list of each item's size,
+only this rule, so an item is sized by what it is.
+
+Small things that also stand on tables (a teapot, a candle) are 1 x 1 tile on the ground like other
+normal items; on a table they are smaller, which their `placeable` size holds (see Surfaces).
+
 An item's `mount` says where it goes in a home: `"floor"` (the default; the ground on the
 planet), `"wall"` or `"ceiling"`. A wall item's footprint is across and up the wall (half tiles
 across, half blocks up), and its model faces south with its back on the wall. The planet takes no
