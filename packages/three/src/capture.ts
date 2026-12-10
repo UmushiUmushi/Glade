@@ -29,6 +29,7 @@ import {
   type V3,
 } from "./pick";
 import type { Stage } from "./stage";
+import { setCloudShare } from "./light";
 import { shared } from "./materials";
 import { needsPost, Post, postFor } from "./post";
 
@@ -135,7 +136,6 @@ export function capture(host: CaptureHost, req: RenderRequest): string {
     center: shared.uCurveCenter.value.clone(),
     ground: shared.uCurveGround.value,
     sky: sky.position.clone(),
-    lens: st.skyLens.clone(),
     overlays: host.overlays.visible,
     figure: figure.visible,
     figureAt: figure.position.clone(),
@@ -177,17 +177,22 @@ export function capture(host: CaptureHost, req: RenderRequest): string {
       shadowBox = { at: new Vector3(...focus), half: Math.max(b.x1 - b.x0, b.z1 - b.z0) * 0.75 };
     }
     if (!view) {
-      // A framed picture's sky is its own camera's, not the viewer's flat view's.
-      st.skyLens.set(0, 0);
       shared.uCurveCenter.value.set(focus[0], focus[2]);
       shared.uCurveGround.value = pose ? focus[1] - host.stage.walkCam.eye : focus[1];
       shared.uCurve.value =
         curvature && look.world.curvature.enabled ? 1 / (2 * look.world.curvature.radius) : 0;
     }
     sky.position.copy(cam.position);
-    host.stage.fitFog(
-      cam instanceof PerspectiveCamera ? cam.position.distanceTo(new Vector3(...focus)) : Infinity,
-    );
+    // The viewer's own haze and cloud shadows; a framed picture or a pose has the game's.
+    if (view) st.fitAir();
+    else {
+      host.stage.fitFog(
+        cam instanceof PerspectiveCamera
+          ? cam.position.distanceTo(new Vector3(...focus))
+          : Infinity,
+      );
+      setCloudShare(1);
+    }
     host.overlays.visible = !!req.overlays;
     figure.visible = !!pose || (view && st.walking);
     if (view) st.fitShadowsToView();
@@ -213,7 +218,6 @@ export function capture(host: CaptureHost, req: RenderRequest): string {
     shared.uCurveCenter.value.copy(saved.center);
     shared.uCurveGround.value = saved.ground;
     sky.position.copy(saved.sky);
-    st.skyLens.copy(saved.lens);
     host.overlays.visible = saved.overlays;
     figure.visible = saved.figure;
     figure.position.copy(saved.figureAt);

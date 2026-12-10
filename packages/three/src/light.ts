@@ -80,6 +80,9 @@ export const light = {
 
 /** How fast the clouds drift, in patterns a second (x, z), for the look in use. */
 const cloudSpeed = new Vector2();
+/** The cloud shadows' strength at the look's hour, and the share of it the view shows (setCloudShare). */
+let cloudStrength = 0;
+let cloudShare = 1;
 
 /**
  * The chain for fragment shaders. gladeLight is the light on a surface; gladeBaseOf a written
@@ -264,10 +267,12 @@ export function setChain(look: LightStyle, flat: boolean, scale: number): void {
   light.uCloudMap.value = cloudTexture();
   if (clouds && clouds.strength > 0) {
     const size = clouds.size * scale;
-    light.uCloud.value.set(1 / size, clouds.strength, cloudMean(), 0);
+    cloudStrength = clouds.strength;
+    light.uCloud.value.set(1 / size, cloudStrength * cloudShare, cloudMean(), 0);
     const a = (clouds.heading * Math.PI) / 180;
     cloudSpeed.set(Math.sin(a), -Math.cos(a)).multiplyScalar(clouds.speed / clouds.size);
   } else {
+    cloudStrength = 0;
     light.uCloud.value.set(1, 0, 0.5, 0);
     cloudSpeed.set(0, 0);
   }
@@ -295,6 +300,25 @@ export function driftClouds(dt: number): void {
  */
 export function setHazeSlide(slide: number): void {
   light.uHaze.value.w = Math.max(0, slide);
+}
+
+/** Where the haze begins, in 3D units from the camera along the ground, before any slide. */
+export function hazeFrom(): number {
+  return light.uHaze.value.x;
+}
+
+/** How big the cloud shadows' pattern is, in 3D units; 0 when there are none. */
+export function cloudSize(): number {
+  return cloudStrength > 0 ? 1 / light.uCloud.value.x : 0;
+}
+
+/**
+ * The cloud shadows at `share` of their strength (1: all of it), for how much of them the view
+ * takes in (cloudShare in pick.ts).
+ */
+export function setCloudShare(share: number): void {
+  cloudShare = share;
+  light.uCloud.value.y = cloudStrength * share;
 }
 
 /** The colour (linear) that the tone curve turns into the linear colour `c`, in place. */

@@ -501,11 +501,11 @@ the land moves ([the Pointer](behaviour.md#the-pointer)).
 The viewport shows the map in one of its views: Plan (2D), Iso or Walk (3D). It fills the whole
 window, under every control. On phones it fills the screen under the top bar.
 
-| View | The island is drawn                                                                    |
-| ---- | -------------------------------------------------------------------------------------- |
-| Plan | Flat, from straight above.                                                             |
-| Iso  | Flat, from a slant. Every tile is the same size, near or far, and lines stay straight. |
-| Walk | Curved, as the game's planet is: the ground falls away toward the horizon.             |
+| View | The island is drawn                                                                                                                                                 |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Plan | Flat, from straight above.                                                                                                                                          |
+| Iso  | Flat, seen from above through a gentle lens, as a tabletop is: north up and square to the screen, 50° down. The far side is a little narrower; lines stay straight. |
+| Walk | Curved, as the game's planet is: the ground falls away toward the horizon.                                                                                          |
 
 Building happens on the flat island; the curve is for walking and looking (Q-61).
 

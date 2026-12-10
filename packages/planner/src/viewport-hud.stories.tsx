@@ -111,8 +111,8 @@ function Hud(props: {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [state, modes, props.views]);
-  // Iso looks from the south-east: north is up and to the right.
-  const [heading, setHeading] = useState(45);
+  // Iso opens north up, square to the screen.
+  const [heading, setHeading] = useState(0);
   const history = useSteps(props.steps, props.mac);
   return (
     <div style={{ ...HUD_BOX, width: props.width ?? HUD_BOX.width }}>
@@ -543,14 +543,18 @@ export const ViewBarByKeyboard: Story = {
 };
 
 /**
- * The compass shows where north is, and follows a turn: Iso starts with north 45° to the right,
- * Turn left swings it to 90°, Turn right three times to 45° on the left; a click on the needle turns north up.
+ * The compass shows where north is, and follows a turn: Iso starts north up, Turn left twice
+ * swings north to 90° on the right, Turn right three times to 45° on the left; a click on the
+ * needle turns north up.
  */
 export const CompassAfterATurn: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const north = canvas.getByRole("button", { name: "North up" });
     const needle = () => north.querySelector("[data-heading]")?.getAttribute("data-heading");
+    await expect(north).toHaveAccessibleDescription("North is up");
+    await expect(needle()).toBe("0");
+    await userEvent.click(canvas.getByRole("button", { name: "Turn left" }));
     await expect(north).toHaveAccessibleDescription("North is 45° to the right");
     await expect(needle()).toBe("45");
     await userEvent.click(canvas.getByRole("button", { name: "Turn left" }));

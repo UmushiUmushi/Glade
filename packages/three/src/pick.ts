@@ -121,45 +121,81 @@ export function orthoHalfHeight(b: Bounds, aspect: number, margin = 1.04): numbe
 }
 
 /**
- * Half-height of an orthographic frustum that looks at `at` (left out: the middle of `b`) from
- * `yaw` and `pitch` (orbitPosition's) and shows all of `b` at `aspect`: the flat view from a
- * slant. Every tile is then the same size on screen, near or far.
+ * Where a camera with a lens of `fovDeg` (vertical) stands to show all of `b` at `aspect`, looking
+ * from `yaw` and `pitch` (orbitPosition's): as close as it can, with `margin` of the view left
+ * round the map on each side where it is tightest (0.04: 4 % of the view), and the map in the
+ * middle of the picture. A perspective view makes the near side of the map wider on screen than
+ * the far side, so the camera does not look at the map's middle: it looks at the point of the
+ * level ground at height `ground` that is in the middle of the picture. Returns that point and the
+ * camera's distance from it.
  */
-export function slantHalfHeight(
+export function lensFit(
   b: Bounds,
   yaw: number,
   pitch: number,
+  fovDeg: number,
   aspect: number,
-  margin = 1.04,
-  at: V3 = boundsCenter(b),
-): number {
+  margin = 0.04,
+  ground = b.y0,
+): { target: V3; distance: number } {
   const y = (yaw * Math.PI) / 180;
   const p = (pitch * Math.PI) / 180;
-  // The camera's right and up, in the world.
+  // The camera's right, up and forward, in the world.
   const right: V3 = [Math.cos(y), 0, -Math.sin(y)];
   const up: V3 = [-Math.sin(y) * Math.sin(p), Math.cos(p), -Math.cos(y) * Math.sin(p)];
-  const c = at;
-  let [across, tall] = [0, 0];
-  for (const x of [b.x0, b.x1]) {
-    for (const h of [b.y0, b.y1]) {
-      for (const z of [b.z0, b.z1]) {
-        const d: V3 = [x - c[0], h - c[1], z - c[2]];
-        across = Math.max(across, Math.abs(d[0] * right[0] + d[1] * right[1] + d[2] * right[2]));
-        tall = Math.max(tall, Math.abs(d[0] * up[0] + d[1] * up[1] + d[2] * up[2]));
-      }
+  const ahead: V3 = [-Math.sin(y) * Math.cos(p), -Math.sin(p), -Math.cos(y) * Math.cos(p)];
+  const dot = (a: V3, c: V3) => a[0] * c[0] + a[1] * c[1] + a[2] * c[2];
+  const corners: V3[] = [];
+  for (const x of [b.x0, b.x1])
+    for (const h of [b.y0, b.y1]) for (const z of [b.z0, b.z1]) corners.push([x, h, z]);
+  // Each corner across, up and ahead of the world's origin, seen the camera's way.
+  const seen = corners.map((c) => [dot(c, right), dot(c, up), dot(c, ahead)] as V3);
+  const tanUp = Math.tan((fovDeg * Math.PI) / 360) * (1 - 2 * margin);
+  // A view with no size yet (aspect 0 or NaN) is framed as a square one.
+  const tanAcross = tanUp * (aspect > 0 ? aspect : 1);
+  // With the camera `at` ahead of the origin: its place across (or up) that puts the map in the
+  // middle of the picture that way, as much of it on each side, and how far out the map then
+  // reaches (the tangent of its angle off the middle). Null when a corner is behind the camera.
+  const centred = (at: number, axis: 0 | 1): { place: number; reach: number } | null => {
+    if (seen.some((c) => c[2] - at <= 0)) return null;
+    const off = (place: number) => seen.map((c) => (c[axis] - place) / (c[2] - at));
+    // How far the map reaches one way less how far it reaches the other: smaller further on.
+    const lean = (place: number) => {
+      const o = off(place);
+      return Math.max(...o) + Math.min(...o);
+    };
+    let [lo, hi] = [Math.min(...seen.map((c) => c[axis])), Math.max(...seen.map((c) => c[axis]))];
+    for (let i = 0; i < 60; i++) {
+      const mid = (lo + hi) / 2;
+      if (lean(mid) > 0) lo = mid;
+      else hi = mid;
     }
+    const place = (lo + hi) / 2;
+    return { place, reach: Math.max(...off(place).map(Math.abs)) };
+  };
+  const fits = (at: number) => {
+    const [x, y] = [centred(at, 0), centred(at, 1)];
+    return !!x && !!y && x.reach <= tanAcross && y.reach <= tanUp;
+  };
+  // As far ahead as the camera can stand and still show every corner: halve the gap between a
+  // place that shows them all and one that is too close.
+  const nearest = Math.min(...seen.map((c) => c[2]));
+  const reach = Math.hypot(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0) + 1;
+  let far = nearest - reach;
+  for (let step = reach; !fits(far); step *= 2) far -= step;
+  let near = nearest;
+  for (let i = 0; i < 60; i++) {
+    const mid = (far + near) / 2;
+    if (fits(mid)) far = mid;
+    else near = mid;
   }
-  return Math.max(tall, across / Math.max(aspect, 1e-6)) * margin;
-}
-
-/**
- * How far a camera with a lens of `fovDeg` stands from what it looks at to show `half` above and
- * below it. The flat view's camera stands there too: its picture does not change with the
- * distance, but what the look works out from it (shadows, the lawn's detail) stays as a lens at
- * that zoom has it.
- */
-export function lensDistance(half: number, fovDeg: number): number {
-  return half / Math.tan((fovDeg * Math.PI) / 360);
+  // `far` fits, so the map can be centred both ways there.
+  const [a, u, f] = [centred(far, 0)?.place ?? 0, centred(far, 1)?.place ?? 0, far];
+  const camera: V3 = [0, 1, 2].map((i) => a * right[i] + u * up[i] + f * ahead[i]) as V3;
+  // Down the middle of the picture to the ground.
+  const distance = (camera[1] - ground) / Math.sin(p);
+  const target: V3 = [0, 1, 2].map((i) => camera[i] + ahead[i] * distance) as V3;
+  return { target, distance };
 }
 
 /** Yaw and pitch (degrees) of a camera at `pos` looking at `target`, inverse of orbitPosition. */
@@ -242,23 +278,6 @@ export function topHalfRange(
 ): { min: number; max: number } {
   const min = (limits.tiles * limits.tile) / (2 * Math.max(aspect, 1e-6));
   const max = orthoHalfHeight(world, aspect, 1 / (1 - 2 * limits.margin));
-  return { min: Math.min(min, max), max };
-}
-
-/**
- * How small and how big the slanted flat view's half-height may be (3D units), for `limits`:
- * small, the view is `tiles` tiles wide; big, the whole of `world` fits with the margin whichever
- * way the view is turned (by its bounding sphere), so a turn never changes the limit.
- */
-export function slantHalfRange(
-  world: Bounds,
-  limits: ZoomLimits,
-  aspect: number,
-): { min: number; max: number } {
-  const a = Math.max(aspect, 1e-6);
-  const min = (limits.tiles * limits.tile) / (2 * a);
-  const r = 0.5 * Math.hypot(world.x1 - world.x0, world.y1 - world.y0, world.z1 - world.z0);
-  const max = r / Math.min(1, a) / (1 - 2 * limits.margin);
   return { min: Math.min(min, max), max };
 }
 
@@ -362,9 +381,13 @@ export function walkMove(
   return [keep(x, bounds.x0, bounds.x1) - to[0], keep(z, bounds.z0, bounds.z1) - to[2]];
 }
 
+/**
+ * Where each view looks from, in degrees (orbitPosition's yaw and pitch). Iso is north up and
+ * square to the screen, looking down at 50°, as a tabletop is seen.
+ */
 export const CAMERA_PRESETS = {
   top: { yaw: 0, pitch: 90 },
-  iso: { yaw: 45, pitch: 35 },
+  iso: { yaw: 0, pitch: 50 },
   walk: { yaw: 20, pitch: 15 },
 } as const;
 
@@ -382,17 +405,35 @@ export function shadowFit(
 }
 
 /**
- * Half-width of the sun's shadow box for the slanted flat view, centred on what it looks at: all
- * the ground it shows, `half` above and below its middle on screen at `pitch` degrees, at `aspect`.
+ * Where Iso's haze begins, in 3D units from the camera along the ground: never on the map, past
+ * its corner farthest from the camera (`camera`, x and z), and at least `behind` past the ground
+ * the camera looks at (`target`), as far behind it as in the game's own camera. So the whole
+ * map stays clear and what lies round it fades toward the far side.
  */
-export function slantShadowFit(
-  half: number,
-  pitch: number,
-  aspect: number,
-  worldRadius: number,
+export function isoHazeBegins(
+  camera: [x: number, z: number],
+  target: [x: number, z: number],
+  map: Pick<Bounds, "x0" | "x1" | "z0" | "z1">,
+  behind: number,
 ): number {
-  const along = half / Math.max(Math.sin((pitch * Math.PI) / 180), 0.1);
-  return Math.min(worldRadius, Math.max(18, Math.hypot(along, half * aspect)));
+  let far = 0;
+  for (const x of [map.x0, map.x1])
+    for (const z of [map.z0, map.z1]) far = Math.max(far, Math.hypot(x - camera[0], z - camera[1]));
+  const looked = Math.hypot(target[0] - camera[0], target[1] - camera[1]);
+  return Math.max(far, looked + behind);
+}
+
+/**
+ * How much of the cloud shadows' strength a view shows (0..1), when its picture is `shown` 3D
+ * units tall where it looks and a cloud's pattern is `size` across: all of it while the picture
+ * takes in half a pattern or less, as in the game's own camera, easing down to `least` once it
+ * takes in a pattern and a half. A view of the whole map then shows the clouds' shadows faint,
+ * so they do not blotch the ground.
+ */
+export function cloudShare(shown: number, size: number, least = 0.25): number {
+  if (!(size > 0)) return 1;
+  const t = Math.min(1, Math.max(0, shown / size - 0.5));
+  return 1 - (1 - least) * t * t * (3 - 2 * t);
 }
 
 /** Shadow-map size for a box of `half` so a blur of `blur` 3D units spans about 4 texels. */

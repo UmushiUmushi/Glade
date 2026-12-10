@@ -1,14 +1,15 @@
 // Renderer, cameras, lights, sky, fog, and orbit controls for the 3D view. Presets: top
-// (orthographic, north up, matches 2D), iso (from a slant, 35° pitch, 45° yaw, with no lens:
-// SlantCamera), and walk: the game's own camera, close behind a plain figure the player's size
-// that stands on the ground at the focus point, with the style's field of view, pitch and
-// distance (world.camera.walk). Top and iso are the flat views, for building: the world never
-// bends in them, every tile is the same size on screen near and far, and straight rows stay
-// straight. Walk bends the world as the style says. In walk the figure follows what the camera
-// looks at, keeps its back to the camera and walks; the zoom moves the camera nearer or farther,
-// never the figure. Leaving walk for a flat view, that view looks at where the figure stands, as
-// zoomed and tilted as it was left. The sun's shadow camera follows the view, so shadows stay
-// sharp close up and soft by the style's blur.
+// (orthographic, north up, matches 2D), iso (north up and square to the screen, looking down at
+// 50° through a gentle lens, ISO_FOV), and walk: the game's own camera, close behind a plain
+// figure the player's size that stands on the ground at the focus point, with the style's field
+// of view, pitch and distance (world.camera.walk). Top and iso are the flat views, for building:
+// the world never bends in them, so straight rows stay straight; through Iso's lens the far side
+// is a little narrower than the near side, as a tabletop looks. Walk bends the world as the style
+// says. In walk the figure follows what the camera looks at, keeps its back to the camera and
+// walks; the zoom moves the camera nearer or farther, never the figure. Leaving walk for a flat
+// view, that view looks at where the figure stands, as zoomed and tilted as it was left. The
+// sun's shadow camera follows the view, so shadows stay sharp close up and soft by the style's
+// blur.
 
 import {
   BoxGeometry,
@@ -37,19 +38,18 @@ import type { FigureStyle, Look, WalkCameraStyle } from "@glade/render";
 import {
   boundsCenter,
   CAMERA_PRESETS,
+  cloudShare,
   distanceRange,
   facingOf,
   fitDistance,
-  lensDistance,
+  isoHazeBegins,
+  lensFit,
   ORBIT_PITCH,
   orbitPosition,
   orbitStep,
   orthoHalfHeight,
   rayBentGround,
   rayCurvedGround,
-  slantHalfHeight,
-  slantHalfRange,
-  slantShadowFit,
   walkLens,
   walkRange,
   walkSpan,
@@ -65,19 +65,26 @@ import {
   type V3,
   type ZoomLimits,
 } from "./pick";
-import { driftClouds, setChain, setHazeSlide } from "./light";
+import { cloudSize, driftClouds, hazeFrom, setChain, setCloudShare, setHazeSlide } from "./light";
 import { applySky, lit, shared, skyMaterial } from "./materials";
 import { needsPost, Post, postFor, postOf, shown, type PostLook } from "./post";
 
 export type CameraKind = "top" | "iso" | "walk";
 
-/**
- * The lens of a perspective view that is not Walk's. The slanted flat view has no lens, but its
- * camera stands where this one would to show as much (lensDistance).
- */
+/** The lens of a perspective view that is neither Walk's nor Iso's. */
 const FOV = 40;
-/** Room past the map on every side that the slanted flat view still draws, in 3D units. */
-const SLANT_ROOM = 100;
+/**
+ * Iso's lens, from top to bottom of the picture, in degrees: a gentle one, so the far side of the
+ * map is a little narrower than the near side and the eye reads which side is far, while
+ * straight rows stay straight and the far tiles stay big enough to build on.
+ */
+export const ISO_FOV = 35;
+/** Room past the map on every side that Iso still draws, in 3D units. */
+const ISO_ROOM = 100;
+/** Space Iso leaves round the whole map when it shows all of it, as a share of the view (the Plan's). */
+const ISO_FIT_MARGIN = 0.04;
+/** Half Iso's picture's height, over the camera's distance from where it looks. */
+const isoTan = () => Math.tan((ISO_FOV * Math.PI) / 360);
 
 /**
  * How close and how far the camera zooms when no zoomLimits are set: its distance in 3D units,
@@ -90,49 +97,6 @@ const TOP_ZOOM_LIMITS = { min: 0.3, max: 80 };
  * move of the pointer covers a huge stretch of ground: past this, a drag goes by screen distance.
  */
 const GRAB_REACH = 6;
-
-/**
- * The slanted flat view's camera. It draws with no lens: its lines of sight run side by side, so
- * a tile is as wide on screen far off as close by, and straight rows stay straight. And it stands
- * somewhere: where a lens showing as much would (lensDistance), so what a look works out from the
- * camera's place (the haze, the lawn's detail, a shadow box) is as that lens had it.
- *
- * To three.js it is a perspective camera, on purpose. Three tells every shader that an
- * orthographic camera stands nowhere (isOrthographic), and the looks leave the distance out
- * there: right from straight above, wrong from a slant. Only its projection is parallel, so
- * `aim` makes its rays itself.
- */
-class SlantCamera extends PerspectiveCamera {
-  /** Half the picture's height, in 3D units. */
-  half = 1;
-
-  constructor() {
-    super();
-    this.updateProjectionMatrix();
-  }
-
-  override updateProjectionMatrix(): void {
-    // Three's own constructor calls this before `half` is set.
-    const half = this.half ?? 1;
-    const across = half * this.aspect;
-    this.projectionMatrix.makeOrthographic(
-      -across,
-      across,
-      half,
-      -half,
-      this.near,
-      this.far,
-      this.coordinateSystem,
-    );
-    this.projectionMatrixInverse.copy(this.projectionMatrix).invert();
-  }
-
-  override copy(source: this, recursive?: boolean): this {
-    super.copy(source, recursive);
-    this.half = source.half;
-    return this;
-  }
-}
 
 /** Used when the style has no world.camera.walk / world.figure. */
 export const DEFAULT_WALK: WalkCameraStyle = { fov: 45, pitch: 14, distance: 5, eye: 1 };
@@ -147,21 +111,16 @@ export class Stage {
   readonly scene = new Scene();
   readonly persp = new PerspectiveCamera(FOV, 1, 0.5, 5000);
   readonly ortho = new OrthographicCamera(-1, 1, 1, -1, 0.1, 5000);
-  /** The slanted flat view's camera (the iso preset). */
-  readonly flat: PerspectiveCamera = new SlantCamera();
+  /** Iso's camera: a real lens (ISO_FOV) over ground that does not bend. */
+  readonly flat = new PerspectiveCamera(ISO_FOV, 1, 0.5, 5000);
   readonly controls: OrbitControls;
   readonly sun = new DirectionalLight(0xffffff, 1);
   readonly hemi = new HemisphereLight(0xffffff, 0x444444, 1);
   readonly sky: Mesh;
   private readonly skyMat: ShaderMaterial = skyMaterial();
   /**
-   * The lens the sky is drawn through in the slanted flat view (the sky material's uLens), which
-   * has none of its own: the sky then looks as it did through the perspective lens, at any zoom.
-   */
-  readonly skyLens = this.skyMat.uniforms.uLens.value as Vector2;
-  /**
    * Which camera draws: the perspective one (Walk), or one of the two flat views', from straight
-   * above ("top", orthographic) or from a slant ("iso", SlantCamera).
+   * above ("top", orthographic) or from a slant ("iso", through its own lens).
    */
   mode: "persp" | "top" | "iso" = "persp";
   /** In the walk view: the camera follows the figure at the controls' target. */
@@ -186,7 +145,7 @@ export class Stage {
    */
   private lookCurve = 0;
   curveOn = false;
-  /** The flat view Walk was entered from: how much it showed, and its tilt (the slanted one's). */
+  /** The flat view Walk was entered from: how much it showed, and its tilt (Iso's). */
   private beforeWalk: { half: number; pitch: number | null } | null = null;
   private fogBase = { near: 200, far: 600 };
   /** The look is lit by the light chain: its haze stands in for the fog. */
@@ -369,17 +328,10 @@ export class Stage {
       this.fitShadows(t.clone(), half);
       return;
     }
-    if (this.mode === "iso") {
-      const { pitch } = yawPitch(this.flat.position.toArray() as V3, [t.x, t.y, t.z]);
-      this.fitShadows(
-        t.clone(),
-        slantShadowFit(this.shownHalf(), pitch, this.persp.aspect, worldR),
-      );
-      return;
-    }
-    const dist = this.persp.position.distanceTo(t);
+    const cam = this.camera;
+    const dist = cam.position.distanceTo(t);
     const { half, ahead } = shadowFit(dist, this.walking, worldR);
-    const fwd = t.clone().sub(this.persp.position).setY(0);
+    const fwd = t.clone().sub(cam.position).setY(0);
     if (fwd.lengthSq() > 1e-6) fwd.normalize();
     this.fitShadows(t.clone().addScaledVector(fwd, ahead), half);
   }
@@ -440,14 +392,15 @@ export class Stage {
     } else if (kind === "iso") {
       const p = pitch ?? preset.pitch;
       const y = yaw ?? preset.yaw;
-      // It looks at the ground, so the spot in the middle of the picture stays there in a turn.
-      const at: V3 = [
-        center[0],
-        this.ground ? this.ground(center[0], center[2]) : center[1],
-        center[2],
-      ];
-      this.controls.target.set(...at);
-      this.slant(slantHalfHeight(b, y, p, aspect, undefined, at), y, p);
+      // All of it, filling the picture: the near side is bigger on screen than the far one, so
+      // the middle of the picture is a little short of the map's middle. It looks at the ground,
+      // so the spot in the middle of the picture stays there in a turn.
+      const level = this.ground ? this.ground(center[0], center[2]) : center[1];
+      const fit = lensFit(b, y, p, ISO_FOV, aspect, ISO_FIT_MARGIN, level);
+      this.controls.target.set(...fit.target);
+      this.isoAt(fit.distance, y, p);
+      this.controls.target.copy(this.lookedAt());
+      this.isoAt(this.flat.position.distanceTo(this.controls.target), y, p);
       this.controls.update();
       return;
     } else {
@@ -465,63 +418,47 @@ export class Stage {
     this.controls.update();
   }
 
-  /** How much the flat views show now: half the picture's height, in 3D units. */
-  private shownHalf(): number {
-    return this.mode === "iso" ? this.slanted.half : this.orthoHalf / this.ortho.zoom;
-  }
-
-  private get slanted(): SlantCamera {
-    return this.flat as SlantCamera;
-  }
-
   /**
-   * The slanted flat view of what the camera looks at, showing `half` above and below it, from
-   * `yaw` and `pitch` (orbitPosition's).
+   * How much the view shows now: half the picture's height where it looks, in 3D units. Iso and
+   * the perspective view show it at the ground they look at.
    */
-  private slant(half: number, yaw: number, pitch: number): void {
+  private shownHalf(): number {
+    if (this.mode === "top") return this.orthoHalf / this.ortho.zoom;
+    const cam = this.mode === "iso" ? this.flat : this.persp;
+    return cam.position.distanceTo(this.controls.target) * Math.tan((cam.fov * Math.PI) / 360);
+  }
+
+  /** Iso, looking at what the camera looks at from `distance` away, `yaw` and `pitch`. */
+  private isoAt(distance: number, yaw: number, pitch: number): void {
     const t = this.controls.target;
-    const cam = this.slanted;
+    const cam = this.flat;
     this.mode = "iso";
-    cam.half = half;
-    cam.position.set(...orbitPosition([t.x, t.y, t.z], 1, yaw, pitch));
+    cam.position.set(...orbitPosition([t.x, t.y, t.z], distance, yaw, pitch));
     cam.up.set(0, 1, 0);
     cam.lookAt(t);
-    this.settleSlant();
+    this.settleIso();
     this.controls.object = cam;
     this.controls.enableRotate = true;
   }
 
   /**
-   * The slanted flat view's camera, after a zoom: as far from what it looks at as a lens showing
-   * as much would stand. Its picture is the same from any distance, so it draws what lies behind
-   * it too (the near ground of a low view): all the map and some room round it.
+   * Iso's nearest and farthest drawn distances, for how far its camera is from what it looks at:
+   * the near one a share of that, so the ground and what lies a hair over it (a slab, a line)
+   * keep apart in the depth at every zoom; the far one past all the map and some room round it.
    */
-  private settleSlant(): void {
-    const t = this.controls.target;
-    const cam = this.slanted;
-    const distance = lensDistance(cam.half, FOV);
-    cam.position.sub(t).setLength(distance).add(t);
-    const reach = 4 * this.worldRadius() + (this.world.y1 - this.world.y0) + SLANT_ROOM;
-    cam.near = -reach;
-    cam.far = distance + reach;
+  private settleIso(): void {
+    const cam = this.flat;
+    const distance = cam.position.distanceTo(this.controls.target);
+    cam.near = Math.max(0.1, distance * 0.05);
+    cam.far = distance + 4 * this.worldRadius() + (this.world.y1 - this.world.y0) + ISO_ROOM;
     cam.updateProjectionMatrix();
   }
 
-  /**
-   * Aim `ray` from the camera through a point of the picture (-1 to 1 across it and up it). The
-   * slanted flat view's rays run side by side, the way it looks, from as far back as it draws
-   * (it draws what lies behind it too), so a ray meets all that shows.
-   */
+  /** Aim `ray` from the camera through a point of the picture (-1 to 1 across it and up it). */
   aim(ray: Raycaster, x: number, y: number): Raycaster {
     const cam = this.camera;
     cam.updateMatrixWorld();
-    if (cam !== this.flat) {
-      ray.setFromCamera(new Vector2(x, y), cam);
-      return ray;
-    }
-    ray.camera = cam;
-    ray.ray.origin.set(x, y, -1).unproject(cam);
-    ray.ray.direction.set(0, 0, -1).transformDirection(cam.matrixWorld);
+    ray.setFromCamera(new Vector2(x, y), cam);
     return ray;
   }
 
@@ -534,10 +471,8 @@ export class Stage {
     if (this.walking) return this.figure.position.clone();
     const ground = this.ground;
     if (!ground) return t.clone();
-    const cam = this.camera;
-    const dir = t.clone().sub(cam.position).normalize();
-    // From well behind the camera: the flat views draw ground that lies behind it.
-    const from = t.clone().addScaledVector(dir, -(cam.position.distanceTo(t) + cam.far));
+    const from = this.camera.position;
+    const dir = t.clone().sub(from).normalize();
     const hit = rayBentGround(
       from.toArray() as V3,
       dir.toArray() as V3,
@@ -692,12 +627,8 @@ export class Stage {
     const whole =
       kind === "top"
         ? orthoHalfHeight(this.world, aspect)
-        : slantHalfHeight(this.world, yaw, pitch, aspect);
-    const extent = walked
-      ? (before?.half ?? whole)
-      : this.mode === "persp"
-        ? this.persp.position.distanceTo(t) * tan
-        : this.shownHalf();
+        : lensFit(this.world, yaw, pitch, ISO_FOV, aspect, ISO_FIT_MARGIN).distance * isoTan();
+    const extent = walked ? (before?.half ?? whole) : this.shownHalf();
     const seen = this.lookedAt();
     if (at) seen.set(at.x, this.ground ? this.ground(at.x, at.z) : seen.y, at.z);
     this.setWalking(false);
@@ -717,7 +648,7 @@ export class Stage {
       return;
     }
     if (kind === "iso") {
-      this.slant(extent, yaw, pitch);
+      this.isoAt(extent / isoTan(), yaw, pitch);
       this.keepOverMap();
       this.controls.update();
       return;
@@ -736,11 +667,7 @@ export class Stage {
   panBy(dx: number, dy: number, heightPx: number): void {
     const cam = this.camera;
     const target = this.controls.target;
-    const worldPerPx =
-      this.mode === "persp"
-        ? (2 * cam.position.distanceTo(target) * Math.tan((this.persp.fov * Math.PI) / 360)) /
-          heightPx
-        : (2 * this.shownHalf()) / heightPx;
+    const worldPerPx = (2 * this.shownHalf()) / heightPx;
     const right = new Vector3().setFromMatrixColumn(cam.matrixWorld, 0).setY(0).normalize();
     const up = new Vector3().setFromMatrixColumn(cam.matrixWorld, 1).setY(0);
     if (up.lengthSq() < 1e-6) up.set(0, 0, -1);
@@ -861,8 +788,8 @@ export class Stage {
   }
 
   /**
-   * The range a zoom keeps to: the top view's 1 / zoom, the slanted flat view's half-height, or
-   * the camera's distance from what it looks at.
+   * The range a zoom keeps to: the top view's 1 / zoom, or the camera's distance from what it
+   * looks at.
    */
   private zoomRange(): { min: number; max: number } {
     const limits = this.zoomLimits;
@@ -872,15 +799,8 @@ export class Stage {
       const half = topHalfRange(this.world, limits, aspect);
       return { min: half.min / this.orthoHalf, max: half.max / this.orthoHalf };
     }
-    // The slanted flat view: as far in and out as its camera's distance would go with a lens.
-    if (this.mode === "iso") {
-      if (!limits) {
-        const tan = Math.tan((FOV * Math.PI) / 360);
-        return { min: DISTANCE_LIMITS.min * tan, max: DISTANCE_LIMITS.max * tan };
-      }
-      return slantHalfRange(this.world, limits, aspect);
-    }
-    return limits ? distanceRange(this.world, limits, FOV, aspect) : DISTANCE_LIMITS;
+    const fov = this.mode === "iso" ? ISO_FOV : FOV;
+    return limits ? distanceRange(this.world, limits, fov, aspect) : DISTANCE_LIMITS;
   }
 
   /** Keep what the camera looks at over the map, moving the camera along with it. */
@@ -910,11 +830,7 @@ export class Stage {
     // The step the limits leave: at a limit the view stays put, it does not slide to the point.
     const range = this.zoomRange();
     const f = zoomStep(
-      this.mode === "top"
-        ? 1 / this.ortho.zoom
-        : this.mode === "iso"
-          ? this.slanted.half
-          : offset.length(),
+      this.mode === "top" ? 1 / this.ortho.zoom : offset.length(),
       wanted,
       range.min,
       range.max,
@@ -931,11 +847,9 @@ export class Stage {
     if (this.mode === "top") {
       this.ortho.zoom /= f;
       this.ortho.updateProjectionMatrix();
-    } else if (this.mode === "iso") {
-      this.slanted.half *= f;
-      this.settleSlant();
     } else {
       cam.position.copy(target).add(offset.multiplyScalar(f));
+      if (this.mode === "iso") this.settleIso();
     }
     this.keepOverMap();
     this.controls.update();
@@ -977,6 +891,24 @@ export class Stage {
     fog.far = fog.near + (far - near) * Math.max(1, distance / near);
   }
 
+  /**
+   * The haze and the clouds' shadows for the view on show. Iso's haze begins past the map, so
+   * the whole map stays clear and what lies round it fades toward the far side (isoHazeBegins).
+   * The clouds' shadows fade as the view takes in more of them (cloudShare).
+   */
+  fitAir(): void {
+    const t = this.controls.target;
+    const cam = this.camera.position;
+    this.fitFog(this.mode === "top" ? Infinity : cam.distanceTo(t));
+    if (this.mode === "iso") {
+      const w = this.walkCam;
+      const behind = hazeFrom() - w.distance * Math.cos((w.pitch * Math.PI) / 180);
+      const begins = isoHazeBegins([cam.x, cam.z], [t.x, t.z], this.world, behind);
+      setHazeSlide(begins - hazeFrom());
+    }
+    setCloudShare(cloudShare(2 * this.shownHalf(), cloudSize()));
+  }
+
   /** Per frame: controls, curvature center (the camera's ground point), time, shadow box. */
   tick(dt: number, camera: Camera = this.camera): void {
     this.controls.update(dt);
@@ -988,11 +920,7 @@ export class Stage {
     shared.uCurveGround.value = this.walking ? t.y - this.walkCam.eye : t.y;
     shared.uCurve.value = this.bend();
     this.sky.position.copy(camera.position);
-    if (this.mode === "iso") {
-      const tan = Math.tan((FOV * Math.PI) / 360);
-      this.skyLens.set(tan * this.persp.aspect, tan);
-    } else this.skyLens.set(0, 0);
-    this.fitFog(this.mode === "top" ? Infinity : this.camera.position.distanceTo(t));
+    this.fitAir();
     if (this.sun.castShadow) this.fitShadowsToView();
   }
 
