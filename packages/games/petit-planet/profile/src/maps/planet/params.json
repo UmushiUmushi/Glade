@@ -9,6 +9,7 @@
     "maxLength": 7
   },
   "inclineRise": 1,
+  "inclineLength": 3,
   "modelLimits": {
     "maxParts": 256,
     "maxHeight": 6,
