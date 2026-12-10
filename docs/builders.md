@@ -472,3 +472,7 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
   The story `Petit Planet/Planner layers`, Sample island (`iframe.html?viewMode=story&id=petit-planet-planner-layers--sample-island`),
   opens the real-size sample island in the planner, whole-screen; add `&args=layout:phone` for a
   phone at 390 × 844. The `iso-lens*.jpg` pictures were taken so.
+- **Open ground on the real-size island, for edit tests:** blocks 34..50 of row 24 are flat, dry
+  and empty at level 1. Paths and items ring the town centre on every side, so a stroke beside it
+  also meets P2 and I2. A problem names cells on its rule's own grid (items: minor, paths and
+  plants: major, terrain: blocks); `convertRect` from `@glade/core` turns one into blocks.

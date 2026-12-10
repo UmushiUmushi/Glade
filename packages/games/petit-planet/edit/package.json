@@ -1,0 +1,17 @@
+{
+  "name": "@glade/petit-planet-edit",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Petit Planet's own edits: its terrain ops, which no other game has. Shared ops come from @glade/edit.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@glade/core": "workspace:*",
+    "@glade/edit": "workspace:*",
+    "@glade/errors": "workspace:*",
+    "@glade/petit-planet-profile": "workspace:*"
+  }
+}

@@ -19,6 +19,7 @@
     "@glade/formats": "workspace:*",
     "@glade/logging": "workspace:*",
     "@glade/petit-planet-catalog": "workspace:*",
+    "@glade/petit-planet-edit": "workspace:*",
     "@glade/petit-planet-profile": "workspace:*",
     "@glade/petit-planet-ui": "workspace:*",
     "@glade/planner": "workspace:*",
