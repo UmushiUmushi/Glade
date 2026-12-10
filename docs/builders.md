@@ -369,3 +369,6 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
   code in and Vite reloads it, but after a few swaps the dev server stopped seeing changes and
   served the last code it had. Check what it serves before you trust a picture
   (`curl localhost:<port>/@fs/<file>`), or start it again.
+- **Dark pictures of the app:** a new browser context with `colorScheme: "dark"` shows the planner
+  dark, as Settings starts on Match system; no Settings clicks needed. A script that imports
+  `playwright` finds it only from inside the worktree (its `node_modules`), not from a temp folder.

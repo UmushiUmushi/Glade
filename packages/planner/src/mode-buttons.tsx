@@ -27,6 +27,8 @@ export interface ModeDef {
   grid?: string;
   /** The toolbox holds the item drawer in this mode (on the desktop: the first panel). */
   drawer?: boolean;
+  /** The desktop's first panel holds the map's palette in this mode (Paths: the path types). */
+  palette?: boolean;
   /**
    * The desktop's panels that start open in this mode, besides its own first panel (which always
    * does): Layers, Environment. None when left out.
