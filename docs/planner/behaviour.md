@@ -95,7 +95,7 @@ view it was last seen in; a new map opens in Iso, or in the Plan on a device tha
   sea round it fades into the haze toward the far side. Seen whole, the lawn is one calm green:
   the clouds' shadows are faint and the lawn's light and deep areas blend into one even green far
   from the camera; close in both show whole. `Q`, `E`, the compass and a right drag turn and tilt from there.
-  Pictures at 1440 × 900: [Iso now](img/iso-lens.jpg) and [before, with no lens](img/iso-lens-before.jpg);
+  Pictures of the sample island at 1440 × 900: [Iso now](img/iso-lens.jpg) and [before, with no lens](img/iso-lens-before.jpg);
   on a phone: [now](img/iso-lens-phone.jpg) and [before](img/iso-lens-before-phone.jpg);
   [close in](img/iso-lens-close.jpg).
 - **Iso to Walk and back keeps the spot.** Walk stands the figure on the tile that was in the

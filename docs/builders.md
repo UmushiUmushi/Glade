@@ -468,3 +468,7 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
 - **A click on the chosen button of a `ToolGroup`** reaches React Aria as an empty selection, so
   `onChoose` never hears it. The rail's paint tools need that click (it gives the Pointer back):
   `onChooseAgain` gets it.
+- **Pictures of the sample island in the whole app:** a new map in `pnpm dev` is an empty island.
+  The story `Petit Planet/Planner layers`, Sample island (`iframe.html?viewMode=story&id=petit-planet-planner-layers--sample-island`),
+  opens the real-size sample island in the planner, whole-screen; add `&args=layout:phone` for a
+  phone at 390 × 844. The `iso-lens*.jpg` pictures were taken so.
