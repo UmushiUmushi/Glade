@@ -1,10 +1,10 @@
 // Saving on this device in a real browser (the `browser` test project): the app's own editor worker
-// as a real thread, and the browser's own IndexedDB. A chair placed on Petit Planet's island and a
-// thing placed on the test game's board are each kept within 2 seconds; then a reload (every part
-// made again, with nothing carried over but what the browser stored) opens each map whole, as it
-// was, each game's apart from the other's, with no undo history.
+// as a real thread, and the browser's own IndexedDB. A chair placed and a path painted on Petit
+// Planet's island, and a thing placed on the test game's board, are each kept within 2 seconds;
+// then a reload (every part made again, with nothing carried over but what the browser stored)
+// opens each map whole, as it was, each game's apart from the other's, with no undo history.
 
-import type { Catalog, Doc } from "@glade/core";
+import { gridLayer, type Catalog, type Doc } from "@glade/core";
 import type { Op } from "@glade/edit";
 import type { GladeError } from "@glade/errors";
 import { writeMapFile } from "@glade/formats";
@@ -19,10 +19,26 @@ const planners = {
   board: games.find((g) => g.id === "_fixture")?.maps?.board as GamePlanner,
 };
 
-/** An edit on each map: a chair on the island's grass, a made-up thing on the board. */
-const EDITS: Record<keyof typeof planners, Op[]> = {
-  island: [{ op: "place", type: "glade:chair", x: 80, y: 80 }],
-  board: [{ op: "place", type: "box", x: 1, y: 1 }],
+/** The island's first path type, from its catalog; and the land the test paints it on. */
+const stone = planners.island.map.catalog.entries.find((e) => e.kind === "path")?.type;
+const PATH_CELLS: [number, number][] = [17, 18, 19, 20].map((x) => [x, 40]);
+
+/**
+ * The changes on each map, each its own undo step: on the island a chair on the grass and a path
+ * painted on the land, on the board a made-up thing.
+ */
+const EDITS: Record<keyof typeof planners, Op[][]> = {
+  island: [
+    [{ op: "place", type: "glade:chair", x: 80, y: 80 }],
+    [{ op: "setPath", cells: PATH_CELLS, type: stone ?? "" }],
+  ],
+  board: [[{ op: "place", type: "box", x: 1, y: 1 }]],
+};
+
+/** The island's path types along the painted cells, on a copy of the map. */
+const pathsOn = (doc: Doc | null) => {
+  const layer = planners.island.map.paths?.layer ?? "";
+  return doc ? PATH_CELLS.map(([x, y]) => gridLayer<string | null>(doc, layer).cells[y][x]) : [];
 };
 
 /** The test game ships no items: the board's made-up thing is in its catalog here. */
@@ -76,11 +92,13 @@ describe("saving on this device", () => {
     for (const [which, planner] of Object.entries(planners)) {
       const { bridge, autosave } = await visit(planner, maps, logged);
       const fresh = bridge.doc();
-      const edited = await bridge.transact(EDITS[which as keyof typeof planners], "Edit");
-      expect(edited, which).toMatchObject({ ok: true, value: { status: "committed" } });
-      expect(autosave.saving().state).toBe("saving");
-      // Kept within 2 seconds of the change.
-      expect(await until(autosave, "saved")).toBeLessThan(2000);
+      for (const ops of EDITS[which as keyof typeof planners]) {
+        const edited = await bridge.transact(ops, "Edit");
+        expect(edited, which).toMatchObject({ ok: true, value: { status: "committed" } });
+        expect(autosave.saving().state).toBe("saving");
+        // Kept within 2 seconds of the change.
+        expect(await until(autosave, "saved")).toBeLessThan(2000);
+      }
       before[which] = bridge.doc() as Doc;
       expect(before[which]).not.toEqual(fresh);
       autosave.end();
@@ -92,6 +110,8 @@ describe("saving on this device", () => {
     for (const [which, planner] of Object.entries(planners)) {
       const { bridge, autosave } = await visit(planner, again, logged);
       expect(bridge.doc(), which).toEqual(before[which]);
+      if (planner === planners.island)
+        expect(pathsOn(bridge.doc())).toEqual(PATH_CELLS.map(() => stone));
       expect(bridge.history()).toEqual({ undo: [], redo: [] });
       expect(await bridge.undo()).toEqual({ ok: true, value: null });
       expect(autosave.saving().state).toBe("saved");
