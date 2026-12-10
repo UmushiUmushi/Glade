@@ -255,10 +255,9 @@ Things the last builder learned that the code does not say. One line each; add y
   size, so every click waits for several frames: a story with four clicks ran past 90 s in CI. When
   a story reads the scene, not its picture, slow the page's frames down while it reads (`frameEvery`
   in `.storybook/stories/petit-planet-layers.stories.tsx`): the 3D stories there went from 90 s to 4 s.
-- **Zoom in in Iso, from where the view starts:** in the test browser the first presses of the
-  Zoom in button moved the view out, not in (a zoom step keeps the camera within the zoom limits,
-  and the Iso framing seems to start outside them). For a close 3D picture press it many times
-  (14 for the selecting picture in `docs/planner/img`).
+- **Zoom in in Iso, from where the view starts:** every press of the Zoom in button goes 25 %
+  closer, from the first one (the view starts inside the zoom limits since Iso went flat; before,
+  the first presses moved it out). For a close 3D picture press it about 14 times.
 - **Reading outlines in a story:** the hover and selection outlines are on their own canvas over the
   map (`canvas[data-layer="marks"]`), in Glade's own colours, so count the pixels of a colour round
   a spot there (`.storybook/stories/petit-planet-selecting.stories.tsx`). Move the mouse to empty
@@ -336,6 +335,10 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
   Where the face takes the bed's colour at its foot, a sunlit face was lighter than the bed and made
   a light line along the bank. Under water the face is now lit as the bed (`TERRAIN_OUT` in
   `render3d/materials.ts`). The runs check in `water.browser.test.ts` finds such lines.
+- **A ref to a later sibling is not set yet** in a component's `useLayoutEffect`: React runs each
+  part's layout effects and sets its refs in order, so the first sibling's effect sees `null` for
+  the second's element. Measure two siblings from their parent's effect (`DeskHud` in
+  `packages/planner/src/viewport-hud.tsx`).
 - **Whether a wheel was taken:** `fireEvent.wheel` from `storybook/test` gives back `false` when a
   handler cancelled the event (the page won't scroll with it), `true` when it was left to the
   browser. Await it: ESLint reads it as a promise. A made-up wheel never scrolls by itself, and a
@@ -349,6 +352,23 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
   1 s only 400 ms, and CI's coverage run holds the page up longer than that. Pass a long timeout
   (`SLOW`) when you wait for one there. A 1.2 s busy loop in a `setTimeout` after the hover makes
   the miss happen every time, on any machine.
+- **Iso's camera is not three's `OrthographicCamera`**, though it draws like one (`SlantCamera` in
+  `packages/three/src/stage.ts`). Three tells every shader `isOrthographic` for that class, and the
+  looks take it to mean "the camera stands nowhere": no haze (`light.ts`), no lawn leaves
+  (`gladeGroundTiles` in Petit Planet's `land.ts`). Right from straight above, wrong for Iso, which
+  lost both when it was a real orthographic camera. So ask a camera what it draws by its
+  projection (`projectionMatrix.elements[15] === 1`: no lens), never by its class, and aim rays
+  with `stage.aim`: `Raycaster.setFromCamera` would aim Iso's as through a lens.
+- **The middle of a 3D view is not under `controls.target`** unless the target lies on the ground:
+  a target 4 units up at a 35° tilt shows ground 3 tiles farther on in the middle. Ask
+  `stage.lookedAt()` for the ground in the middle of the view.
+- **Measuring a tile on screen in a test:** project its corners at one height. The beach slopes, so
+  a row along the real ground is not a straight line on screen even when the view is flat
+  (`onLevel` in `packages/testkit/three/flat-iso.browser.test.ts`).
+- **Before and after pictures from one dev server:** `git checkout <old> -- <paths>` swaps the old
+  code in and Vite reloads it, but after a few swaps the dev server stopped seeing changes and
+  served the last code it had. Check what it serves before you trust a picture
+  (`curl localhost:<port>/@fs/<file>`), or start it again.
 - **A night colour fitted in Walk is bluer from Iso.** Walk's near lawn takes the near tint, a
   green, and Iso's never does: a night green that made Walk's lawn as blue as shot 14 made Iso's
   a swimming pool. Fit on both. And the lawn table is only 40 % of the way from dusk to night at

@@ -6,8 +6,9 @@
 // in the tooltip (Ctrl, or ⌘ on a Mac), and greyed once its list is empty; pick Walk, Plan and Iso
 // from the View tabs, fit, go into Preview and out; go along the view bar by keyboard, each control
 // naming itself and its key; zoom, turn and turn north up; a map with one view has no View tabs and
-// greyed turn arrows; a map without modes has no mode tabs; the hint; and the save pill in its
-// three states. The phone's places are in phone.stories.tsx.
+// greyed turn arrows; a map without modes has no mode tabs; the hint, just over the FPS pill and
+// clear of the view bar at every width; and the save pill in its three states. The phone's places
+// are in phone.stories.tsx.
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Button } from "@glade/ui";
@@ -85,6 +86,12 @@ function Hud(props: {
   /** Made-up undo steps, the newest last; left out, there is no history at all. */
   steps?: readonly string[];
   mac?: boolean;
+  /** The map's width, as a window's; left out, 900 px. */
+  width?: number;
+  /** A made-up hint in place of the tool's own. */
+  hint?: string;
+  /** Made-up coordinates; left out, a short tile's. */
+  coords?: string;
 }) {
   const modes = useMemo(() => (props.withModes ? MODES : []), [props.withModes]);
   const [state, dispatch] = useReducer(
@@ -108,7 +115,7 @@ function Hud(props: {
   const [heading, setHeading] = useState(45);
   const history = useSteps(props.steps, props.mac);
   return (
-    <div style={HUD_BOX}>
+    <div style={{ ...HUD_BOX, width: props.width ?? HUD_BOX.width }}>
       {!state.preview && (
         <TopBar state={state} dispatch={dispatch} modes={modes} history={history} />
       )}
@@ -123,9 +130,9 @@ function Hud(props: {
         onNorthUp={() => setHeading(0)}
         heading={heading}
         fps={60}
-        coords="Tile 3.5, 4"
+        coords={props.coords ?? "Tile 3.5, 4"}
         history={history}
-        hint={toolHint(state)}
+        hint={props.hint ?? toolHint(state)}
       />
       <p style={{ position: "absolute", right: 16, bottom: 56, color: "white" }}>
         {`${state.view} ${state.camera}${state.preview ? " preview" : ""}`}
@@ -275,6 +282,105 @@ export const History: Story = {
     await expect(hint.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       bar.getBoundingClientRect().top,
     );
+  },
+};
+
+/** A long made-up hint, and made-up coordinates as long as the longest a game shows. */
+const LONG = {
+  hint: "Click to select. Drag a selected thing to move it, or hold Shift to add to the selection",
+  coords: "Block 123, 45 · Level 3 · Area E5",
+};
+
+/** The bottom left's parts and the view bar, and one interface pixel. */
+function bottomLeft(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  const hint = canvas.getByText(LONG.hint);
+  const fps = canvas.getByText("60 FPS");
+  const pills = fps.parentElement as HTMLElement;
+  const column = hint.parentElement as HTMLElement;
+  const bar = canvas.getByRole("toolbar", { name: "View controls" });
+  const u = parseFloat(getComputedStyle(bar).getPropertyValue("--u")) || 1;
+  return { hint, fps, pills, column, bar, u, box: bar.parentElement as HTMLElement };
+}
+
+/** Whether two boxes share any area (touching edges is fine). */
+function overlap(a: Element, b: Element) {
+  const [p, q] = [a.getBoundingClientRect(), b.getBoundingClientRect()];
+  const slack = 0.5;
+  return (
+    p.left < q.right - slack &&
+    q.left < p.right - slack &&
+    p.top < q.bottom - slack &&
+    q.top < p.bottom - slack
+  );
+}
+
+/** Two frames: the HUD has measured a change of size and placed itself. */
+const frames = () =>
+  new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+
+/**
+ * A window 1440 px wide (the map as wide): the hint stands in the column at the bottom left, its
+ * bottom 8 px over the FPS pill's top, clear of the view bar. A long hint wraps before the bar.
+ */
+export const HintOverTheFps: Story = {
+  args: { width: 1440, ...LONG },
+  play: async ({ canvasElement }) => {
+    const { hint, fps, pills, column, bar, u } = bottomLeft(canvasElement);
+    await frames();
+    await expect(column.hasAttribute("data-raised")).toBe(false);
+    await expect(hint.getBoundingClientRect().bottom).toBeCloseTo(
+      fps.getBoundingClientRect().top - 8 * u,
+      1,
+    );
+    await expect(hint.getBoundingClientRect().left).toBeCloseTo(
+      fps.getBoundingClientRect().left,
+      1,
+    );
+    await expect(hint.getBoundingClientRect().right).toBeLessThanOrEqual(
+      bar.getBoundingClientRect().left - 8 * u + 1,
+    );
+    for (const [a, b] of [
+      [hint, pills],
+      [hint, bar],
+      [pills, bar],
+    ]) {
+      await expect(overlap(a, b)).toBe(false);
+    }
+  },
+};
+
+/** The same at 1280 px, the narrowest desktop window: the hint wraps, still just over the pill. */
+export const HintOverTheFpsAt1280: Story = {
+  args: { width: 1280, ...LONG },
+  play: HintOverTheFps.play,
+};
+
+/**
+ * Every width from a tablet's 900 px to 1700 px: the hint, the pills and the view bar never
+ * overlap. While the hint and the pills fit left of the bar, the hint is 8 px over the pill; at
+ * the narrow end (900 px) they do not, and the column stands 8 px over the view bar.
+ */
+export const HintClearOfTheViewBar: Story = {
+  args: { width: 900, ...LONG },
+  play: async ({ canvasElement }) => {
+    const { hint, fps, pills, column, bar, u, box } = bottomLeft(canvasElement);
+    await frames();
+    await expect(column.hasAttribute("data-raised")).toBe(true);
+    await expect(column.getBoundingClientRect().bottom).toBeCloseTo(
+      bar.getBoundingClientRect().top - 8 * u,
+      1,
+    );
+    for (let width = 900; width <= 1700; width += 10) {
+      box.style.width = `${width}px`;
+      await frames();
+      const at = `at ${width} px`;
+      await expect([at, overlap(hint, pills)]).toEqual([at, false]);
+      await expect([at, overlap(hint, bar)]).toEqual([at, false]);
+      await expect([at, overlap(pills, bar)]).toEqual([at, false]);
+      const gap = fps.getBoundingClientRect().top - hint.getBoundingClientRect().bottom;
+      await expect([at, gap]).toEqual([at, expect.closeTo(8 * u, 1)]);
+    }
   },
 };
 

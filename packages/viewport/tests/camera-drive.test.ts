@@ -394,8 +394,9 @@ describe("the walk view", () => {
 
   it("stands the figure on the tile in the middle of the view, facing the way it looked", async () => {
     const { picked } = await walking();
-    // The view looked at (1, 2, 3): world (0.5, 1.5), the middle of tile (0, 1); 2 units a tile.
-    expect(picked).toEqual(["stand 1,3 facing 30"]);
+    // The ground in the middle of the view is (2.4, 4.6): world (1.2, 2.3), on tile (1, 2), whose
+    // middle is (1.5, 2.5); 2 units a tile. Not the tile under what the camera looks at, (1, 2, 3).
+    expect(picked).toEqual(["stand 3,5 facing 30"]);
   });
 
   it("walks the figure with W and S at its own speed, and A and D step sideways", async () => {
@@ -462,9 +463,43 @@ describe("the walk view", () => {
 
   it("leaves Walk for Iso and the top, and says where the figure is only in Walk", async () => {
     const { vp, scene } = await walking();
-    expect(vp.figure()).toEqual({ x: 0.5, y: 1.5, facing: 30, zoom: 1 });
+    expect(vp.figure()).toEqual({ x: 1.5, y: 2.5, facing: 30, zoom: 1 });
+    vp.setCamera("iso");
+    expect(vp.figure()).toBeNull();
+    vp.setCamera("walk");
+    vp.setCamera("top");
+    expect(scene.calls.filter((c) => c.startsWith("preset"))).toHaveLength(2);
+    expect(vp.figure()).toBeNull();
+  });
+
+  it("comes back to the very spot Iso looked at, when the figure has not walked", async () => {
+    const { vp, scene } = await walking();
+    vp.setCamera("iso");
+    // The ground that was in the middle of the view, not the middle of its tile.
+    expect(scene.calls).toEqual(["preset iso at 2.4,4.6"]);
+    // From the top and back, too.
+    vp.setCamera("top");
+    vp.setCamera("walk");
+    scene.calls = [];
+    vp.setCamera("top");
+    expect(scene.calls).toEqual(["preset top at 2.4,4.6"]);
+    // Switching between Iso and the top, no figure stands anywhere: the stage keeps its spot.
+    scene.calls = [];
     vp.setCamera("iso");
     expect(scene.calls).toEqual(["preset iso"]);
-    expect(vp.figure()).toBeNull();
+  });
+
+  it("comes back looking at the figure, once it has walked or was stood elsewhere", async () => {
+    const { vp, scene } = await walking();
+    // It walked a tile east.
+    scene.stage.standing = { ...scene.stage.standing, feet: [5, 0, 5] };
+    vp.setCamera("iso");
+    expect(scene.calls).toEqual(["preset iso"]);
+    // Stood elsewhere by the page (a reference spot): the view comes back to there.
+    vp.setCamera("walk");
+    vp.stand({ x: 10, y: 20, facing: 0 });
+    scene.calls = [];
+    vp.setCamera("iso");
+    expect(scene.calls).toEqual(["preset iso"]);
   });
 });

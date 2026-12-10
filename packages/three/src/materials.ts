@@ -399,16 +399,25 @@ export function skyMaterial(): ShaderMaterial {
       uTime: shared.uTime,
       uCurve: shared.uCurve,
       uCurveGround: shared.uCurveGround,
+      /**
+       * For a flat view from a slant: the lens the sky is drawn through, as the tangents of half
+       * its angle across and up. (0, 0): the camera's own lines of sight.
+       */
+      uLens: { value: new Vector2() },
     },
     side: BackSide,
     depthWrite: false,
     depthTest: false,
     fog: false,
     vertexShader: /* glsl */ `
+uniform vec2 uLens;
 varying vec3 vDir;
 void main() {
   vDir = position;
   vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  // A flat view's lines of sight all run one way: the sky would be one spot of itself, spread
+  // over the picture and growing with the zoom. With uLens it is drawn as a lens would show it.
+  if (uLens.y > 0.0) vDir = vec3(p.xy / p.w * uLens, -1.0) * mat3(viewMatrix);
   gl_Position = p.xyww;
 }`,
     fragmentShader: /* glsl */ `

@@ -14,7 +14,6 @@ import {
   DataUtils,
   DepthTexture,
   HalfFloatType,
-  OrthographicCamera,
   SRGBColorSpace,
   ShaderMaterial,
   Vector2,
@@ -203,7 +202,8 @@ void main() {
     const c = camera as Camera & { near: number; far: number };
     u.uNear.value = c.near;
     u.uFar.value = c.far;
-    u.uOrtho.value = camera instanceof OrthographicCamera ? 1 : 0;
+    // By what it draws, not by its class: a parallel projection keeps depth in even steps.
+    u.uOrtho.value = camera.projectionMatrix.elements[15] === 1 ? 1 : 0;
     u.uFocus.value = distance;
     u.uStart.value = f.start;
     u.uEnd.value = Math.max(f.end, f.start + 1e-3);

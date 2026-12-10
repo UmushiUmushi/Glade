@@ -9,6 +9,7 @@ import {
   boxBounds,
   distanceRange,
   fitDistance,
+  lensDistance,
   ORBIT_PITCH,
   orbitPosition,
   orbitStep,
@@ -19,6 +20,9 @@ import {
   yawPitch,
   shadowFit,
   shadowMapSize,
+  slantHalfHeight,
+  slantHalfRange,
+  slantShadowFit,
   topHalfRange,
   facingOf,
   walkMove,
@@ -321,6 +325,75 @@ describe("zoom limits", () => {
     expect(near.min).toBe(near.max);
     const top = topHalfRange(tiny, limits, 1);
     expect(top.min).toBe(top.max);
+  });
+});
+
+describe("the flat view from a slant", () => {
+  // A map 100 × 60 wide and 10 high.
+  const world = { x0: 0, x1: 100, y0: 0, y1: 10, z0: 0, z1: 60 };
+  const flat = { ...world, y1: 0 };
+  const sin = (deg: number) => Math.sin((deg * Math.PI) / 180);
+  const cos = (deg: number) => Math.cos((deg * Math.PI) / 180);
+
+  it("from straight above it is the top view's fit", () => {
+    expect(slantHalfHeight(flat, 0, 90, 2, 1)).toBeCloseTo(orthoHalfHeight(flat, 2, 1));
+    expect(slantHalfHeight(flat, 0, 90, 0.5, 1)).toBeCloseTo(orthoHalfHeight(flat, 0.5, 1));
+  });
+
+  it("fits a map seen from a slant: the ground's depth shrinks by the tilt, its width does not", () => {
+    // From the south at 30°: 60 deep shows 30 tall; 100 wide needs a half-height of 50 at 1:1.
+    expect(slantHalfHeight(flat, 0, 30, 4, 1)).toBeCloseTo(15);
+    expect(slantHalfHeight(flat, 0, 30, 1, 1)).toBeCloseTo(50);
+    // From a corner, a square is as wide as its diagonal.
+    const square = { x0: 0, x1: 100, y0: 0, y1: 0, z0: 0, z1: 100 };
+    expect(slantHalfHeight(square, 45, 35, 1, 1)).toBeCloseTo(50 * Math.SQRT2);
+    expect(slantHalfHeight(square, 45, 35, 4, 1)).toBeCloseTo(50 * Math.SQRT2 * sin(35));
+    // The margin is room round it.
+    expect(slantHalfHeight(square, 45, 35, 1)).toBeCloseTo(50 * Math.SQRT2 * 1.04);
+  });
+
+  it("fits the map's height too, round the middle of the map or round a point looked at", () => {
+    // 10 high stands 10 × cos(30°) tall on screen: half above the map's middle, half below.
+    expect(slantHalfHeight(world, 0, 30, 4, 1)).toBeCloseTo(15 + 5 * cos(30));
+    // Looking at the ground under the middle, all of the height is above.
+    expect(slantHalfHeight(world, 0, 30, 4, 1, [50, 0, 30])).toBeCloseTo(15 + 10 * cos(30));
+  });
+
+  it("stands its camera where a lens showing as much would", () => {
+    const d = lensDistance(30, 40);
+    expect(d * Math.tan((20 * Math.PI) / 180)).toBeCloseTo(30);
+    expect(lensDistance(60, 40)).toBeCloseTo(2 * d);
+  });
+
+  it("zooms in to 4 tiles across, and out to the whole map with 10 % round it, however it is turned", () => {
+    const limits = { margin: 0.1, tiles: 4, tile: 2 };
+    const range = slantHalfRange(world, limits, 2);
+    // Twice as wide as tall: 8 units across is a half-height of 2.
+    expect(2 * range.min * 2).toBeCloseTo(8);
+    // The ball round the map fills the middle 80 % of the view's height.
+    const r = 0.5 * Math.hypot(100, 10, 60);
+    expect(range.max).toBeCloseTo(r / 0.8);
+    // Turned any way, and tilted any way, the whole map is inside that.
+    for (const yaw of [0, 45, 90, 200]) {
+      for (const pitch of [15, 35, 89]) {
+        expect(slantHalfHeight(world, yaw, pitch, 2, 1)).toBeLessThanOrEqual(r);
+      }
+    }
+    // A view taller than wide fits the map in its width.
+    expect(slantHalfRange(world, limits, 0.5).max).toBeCloseTo(r / 0.5 / 0.8);
+    const tiny = { x0: 0, x1: 4, y0: 0, y1: 0, z0: 0, z1: 4 };
+    const near = slantHalfRange(tiny, limits, 1);
+    expect(near.min).toBe(near.max);
+  });
+
+  it("fits the sun's shadow box to all the ground it shows, round what it looks at", () => {
+    // From straight above, 30 up and down and 60 left and right: the corner is the farthest.
+    expect(slantShadowFit(30, 90, 2, 215)).toBeCloseTo(Math.hypot(30, 60));
+    // From a slant the ground shown runs farther: by 1 / sin of the tilt.
+    expect(slantShadowFit(30, 30, 2, 215)).toBeCloseTo(Math.hypot(60, 60));
+    // Never smaller than close up needs, never bigger than the map.
+    expect(slantShadowFit(2, 35, 2, 215)).toBe(18);
+    expect(slantShadowFit(300, 15, 2, 215)).toBe(215);
   });
 });
 
