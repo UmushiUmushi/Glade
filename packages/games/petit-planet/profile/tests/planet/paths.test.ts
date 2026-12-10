@@ -16,7 +16,9 @@ const corners = planet.paths?.corners;
 const allAllowed = (map: MapDoc, on = game) =>
   cornerCells(map, "pathCorners").every((v) => corners?.allowed(on, map, v.x, v.y));
 
-const p3 = (map: MapDoc, on = game) => validate(map, on).filter((v) => v.ruleId === "P3");
+/** What rule P3 finds on the map (only P3 runs: the other rules take far longer). */
+const p3 = (map: MapDoc, on = game) =>
+  validate(map, on, { rules: on.rules.filter((r) => r.id === "P3") });
 
 describe("the island's paths", () => {
   it("are the paths layer, one path type a tile, of entries of the path kind", () => {
