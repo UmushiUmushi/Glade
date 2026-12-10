@@ -287,6 +287,37 @@ describe("Iso is a calm tabletop view", () => {
     expect(light.uCloud.value.y).toBeCloseTo(clouds!.strength, 6);
   }, 120_000);
 
+  it("shows the lawn as one even green over the whole island, and its light and deep areas close in", async () => {
+    const s = await inIso();
+    const { stage } = s.scene;
+    // The lawn's pattern fades by the distance from the camera along the ground, in tiles: whole
+    // to far[0], gone by far[1] (Petit Planet's land.ts, patternShows).
+    const look = resolveLook(island.style.defaults) as unknown as {
+      terrain: { land: { lawn: { pattern: { far: [number, number] } } } };
+    };
+    const [whole, gone] = look.terrain.land.lawn.pattern.far;
+    const k = s.scene.scale;
+    const camera = () => ({ x: stage.camera.position.x / k, y: stage.camera.position.z / k });
+    // At Fit the island's nearest point lies past where the pattern is gone: the whole island
+    // is one even green, not blotched by the pattern's light and deep areas.
+    const c = camera();
+    const nearest = {
+      x: Math.min(Math.max(c.x, bounds.x), bounds.x + bounds.w),
+      y: Math.min(Math.max(c.y, bounds.y), bounds.y + bounds.h),
+    };
+    expect(Math.hypot(nearest.x - c.x, nearest.y - c.y)).toBeGreaterThan(gone);
+    // Close in, the ground in the middle of the view shows the pattern whole.
+    s.vp.zoom(20, MIDDLE);
+    s.frame();
+    const t = stage.controls.target;
+    expect(Math.hypot(t.x / k - camera().x, t.z / k - camera().y)).toBeLessThan(whole);
+    // And in Walk, round the figure.
+    s.vp.setCamera("walk");
+    s.frame();
+    const f = stage.controls.target;
+    expect(Math.hypot(f.x / k - camera().x, f.z / k - camera().y)).toBeLessThan(whole);
+  }, 120_000);
+
   it("leaves Walk curved: the style's bend, through the walk camera's lens", async () => {
     const s = await inIso();
     s.vp.setCamera("walk");

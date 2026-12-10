@@ -391,10 +391,10 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
   corner in the picture is not the place that puts the map in the middle of it: near corners move
   more on screen than far ones. Centre by what shows, then step the camera in (`lensFit` in
   `packages/three/src/pick.ts`).
-- **What blotches the lawn from far off** is mostly its own two greens (`gladePattern` in Petit
+- **What blotched the lawn from far off** was mostly its own two greens (`gladePattern` in Petit
   Planet's `land.ts`), not the clouds' shadows: with the clouds' strength at 0 in the look, the whole
-  island in Iso still shows big light and deep green patches. Test a change to one with the other
-  turned off.
+  island in Iso still showed big light and deep green patches. The pattern now fades far off
+  (`pattern.far` in `look/planet.json`). Test a change to one with the other turned off.
 - **In 3D `viewport.pointAt` finds the island's ground only:** over the sea it gives null, so a sweep
   of points across the view hits only where the island shows (`flat-iso.browser.test.ts`).
 - **A dev server of your own:** another job may hold ports 5173 and 3000. Start the server with

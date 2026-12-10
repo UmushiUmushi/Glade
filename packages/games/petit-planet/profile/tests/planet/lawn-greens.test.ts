@@ -20,11 +20,14 @@ import {
   type Greens,
   LAND_PARS,
   lawnGreen,
+  evenPattern,
   lawnPattern,
+  lawnPatternSeen,
   lawnTone,
   leafGreen,
   openTone,
   PATTERN_LAYERS,
+  patternShows,
   patternUniform,
   TILE,
   tuftColor,
@@ -289,7 +292,7 @@ describe("the pattern that mixes the two greens", () => {
     for (const h of [0, 7, 12, 19, 21]) expect(pattern(h)).toEqual(patternUniform(P));
     // The shaders' pattern reads the place on the ground only: no camera, no time.
     const body = LAND_PARS.slice(LAND_PARS.indexOf("vec2 gladePatternAt0"));
-    const fn = body.slice(0, body.indexOf("vec3 gladeGreen"));
+    const fn = body.slice(0, body.indexOf("float gladePatternShows"));
     expect(fn).toContain("float gladePattern(vec2 xz, bool exact)");
     for (const word of ["cameraPosition", "viewMatrix", "uTime", "time"])
       expect(fn.includes(word), word).toBe(false);
@@ -300,6 +303,62 @@ describe("the pattern that mixes the two greens", () => {
       expect(LAND_PARS).toContain(Math.cos(turn).toFixed(9));
       expect(LAND_PARS).toContain(`vec2(${at[0].toFixed(4)}, ${at[1].toFixed(4)})`);
     }
+  });
+});
+
+describe("far off the lawn is even", () => {
+  /** The pattern as it shows `d` tiles from the camera, on a grid every 1.3 3D units. */
+  const seen = (d: number) => {
+    const out: number[] = [];
+    for (let i = 0; i < 120; i++)
+      for (let j = 0; j < 120; j++) out.push(lawnPatternSeen(P, i * 1.3, j * 1.3, d));
+    return out;
+  };
+  const mean = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length;
+  const spread = (a: number[]) => Math.sqrt(mean(a.map((x) => (x - mean(a)) ** 2)));
+
+  it("shows the whole pattern near the camera and none past pattern.far, in Walk's range and Iso's", () => {
+    // Whole as far as the lawn's tufts reach, gone well before Iso shows the whole island (its
+    // nearest point is 78 tiles from the camera then: flat-iso.browser.test.ts).
+    const tufts = land.leaves.tufts.steps;
+    expect(P.far[0]).toBeGreaterThanOrEqual(tufts[tufts.length - 1][0]);
+    expect(P.far[1]).toBeLessThan(78);
+    expect(patternShows(P, 0)).toBe(1);
+    expect(patternShows(P, P.far[0])).toBe(1);
+    expect(patternShows(P, (P.far[0] + P.far[1]) / 2)).toBeCloseTo(0.5, 6);
+    expect(patternShows(P, P.far[1])).toBe(0);
+    expect(patternShows(P, 1000)).toBe(0);
+    // Near: the pattern itself, every light and deep area of it.
+    for (const [x, z] of [
+      [1.3, 2.6],
+      [40, -12],
+      [-77.7, 5],
+    ])
+      expect(lawnPatternSeen(P, x, z, 10)).toBeCloseTo(lawnPattern(P, x, z), 12);
+    expect(spread(seen(P.far[0]))).toBeGreaterThan(0.25);
+  });
+
+  it("far off is one even blend of the two greens, about the pattern's average: no blotches, no shift", () => {
+    const far = seen(P.far[1]);
+    expect(spread(far)).toBe(0);
+    expect(far[0]).toBe(evenPattern(P));
+    // The lawn far off is as light on average as near: only its areas are gone.
+    expect(Math.abs(evenPattern(P) - mean(seen(0)))).toBeLessThan(0.03);
+    // Halfway, the areas show at half their strength.
+    expect(spread(seen((P.far[0] + P.far[1]) / 2)) / spread(seen(0))).toBeCloseTo(0.5, 2);
+  });
+
+  it("the shaders fade it the same way, by the distance along the ground, and every grass takes it", () => {
+    expect(patternUniform(P).slice(5)).toEqual(P.far);
+    const shows = LAND_PARS.slice(LAND_PARS.indexOf("float gladePatternShows(vec2 xz)"));
+    const fn = shows.slice(0, shows.indexOf("// What grass's colour"));
+    // An orthographic view is far from everything (gladeGroundTiles).
+    expect(fn).toContain("if (isOrthographic) return 0.0;");
+    expect(fn).toContain(`length(xz - cameraPosition.xz) / ${TILE.toFixed(1)}`);
+    expect(fn).toContain("1.0 - smoothstep(uPattern[5], uPattern[6], d)");
+    // The even blend is the pattern's at the middle of the field (evenPattern).
+    expect(fn).toContain("smoothstep(uPattern[3], uPattern[4], 0.5)");
+    expect(fn).toContain("mix(even, gladePattern(xz, exact), gladePatternShows(xz))");
   });
 });
 

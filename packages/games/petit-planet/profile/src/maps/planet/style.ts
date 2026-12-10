@@ -174,8 +174,10 @@ const lawn = z
         share: num.min(0).max(1),
         from: num.min(0).max(1),
         to: num.min(0).max(1),
+        far: z.tuple([num.min(0), num.min(0)]),
       })
-      .refine((p) => p.to > p.from, "blends from `from` up to `to`"),
+      .refine((p) => p.to > p.from, "blends from `from` up to `to`")
+      .refine((p) => p.far[1] > p.far[0], "fades from `far[0]` out to `far[1]`"),
   })
   .refine(
     (l) => Object.values(l.greens).every((row) => l.hours.every(([, column]) => column in row)),
