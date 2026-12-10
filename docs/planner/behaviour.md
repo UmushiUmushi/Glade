@@ -47,8 +47,8 @@
 
 ### Moving the view
 
-The map has up to three views: **Plan** (2D, from above, north up), **Iso** (3D, from an angle,
-the island flat) and **Walk** (3D, the game's own camera: close behind a small figure that stands on the map). A map type with one view shows no view control. A map opens in the
+The map has up to three views: **Plan** (2D, from above, north up), **Iso** (3D, from above at
+an angle, the island flat, north up when it opens) and **Walk** (3D, the game's own camera: close behind a small figure that stands on the map). A map type with one view shows no view control. A map opens in the
 view it was last seen in; a new map opens in Iso, or in the Plan on a device that can't run 3D.
 
 | Input                                             | Does                                                                                                                                                                              |
@@ -65,7 +65,7 @@ view it was last seen in; a new map opens in Iso, or in the Plan on a device tha
 | `Q` / `E`                                         | Iso and Walk: turn the view left / right, while held.                                                                                                                             |
 | The compass's **◀** **▶**                         | Iso and Walk: turn the view one step (45°) per click.                                                                                                                             |
 | `N` · a click on the compass needle               | North up again.                                                                                                                                                                   |
-| `F` · Fit                                         | Shows the whole map, or the selection when there is one.                                                                                                                          |
+| `F` · Fit                                         | Shows the whole map, or the selection when there is one. In Iso it also turns north up and tilts back to 50°.                                                                     |
 | `Z` · the View control                            | `Z`: Plan ↔ the last 3D view used (Iso the first time). The control offers Plan, Iso, Walk.                                                                                       |
 | `P` · Preview                                     | Hides every panel. The Camera is in hand: the view moves, nothing can be changed, and tool keys, mode keys and menus do nothing. Leaving Preview gives back the tool from before. |
 
@@ -85,13 +85,18 @@ view it was last seen in; a new map opens in Iso, or in the Plan on a device tha
   moves the view nearer to the figure or farther from it, and never walks it; a turn looks around
   the figure; `N` turns it to face north; a drag slides the ground, and the figure with it; and Fit
   jumps to the selection, or to the middle of the map.
-- **Iso is flat, Walk is curved** ([the viewport](screen.md#viewport)). In Iso the ground does not
-  fall away and nothing gets smaller with distance: a tile at the far edge is as wide on screen as
-  one at the near edge, and a row of tiles is a straight line, however the view is turned, tilted
-  or zoomed. Example: zoom out until the whole island shows, and its far side is as wide as its
-  near side. Pictures: [one spot in Iso](img/iso-flat.jpg), [the whole island](img/iso-flat-whole.jpg),
-  [the same spot in Walk](img/iso-flat-walk.jpg), [a tree picked at the island's edge](img/iso-flat-edge.jpg);
-  and Iso as it was, curved: [the spot](img/iso-flat-before.jpg), [the whole island](img/iso-flat-before-whole.jpg).
+- **Iso is a calm tabletop view, Walk is curved** ([the viewport](screen.md#viewport)). Iso opens,
+  and Fit comes back, north up and square to the screen, looking down at 50° through a gentle lens
+  (35° from the top of the picture to the bottom), with the whole island filling the view and 4 %
+  of it left round the island where it is tightest. The ground does not fall away: a row of tiles
+  is a straight line however the view is turned, tilted or zoomed, and the far edge is a little
+  narrower than the near one, so the eye reads which side is far. Example: open a new island on a
+  laptop, and its far edge is about two thirds as wide as its near edge. The island stays clear and the
+  sea round it fades into the haze toward the far side. Seen whole, the clouds' shadows are faint;
+  close in they are whole. `Q`, `E`, the compass and a right drag turn and tilt from there.
+  Pictures at 1440 × 900: [Iso now](img/iso-lens.jpg) and [before, with no lens](img/iso-lens-before.jpg);
+  on a phone: [now](img/iso-lens-phone.jpg) and [before](img/iso-lens-before-phone.jpg);
+  [close in](img/iso-lens-close.jpg).
 - **Iso to Walk and back keeps the spot.** Walk stands the figure on the tile that was in the
   middle of Iso. Back in Iso, that same spot is in the middle again, as close in and as tilted as
   Iso was left, and turned the way Walk looked. After a walk, Iso looks at where the figure stands

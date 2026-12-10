@@ -544,8 +544,14 @@ describe("the sea", () => {
     const land = Math.min(2 * profile.land.x[0] - 1, 2 * profile.land.y[0] - 1);
     expect(deepest).toBeLessThan(land);
     expect(profile.beach.level).toBeGreaterThan(look.world.sea?.level ?? -0.35);
-    // Out well past the map.
-    expect(Math.min(...inside)).toBeLessThan(-W / 4);
+    // Out far past the map: twice its diagonal from its middle, so in Iso, where the world is
+    // flat, its rim lies deep in the haze.
+    const far = Math.max(
+      ...Array.from({ length: sea.arrays.vertexCount }, (_, i) =>
+        Math.hypot(sea.arrays.position[3 * i] - W / 2, sea.arrays.position[3 * i + 2] - H / 2),
+      ),
+    );
+    expect(far).toBeCloseTo(2 * Math.hypot(W, H), 3);
   });
 });
 

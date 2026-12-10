@@ -230,9 +230,9 @@ export const SheetZoomButtons: Story = {
 };
 
 /**
- * The board's compass shows where north is: Iso looks from the south-east, so north is 45° to the
- * right. Turn left swings it to 90°, a click on the needle turns north up, and Z goes to the Plan
- * (north up, the arrows greyed) and back to Iso.
+ * The board's compass shows where north is: Iso opens north up, square to the screen. Turn left
+ * swings north 45° to the right, a click on the needle turns north up again, and Z goes to the
+ * Plan (north up, the arrows greyed) and back to Iso.
  */
 export const BoardCompassAndZ: Story = {
   name: "Board compass and Z",
@@ -243,9 +243,16 @@ export const BoardCompassAndZ: Story = {
     const north = menu.getByRole("button", { name: "North up" });
     const says = (words: string) =>
       waitFor(() => expect(north).toHaveAccessibleDescription(words), SLOW);
+    await says("North is up");
+    // North is up before the 3D view is there too, and a turn then does nothing: click until a
+    // turn takes, looking a few drawn frames after each click.
+    const turnLeft = menu.getByRole("button", { name: "Turn left" });
+    await waitFor(async () => {
+      await userEvent.click(turnLeft);
+      for (let i = 0; i < 4; i++) await new Promise((done) => requestAnimationFrame(done));
+      await expect(north).not.toHaveAccessibleDescription("North is up");
+    }, SLOW);
     await says("North is 45° to the right");
-    await userEvent.click(menu.getByRole("button", { name: "Turn left" }));
-    await says("North is 90° to the right");
     await userEvent.click(north);
     await says("North is up");
     north.blur();

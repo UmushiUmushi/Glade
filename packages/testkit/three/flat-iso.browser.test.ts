@@ -1,18 +1,20 @@
-// Iso shows the island flat, in a real browser (the `browser` test project): the real viewport
-// with the real 3D scene. In Iso the world does not bend and its camera has no lens, so a tile at
-// the near edge is as wide on screen as one at the far edge and a row of tiles is a straight line.
-// The camera still stands somewhere, so the look's haze and grass detail go by its distance.
-// Walk bends the world as the style says. Iso to Walk and back shows the same spot in the middle
-// of the view. And the pointer lands on the tile under it, in the middle of the island and at its
-// edge: the ground a click places on, and the thing a hover or a click picks.
+// Iso is a calm tabletop view, in a real browser (the `browser` test project): the real viewport
+// with the real 3D scene. Iso opens, and Fit comes back, north up and square to the screen, looking
+// down at 50° through a gentle lens (ISO_FOV), with the whole island filling the view. The ground
+// stays flat: no bend, straight rows, the far edge a little narrower than the near one. The haze
+// begins past the island, so the sea fades toward the far side, and the clouds' shadows are faint
+// over the whole island. Walk bends the world as the style says. Iso to Walk and back shows the
+// same spot in the middle of the view. And the pointer lands on the tile under it all over the
+// view, at the island's corners and in its middle: the ground a click places on, and the thing a
+// hover or a click picks.
 
 import { bind, type Doc, type Entity, type ThingRef } from "@glade/core";
 import { petitPlanet, putPlant, type MapDoc } from "@glade/petit-planet-profile";
 import { islandCatalog } from "@glade/petit-planet-profile/samples";
 import { resolveLook } from "@glade/render";
-import { MapScene, shared } from "@glade/three";
+import { CAMERA_PRESETS, ISO_FOV, light, MapScene, shared } from "@glade/three";
 import { createViewport, tileCentre, type Viewport } from "@glade/viewport";
-import { Vector3, type Camera } from "three";
+import { PerspectiveCamera, Vector3, type Camera } from "three";
 import { afterEach, describe, expect, it } from "vitest";
 
 const island = bind(petitPlanet.maps.planet, islandCatalog);
@@ -26,7 +28,7 @@ const cornerTree: Entity = { id: "corner", type: "island-oak", X: 3, Y: 3 };
 const middleTree: Entity = { id: "middle", type: "island-oak", X: 80, Y: 72 };
 
 function islandDoc(): Doc {
-  const doc = island.newDoc("Flat", {}, new Date("2026-12-01T00:00:00Z")) as MapDoc;
+  const doc = island.newDoc("Iso", {}, new Date("2026-12-01T00:00:00Z")) as MapDoc;
   putPlant(doc, cornerTree as never);
   putPlant(doc, middleTree as never);
   return doc;
@@ -90,24 +92,40 @@ async function inIso(): Promise<Shown> {
 
 /**
  * Where a point of the map's ground shows on the canvas, in CSS px (world units in); with
- * `height`, the point that high over (x, y), in 3D units.
+ * `height`, the point that high over (x, y), in 3D units. `behind` is true for a point behind
+ * the camera, which shows nowhere.
  */
-function onScreen(s: Shown, x: number, y: number, height?: number): { x: number; y: number } {
+function onScreen(
+  s: Shown,
+  x: number,
+  y: number,
+  height?: number,
+): { x: number; y: number; behind: boolean } {
   const k = s.scene.scale;
   const cam = s.scene.stage.camera;
   cam.updateMatrixWorld();
-  const p = new Vector3(x * k, height ?? s.scene.groundAt(x * k, y * k), y * k).project(cam);
-  return { x: ((p.x + 1) / 2) * W, y: ((1 - p.y) / 2) * H };
+  const world = new Vector3(x * k, height ?? s.scene.groundAt(x * k, y * k), y * k);
+  const behind = world.clone().applyMatrix4(cam.matrixWorldInverse).z >= 0;
+  const p = world.project(cam);
+  return { x: ((p.x + 1) / 2) * W, y: ((1 - p.y) / 2) * H, behind };
 }
 
 /** Where a point of level ground shows: the lawn's height all over, the beach's slope left out. */
 const onLevel = (s: Shown, x: number, y: number) => onScreen(s, x, y, 0);
 
-/**
- * Whether a camera draws with no lens: lines of sight side by side, nothing smaller for being
- * far. A lens divides by the depth (the last number of its projection is 0, not 1).
- */
-const lensFree = (cam: Camera) => cam.projectionMatrix.elements[15] === 1;
+/** Whether a point shows on the canvas. */
+const inView = (p: { x: number; y: number; behind: boolean }) =>
+  !p.behind && p.x >= 0 && p.x <= W && p.y >= 0 && p.y <= H;
+
+/** Whether a camera draws through a lens: far things smaller (its projection divides by depth). */
+const throughLens = (cam: Camera) => cam.projectionMatrix.elements[15] === 0;
+
+/** The camera's tilt: degrees down from level to what it looks at. */
+function tilt(s: Shown): number {
+  const { position, target } = s.vp.sceneCamera()!;
+  const d = position.map((v, i) => v - target[i]);
+  return (Math.asin(d[1] / Math.hypot(...d)) * 180) / Math.PI;
+}
 
 const tileOf = (p: { x: number; y: number } | null) =>
   p ? { x: Math.floor(p.x), y: Math.floor(p.y) } : null;
@@ -130,96 +148,143 @@ function middleAndEdges(): { x: number; y: number }[] {
   ];
 }
 
-describe("Iso shows the island flat", () => {
-  it("draws every tile the same size, near and far, and a row of tiles as a straight line", async () => {
+/** The island's four corners on screen, on level ground: north-west, north-east, south-west, south-east. */
+const corners = (s: Shown) => {
+  const [x0, y0, x1, y1] = [bounds.x, bounds.y, bounds.x + bounds.w, bounds.y + bounds.h];
+  return [onLevel(s, x0, y0), onLevel(s, x1, y0), onLevel(s, x0, y1), onLevel(s, x1, y1)];
+};
+
+/** Iso as it opens, and as Fit brings it back: north up, square, tilted 50°, the island filling it. */
+function expectFitted(s: Shown): void {
+  const { stage } = s.scene;
+  expect(stage.mode).toBe("iso");
+  expect(s.vp.heading()).toBeCloseTo(0, 6);
+  expect(tilt(s)).toBeCloseTo(CAMERA_PRESETS.iso.pitch, 6);
+  expect(tilt(s)).toBeGreaterThanOrEqual(50);
+  expect(tilt(s)).toBeLessThanOrEqual(55);
+  // Through a real, gentle lens.
+  expect(throughLens(stage.camera)).toBe(true);
+  expect((stage.camera as PerspectiveCamera).fov).toBe(ISO_FOV);
+  expect(ISO_FOV).toBeGreaterThanOrEqual(30);
+  expect(ISO_FOV).toBeLessThanOrEqual(35);
+  const [nw, ne, sw, se] = corners(s);
+  // Square to the screen: the far edge and the near edge level, the island in the middle.
+  expect(ne.y).toBeCloseTo(nw.y, 6);
+  expect(se.y).toBeCloseTo(sw.y, 6);
+  expect((nw.x + ne.x) / 2).toBeCloseTo(W / 2, 1);
+  expect((sw.x + se.x) / 2).toBeCloseTo(W / 2, 1);
+  // The far edge gently narrower than the near one.
+  const far = ne.x - nw.x;
+  const near = se.x - sw.x;
+  expect(far / near).toBeGreaterThan(0.6);
+  expect(far / near).toBeLessThan(0.9);
+  // The whole island in view, filling it: the map's box, as high as its land may rise, with 4 %
+  // of the view round it where it is tightest (the Plan's margin).
+  for (const p of [nw, ne, sw, se]) expect(inView(p)).toBe(true);
+  const box = s.scene.stage.world;
+  const cam = s.scene.stage.camera;
+  const reach = [box.x0, box.x1].flatMap((x) =>
+    [box.y0, box.y1].flatMap((y) => [box.z0, box.z1].map((z) => new Vector3(x, y, z).project(cam))),
+  );
+  const across = Math.max(...reach.map((p) => Math.abs(p.x)));
+  const up = Math.max(...reach.map((p) => Math.abs(p.y)));
+  expect(across).toBeLessThanOrEqual(0.92 + 1e-6);
+  expect(up).toBeLessThanOrEqual(0.92 + 1e-6);
+  expect(Math.max(across, up)).toBeCloseTo(0.92, 4);
+}
+
+describe("Iso is a calm tabletop view", () => {
+  it("opens north up and square to the screen, tilted 50° through a gentle lens, the island filling the view", async () => {
     const s = await inIso();
-    const { stage } = s.scene;
-    expect(lensFree(stage.camera)).toBe(true);
-    // The world is not bent: the ground does not fall away toward the horizon.
-    expect(shared.uCurve.value).toBe(0);
-    // How wide a tile is on screen: from its west corner to its east one.
-    const wide = (x: number, y: number) => {
-      const [a, b] = [onLevel(s, x, y), onLevel(s, x + 1, y)];
-      return Math.hypot(b.x - a.x, b.y - a.y);
-    };
-    const y = Math.floor(bounds.y + bounds.h / 2);
-    // Iso looks north-west: the south-east corner is the near edge, the north-west one the far.
-    const near = wide(bounds.x + bounds.w - 1, bounds.y + bounds.h - 1);
-    const far = wide(bounds.x, bounds.y);
-    expect(near).toBeGreaterThan(1);
-    expect(far).toBeCloseTo(near, 6);
-    expect(wide(bounds.x + bounds.w / 2, y)).toBeCloseTo(near, 6);
-    // A row of tiles, from the west edge to the east: evenly spaced along one straight line.
-    const row = Array.from({ length: bounds.w + 1 }, (_, i) => onLevel(s, bounds.x + i, y));
-    const [first, last] = [row[0], row[row.length - 1]];
-    const length = Math.hypot(last.x - first.x, last.y - first.y);
-    let off = 0;
-    let uneven = 0;
-    row.forEach((p, i) => {
-      // How far the point is off the line from the first to the last, in px.
-      const cross = (p.x - first.x) * (last.y - first.y) - (p.y - first.y) * (last.x - first.x);
-      off = Math.max(off, Math.abs(cross) / length);
-      const along = Math.hypot(p.x - first.x, p.y - first.y);
-      uneven = Math.max(uneven, Math.abs(along - (i / bounds.w) * length));
-    });
-    expect(off).toBeLessThan(1e-6);
-    expect(uneven).toBeLessThan(1e-6);
-    // And the other way round: evenly spaced points on a line of the screen are evenly spaced
-    // on a straight line of the ground.
-    const picks = [-150, -75, 0, 75, 150].map((dx) => s.vp.pointAt({ x: MIDDLE.x + dx, y: 220 }));
-    expect(picks.every((p) => p !== null)).toBe(true);
-    const steps = picks.slice(1).map((p, i) => ({ x: p!.x - picks[i]!.x, y: p!.y - picks[i]!.y }));
-    for (const step of steps) {
-      expect(step.x).toBeCloseTo(steps[0].x, 3);
-      expect(step.y).toBeCloseTo(steps[0].y, 3);
-    }
+    expectFitted(s);
   }, 120_000);
 
-  it("stays flat turned, tilted and zoomed", async () => {
+  it("comes back there on Fit, after a turn, a tilt and a zoom; Q / E and a right drag still turn and tilt", async () => {
     const s = await inIso();
     s.vp.turn(70);
-    s.vp.drag("turn", 0, -200, MIDDLE);
+    s.frame();
+    expect(s.vp.heading()).not.toBeCloseTo(0, 1);
+    const before = tilt(s);
+    s.vp.drag("turn", 0, -50, MIDDLE);
+    s.frame();
+    expect(tilt(s)).toBeCloseTo(before - 20, 6);
     s.vp.zoom(3, { x: 200, y: 300 });
     s.frame();
-    expect(lensFree(s.scene.stage.camera)).toBe(true);
-    expect(shared.uCurve.value).toBe(0);
-    const size = (x: number, y: number) => {
-      const [a, b, c] = [onLevel(s, x, y), onLevel(s, x + 1, y), onLevel(s, x, y + 1)];
-      return [Math.hypot(b.x - a.x, b.y - a.y), Math.hypot(c.x - a.x, c.y - a.y)];
-    };
-    const near = size(bounds.x + bounds.w - 1, bounds.y + bounds.h - 1);
-    const far = size(bounds.x, bounds.y);
-    expect(far[0]).toBeCloseTo(near[0], 6);
-    expect(far[1]).toBeCloseTo(near[1], 6);
+    s.vp.fit();
+    s.frame();
+    expectFitted(s);
   }, 120_000);
 
-  it("stands its camera where a lens showing as much would, so the look's distances hold", async () => {
+  it("keeps the ground flat: no bend, and a row of tiles is a straight line, turned, tilted and zoomed", async () => {
     const s = await inIso();
-    const away = () => {
-      const cam = s.vp.sceneCamera()!;
-      return Math.hypot(...cam.position.map((v, i) => v - cam.target[i]));
+    const straight = () => {
+      // The world is not bent: the ground does not fall away toward the horizon.
+      expect(shared.uCurve.value).toBe(0);
+      const y = Math.floor(bounds.y + bounds.h / 2);
+      const row = Array.from({ length: bounds.w + 1 }, (_, i) =>
+        onLevel(s, bounds.x + i, y),
+      ).filter(inView);
+      expect(row.length).toBeGreaterThan(4);
+      const [first, last] = [row[0], row[row.length - 1]];
+      const length = Math.hypot(last.x - first.x, last.y - first.y);
+      for (const p of row) {
+        // How far the point is off the line from the first to the last, in px.
+        const cross = (p.x - first.x) * (last.y - first.y) - (p.y - first.y) * (last.x - first.x);
+        expect(Math.abs(cross) / length).toBeLessThan(1e-3);
+      }
     };
-    // How tall the picture is where the camera looks, in 3D units: the canvas over a unit's px.
-    const shown = () => {
-      const { target } = s.vp.sceneCamera()!;
-      const k = s.scene.scale;
-      const at = (dy: number) => onScreen(s, target[0] / k, target[2] / k, target[1] + dy);
-      const pitch = Math.asin((s.vp.sceneCamera()!.position[1] - target[1]) / away());
-      // A unit straight up shows cos(pitch) of its length.
-      return (H / Math.abs(at(1).y - at(0).y)) * Math.cos(pitch);
-    };
-    const tan20 = Math.tan((20 * Math.PI) / 180);
-    const far = away();
-    expect(far * tan20 * 2).toBeCloseTo(shown(), 4);
-    // One step closer shows 25 % less, and the camera comes as much nearer.
-    s.vp.zoomStep(1);
+    straight();
+    s.vp.turn(70);
+    s.vp.drag("turn", 0, -100, MIDDLE);
+    s.vp.zoom(3, MIDDLE);
     s.frame();
-    expect(away()).toBeCloseTo(far * 0.8, 6);
-    expect(away() * tan20 * 2).toBeCloseTo(shown(), 4);
-    // To three.js it is no orthographic camera: that one stands nowhere, and the look would leave
-    // out its haze and the lawn's leaves, which go by the camera's distance.
-    const cam = s.scene.stage.camera as { isOrthographicCamera?: boolean };
+    straight();
+  }, 120_000);
+
+  it("draws the haze, the lawn's leaves and the sky through its own lens, and the sea fades past the island", async () => {
+    const s = await inIso();
+    const { stage } = s.scene;
+    // To three.js it is a perspective camera: the looks work out the haze and the lawn's leaves
+    // from where it stands, as for Walk.
+    const cam = stage.camera as { isPerspectiveCamera?: boolean; isOrthographicCamera?: boolean };
+    expect(cam.isPerspectiveCamera).toBe(true);
     expect(cam.isOrthographicCamera).not.toBe(true);
+    // The haze begins past the island's farthest corner from the camera: the island is clear,
+    // and the sea round it fades toward the far side.
+    const [from, , , slide] = light.uHaze.value.toArray();
+    const k = s.scene.scale;
+    const p = stage.camera.position;
+    let farthest = 0;
+    for (const x of [bounds.x, bounds.x + bounds.w])
+      for (const y of [bounds.y, bounds.y + bounds.h])
+        farthest = Math.max(farthest, Math.hypot(x * k - p.x, y * k - p.z));
+    expect(from + slide).toBeGreaterThanOrEqual(farthest - 1e-6);
+    expect(from + slide).toBeLessThan(farthest + from);
+    // Zoomed in, the haze stays behind what the camera looks at.
+    s.vp.zoom(8, MIDDLE);
+    s.frame();
+    const t = stage.controls.target;
+    const q = stage.camera.position;
+    const [from2, , , slide2] = light.uHaze.value.toArray();
+    expect(from2 + slide2).toBeGreaterThan(Math.hypot(t.x - q.x, t.z - q.z));
+    // The sky is drawn through the camera's own lens: no stand-in lens of its own.
+    const sky = stage.sky.material as unknown as { uniforms: Record<string, unknown> };
+    expect(sky.uniforms.uLens).toBe(undefined);
+  }, 120_000);
+
+  it("shows the clouds' shadows faint over the whole island, and whole close in", async () => {
+    const s = await inIso();
+    const clouds = resolveLook(island.style.defaults).light.chain?.clouds;
+    expect(clouds?.strength).toBeGreaterThan(0);
+    // At Fit a quarter of their strength: the lawn is not blotched by them.
+    expect(light.uCloud.value.y).toBeCloseTo(clouds!.strength * 0.25, 6);
+    // Close in, all of it, as in the game's own camera.
+    s.vp.zoom(20, MIDDLE);
+    s.frame();
+    expect(light.uCloud.value.y).toBeCloseTo(clouds!.strength, 6);
+    s.vp.setCamera("walk");
+    s.frame();
+    expect(light.uCloud.value.y).toBeCloseTo(clouds!.strength, 6);
   }, 120_000);
 
   it("leaves Walk curved: the style's bend, through the walk camera's lens", async () => {
@@ -229,12 +294,11 @@ describe("Iso shows the island flat", () => {
     const look = resolveLook(island.style.defaults);
     expect(look.world.curvature.enabled).toBe(true);
     expect(shared.uCurve.value).toBeCloseTo(1 / (2 * look.world.curvature.radius), 12);
-    expect(lensFree(s.scene.stage.camera)).toBe(false);
     // Back in Iso it is flat again.
     s.vp.setCamera("iso");
     s.frame();
     expect(shared.uCurve.value).toBe(0);
-    expect(lensFree(s.scene.stage.camera)).toBe(true);
+    expect((s.scene.stage.camera as PerspectiveCamera).fov).toBe(ISO_FOV);
   }, 120_000);
 
   it("keeps the spot in the middle of the view from Iso to Walk and back", async () => {
@@ -248,6 +312,7 @@ describe("Iso shows the island flat", () => {
     const beside = s.vp.pointAt({ x: MIDDLE.x + 120, y: MIDDLE.y + 40 });
     expect(spot).not.toBeNull();
     const heading = s.vp.heading();
+    const tilted = tilt(s);
 
     s.vp.setCamera("walk");
     s.frame();
@@ -258,7 +323,7 @@ describe("Iso shows the island flat", () => {
 
     s.vp.setCamera("iso");
     s.frame();
-    // Back: the very spot is in the middle again, as close in and turned the same way.
+    // Back: the very spot is in the middle again, as close in, as tilted and turned the same way.
     const back = s.vp.pointAt(MIDDLE);
     expect(back!.x).toBeCloseTo(spot!.x, 4);
     expect(back!.y).toBeCloseTo(spot!.y, 4);
@@ -266,15 +331,18 @@ describe("Iso shows the island flat", () => {
     expect(besideBack!.x).toBeCloseTo(beside!.x, 4);
     expect(besideBack!.y).toBeCloseTo(beside!.y, 4);
     expect(s.vp.heading()).toBeCloseTo(heading, 6);
+    expect(tilt(s)).toBeCloseTo(tilted, 6);
     expect(shared.uCurve.value).toBe(0);
   }, 120_000);
 
-  it("comes back from a walk looking at where the figure stands", async () => {
+  it("comes back from a walk looking at where the figure stands, as close in", async () => {
     const s = await inIso();
     s.vp.zoom(6, MIDDLE);
     s.frame();
+    /** How wide the tile in the middle of the view is on screen. */
     const wide = () => {
-      const [a, b] = [onLevel(s, 80, 72), onLevel(s, 81, 72)];
+      const p = s.vp.pointAt(MIDDLE)!;
+      const [a, b] = [onLevel(s, p.x - 0.5, p.y), onLevel(s, p.x + 0.5, p.y)];
       return Math.hypot(b.x - a.x, b.y - a.y);
     };
     const tileWidth = wide();
@@ -292,15 +360,45 @@ describe("Iso shows the island flat", () => {
     const middle = s.vp.pointAt(MIDDLE);
     expect(middle!.x).toBeCloseTo(stood.x, 4);
     expect(middle!.y).toBeCloseTo(stood.y, 4);
-    // As close in as Iso was left.
-    expect(wide()).toBeCloseTo(tileWidth, 6);
+    expect(wide()).toBeCloseTo(tileWidth, 4);
   }, 120_000);
 
-  it("lands on the tile under the pointer, in the middle of the island and at its edge", async () => {
+  it("lands on the tile under the pointer all over the view", async () => {
     const s = await inIso();
-    const check = () => {
+    const sweep = () => {
+      let hits = 0;
+      for (let i = 0; i <= 8; i++) {
+        for (let j = 0; j <= 8; j++) {
+          const at = { x: (W * i) / 8, y: (H * j) / 8 };
+          const p = s.vp.pointAt(at);
+          if (!p) continue;
+          hits++;
+          // The point found shows right under the pointer: the very point, not only its tile.
+          const back = onScreen(s, p.x, p.y);
+          expect(back.x, `${at.x},${at.y} across`).toBeCloseTo(at.x, 2);
+          expect(back.y, `${at.x},${at.y} down`).toBeCloseTo(at.y, 2);
+        }
+      }
+      return hits;
+    };
+    // At Fit, half the view and more lies over the island (the sea is no ground to place on).
+    expect(sweep()).toBeGreaterThan(40);
+    // Turned, tilted low and zoomed in: far ground is past reach, the near is all hit.
+    s.vp.turn(-110);
+    s.vp.drag("turn", 0, -200, MIDDLE);
+    s.vp.zoom(4, MIDDLE);
+    s.frame();
+    expect(sweep()).toBeGreaterThan(20);
+  }, 120_000);
+
+  it("lands on the tile under the pointer at the island's four corners and in its middle", async () => {
+    const s = await inIso();
+    const check = (want: number) => {
+      let checked = 0;
       for (const tile of middleAndEdges()) {
         const at = onScreen(s, tile.x + 0.5, tile.y + 0.5);
+        if (!inView(at)) continue;
+        checked++;
         // What a click places on, and what the coordinates read: the very point, not only its
         // tile (a hundredth of a tile is under a pixel at the closest zoom).
         const p = s.vp.pointAt(at);
@@ -308,21 +406,23 @@ describe("Iso shows the island flat", () => {
         expect(p!.x, `tile ${tile.x},${tile.y} across`).toBeCloseTo(tile.x + 0.5, 2);
         expect(p!.y, `tile ${tile.x},${tile.y} down`).toBeCloseTo(tile.y + 0.5, 2);
       }
+      expect(checked).toBeGreaterThanOrEqual(want);
     };
-    // The whole island in view.
-    check();
+    // The whole island in view: all nine.
+    check(9);
     // Close in on the far corner, tilted low: the edge of the island, at the edge of the view.
     const corner = onScreen(s, bounds.x + 0.5, bounds.y + 0.5);
     s.vp.zoom(10, corner);
     s.vp.drag("turn", 0, -300, MIDDLE);
     s.frame();
-    check();
+    check(1);
     // And at the near corner, turned.
     s.vp.fit();
     s.vp.turn(-110);
+    s.frame();
     s.vp.zoom(10, onScreen(s, bounds.x + bounds.w - 0.5, bounds.y + bounds.h - 0.5));
     s.frame();
-    check();
+    check(1);
   }, 120_000);
 
   it("hovers over and picks the thing under the pointer, in the middle and at the edge", async () => {

@@ -67,17 +67,19 @@ function alone(map: MapDoc, layer: string, thing: Entity): MapDoc {
 }
 
 /**
- * The sea: a disc around the island, centered on the map and reaching well past the beach, so that
- * on a flat world the sky shows beyond it (on a curved one it bends away first). Fine enough to
- * bend with curvature. It starts `inset` inside the map's edge, under the beach's sand: so it meets
- * the island's skirt with no seam between them, and it never lies under the land, where a river's
- * see-through water would show the sea a little under its surface instead of its own bed.
+ * The sea: a disc around the island, centered on the map and reaching far past the beach, twice
+ * the map's diagonal from its middle, so that in Iso, where the world is flat, its rim lies deep
+ * in the haze and never shows (on a curved world it bends away first). Its rings are close by the
+ * island and wider far out, fine enough to bend with curvature where it shows. It starts `inset`
+ * inside the map's edge, under the beach's sand: so it meets the island's skirt with no seam
+ * between them, and it never lies under the land, where a river's see-through water would show
+ * the sea a little under its surface instead of its own bed.
  */
 function seaPlane(level: number, w: number, h: number, inset: number): MeshArrays {
   const b = new QuadBuilder({});
   const [cx, cz] = [w / 2, h / 2];
-  const radius = Math.hypot(w, h) * 0.75;
-  const rings = 24;
+  const radius = Math.hypot(w, h) * 2;
+  const rings = 40;
   const segs = 96;
   // Round the circle, with the inner edge's four corners among the angles, so each inner edge lies
   // on one side of it.
@@ -96,7 +98,7 @@ function seaPlane(level: number, w: number, h: number, inset: number): MeshArray
       Math.abs(Math.sin(a)) > 1e-9 ? (h / 2 - inset) / Math.abs(Math.sin(a)) : Infinity,
     );
   const at = (i: number, a: number): V3 => {
-    const r = edge(a) + ((radius - edge(a)) * i) / rings;
+    const r = edge(a) + (radius - edge(a)) * (i / rings) ** 2;
     return [cx + Math.cos(a) * r, level, cz + Math.sin(a) * r];
   };
   for (let i = 0; i < rings; i++) {
