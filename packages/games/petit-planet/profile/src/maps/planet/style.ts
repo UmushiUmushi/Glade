@@ -8,6 +8,7 @@ import { z } from "zod";
 import type { Look as CoreLook, Style as CoreStyle } from "@glade/render";
 import { TUFT_STEPS, type LandLook } from "./render3d/land";
 import type { PatchLook } from "./render3d/water-look";
+import type { SeaLook } from "./render3d/sea-look";
 
 export interface ColorStyle {
   /**
@@ -57,8 +58,14 @@ export interface ColorStyle {
   deep: string;
   fall: string;
   foam: string;
-  /** Sea around the island. Defaults to water. */
+  /**
+   * The sea round the island, as it looks in the noon sun (render3d/sea-look.ts): `sea` its deep
+   * blue further out (water when left out), `seaShallow` the light band of shallow water round the
+   * coast, `seaFoam` the thin line of foam where it meets the beach.
+   */
   sea?: string;
+  seaShallow: string;
+  seaFoam: string;
   /** Snow on top of plants and items, where shared.objects.snow > 0. */
   snow?: string;
   /**
@@ -127,6 +134,11 @@ export interface SharedStyle {
       foam: { height: number; spread: number };
     };
   };
+  /**
+   * The sea round the island and the beach's shore (render3d/sea-look.ts; docs/look/README.md,
+   * The sea and the shore), in tiles out from the map's edge.
+   */
+  sea: SeaLook;
   /**
    * `snow` 0..1: how much of the upward faces of plants and items is snow-covered. `glass` 0..1:
    * how solid see-through model parts (finish "glass") look.
@@ -342,6 +354,37 @@ const shared = z.object({
       foam: z.object({ height: num, spread: num }),
     }),
   }),
+  sea: z
+    .object({
+      shallow: z.tuple([num.min(0), num.min(0)]),
+      fade: z.tuple([num.min(0), num.min(0)]),
+      edge: z.object({ share: num.min(0).max(1), in: num.positive(), reach: num.positive() }),
+      foam: z.object({
+        at: num.min(0),
+        width: num.positive(),
+        wobble: num.min(0),
+        size: num.positive(),
+        lace: num.min(0).max(1),
+      }),
+      wet: z.object({ wobble: num.min(0).max(1) }),
+      patches: z.object({
+        strength: num.min(0).max(1),
+        size: num.positive(),
+        share: num.min(0).max(1),
+        radius: z.tuple([num.positive(), num.positive()]),
+        soft: num.min(0).max(1),
+        drift: num.min(0),
+        fine: z.tuple([num.positive(), num.positive()]),
+      }),
+    })
+    .refine((s) => s.shallow[1] > s.shallow[0], "turns deep further out than it starts")
+    .refine((s) => s.fade[1] > s.fade[0], "fades whole further out than it starts")
+    .refine((s) => s.fade[0] >= s.shallow[1], "is deep blue before it fades")
+    .refine(
+      (s) => s.foam.at - s.foam.wobble - s.foam.width / 2 > 0,
+      "keeps its foam out on the water, past the map's edge",
+    )
+    .refine((s) => s.patches.fine[1] > s.patches.fine[0], "shows its patches close in"),
   objects: z.object({
     toonSteps: num,
     snow: num.min(0).max(1).optional(),
@@ -375,6 +418,8 @@ const colors = z.object({
   fall: color,
   foam: color,
   sea: color.optional(),
+  seaShallow: color,
+  seaFoam: color,
   snow: color.optional(),
   glow: color.optional(),
 });

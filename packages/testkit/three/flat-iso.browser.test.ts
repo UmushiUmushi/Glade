@@ -486,3 +486,105 @@ describe("Iso is a calm tabletop view", () => {
     }
   }, 120_000);
 });
+
+type Rgb = [number, number, number];
+
+/** The picture the last frame drew, read off the 3D canvas straight after it. */
+function picture(s: Shown): (x: number, y: number) => Rgb {
+  s.frame();
+  s.frame();
+  const c = s.scene.stage.renderer.domElement;
+  const off = new OffscreenCanvas(c.width, c.height);
+  const g = off.getContext("2d", { willReadFrequently: true });
+  if (!g) throw new Error("no 2D canvas");
+  g.drawImage(c, 0, 0);
+  const { data, width } = g.getImageData(0, 0, c.width, c.height);
+  const k = c.width / W;
+  return (x, y) => {
+    const i = (Math.round(y * k) * width + Math.round(x * k)) * 4;
+    return [data[i], data[i + 1], data[i + 2]];
+  };
+}
+
+const luma = ([r, g, b]: Rgb) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+const step = (a: Rgb, b: Rgb) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
+
+/** Tilt the camera to about `deg` degrees down (a right drag up or down), and draw. */
+function tiltTo(s: Shown, deg: number): number {
+  s.vp.drag("turn", 0, (deg - tilt(s)) / 0.4, MIDDLE);
+  s.frame();
+  return tilt(s);
+}
+
+describe("Iso stands the island on a soft backdrop", () => {
+  it("fades the sea into the backdrop of the hour, round the whole view at Fit and only far out close in; Walk keeps its sky", async () => {
+    const s = await inIso();
+    const sky = s.scene.stage.sky.material as unknown as { uniforms: Record<string, unknown> };
+    // The sky below the horizon and the sea take the same backdrop.
+    expect(sky.uniforms.uBackdrop).toBe(light.uBackdrop);
+    expect(light.uBackdrop.value.w).toBe(1);
+    // At Fit the view's edges fade into it all round the island.
+    expect(light.uEdgeFade.value).toBe(1);
+    // Close in the sea at the view's edges keeps its colour; it still fades far out.
+    s.vp.zoom(10, MIDDLE);
+    s.frame();
+    expect(light.uEdgeFade.value).toBe(0);
+    expect(light.uBackdrop.value.w).toBe(1);
+    // Walk has its own sky and horizon (not in this change): no backdrop there.
+    s.vp.setCamera("walk");
+    s.frame();
+    expect(light.uBackdrop.value.w).toBe(0);
+    expect(light.uEdgeFade.value).toBe(0);
+    s.vp.setCamera("iso");
+    s.vp.fit();
+    s.frame();
+    expect(light.uBackdrop.value.w).toBe(1);
+    expect(light.uEdgeFade.value).toBe(1);
+  }, 120_000);
+
+  it("shows no horizon line or band edge at Fit or at any tilt Iso goes to", async () => {
+    const s = await inIso();
+    const mid = bounds.x + bounds.w / 2;
+    const fov = (ISO_FOV * Math.PI) / 180;
+    let lowest = Infinity;
+    for (const want of [50, 89, 65, 40, 30, 25, 20, 15]) {
+      const t = tiltTo(s, want);
+      lowest = Math.min(lowest, t);
+      const at = picture(s);
+      // Where the horizon is, level with the camera: in view only tilted low.
+      const horizon = H / 2 - (H / 2) * (Math.tan((t * Math.PI) / 180) / Math.tan(fov / 2));
+      if (t >= 30) expect(horizon, `tilt ${t}`).toBeLessThan(0);
+      // From the top of the view down to the sea 20 tiles out from the island's far edge: the
+      // horizon, the sky and the backdrop, and the sea fading into it. Soft gradients only: no
+      // row more than a few steps from the one above it, on any channel, across the whole width.
+      // Squeezed by the tilt, the sea's fade takes up to 10 a row at 640 × 400 tilted lowest;
+      // main's sky band jumped by 151 at 25°.
+      const far = Math.min(H, onLevel(s, mid, bounds.y - 20).y);
+      if (horizon > 0) expect(far, `tilt ${t}`).toBeGreaterThan(horizon + 10);
+      let worst = 0;
+      for (let x = 2; x < W - 2; x += 26)
+        for (let y = 1; y < far; y++) worst = Math.max(worst, step(at(x, y - 1), at(x, y)));
+      expect(worst, `tilt ${t}: a step of ${worst} between rows`).toBeLessThanOrEqual(12);
+    }
+    expect(lowest).toBeCloseTo(15, 0);
+  }, 300_000);
+
+  it("shows a light band of shallow water round the coast, deeper blue further out", async () => {
+    const s = await inIso();
+    const at = picture(s);
+    // West of the island, through its middle, at Fit.
+    const y = bounds.y + bounds.h / 2;
+    const out = (d: number) => {
+      const p = onLevel(s, bounds.x - d, y);
+      return at(p.x, p.y);
+    };
+    const shallow = [1, 2, 3].map(out);
+    const deep = [10, 12, 14, 16, 18].map(out);
+    for (const c of [...shallow, ...deep]) expect(c[2], `${c}`).toBeGreaterThan(c[0]);
+    // Light for the first tiles out, a deeper blue further out: no flat sheet of one colour.
+    const light = Math.min(...shallow.map(luma));
+    const darkest = Math.min(...deep.map(luma));
+    expect(light - darkest).toBeGreaterThan(25);
+    expect(Math.max(...shallow.map(luma)) - light).toBeLessThan(8);
+  }, 120_000);
+});
