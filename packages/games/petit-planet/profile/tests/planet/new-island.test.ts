@@ -110,6 +110,28 @@ describe("a new island", () => {
     }
   });
 
+  it("takes a ramp 2 tiles wide up each hill's first step, on a straight stretch of its north edge", () => {
+    const t = terrainGrid(map);
+    /** The first raised block north from the hill's middle, in column x. */
+    const foot = (x: number, middle: number) => {
+      let y = middle;
+      while (t[y - 1][x].h > lawnLevel) y--;
+      return y;
+    };
+    for (const hill of HILLS) {
+      const { x: mid, y: middle, rx } = hill.tiers[0][0];
+      // The first column from the middle out where the edge runs straight for three blocks.
+      const x = Array.from({ length: 2 * rx }, (_, i) => mid + (i % 2 ? -1 : 1) * (i >> 1)).find(
+        (x) => [x - 1, x + 1].every((n) => foot(n, middle) === foot(x, middle)),
+      );
+      expect(x, hill.name).toBeDefined();
+      const y = foot(x!, middle);
+      // Facing south, its high end on the edge of block row y (rules.test.ts, I6).
+      const ramp = addItems(structuredClone(map), item("incline-2x3", 2 * x! - 2, 2 * y - 6, 180));
+      expect(validate(ramp, game), hill.name).toEqual([]);
+    }
+  });
+
   it("has terraces at least TERRACE blocks wide: a raised block's neighbors that near are no lower", () => {
     const t = terrainGrid(map);
     // Every block on a terrace has blocks of the terrace under it all around, TERRACE blocks deep.

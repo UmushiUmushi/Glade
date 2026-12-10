@@ -367,7 +367,9 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
 - **A new island's hills triple its 3D triangles** (cliff faces and their grass lips): the test
   browser, drawing in software, took twice as long over a story that stayed in Iso on it (79 s for
   `PreviewKeepsThePanels`, against a 150 s limit). A story that checks controls and not the 3D
-  picture shows the Plan first (`showPlan` in `apps/web/src/app/app.stories.tsx`).
+  picture shows the Plan first (`showPlan` in `apps/web/src/app/app.stories.tsx`). A cliff's corner
+  costs far more triangles than a straight run: round ellipses for the hills cost a fifth more than
+  the squarer ovals they have now (`SQUARENESS` in `new-island.ts`).
 - **A tooltip in a whole-planner story:** the tooltip waits 600 ms, which leaves `findBy`'s default
   1 s only 400 ms, and CI's coverage run holds the page up longer than that. Pass a long timeout
   (`SLOW`) when you wait for one there. A 1.2 s busy loop in a `setTimeout` after the hover makes
@@ -458,3 +460,6 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
 - **A click on the chosen button of a `ToolGroup`** reaches React Aria as an empty selection, so
   `onChoose` never hears it. The rail's paint tools need that click (it gives the Pointer back):
   `onChooseAgain` gets it.
+- **Cropping or comparing pictures:** Playwright's own ffmpeg reads no PNG or JPEG and has no
+  `hstack`, and there is no Python imaging library. Load the pictures in a Playwright page instead
+  (an `img` scaled with CSS, `image-rendering: pixelated`, in a clipped box) and take a screenshot.

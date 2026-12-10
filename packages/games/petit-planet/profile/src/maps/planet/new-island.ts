@@ -4,8 +4,9 @@
 //
 // A hill is a few tiers, from its foot up, each a level higher than the one under it. A tier is the
 // blocks inside any of its ovals that also lie at least TERRACE blocks inside the tier under it,
-// less any part thinner than three blocks (an oval's tip). So every terrace is at least TERRACE
-// wide, and neighbors never differ by more than one level (T3), which a ramp climbs (I6).
+// with any notch narrower than three blocks filled and any part thinner than three blocks (an
+// oval's tip) left out. So every terrace is at least TERRACE wide, and neighbors never differ by
+// more than one level (T3), which a ramp climbs (I6).
 // A pond is water at the level of its ground, only where no block around it is lower: it never
 // falls off an edge (W2) or leaks at a corner (W4). Nothing changes on locked terrain: the beach,
 // the ring of land next to it and the town center stay as they are (T2, T4, W1).
@@ -14,7 +15,7 @@ import { cellsInRect } from "./space";
 import { newMap, setTerrain, terrainAt, terrainSize, type MapDoc } from "./model";
 import { isTerrainLocked, type Profile } from "./profile";
 
-/** An ellipse of terrain blocks: its middle and its half widths. */
+/** A squarish oval of terrain blocks (SQUARENESS): its middle and its half widths. */
 export interface Oval {
   x: number;
   y: number;
@@ -105,8 +106,17 @@ export const PONDS: readonly Pond[] = [
   { name: "hilltop pond", ovals: [{ x: 46, y: 103, rx: 4, ry: 3 }] },
 ];
 
+/**
+ * How square an oval is: 2 is an ellipse, with a corner at every block of its edge but at its four
+ * ends; 3 stays round but runs straight for many blocks along each side. A ramp's top rests on such
+ * a straight edge (I6) and a waterfall fits in one (W2); and the 3D view builds a cliff's corner
+ * from many more triangles than a straight run, so the hills cost a fifth fewer triangles.
+ */
+export const SQUARENESS = 3;
+
 function inOval(b: Oval, tx: number, ty: number): boolean {
-  return ((tx - b.x) / b.rx) ** 2 + ((ty - b.y) / b.ry) ** 2 <= 1;
+  const p = SQUARENESS;
+  return Math.abs((tx - b.x) / b.rx) ** p + Math.abs((ty - b.y) / b.ry) ** p <= 1;
 }
 
 const inAny = (ovals: readonly Oval[], tx: number, ty: number) =>
@@ -138,10 +148,15 @@ function grow(inside: Set<number>, w: number, reach: number): Set<number> {
   return out;
 }
 
-/** `inside` without its parts thinner than 3 blocks: no lone spikes at an ellipse's tip. */
+/** `inside` without its parts thinner than 3 blocks: no lone spikes at an oval's tip. */
 function smooth(inside: Set<number>, w: number): Set<number> {
   const kept = grow(shrink(inside, w, 1), w, 1);
   return new Set([...inside].filter((k) => kept.has(k)));
+}
+
+/** `inside` with its notches narrower than 3 blocks filled, where two ovals meet. */
+function fill(inside: Set<number>, w: number): Set<number> {
+  return shrink(grow(inside, w, 1), w, 1);
 }
 
 /** Raise the hills and fill the ponds on a map with flat land (newMap's). */
@@ -158,7 +173,7 @@ export function shapeLand(map: MapDoc, profile: Profile): void {
     hill.tiers.forEach((tier, i) => {
       const raw = new Set<number>();
       for (const k of under) if (inAny(tier, k % w, Math.floor(k / w))) raw.add(k);
-      const here = smooth(raw, w);
+      const here = smooth(new Set([...fill(raw, w)].filter((k) => under.has(k))), w);
       for (const k of here) {
         const [tx, ty] = [k % w, Math.floor(k / w)];
         setTerrain(map, tx, ty, { h: profile.land.defaultLevel + i + 1, water: false });
