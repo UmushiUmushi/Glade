@@ -341,6 +341,35 @@ export class MapScene {
   }
 
   /**
+   * Where flat boxes of the map (world units: a paint tool's cells) show on the canvas now: each
+   * at the ground's height under its middle, bent with the world, as its four corners (north-west,
+   * north-east, south-east, south-west), x and y in CSS px from the canvas's top left; null for a
+   * box with a corner behind the camera or past its near or far plane.
+   */
+  groundBoxes(
+    boxes: readonly { x: number; y: number; w: number; h: number }[],
+  ): (number[] | null)[] {
+    const proj = this.projector();
+    if (!proj) return boxes.map(() => null);
+    const k = this.scale;
+    return boxes.map((b) => {
+      const y = this.ground ? this.ground(b.x + b.w / 2, b.y + b.h / 2) : 0;
+      const out: number[] = [];
+      for (const [x, z] of [
+        [b.x, b.y],
+        [b.x + b.w, b.y],
+        [b.x + b.w, b.y + b.h],
+        [b.x, b.y + b.h],
+      ]) {
+        const q = projectPoint(proj, x * k, y, z * k);
+        if (!q || q[2] < -1 || q[2] > 1) return null;
+        out.push(q[0], q[1]);
+      }
+      return out;
+    });
+  }
+
+  /**
    * Whether a point at canvas point (x, y), at a depth as thingShapes gives it, is in front of the
    * ground drawn there (a tenth of a world unit behind it still counts): the sky hides nothing.
    */

@@ -4,6 +4,7 @@
 // each map says what to draw; the viewport draws it.
 
 export * from "./camera-input";
+export * from "./cell-marks";
 export * from "./environment";
 export * from "./fingers";
 export * from "./fps";

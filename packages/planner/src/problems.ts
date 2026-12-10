@@ -69,6 +69,24 @@ export const SAVE_PROBLEM: RuleText = {
   fix: "Your changes stay while this page is open. Try again from the save status.",
 };
 
+/**
+ * The note a paint tool adds when the layer it paints is hidden (docs/planner/behaviour.md, Paint
+ * tools): "Paths are hidden", by the Layers row's name. One message per row.
+ */
+export function hiddenLayerNote(row: { id: string; label: string }): {
+  id: string;
+  text: RuleText;
+} {
+  return {
+    id: `hidden:${row.id}`,
+    text: {
+      title: `${row.label} are hidden`,
+      explanation: `Nothing changes what you can't see: ${row.label} are hidden in Layers, so nothing was painted.`,
+      fix: `Show ${row.label} in Layers, then paint again.`,
+    },
+  };
+}
+
 /** A rule's words, or plain ones for a rule the table lacks (the contract tests prevent it). */
 export function ruleTextOf(ruleId: string, text: RuleTextTable): RuleText {
   return Object.hasOwn(text, ruleId)

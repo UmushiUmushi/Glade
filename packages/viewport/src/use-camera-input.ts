@@ -78,8 +78,8 @@ function pointIn(el: Element, e: { clientX: number; clientY: number }) {
 type Point = { x: number; y: number };
 
 /**
- * What hears a left drag that carries things (the Pointer's drag on the selection), in CSS px from
- * the map's top left.
+ * What hears a left drag the tool takes instead of the view (the Pointer's drag on the selection,
+ * a paint tool's stroke), in CSS px from the map's top left.
  */
 export interface ThingDrag {
   /** The pointer moved there. */
@@ -88,6 +88,17 @@ export interface ThingDrag {
   drop(at: Point): void;
   /** Esc, a right click, or the pointer lost: everything goes back as it was. */
   cancel(): void;
+  /** The cursor while it lasts: four arrows ("move") when left out. */
+  cursor?: string;
+}
+
+/** Holds the pointer for a drag, so the drag goes on when it leaves the map. */
+function hold(d: Drag) {
+  try {
+    d.box.setPointerCapture(d.pointer);
+  } catch {
+    // A pointer that is already gone can't be held: the drag still works over the map.
+  }
 }
 
 /** Lets go of the pointer a drag held. */
@@ -163,8 +174,8 @@ export interface MapClicks {
   /**
    * A left press of a mouse or a pen that has moved DRAG_START_PX, with a tool that takes clicks:
    * asked with where the press went down, the pointer's type and the keys held then. It gives what
-   * hears a drag that carries things (the Pointer's drag on the selection), or null: the drag
-   * slides the map.
+   * hears a drag the tool takes (the Pointer's drag on the selection, a paint tool's stroke), or
+   * null: the drag slides the map.
    */
   onThingDrag?: (from: Point, pointerType: string, keys: ClickKeys) => ThingDrag | null;
 }
@@ -245,12 +256,15 @@ export function useCameraDrag(
   const { onClick, onThingDrag } = clicks;
   const drag = useRef<Drag | null>(null);
   const [dragging, setDragging] = useState<Dragging>(null);
+  /** The cursor the tool's drag asks for while it lasts. */
+  const [dragCursor, setDragCursor] = useState<string | undefined>(undefined);
   /** Ends the drag under way, if any, and gives it back. */
   const finish = useCallback((): Drag | null => {
     const d = drag.current;
     if (!d) return null;
     drag.current = null;
     setDragging(null);
+    setDragCursor(undefined);
     release(d);
     return d;
   }, []);
@@ -268,12 +282,7 @@ export function useCameraDrag(
     const d = pressOf(e, kind, hand);
     drag.current = d;
     if (d.moving) setDragging("view");
-    try {
-      // Hold the pointer, so the drag goes on when it leaves the map.
-      d.box.setPointerCapture(e.pointerId);
-    } catch {
-      // A pointer that is already gone can't be held: the drag still works over the map.
-    }
+    hold(d);
   };
   const move = (e: PointerEvent<HTMLElement>) => {
     const d = drag.current;
@@ -285,6 +294,7 @@ export function useCameraDrag(
     if (!d.moving) {
       if (!isDrag(e.clientX - d.from.x, e.clientY - d.from.y)) return;
       setDragging(begun(d, hand, onThingDrag));
+      setDragCursor(d.things?.cursor);
     }
     const at = pointIn(e.currentTarget, e);
     if (d.things) d.things.move(at);
@@ -300,7 +310,7 @@ export function useCameraDrag(
   };
   /** Whether a drag carries things now: the map then outlines and names nothing under it. */
   const carrying = () => !!drag.current?.things;
-  return { dragging, start, move, end, carrying };
+  return { dragging, dragCursor, start, move, end, carrying };
 }
 
 /** Whether a pointer event is a finger on a touch screen (a pen and a mouse are not). */
@@ -459,14 +469,14 @@ export function useCameraKeys(viewport: RefObject<Viewport | null>, on: boolean)
  * All of the camera's input for the map's box: the wheel, the trackpad, fingers and the keys, the
  * pointer handlers to put on the box (a finger goes to the fingers, a mouse or a pen to the drag),
  * and its cursor (an open hand with the Hand in hand, a closed one while the view is dragged, four
- * arrows while a drag carries things).
+ * arrows while a drag carries things, or the one the tool's drag asks for).
  */
 export function useCameraInput(
   box: RefObject<HTMLElement | null>,
   viewport: RefObject<Viewport | null>,
   options: MapClicks & { handDrag?: boolean; cameraKeys?: boolean },
 ) {
-  const { dragging, start, move, end, carrying } = useCameraDrag(
+  const { dragging, dragCursor, start, move, end, carrying } = useCameraDrag(
     viewport,
     !!options.handDrag,
     options,
@@ -476,7 +486,7 @@ export function useCameraInput(
   useCameraKeys(viewport, options.cameraKeys !== false);
   const cursor =
     dragging === "things"
-      ? "move"
+      ? (dragCursor ?? "move")
       : dragging === "view"
         ? "grabbing"
         : options.handDrag
