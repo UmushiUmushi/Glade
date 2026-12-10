@@ -394,3 +394,6 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
   Planet) the same in dark while `ink` and `alert` turn light for dark cards; Glade's own float
   turns dark. So words on a float take `on-float` or `alert-on-float`, never `ink` or `alert`, and
   a new text colour on a surface gets its pair in `TEXT_PAIRS` (`packages/ui/src/theme/contrast.ts`).
+- **CI stops at installing Chromium** with "Unable to locate package fonts-…": the runner is
+  broken, not the change. Its package list (`apt update`) reached only packages.microsoft.com, not
+  Ubuntu's archive. Run the failed job again (`gh run rerun <id> --failed`); it passes on another runner.
