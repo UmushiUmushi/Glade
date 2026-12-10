@@ -369,3 +369,8 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
   code in and Vite reloads it, but after a few swaps the dev server stopped seeing changes and
   served the last code it had. Check what it serves before you trust a picture
   (`curl localhost:<port>/@fs/<file>`), or start it again.
+- **Pictures with the player in them:** `MapScene.capture` shows the figure only for a request with
+  a `pose` (or the live Walk view); a `pose` with a high `pitch` (about 40) is an Iso-like shot
+  with the figure, at `pose.at` in tiles. A throwaway page like `packages/testkit/render/page`
+  with its own doc and Playwright's Chromium takes them; delete the page after. Playwright's
+  ffmpeg can't read PNG: make a JPEG in the page (`canvas.toDataURL("image/jpeg")`).
