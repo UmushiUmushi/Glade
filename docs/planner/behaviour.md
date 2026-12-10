@@ -47,8 +47,8 @@
 
 ### Moving the view
 
-The map has up to three views: **Plan** (2D, from above, north up), **Iso** (3D, from an angle) and
-**Walk** (3D, the game's own camera: close behind a small figure that stands on the map). A map type with one view shows no view control. A map opens in the
+The map has up to three views: **Plan** (2D, from above, north up), **Iso** (3D, from an angle,
+the island flat) and **Walk** (3D, the game's own camera: close behind a small figure that stands on the map). A map type with one view shows no view control. A map opens in the
 view it was last seen in; a new map opens in Iso, or in the Plan on a device that can't run 3D.
 
 | Input                                             | Does                                                                                                                                                                              |
@@ -85,6 +85,17 @@ view it was last seen in; a new map opens in Iso, or in the Plan on a device tha
   moves the view nearer to the figure or farther from it, and never walks it; a turn looks around
   the figure; `N` turns it to face north; a drag slides the ground, and the figure with it; and Fit
   jumps to the selection, or to the middle of the map.
+- **Iso is flat, Walk is curved** ([the viewport](screen.md#viewport)). In Iso the ground does not
+  fall away and nothing gets smaller with distance: a tile at the far edge is as wide on screen as
+  one at the near edge, and a row of tiles is a straight line, however the view is turned, tilted
+  or zoomed. Example: zoom out until the whole island shows, and its far side is as wide as its
+  near side. Pictures: [one spot in Iso](img/iso-flat.jpg), [the whole island](img/iso-flat-whole.jpg),
+  [the same spot in Walk](img/iso-flat-walk.jpg), [a tree picked at the island's edge](img/iso-flat-edge.jpg);
+  and Iso as it was, curved: [the spot](img/iso-flat-before.jpg), [the whole island](img/iso-flat-before-whole.jpg).
+- **Iso to Walk and back keeps the spot.** Walk stands the figure on the tile that was in the
+  middle of Iso. Back in Iso, that same spot is in the middle again, as close in and as tilted as
+  Iso was left, and turned the way Walk looked. After a walk, Iso looks at where the figure stands
+  now.
 - **`Space` is held, not pressed.** `Space` is left to a control that has the keyboard (it presses
   the button), to a field you type in, and to the
   [keyboard cursor](#the-keyboard-cursor-for-keyboard-only-use) when it is on.
