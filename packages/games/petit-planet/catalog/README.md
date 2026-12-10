@@ -17,23 +17,29 @@ only the game's profile, `@glade/core` and `@glade/render` (ESLint keeps it so).
 
 ## The items
 
-Footprints in tiles; the drawer shows them on hover.
+Footprints in tiles; the drawer shows them on hover. They follow the game's rule (the profile's
+README, [Item sizes](../profile/README.md#item-sizes)): a normal item covers 1 × 1 tile and its
+model fills it; half a tile is only for small things, and none of these is one. The teapot, the
+candle and the potted plant are 1 × 1 on the ground; on a table they will be smaller (things on
+tables come in Phase 3), and `placeable` keeps their place on a table's top for then.
+
+![The player beside the chair and the barrel, with the bookcase, the lamp post, the potted plant, the teapot and the candle](../../../../docs/planner/img/item-sizes-figure-iso.jpg)
 
 ![The drawer with the 20 base items](../../../../docs/planner/img/base-catalog-drawer.png)
 
 | Category          | Item          | Kind     | Footprint | Notes                                        |
 | ----------------- | ------------- | -------- | --------- | -------------------------------------------- |
 | Basic Furniture   | Round Table   | item     | 1 × 1     | a top with a 3 × 3 grid (`surface`)          |
-|                   | Chair         | item     | ½ × ½     |                                              |
+|                   | Chair         | item     | 1 × 1     | its seat is two-thirds of a tile wide        |
 |                   | Bench         | item     | 2 × 1     |                                              |
-| Functional        | Barrel        | item     | ½ × ½     |                                              |
+| Functional        | Barrel        | item     | 1 × 1     |                                              |
 |                   | Wheelbarrow   | item     | 1 × 1     |                                              |
-| Interior Fixtures | Bookcase      | item     | 1 × ½     |                                              |
-| Decorations       | Teapot        | item     | ½ × ½     | stands on a table (`placeable`)              |
-|                   | Candle        | item     | ½ × ½     | stands on a table; its flame glows           |
-| Greenery          | Potted Plant  | item     | ½ × ½     | stands on a table                            |
+| Interior Fixtures | Bookcase      | item     | 1 × 1     | a full tile deep                             |
+| Decorations       | Teapot        | item     | 1 × 1     | smaller on a table (`placeable`)             |
+|                   | Candle        | item     | 1 × 1     | smaller on a table; its flame glows          |
+| Greenery          | Potted Plant  | item     | 1 × 1     | smaller on a table                           |
 | Outdoor           | Wooden Fence  | item     | 1 × 1     | pieces link to their neighbours (`connects`) |
-|                   | Lamp Post     | item     | ½ × ½     | its lamp glows                               |
+|                   | Lamp Post     | item     | 1 × 1     | its lamp glows                               |
 |                   | Boulder       | item     | 1 × 1     |                                              |
 | Facilities        | Small House   | building | 4 × 3     | the game adds a door on its front            |
 |                   | Garden Shed   | building | 2 × 2     |                                              |
@@ -58,7 +64,8 @@ The category names are the ui package's (`islandCategories`); the items name the
 
 `@glade/petit-planet-catalog/showcase` is for tests, stories and pictures, never for library code.
 `showcase()` is a new island with one of each item: a stream with the bridge over it, a raised bank
-with the house on it and the ramp up it, and the small things on the table. A new island is flat,
+with the house on it and the ramp up it, and the small things beside the table, each on its own
+tile. A new island is flat,
 so the bridge and the ramp can't stand on it; `showcaseGround()` is the same island with nothing on
 it, for placing them. Storybook's **Petit Planet → Base catalog** opens the planner on it.
 

@@ -378,6 +378,11 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
   (`.storybook/stories/petit-planet-saving.stories.tsx`).
 - **The test game's board takes things** only with a catalog that has a `thing` entry; the
   registry's is empty (`apps/web/tests/saving.browser.test.ts` passes its own).
+- **Pictures with the player in them:** `MapScene.capture` shows the figure only for a request with
+  a `pose` (or the live Walk view); a `pose` with a high `pitch` (about 40) is an Iso-like shot
+  with the figure, at `pose.at` in tiles. A throwaway page like `packages/testkit/render/page`
+  with its own doc and Playwright's Chromium takes them; delete the page after. Playwright's
+  ffmpeg can't read PNG: make a JPEG in the page (`canvas.toDataURL("image/jpeg")`).
 - **A night colour fitted in Walk is bluer from Iso.** Walk's near lawn takes the near tint, a
   green, and Iso's never does: a night green that made Walk's lawn as blue as shot 14 made Iso's
   a swimming pool. Fit on both. And the lawn table is only 40 % of the way from dusk to night at
