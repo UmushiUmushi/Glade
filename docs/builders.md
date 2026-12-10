@@ -364,6 +364,10 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
   island's hills and ponds keep out of it (`new-island.test.ts` checks it stays flat). For a test
   about level ground everywhere (the Iso projection), use `flatIsland()` from
   `@glade/petit-planet-profile/samples`.
+- **A new island's hills triple its 3D triangles** (cliff faces and their grass lips): the test
+  browser, drawing in software, took twice as long over a story that stayed in Iso on it (79 s for
+  `PreviewKeepsThePanels`, against a 150 s limit). A story that checks controls and not the 3D
+  picture shows the Plan first (`showPlan` in `apps/web/src/app/app.stories.tsx`).
 - **A tooltip in a whole-planner story:** the tooltip waits 600 ms, which leaves `findBy`'s default
   1 s only 400 ms, and CI's coverage run holds the page up longer than that. Pass a long timeout
   (`SLOW`) when you wait for one there. A 1.2 s busy loop in a `setTimeout` after the hover makes
