@@ -498,3 +498,7 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
   views and was disposed, the next scene's 1024-wide pose capture was black (alone it was fine).
   One scene for every picture, with `setDoc` between maps, works
   (`packages/testkit/three/items.browser.test.ts`).
+- **Open ground on the real-size island, for edit tests:** blocks 34..50 of row 24 are flat, dry
+  and empty at level 1. Paths and items ring the town centre on every side, so a stroke beside it
+  also meets P2 and I2. A problem names cells on its rule's own grid (items: minor, paths and
+  plants: major, terrain: blocks); `convertRect` from `@glade/core` turns one into blocks.
