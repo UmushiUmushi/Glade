@@ -378,3 +378,10 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
   (`.storybook/stories/petit-planet-saving.stories.tsx`).
 - **The test game's board takes things** only with a catalog that has a `thing` entry; the
   registry's is empty (`apps/web/tests/saving.browser.test.ts` passes its own).
+- **A night colour fitted in Walk is bluer from Iso.** Walk's near lawn takes the near tint, a
+  green, and Iso's never does: a night green that made Walk's lawn as blue as shot 14 made Iso's
+  a swimming pool. Fit on both. And the lawn table is only 40 % of the way from dusk to night at
+  the Night stop (21:00), so a night column alone barely moves the Night picture.
+- **Reading a reference shot's colours:** Playwright's ffmpeg cannot turn a JPEG into raw pixels.
+  Draw it on a canvas in Playwright's Chromium and read `getImageData` in boxes given as shares of
+  the width and height, so the same boxes fit Glade's picture of another size.
