@@ -54,6 +54,7 @@ export function FoldPanel(props: {
     <section
       className="glade-fold"
       aria-labelledby={title}
+      data-covers-map=""
       data-open={open ? "" : undefined}
       data-grow={props.grow && open ? "" : undefined}
     >

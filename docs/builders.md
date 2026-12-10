@@ -354,3 +354,14 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
   1 s only 400 ms, and CI's coverage run holds the page up longer than that. Pass a long timeout
   (`SLOW`) when you wait for one there. A 1.2 s busy loop in a `setTimeout` after the hover makes
   the miss happen every time, on any machine.
+- **Another worktree's Storybook may hold port 6006.** Yours then starts on the next free port
+  (6007), and `localhost:6006` serves the other worktree's files: a story there never finishes.
+  Read the port off Storybook's own start-up lines.
+- **Something over the map that floats on a desktop** (a popup the map shows, like the selection
+  bar) is covered by the Studio's cards, which sit above the map. A position check passes while it
+  is covered: check with `document.elementFromPoint` at each button's middle (`uncovered` in
+  `.storybook/stories/petit-planet-selection-bar.stories.tsx`).
+- **A planner story after one that showed 3D** opens in 3D (the planner's first view) with
+  three.js already loaded, so it draws a whole frame in software before its first step can pick
+  the Plan: a minute or more on a busy machine, outside its play steps, and it times out. Put the
+  stories that show 3D last in their file.

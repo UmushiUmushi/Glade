@@ -3,7 +3,8 @@
 // actions menu). With items selected, a pill of round icon buttons floats 12 px above them, centred:
 // Rotate left, Rotate right (cream) and Delete (the dark button, its bin in the danger colour).
 // When the selection's top is outside the view, the bar stays inside, at the top edge under the top
-// bar. Rotate turns each selected item 90° in place, Delete removes them, each one undo step that
+// bar, clear of the tool rail, the options bar and the panels, so each of its buttons takes a click.
+// Rotate turns each selected item 90° in place, Delete removes them, each one undo step that
 // Undo names; R, Shift + R, Delete and Backspace do the same, never while typing in a field. A turn
 // the rules refuse changes nothing, and the problems chip says why. The bar shows in Iso and on a
 // phone too. The checks run in the Plan but for the one in Iso (the test browser draws 3D in
@@ -262,6 +263,22 @@ async function sitsOver(canvasElement: HTMLElement, map: MapOn) {
   await expect(Math.abs(o.y0 - r.bottom - 12 * unitOf(bar))).toBeLessThan(3);
 }
 
+/**
+ * Nothing covers the bar: at the middle of each of its buttons, the page finds that button (a
+ * click there presses it), not a card floating over the map.
+ */
+async function uncovered(bar: HTMLElement) {
+  for (const button of within(bar).getAllByRole("button")) {
+    const r = button.getBoundingClientRect();
+    const hit = button.ownerDocument.elementFromPoint(
+      (r.left + r.right) / 2,
+      (r.top + r.bottom) / 2,
+    );
+    const found = hit?.closest("[aria-label]")?.getAttribute("aria-label") ?? hit?.tagName;
+    await expect(found).toBe(button.getAttribute("aria-label"));
+  }
+}
+
 /** The Undo button, named after the step it would take back. */
 const undoButton = (canvasElement: HTMLElement) =>
   within(canvasElement).getByRole("button", { name: /^(Undo:|Nothing to undo)/ });
@@ -356,8 +373,11 @@ export const OverTheSelection: Story = {
 
 /**
  * The map slid until the bench's top is above the view: the bar stays inside, at the top edge
- * under the top bar, still centred on the bench; slid until the bench is past the left edge, the
- * bar stays inside on the left. Slid back, it floats over the bench again.
+ * under the top bar, still centred on the bench. Slid under the options bar, the bar keeps clear of
+ * it, just under it; under the tool rail and under the panels, it keeps clear of them too. Wherever
+ * it is, nothing covers it: at each button's middle the page finds that button. Slid until the
+ * bench is past the left edge, the bar stays inside on the left. Slid back, it floats over the
+ * bench again.
  */
 export const InsideTheView: Story = {
   play: async ({ canvasElement, args }) => {
@@ -371,7 +391,35 @@ export const InsideTheView: Story = {
     const room = canvasElement.querySelector(".glade-selection-bar-room")!.getBoundingClientRect();
     await expect(room.top).toBeGreaterThan(top.bottom);
     await expect(room.left).toBeGreaterThan(map.rect.left);
-    const bar = () => barOf(canvasElement)!.getBoundingClientRect();
+    const shown = () => barOf(canvasElement)!;
+    const bar = () => shown().getBoundingClientRect();
+    const u = unitOf(shown());
+    const benchMiddle = () => {
+      const bench = map.spotOnPage(BENCH);
+      return (bench.a.x + bench.b.x) / 2;
+    };
+    const centred = () =>
+      expect(Math.abs((bar().left + bar().right) / 2 - benchMiddle())).toBeLessThan(2);
+    /** The bar and a card don't overlap. */
+    const clearOf = (card: DOMRect) => {
+      const b = bar();
+      const apart = Math.max(
+        card.left - b.right,
+        b.left - card.right,
+        card.top - b.bottom,
+        b.top - card.bottom,
+      );
+      return expect(apart).toBeGreaterThanOrEqual(0);
+    };
+    /** The map slid sideways until the bench's middle is under a card's middle. */
+    const slideUnder = (card: DOMRect) =>
+      map.drag(EMPTY, (card.left + card.right) / 2 - benchMiddle(), 0);
+    const options = canvas.getByRole("region", { name: "Tool options" }).getBoundingClientRect();
+    const rail = canvas.getByRole("region", { name: "Tool rail" }).getBoundingClientRect();
+    const panels = canvas.getByRole("complementary", { name: "Panels" });
+    const panel = within(panels).getAllByRole("region")[0].getBoundingClientRect();
+    // Nothing floats over the map above the bench where this story starts.
+    await expect(benchMiddle()).toBeGreaterThan(options.right + 60 * u);
 
     // The bench's top 30 px under the top bar's bottom: no room above it, the bar is at the top.
     await map.drag(EMPTY, 0, top.bottom + 30 - map.spotOnPage(BENCH).a.y);
@@ -381,14 +429,31 @@ export const InsideTheView: Story = {
     await expect(map.spotOnPage(BENCH).a.y).toBeLessThan(map.rect.top);
     await waitFor(async () => {
       await expect(Math.abs(bar().top - room.top)).toBeLessThan(1);
-      const bench = map.spotOnPage(BENCH);
-      const centre = (bar().left + bar().right) / 2;
-      await expect(Math.abs(centre - (bench.a.x + bench.b.x) / 2)).toBeLessThan(2);
+      await centred();
     });
+    await uncovered(shown());
+
+    // Under the options bar: the bar is just under it, still centred on the bench, every button
+    // in reach.
+    await slideUnder(options);
+    await waitFor(async () => {
+      await expect(Math.abs(bar().top - (options.bottom + 12 * u))).toBeLessThan(1);
+      await centred();
+    });
+    await uncovered(shown());
+    // Under the tool rail and under the panels: clear of them too.
+    await slideUnder(rail);
+    await waitFor(() => clearOf(rail));
+    await uncovered(shown());
+    await slideUnder(panel);
+    await waitFor(() => clearOf(panel));
+    await uncovered(shown());
+
     // Back down, then past the left edge: the bar stays inside on the left.
     await map.drag(EMPTY, 0, 400);
     await map.drag(EMPTY, map.rect.left - map.spotOnPage(BENCH).b.x - 100, 0);
     await waitFor(() => expect(Math.abs(bar().left - room.left)).toBeLessThan(1));
+    await uncovered(shown());
     // Slid back into the view: over the bench again.
     await map.drag(EMPTY, 300, 0);
     await waitFor(() => sitsOver(canvasElement, map));
@@ -615,9 +680,29 @@ function outlineOnPage(box: HTMLElement) {
   return { x0: r.left + x0 / k, y0: r.top + y0 / k, x1: r.left + x1 / k, y1: r.top + y1 / k };
 }
 
+/** On a phone: a tap selects the stall, the bar floats over it, a tap on Rotate right turns it. */
+export const OnAPhone: Story = {
+  args: { layout: "phone" },
+  parameters: { frame: false, viewport: { options: PHONE } },
+  globals: { viewport: { value: "phone", isRotated: false } },
+  play: async ({ canvasElement, args }) => {
+    const map = await opened2d(canvasElement, 20, "touch");
+    const { id } = await selectStall(canvasElement, map);
+    await sitsOver(canvasElement, map);
+    await userEvent.click(barButton(barOf(canvasElement)!, "Rotate right"));
+    await waitFor(() => expect(item(id)).toMatchObject({ rot: 0 }), SLOW);
+    await userEvent.click(barButton(barOf(canvasElement)!, "Delete"));
+    await waitFor(() => expect(item(id)).toBeUndefined(), SLOW);
+    await waitFor(() => expect(barOf(canvasElement)).toBeNull());
+    await expect(args.onError).not.toHaveBeenCalled();
+  },
+};
+
 /**
  * In Iso: the stall selected in the Plan, then the view turned to Iso. The bar floats over the
  * stall as the 3D view shows it: centred on its outline, above it. Rotate right turns it there.
+ * Last of the checks: once 3D has been shown, the page has three.js loaded, and a story after it
+ * draws the island in 3D (in software) before its first step can pick the Plan.
  */
 export const InIso: Story = {
   play: async ({ canvasElement, args }) => {
@@ -648,24 +733,6 @@ export const InIso: Story = {
     } finally {
       frameEvery = 0;
     }
-    await expect(args.onError).not.toHaveBeenCalled();
-  },
-};
-
-/** On a phone: a tap selects the stall, the bar floats over it, a tap on Rotate right turns it. */
-export const OnAPhone: Story = {
-  args: { layout: "phone" },
-  parameters: { frame: false, viewport: { options: PHONE } },
-  globals: { viewport: { value: "phone", isRotated: false } },
-  play: async ({ canvasElement, args }) => {
-    const map = await opened2d(canvasElement, 20, "touch");
-    const { id } = await selectStall(canvasElement, map);
-    await sitsOver(canvasElement, map);
-    await userEvent.click(barButton(barOf(canvasElement)!, "Rotate right"));
-    await waitFor(() => expect(item(id)).toMatchObject({ rot: 0 }), SLOW);
-    await userEvent.click(barButton(barOf(canvasElement)!, "Delete"));
-    await waitFor(() => expect(item(id)).toBeUndefined(), SLOW);
-    await waitFor(() => expect(barOf(canvasElement)).toBeNull());
     await expect(args.onError).not.toHaveBeenCalled();
   },
 };

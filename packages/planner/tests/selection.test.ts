@@ -121,4 +121,54 @@ describe("where the selection bar goes", () => {
     // A view narrower than the bar: its left edge wins.
     expect(barPlace({ x0: 0, y0: 0, x1: 10, y1: 10 }, bar, { ...view, width: 100 }, 12).x).toBe(12);
   });
+
+  describe("keeps clear of the cards floating over the map", () => {
+    // A desktop: the tool rail at the left, the options bar right of it, a panel at the right.
+    const rail = { left: 12, top: 80, width: 56, height: 100 };
+    const options = { left: 80, top: 80, width: 300, height: 56 };
+    const panel = { left: 600, top: 68, width: 348, height: 52 };
+    const covers = [rail, options, panel];
+    const over = (x0: number, y0: number, x1: number, y1: number) =>
+      barPlace({ x0, y0, x1, y1 }, bar, view, 12, covers);
+
+    it("stays where it goes when no card is there", () => {
+      expect(over(420, 300, 460, 330)).toEqual({ x: 377, y: 242 });
+      // At the top edge, right of the options bar.
+      expect(over(450, -40, 490, 130)).toEqual({ x: 407, y: 80 });
+    });
+
+    it("goes under the options bar when that is where the top edge is", () => {
+      // The selection's top above the view, under the options bar: the bar under it, still centred.
+      expect(over(200, -40, 240, 130)).toEqual({ x: 157, y: 80 + 56 + 12 });
+    });
+
+    it("goes to the nearest clear spot by the tool rail", () => {
+      // Under the rail is 112 px away; right of it, under the options bar, 96 px.
+      expect(over(-50, -40, 10, 130)).toEqual({ x: 12 + 56 + 12, y: 80 + 56 + 12 });
+      // With the rail alone, right of it.
+      expect(barPlace({ x0: -50, y0: -40, x1: 10, y1: 130 }, bar, view, 12, [rail])).toEqual({
+        x: 12 + 56 + 12,
+        y: 80,
+      });
+    });
+
+    it("goes beside a panel when under it would be farther", () => {
+      const tall = { left: 600, top: 68, width: 348, height: 500 };
+      const at = barPlace({ x0: 640, y0: 300, x1: 680, y1: 330 }, bar, view, 12, [tall]);
+      expect(at).toEqual({ x: 600 - 12 - 126, y: 242 });
+    });
+
+    it("stays put when every spot is covered, and an empty card covers nothing", () => {
+      const all = { left: 0, top: 0, width: 1000, height: 1000 };
+      expect(barPlace({ x0: 300, y0: 300, x1: 340, y1: 330 }, bar, view, 12, [all])).toEqual({
+        x: 257,
+        y: 242,
+      });
+      const hidden = { left: 0, top: 0, width: 0, height: 0 };
+      expect(barPlace({ x0: 0, y0: 0, x1: 20, y1: 20 }, bar, view, 12, [hidden])).toEqual({
+        x: 12,
+        y: 80,
+      });
+    });
+  });
 });
