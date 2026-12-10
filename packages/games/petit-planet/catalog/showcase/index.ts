@@ -1,20 +1,19 @@
 // The showcase: a new island with one of each base item, for tests, stories and pictures (never
 // for library code). A stream runs east-west with the bridge over it, a raised bank holds the
-// house and a tree, and the ramp climbs the bank; the teapot, the candle and the potted plant
-// stand on the table, and a short path of each path type runs in a row north of them, with a bush
-// on the mossy stone path. It has no problems under any rule (tests/catalog.test.ts). Places are in
-// tiles; terrain blocks sit on tile corners (block t covers half tiles 2t - 1 and 2t).
+// house and a tree, and the ramp climbs the bank. Every item has its own tiles, none shared: the
+// teapot, the candle and the potted plant stand on the ground beside the table, 1 x 1 tile each
+// (on a table they will be smaller; things on tables come later). A short path of each path type
+// runs in a row north of them, with a bush on the mossy stone path. It has no problems under any
+// rule (tests/catalog.test.ts). Places are in half tiles for items and tiles for plants and paths;
+// terrain blocks sit on tile corners (block t covers half tiles 2t - 1 and 2t).
 
-import { entityLayer } from "@glade/core";
 import {
-  ON_SURFACES,
   planet,
   putItem,
   putPlant,
   setPathAt,
   setTerrain,
   type MapDoc,
-  type OnSurface,
   type Rotation,
 } from "@glade/petit-planet-profile";
 import { paths, TYPE_PREFIX } from "../src";
@@ -51,9 +50,12 @@ const ITEMS: [string, string, number, number, Rotation][] = [
   ["fence-2", "wooden-fence", 100, 110, 0],
   ["fence-3", "wooden-fence", 102, 110, 0],
   ["table", "round-table", 124, 114, 0],
-  ["chair", "chair", 122, 115, 270],
+  ["chair", "chair", 122, 114, 270],
+  ["potted-plant", "potted-plant", 126, 114, 0],
   ["bench", "bench", 124, 118, 0],
   ["lamp", "lamp-post", 128, 112, 0],
+  ["teapot", "teapot", 128, 114, 0],
+  ["candle", "candle", 130, 112, 0],
   ["boulder", "boulder", 132, 116, 0],
   ["barrel", "barrel", 96, 116, 0],
   ["wheelbarrow", "wheelbarrow", 100, 116, 90],
@@ -70,13 +72,6 @@ const PLANTS: [string, string, number, number][] = [
   ["daffodils", "daffodils", 56, 56],
 ];
 
-/** On the table's 3 x 3 top, by half cells of its grid: [id, catalog id, x, y]. */
-const ON_TABLE: [string, string, number, number][] = [
-  ["teapot", "teapot", 2, 2],
-  ["candle", "candle", 0, 0],
-  ["potted-plant", "potted-plant", 4, 4],
-];
-
 /** The path types' row: each a 2 x 2 tile path, a tile apart, west to east from (X, Y). */
 export const PATH_ROW = { X: 46, Y: 40, size: 2, step: 3 };
 
@@ -85,9 +80,6 @@ export function showcase(name = "Showcase", now?: Date): MapDoc {
   const doc = showcaseGround(name, now);
   for (const [id, type, mx, my, rot] of ITEMS) putItem(doc, { id, type: t(type), mx, my, rot });
   for (const [id, type, X, Y] of PLANTS) putPlant(doc, { id, type: t(type), X, Y });
-  const on = entityLayer<OnSurface>(doc, ON_SURFACES).items;
-  for (const [id, type, x, y] of ON_TABLE)
-    on[id] = { id, type: t(type), on: "table", x, y, rot: 0 };
   for (const [i, { entry }] of paths.entries()) {
     const X0 = PATH_ROW.X + i * PATH_ROW.step;
     for (let Y = PATH_ROW.Y; Y < PATH_ROW.Y + PATH_ROW.size; Y++) {

@@ -1,8 +1,9 @@
 // Petit Planet's base catalog: every entry passes the game's catalog checks on every map, and a
 // broken one would fail them; the set has each kind the island places; names are plain words; and
-// every item stands on the island with no problems (the showcase: one of each, the bridge over a
-// stream, the ramp up a bank, small things on the table). Its 8 path types are each a colour and a
-// pattern the island draws, some take plants, and a path of each lies on the showcase too.
+// each item has the game's size (a normal item covers 1 x 1 tile and its model fills it); and every
+// item stands on the island with no problems (the showcase: one of each, the bridge over a stream,
+// the ramp up a bank, nothing sharing a tile). Its 8 path types are each a colour and a pattern the
+// island draws, some take plants, and a path of each lies on the showcase too.
 
 import { bind, catalogProblems, entityLayer, validate } from "@glade/core";
 import {
@@ -21,7 +22,7 @@ import {
   type CatalogEntry,
   type MapDoc,
 } from "@glade/petit-planet-profile";
-import { modelMesh } from "@glade/render";
+import { modelBounds, modelMesh, type Model } from "@glade/render";
 import { describe, expect, it } from "vitest";
 import { catalog, items, paths, TYPE_PREFIX } from "../src";
 import { CROSSINGS, PATH_ROW, showcase, showcaseGround } from "../showcase";
@@ -186,18 +187,117 @@ describe("the path types", () => {
   });
 });
 
+describe("their sizes", () => {
+  /** Each item's footprint in tiles, as the catalog's README lists them. */
+  const FOOTPRINTS: Record<string, [number, number]> = {
+    "round-table": [1, 1],
+    chair: [1, 1],
+    bench: [2, 1],
+    barrel: [1, 1],
+    wheelbarrow: [1, 1],
+    bookcase: [1, 1],
+    teapot: [1, 1],
+    candle: [1, 1],
+    "potted-plant": [1, 1],
+    "wooden-fence": [1, 1],
+    "lamp-post": [1, 1],
+    boulder: [1, 1],
+    "small-house": [4, 3],
+    shed: [2, 2],
+    "round-tree": [1, 1],
+    "pine-tree": [1, 1],
+    bush: [1, 1],
+    daffodils: [1, 1],
+    "wooden-bridge": [1, 4],
+    ramp: [1, 2],
+  };
+  const tiles = (e: CatalogEntry) => [(e.footprint?.w ?? 0) / 2, (e.footprint?.h ?? 0) / 2];
+  const bounds = (e: CatalogEntry) =>
+    modelBounds(e.model as Model, { blockSize: BLOCK_TILES }) as NonNullable<
+      ReturnType<typeof modelBounds>
+    >;
+
+  it("each cover the tiles listed for them", () => {
+    expect(Object.keys(FOOTPRINTS).sort()).toEqual(
+      items.map((i) => i.entry.type.slice(TYPE_PREFIX.length)).sort(),
+    );
+    for (const [id, size] of Object.entries(FOOTPRINTS)) expect(tiles(entry(id)), id).toEqual(size);
+  });
+
+  it("are a whole tile or more: none is a small half-tile thing", () => {
+    for (const { entry: e, meta } of items) {
+      const [w, d] = tiles(e);
+      expect(Math.min(w, d), meta.name).toBeGreaterThanOrEqual(1);
+      expect(Number.isInteger(w) && Number.isInteger(d), meta.name).toBe(true);
+    }
+  });
+
+  it.each(["chair", "barrel", "lamp-post", "potted-plant", "bookcase", "teapot", "candle"])(
+    "a %s covers 1 x 1 tile, and its model fills most of it",
+    (id) => {
+      const e = entry(id);
+      expect(e.footprint).toEqual({ w: 2, h: 2 });
+      const b = bounds(e);
+      expect(b.x1 - b.x0, id).toBeGreaterThanOrEqual(0.5);
+      expect(b.z1 - b.z0, id).toBeGreaterThanOrEqual(0.5);
+      // Centered on the tile.
+      expect((b.x0 + b.x1) / 2, id).toBeCloseTo(0.5, 1);
+      expect((b.z0 + b.z1) / 2, id).toBeCloseTo(0.5, 1);
+    },
+  );
+
+  it("a chair's seat is about two-thirds of a tile wide, and comes to the player's knees", () => {
+    const seat = (entry("chair").model as Model).parts.find((p) => p.name === "seat");
+    expect(seat?.shape).toBe("box");
+    const [w, , d] = (seat as { size: [number, number, number] }).size;
+    expect(w).toBeCloseTo(2 / 3, 1);
+    expect(d).toBeCloseTo(2 / 3, 1);
+    // The player is 2.7 blocks tall (the planet's figure): a seat a quarter of that up.
+    const top = (seat as { at: number[] }).at[1] + 0.09;
+    expect(top / 2.7).toBeGreaterThan(0.2);
+    expect(top / 2.7).toBeLessThan(0.33);
+  });
+
+  it("a bookcase is a full tile deep, and a lamp post taller than the player", () => {
+    const shelf = bounds(entry("bookcase"));
+    expect(shelf.z1 - shelf.z0).toBeGreaterThanOrEqual(0.8);
+    expect(bounds(entry("lamp-post")).y1).toBeGreaterThan(2.7);
+  });
+
+  it("the small things for tables keep a place on a table's top smaller than on the ground", () => {
+    for (const id of ["teapot", "candle", "potted-plant"]) {
+      const e = entry(id);
+      expect(e.placeable, id).toEqual({ w: 2, h: 2 });
+      expect(e.footprint, id).toEqual({ w: 2, h: 2 });
+    }
+  });
+});
+
 describe("on the island", () => {
   const island = bind(planet, catalog);
 
   it("one of each stands on it with no problems: the bridge over the stream, the ramp up the bank", () => {
     const doc = showcase();
-    const placed = [...itemsOf(doc), ...plantsOf(doc), ...onSurfaces(doc)].map((t) => t.type);
+    const placed = [...itemsOf(doc), ...plantsOf(doc)].map((t) => t.type);
     expect([...new Set(placed)].sort()).toEqual(items.map((i) => i.entry.type).sort());
+    // Things on tables come later: the small things stand on the ground, each on its own tile.
+    expect(onSurfaces(doc)).toEqual([]);
     const laid = pathCells(doc).map((c) => c.type);
     expect([...new Set(laid)]).toEqual(paths.map((p) => p.entry.type));
     expect(laid).toHaveLength(paths.length * PATH_ROW.size ** 2);
-    expect(onSurfaces(doc).every((t) => t.on === "table")).toBe(true);
     expect(validate(doc, island)).toEqual([]);
+  });
+
+  it("puts the chair and the small things beside the table, sharing no tile with it", () => {
+    const doc = showcase();
+    const at = (id: string) => itemsOf(doc).find((i) => i.id === id);
+    expect(at("table")).toMatchObject({ mx: 124, my: 114 });
+    expect(at("chair")).toMatchObject({ mx: 122, my: 114, rot: 270 });
+    expect(at("potted-plant")).toMatchObject({ mx: 126, my: 114 });
+    // Rule I3 (items overlap) would name any two sharing a half tile; the check above finds none.
+    const moved = showcase();
+    putItem(moved, { id: "chair", type: "glade:chair", mx: 123, my: 114, rot: 270 });
+    expect(validate(moved, island).map((v) => v.ruleId)).toEqual(["I3"]);
   });
 
   it("refuses the bridge and the ramp on flat ground, which has no gap and no cliff", () => {
@@ -227,8 +327,8 @@ describe("on the island", () => {
 
   it("a small thing hanging off the table's top is a problem", () => {
     const doc = showcase();
-    entityLayer(doc, "onSurfaces").items.teapot = {
-      id: "teapot",
+    entityLayer(doc, "onSurfaces").items.cup = {
+      id: "cup",
       type: "glade:teapot",
       on: "table",
       x: 5,
