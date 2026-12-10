@@ -4,9 +4,19 @@
 // `Shift` (or Add) adds it, `Alt` (or Subtract) takes it out, and with neither a click on empty
 // ground clears the selection. The selected things are outlined in blue, in every mode. A thing on
 // a hidden layer, or gone from the map, is not selected. Esc and Clear Selection clear it.
+// With things selected, the Pointer or a select tool in hand, in a mode that selects things, the
+// selection bar floats above them: Rotate left, Rotate right and Delete, and their keys (R, Shift
+// + R, Delete, Backspace), each run the pipeline's five steps: one undo step that Undo names. A
+// turn the rules refuse changes nothing, and the problems chip says why.
 
-import type { Doc, ThingRef } from "@glade/core";
-import { activeTool, keptSelection, runAction } from "@glade/planner";
+import type { Doc, ThingRef, Violation } from "@glade/core";
+import {
+  activeTool,
+  keptSelection,
+  runAction,
+  selectionBarShows,
+  type SelectionCommand,
+} from "@glade/planner";
 import { thingOf, thingShows, type ClickKeys, type Picking, type Viewport } from "@glade/viewport";
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { EditorBridge } from "../../platform/editor-bridge";
@@ -32,6 +42,10 @@ export interface Selecting {
   clear: () => void;
   /** Whether anything is selected (Esc clears it before it puts the tool down). */
   has: () => boolean;
+  /** The selection bar, while it shows: what is selected, in words ("Park Bench", "3 items"). */
+  bar: { title: string } | null;
+  /** A button of the selection bar, or its key: does nothing while the bar doesn't show. */
+  command: (command: SelectionCommand, from: "key" | "button") => void;
 }
 
 export interface SelectingDeps {
@@ -41,6 +55,8 @@ export interface SelectingDeps {
   editor: EditorBridge;
   actions: ActionLog;
   viewport: RefObject<Viewport | null>;
+  /** Hears the rules that refused a turn, for the problems chip. */
+  onRefused?: (violations: readonly Violation[]) => void;
 }
 
 /** A catalog type in words, for a thing the drawer has no card for: "little-cottage" → "Little cottage". */
@@ -80,43 +96,95 @@ function useSelection(planner: GamePlanner, plan: Plan, doc: Doc | null) {
   return { selected, setSelected };
 }
 
+/** What the selection bar names: the one thing's name, else how many. */
+function barTitle(planner: GamePlanner, doc: Doc | null, selected: readonly ThingRef[]): string {
+  const one = selected.length === 1 && doc ? thingName(planner, doc, selected[0]) : null;
+  return one ?? `${selected.length} items`;
+}
+
+/** What the pipeline reads when an action comes: the newest of these. */
+interface Latest {
+  plan: Plan;
+  picking: Picking | null;
+  selected: readonly ThingRef[];
+  bar: boolean;
+}
+
+/** The pipeline's steps that a click and a command share: the log, the map and Check. */
+function pipelineDeps(deps: SelectingDeps, read: () => Latest) {
+  const { planner, editor, actions, viewport } = deps;
+  return {
+    newAction: actions.newAction,
+    log: actions.logger,
+    now: () => performance.now(),
+    pointAt: (p: Point) => viewport.current?.pointAt(p) ?? null,
+    context: () => {
+      const now = editor.doc();
+      const { plan: p, selected: s } = read();
+      return now ? { game: planner.map, doc: now, mode: p.state.mode, selected: s } : null;
+    },
+    // A selection never reaches Check, so it is never an undo step; a turn or a delete is one.
+    transact: (ops: Parameters<EditorBridge["transact"]>[0], label: string, mode: string) =>
+      editor.transact(ops, { label, mode }),
+  };
+}
+
+/**
+ * A button of the selection bar, or its key, through the pipeline: nothing while the bar doesn't
+ * show. A refused turn changed nothing: the chip says which rules refused it. Deleted things are
+ * gone, so nothing is selected; Undo brings them back.
+ */
+function runCommand(
+  deps: SelectingDeps,
+  read: () => Latest,
+  setSelected: (selected: readonly ThingRef[]) => void,
+  press: { command: SelectionCommand; from: "key" | "button" },
+) {
+  if (!read().bar) return;
+  const view = deps.viewport.current?.state().view ?? "2d";
+  void runAction(
+    { ...press, view },
+    {
+      ...pipelineDeps(deps, read),
+      hand: () => ({ tool: activeTool(read().plan.state), place: null, selects: true }),
+      present: (outcome) => {
+        if (outcome.result === "rejected") deps.onRefused?.(outcome.answer.added);
+        if (outcome.result === "committed" && press.command === "delete") setSelected([]);
+      },
+    },
+  );
+}
+
 export function useSelecting(deps: SelectingDeps): Selecting {
-  const { planner, plan, doc, editor, actions, viewport } = deps;
+  const { planner, plan, doc, viewport } = deps;
   const picking = usePicking(planner, plan);
   const { selected, setSelected } = useSelection(planner, plan, doc);
   const [hover, setHover] = useState<{ thing: ThingRef; at: Point } | null>(null);
   const onHover = useCallback((thing: ThingRef | null, at: Point | null) => {
     setHover(thing && at ? { thing, at } : null);
   }, []);
+  const mode = planner.modes.find((m) => m.id === plan.state.mode);
+  const bar = selectionBarShows(plan.state, !!mode?.selects?.length, selected.length);
 
   // The pipeline and the keys read the latest of these.
-  const latest = useRef({ plan, picking, selected });
+  const latest = useRef<Latest>({ plan, picking, selected, bar });
   useEffect(() => {
-    latest.current = { plan, picking, selected };
+    latest.current = { plan, picking, selected, bar };
   });
+  const read = () => latest.current;
 
   const onClick = (at: Point, pointerType: string, keys: ClickKeys) => {
     const view = viewport.current?.state().view ?? "2d";
     void runAction(
       { at, pointerType, view, keys },
       {
-        newAction: actions.newAction,
-        log: actions.logger,
-        now: () => performance.now(),
-        pointAt: (p) => viewport.current?.pointAt(p) ?? null,
+        ...pipelineDeps(deps, read),
         thingAt: (p, type) => viewport.current?.thingAt(p, type) ?? null,
         hand: () => {
           const { plan: now, picking: picks } = latest.current;
           const tool = activeTool(now.state);
           return { tool, place: null, selects: !!picks, selectMode: now.state.selectMode };
         },
-        context: () => {
-          const now = editor.doc();
-          const { plan: p, selected: s } = latest.current;
-          return now ? { game: planner.map, doc: now, mode: p.state.mode, selected: s } : null;
-        },
-        // A selection never reaches Check, so it is never an undo step.
-        transact: (ops, label, mode) => editor.transact(ops, { label, mode }),
         present: (outcome) => {
           if (outcome.result === "selected") setSelected(outcome.selection);
         },
@@ -133,5 +201,7 @@ export function useSelecting(deps: SelectingDeps): Selecting {
     onClick: picking ? onClick : undefined,
     clear: () => setSelected([]),
     has: () => latest.current.selected.length > 0,
+    bar: bar ? { title: barTitle(planner, doc, selected) } : null,
+    command: (command, from) => runCommand(deps, read, setSelected, { command, from }),
   };
 }

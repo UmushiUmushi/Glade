@@ -12,6 +12,9 @@
 // sheet over the bottom of the map, closed to its top line or open: as tall as what it holds (the
 // item drawer), at least the toolbox's height and at most half the screen. The map's controls ride
 // above the sheet: the layout tells them its height in `--glade-sheet`.
+//
+// What the map shows of its own over the map (the selection bar) keeps clear of the Studio's cards:
+// each card says so in `data-covers-map`, and `mapCovers` finds them.
 
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useToolboxMax } from "./toolbox";
@@ -104,6 +107,16 @@ export function PlannerLayout(props: PlannerLayoutProps) {
   return <StudioLayout {...props} />;
 }
 
+/**
+ * The cards floating over the map that `inside` (something the map shows) must keep clear of: on a
+ * desktop the top bar, the tool rail, the options bar and each panel (`data-covers-map`). None on
+ * a phone, where nothing floats over the map but the sheet, which the map's controls ride above.
+ */
+export function mapCovers(inside: Element): Element[] {
+  const tray = inside.closest(".glade-planner-tray[data-studio]");
+  return tray ? Array.from(tray.querySelectorAll("[data-covers-map]")) : [];
+}
+
 /** The Studio layout: the map filling the window, the parts floating on it. */
 function StudioLayout(props: PlannerLayoutProps) {
   return (
@@ -112,16 +125,28 @@ function StudioLayout(props: PlannerLayoutProps) {
       data-studio=""
       data-preview={props.preview ? "" : undefined}
     >
-      <nav className="glade-studio-card glade-studio-bar" aria-label="Planner controls">
+      <nav
+        className="glade-studio-card glade-studio-bar"
+        aria-label="Planner controls"
+        data-covers-map=""
+      >
         {props.bar}
       </nav>
       {props.rail !== undefined && (
-        <section className="glade-studio-card glade-studio-rail" aria-label="Tool rail">
+        <section
+          className="glade-studio-card glade-studio-rail"
+          aria-label="Tool rail"
+          data-covers-map=""
+        >
           {props.rail}
         </section>
       )}
       {props.options !== undefined && (
-        <section className="glade-studio-card glade-studio-options" aria-label="Tool options">
+        <section
+          className="glade-studio-card glade-studio-options"
+          aria-label="Tool options"
+          data-covers-map=""
+        >
           {props.options}
         </section>
       )}

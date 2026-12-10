@@ -63,6 +63,12 @@ export interface MapDefinition {
    */
   objects?: Record<string, ObjectLayer>;
   /**
+   * The entity layers whose things stand on another thing (a cup on a table), by layer id: the
+   * field that holds that thing's id. They go with it: the shared edits take them off the map
+   * with it. Left out: nothing stands on anything.
+   */
+  onTop?: Record<string, { field: string }>;
+  /**
    * The grid layer that holds a path per cell, as the shared edits see it (@glade/edit's paths).
    * Left out: the shared edits paint no paths on this map.
    */

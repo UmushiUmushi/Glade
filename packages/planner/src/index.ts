@@ -17,6 +17,7 @@ export * from "./planner-layout";
 export * from "./rail";
 export * from "./screen-size";
 export * from "./selection";
+export * from "./selection-bar";
 export * from "./state";
 export * from "./studio-panels";
 export * from "./studio-top-bar";

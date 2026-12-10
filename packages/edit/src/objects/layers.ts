@@ -1,6 +1,7 @@
 // Things placed on a map, as the map's profile describes them (MapDefinition.objects): which layer
 // takes an entry, which thing an id names, where a thing is and how it is turned, and the size of
 // its footprint in cells of its grid. Sizes come from `locate`, so from the map and its catalog.
+// Things that stand on another thing (MapDefinition.onTop) are found by the thing they stand on.
 
 import {
   gridDef,
@@ -52,6 +53,25 @@ export function findObject(game: Bound, doc: Doc, id: string): Placed | undefine
     if (thing) return { layer, spec, thing };
   }
   return undefined;
+}
+
+/**
+ * The layer of things standing on others (the map's `onTop`) that holds the thing with this id,
+ * if one does.
+ */
+export function onTopLayerOf(game: Bound, doc: Doc, id: string): string | undefined {
+  return Object.keys(game.onTop ?? {}).find((layer) => entityIn(doc, layer, id) !== undefined);
+}
+
+/** The ids of the things standing on the thing with this id, by the layer that holds them. */
+export function standingOn(game: Bound, doc: Doc, id: string): { layer: string; id: string }[] {
+  return Object.entries(game.onTop ?? {}).flatMap(([layer, { field }]) => {
+    const l = doc.layers[layer];
+    if (l?.kind !== "entities") return [];
+    return Object.values(l.items)
+      .filter((t) => t[field] === id)
+      .map((t) => ({ layer, id: t.id }));
+  });
 }
 
 /** Whether any entity layer of the map holds something with this id. */

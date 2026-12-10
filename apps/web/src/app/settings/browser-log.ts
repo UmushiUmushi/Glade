@@ -63,6 +63,23 @@ const text = (value: unknown) =>
 
 const VIEW_WORD: Record<string, string> = { "2d": "the Plan", "3d": "3D" };
 
+/** A selection bar command, as its button is named. */
+const COMMAND_WORD: Record<string, string> = {
+  "rotate-left": "Rotate left",
+  "rotate-right": "Rotate right",
+  delete: "Delete",
+};
+
+/** Step 1's line: "a mouse click in the Plan, on a thing", or "the Rotate left key in 3D". */
+function captureText(a: LogLine["attrs"]): string {
+  const view = VIEW_WORD[text(a.view)] ?? text(a.view);
+  if (a.input === "key" || a.input === "button") {
+    const command = COMMAND_WORD[text(a.command)] ?? text(a.command);
+    return `Capture: the ${command} ${text(a.input)} in ${view}`;
+  }
+  return `Capture: a ${text(a.pointer)} click in ${view}${a.onMap ? "" : ", off the ground"}${a.onThing ? ", on a thing" : ""}`;
+}
+
 /** Op names and counts: "place 1". */
 const opsText = (ops: unknown) =>
   Object.entries((ops ?? {}) as Record<string, number>)
@@ -75,7 +92,7 @@ function actionMessage(line: LogLine): string | null {
   const mode = a.mode ? ` in ${text(a.mode)} mode` : "";
   switch (line.event) {
     case "planner.action.captured":
-      return `Capture: a ${text(a.pointer)} click in ${VIEW_WORD[text(a.view)] ?? text(a.view)}${a.onMap ? "" : ", off the ground"}${a.onThing ? ", on a thing" : ""}`;
+      return captureText(a);
     case "planner.action.interpreted":
       return a.intent === "none"
         ? `Interpret: ${text(a.tool)} in hand, nothing to do`

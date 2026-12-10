@@ -1,6 +1,8 @@
 // IconButton: a round button with only an icon. It always has a name: `label` is read out by
 // screen readers and shown as a tooltip. float: over the map. strong: the dark round button.
-// plain: on a card. accent: the second colour with a dark ring (the Menu of someone logged in).
+// strong-danger: the dark round button with a glyph in the danger colour (the selection bar's
+// Delete). plain: on a card. accent: the second colour with a dark ring (the Menu of someone
+// logged in).
 // Give `selected` to make it a toggle (a tool that stays pressed).
 
 import { Button as AriaButton, ToggleButton } from "react-aria-components";
@@ -8,7 +10,7 @@ import { Icon, type IconId } from "./icons";
 import { Tooltip } from "./tooltip";
 import "./icon-button.css";
 
-export type IconButtonVariant = "float" | "strong" | "plain" | "accent";
+export type IconButtonVariant = "float" | "strong" | "strong-danger" | "plain" | "accent";
 
 export interface IconButtonProps {
   /** What it does, for screen readers and the tooltip: "Rotate left". */

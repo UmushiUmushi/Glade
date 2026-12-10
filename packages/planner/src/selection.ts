@@ -2,10 +2,11 @@
 // it selects the thing it picks; with `Shift` (or the Add button) it adds it, with `Alt` (or
 // Subtract) it takes it out; with neither, a click on empty ground clears the selection. Pure, so
 // the rules are tested without a screen. The selection is the things selected one by one, in the
-// order they were.
+// order they were. The selection bar (and its keys) shows over it while the Pointer or a select
+// tool is in hand, in a mode that selects things, and not in Preview.
 
 import { sameThing, type ThingRef } from "@glade/core";
-import type { SelectMode } from "./state";
+import { activeTool, SELECT_TOOLS, type PlannerState, type SelectMode } from "./state";
 
 /** The keys held at a click. */
 export interface HeldKeys {
@@ -47,4 +48,19 @@ export function keptSelection(
 ): readonly ThingRef[] {
   const kept = selected.filter(keep);
   return kept.length === selected.length ? selected : kept;
+}
+
+/**
+ * Whether the selection bar shows, and its keys work: something selected shows, in a mode that
+ * selects things (`selects`: Items), with the Pointer or a select tool in hand (not the Camera, not
+ * a card), and not in Preview.
+ */
+export function selectionBarShows(
+  state: PlannerState,
+  selects: boolean,
+  selected: number,
+): boolean {
+  if (state.preview || !selects || selected === 0) return false;
+  const tool = activeTool(state);
+  return tool === "pointer" || SELECT_TOOLS.includes(tool);
 }
