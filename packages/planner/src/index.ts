@@ -9,6 +9,7 @@ export * from "./keys";
 export * from "./main-menu";
 export * from "./mode-buttons";
 export * from "./options-bar";
+export * from "./palette";
 export * from "./pipeline";
 export * from "./problems";
 export * from "./problems-chip";

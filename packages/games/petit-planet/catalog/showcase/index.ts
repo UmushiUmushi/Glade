@@ -2,19 +2,21 @@
 // for library code). A stream runs east-west with the bridge over it, a raised bank holds the
 // house and a tree, and the ramp climbs the bank. Every item has its own tiles, none shared: the
 // teapot, the candle and the potted plant stand on the ground beside the table, 1 x 1 tile each
-// (on a table they will be smaller; things on tables come later). It has no problems under any
-// rule (tests/catalog.test.ts). Places are in half tiles for items and tiles for plants; terrain
-// blocks sit on tile corners (block t covers half tiles 2t - 1 and 2t).
+// (on a table they will be smaller; things on tables come later). A short path of each path type
+// runs in a row north of them, with a bush on the mossy stone path. It has no problems under any
+// rule (tests/catalog.test.ts). Places are in half tiles for items and tiles for plants and paths;
+// terrain blocks sit on tile corners (block t covers half tiles 2t - 1 and 2t).
 
 import {
   planet,
   putItem,
   putPlant,
+  setPathAt,
   setTerrain,
   type MapDoc,
   type Rotation,
 } from "@glade/petit-planet-profile";
-import { TYPE_PREFIX } from "../src";
+import { paths, TYPE_PREFIX } from "../src";
 
 /** The stream's terrain blocks: two rows of water, level with the land. */
 export const STREAM = { x0: 44, x1: 64, y0: 62, y1: 63 };
@@ -70,10 +72,26 @@ const PLANTS: [string, string, number, number][] = [
   ["daffodils", "daffodils", 56, 56],
 ];
 
-/** The showcase: its ground with one of each base item on it. */
+/** The path types' row: each a 2 x 2 tile path, a tile apart, west to east from (X, Y). */
+export const PATH_ROW = { X: 46, Y: 40, size: 2, step: 3 };
+
+/** The showcase: its ground with one of each base item and path type on it. */
 export function showcase(name = "Showcase", now?: Date): MapDoc {
   const doc = showcaseGround(name, now);
   for (const [id, type, mx, my, rot] of ITEMS) putItem(doc, { id, type: t(type), mx, my, rot });
   for (const [id, type, X, Y] of PLANTS) putPlant(doc, { id, type: t(type), X, Y });
+  for (const [i, { entry }] of paths.entries()) {
+    const X0 = PATH_ROW.X + i * PATH_ROW.step;
+    for (let Y = PATH_ROW.Y; Y < PATH_ROW.Y + PATH_ROW.size; Y++) {
+      for (let X = X0; X < X0 + PATH_ROW.size; X++) setPathAt(doc, X, Y, entry.type);
+    }
+  }
+  const mossy = paths.findIndex((p) => p.entry.type === t("mossy-stone"));
+  putPlant(doc, {
+    id: "mossy-bush",
+    type: t("bush"),
+    X: PATH_ROW.X + mossy * PATH_ROW.step,
+    Y: PATH_ROW.Y,
+  });
   return doc;
 }
