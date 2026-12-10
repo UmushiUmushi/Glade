@@ -14,8 +14,8 @@
 //
 // Where a vertex has no single odd cell (flat ground, a straight edge) a shape does nothing. A
 // cliff corner whose three other blocks are not at one level sits over a gap and cannot be shaped
-// (rule T5); nor can a corner between two path types, an inner path corner, or a corner of a lone
-// path cell (P3). Pure.
+// (rule T5); nor can a corner between two path types, an inner path corner, a corner of a lone
+// path cell, or a corner with no path around it (P3). Pure.
 
 import {
   cornerAt,
@@ -233,9 +233,14 @@ export function resolvePathCorner(
   const cells = vertexCells("pathCorners", tx, ty);
   const vals = cells.map((c) => pathAt(map, c.x, c.y) ?? null);
   const odd = oddOne(vals, (a, b) => a === b);
-  if (odd === "flat") {
-    return { status: "inert", reason: vals[0] ? "inside a path" : "no path here" };
+  if (odd === "flat" && !vals[0]) {
+    return {
+      status: "invalid",
+      reason: "no path at this corner",
+      hint: "shape a corner of a path, where one path cell stands out",
+    };
   }
+  if (odd === "flat") return { status: "inert", reason: "inside a path" };
   if (odd === "edge") return { status: "inert", reason: "a straight path edge, no corner here" };
   if (odd === "mixed") {
     return {

@@ -130,6 +130,8 @@ export interface PathLayer {
 export interface PathCorners {
   /** The grid layer of corners. Its cell (x, y) is where path cells x − 1..x and y − 1..y meet. */
   layer: string;
+  /** The shapes a corner can take, as stored in the layer ("cut", "round"); null is square. */
+  shapes: readonly string[];
   /**
    * Whether the shape stored at corner (x, y) is one the map's rules allow there, with the paths
    * as they are in `doc` (true where none is stored). A read-only check.

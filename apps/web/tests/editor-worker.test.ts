@@ -63,7 +63,7 @@ describe("the worker's list of games", () => {
       };
       expect(ops, `${planner.map.game} ${planner.map.id}`).toEqual(shared);
     }
-    // The island: place, move, rotate and remove things; paint and erase paths.
+    // The island: place, move, rotate and remove things; paint and erase paths, shape corners.
     expect(Object.keys(editableMap("petit-planet", "planet")?.ops ?? {})).toEqual([
       "place",
       "move",
@@ -71,6 +71,7 @@ describe("the worker's list of games", () => {
       "remove",
       "setPath",
       "clearPath",
+      "setCorner",
     ]);
   });
 });
