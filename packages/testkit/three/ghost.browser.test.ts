@@ -1,7 +1,7 @@
-// The copy placing carries (the ghost) in the 3D scene, as the graphics card builds it, in a real
-// browser (the `browser` test project): MapScene builds one thing alone with the map's own 3D
-// formula (Render3D.buildThing), with the overlays; none for null, for a layer the map can't build
-// one thing of, or for a map without the hook; and it follows the document shown.
+// The copy placing or a drag carries (the ghost) in the 3D scene, as the graphics card builds it,
+// in a real browser (the `browser` test project): MapScene builds each thing alone with the map's
+// own 3D formula (Render3D.buildThing), with the overlays; none for null, for a layer the map
+// can't build one thing of, or for a map without the hook; and it follows the document shown.
 
 import { resolveLook } from "@glade/render";
 import { MapScene } from "@glade/three";
@@ -34,10 +34,10 @@ describe("the copy placing carries, in 3D", () => {
     try {
       expect(itemType).not.toBe("");
       expect(scene.ghostParts()).toBe(0);
-      scene.setGhost({ layer: "items", thing, tint: "#ffffff" });
+      scene.setGhost({ things: [{ layer: "items", thing }], tint: "#ffffff" });
       const parts = scene.ghostParts();
       expect(parts).toBeGreaterThan(0);
-      scene.setGhost({ layer: "items", thing, tint: "#d1352b" });
+      scene.setGhost({ things: [{ layer: "items", thing }], tint: "#d1352b" });
       expect(scene.ghostParts()).toBe(parts);
       scene.setGhost(null);
       expect(scene.ghostParts()).toBe(0);
@@ -46,10 +46,29 @@ describe("the copy placing carries, in 3D", () => {
     }
   });
 
+  it("is every thing a drag carries, built alone", () => {
+    const scene = sceneOf();
+    try {
+      scene.setGhost({ things: [{ layer: "items", thing }], tint: "#ffffff" });
+      const one = scene.ghostParts();
+      const other = { ...thing, id: "\u0000ghost-2", mx: 124 };
+      scene.setGhost({
+        things: [
+          { layer: "items", thing },
+          { layer: "items", thing: other },
+        ],
+        tint: "#ffffff",
+      });
+      expect(scene.ghostParts()).toBe(2 * one);
+    } finally {
+      scene.stage.renderer.dispose();
+    }
+  });
+
   it("shows nothing for a layer the map can't build one thing of", () => {
     const scene = sceneOf();
     try {
-      scene.setGhost({ layer: "terrain", thing, tint: "#ffffff" });
+      scene.setGhost({ things: [{ layer: "terrain", thing }], tint: "#ffffff" });
       expect(scene.ghostParts()).toBe(0);
     } finally {
       scene.stage.renderer.dispose();
@@ -59,7 +78,7 @@ describe("the copy placing carries, in 3D", () => {
   it("is built again with the document shown", () => {
     const scene = sceneOf();
     try {
-      scene.setGhost({ layer: "items", thing, tint: "#ffffff" });
+      scene.setGhost({ things: [{ layer: "items", thing }], tint: "#ffffff" });
       const parts = scene.ghostParts();
       scene.setDoc(def.newDoc("Island again"));
       expect(scene.ghostParts()).toBe(parts);

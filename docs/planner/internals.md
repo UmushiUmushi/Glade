@@ -69,7 +69,16 @@ from (`input` is `key` or `button`), Interpret makes `Rotate { things, dir }` or
 each selected thing whose layer turns, or a `remove` op for each, labelled "rotate 2 items" or
 "delete 1 item", and Check runs them as one strict transaction. A turn the rules refuse is
 `rejected`: the map is unchanged, and the page hands the rules that refused it to the problems
-chip. Place, Select, Rotate and Delete are the intents so far.
+chip. A drag that moves things ends in an action too, when it is let go: Capture logs a `drop`
+(`input` is `drop`) and finds the map point under it, Interpret makes `Move { things, dx, dy, grid }`
+from the Move tool in hand (`move-tool.ts`: what moves, the coarsest grid among them, and the steps
+the pointer has made from where it grabbed; none for no steps or off the grid), Plan makes a `move`
+op for each thing, labelled "move 1 item", and Check runs them as one strict transaction. A move
+the rules refuse is `rejected`. The page wires it in `apps/web/src/app/planner/use-moving.ts`: the
+viewport asks it, once a left press has moved 4 px, whether the drag carries things
+(`onThingDrag`); while it does, the copy follows the pointer and asks the worker's `preview`
+whether the spot is free, as placing does. Place, Select, Rotate, Delete and Move are the intents
+so far.
 
 ## Intents and ops
 

@@ -1,14 +1,15 @@
 // The pipeline's pure steps (docs/planner/internals.md, The action pipeline): Capture turns a click
-// on the map, or a command for the selection (a button of the selection bar, or its key), into an
-// input event, Interpret turns it and the tool in hand into an intent (or none), and Plan turns an
-// intent into ops, or, for Select, into the new selection (a selection is not a map edit). Each
-// returns a Result and never throws; none of them changes anything.
+// on the map, a drag let go on it, or a command for the selection (a button of the selection bar,
+// or its key), into an input event, Interpret turns it and the tool in hand into an intent (or
+// none), and Plan turns an intent into ops, or, for Select, into the new selection (a selection is
+// not a map edit). Each returns a Result and never throws; none of them changes anything.
 
 import type { Bound, Doc, ThingRef } from "@glade/core";
 import type { ObjectOp, PlaceOp } from "@glade/edit";
 import { ok, type GladeError, type Result } from "@glade/errors";
 import { combineSelection, selectHow, type HeldKeys } from "../selection";
 import type { SelectMode, ToolId } from "../state";
+import { moveFits, moveStep, stillStep, type MoveTool } from "./move-tool";
 import { fitsGrid, placeCell, type PlaceTool } from "./place-tool";
 
 /** A click on the map, as the screen gives it. */
@@ -20,6 +21,19 @@ export interface MapClick {
   view: "2d" | "3d";
   /** The keys held: `Shift` adds to the selection, `Alt` takes out. None when left out. */
   keys?: HeldKeys;
+}
+
+/**
+ * A drag on the selection let go on the map: where it was let go, and the map point where it
+ * grabbed the things, read when it started (the view may have moved since).
+ */
+export interface MapDrop {
+  /** Where it was let go, in CSS px from the map box's top left. */
+  drop: { x: number; y: number };
+  /** The map point the press grabbed, in world units. */
+  grabbed: { x: number; y: number };
+  pointerType: string;
+  view: "2d" | "3d";
 }
 
 /** What the selection bar's buttons, and their keys, ask of the selection. */
@@ -55,8 +69,18 @@ export interface ClickEvent {
   keys: HeldKeys;
 }
 
-/** Step 1's output: a click on the map, or a command for the selection. */
-export type InputEvent = ClickEvent | CommandEvent;
+/** Step 1's output for a drag let go: the map points where it grabbed and where it let go. */
+export interface DropEvent {
+  input: "drop";
+  pointer: "mouse" | "pen" | "touch";
+  view: "2d" | "3d";
+  from: { x: number; y: number };
+  /** The map point under the pointer as it let go; null where the view shows no ground. */
+  point: { x: number; y: number } | null;
+}
+
+/** Step 1's output: a click on the map, a drag let go on it, or a command for the selection. */
+export type InputEvent = ClickEvent | DropEvent | CommandEvent;
 
 /** What the user means: the intents the pipeline knows so far (docs/edit/README.md). */
 export type Intent =
@@ -83,6 +107,14 @@ export type Intent =
       kind: "Delete";
       /** The selected things, taken off the map. */
       things: readonly ThingRef[];
+    }
+  | {
+      kind: "Move";
+      /** The things a drag moves, each by (dx, dy) cells of `grid`. */
+      things: readonly ThingRef[];
+      dx: number;
+      dy: number;
+      grid: string;
     };
 
 /**
@@ -96,14 +128,16 @@ export interface PlannedOps {
 }
 
 /**
- * The tool in hand for Interpret: its id, the Place tool when a card is in hand, and whether the
- * Pointer selects things in this mode, with the side panel's Set, Add or Subtract.
+ * The tool in hand for Interpret: its id, the Place tool when a card is in hand, whether the
+ * Pointer selects things in this mode, with the side panel's Set, Add or Subtract, and the Move
+ * tool while a drag carries things.
  */
 export interface ToolInHand {
   tool: ToolId;
   place: PlaceTool | null;
   selects?: boolean;
   selectMode?: SelectMode;
+  move?: MoveTool | null;
 }
 
 const NO_KEYS: HeldKeys = { shift: false, alt: false };
@@ -117,25 +151,36 @@ export interface ScreenReader {
   thingAt?(at: { x: number; y: number }, pointerType: string): ThingRef | null;
 }
 
+/** What step 1 takes: a click on the map, a drag let go on it, or a command for the selection. */
+export type Press = MapClick | MapDrop | CommandPress;
+
 /** Whether step 1's input is a command for the selection, not a click on the map. */
-export const isCommand = (input: MapClick | CommandPress): input is CommandPress =>
-  "command" in input;
+export const isCommand = (input: Press): input is CommandPress => "command" in input;
+
+/** Whether step 1's input is a drag let go on the map. */
+export const isDrop = (input: Press): input is MapDrop => "drop" in input;
+
+/** A pointer's type, as the pipeline knows them: a mouse for any other. */
+const pointerOf = (type: string) => POINTERS.find((p) => p === type) ?? "mouse";
 
 /**
  * Step 1, Capture: a click on the map, the map point under it (the plan's camera, or where 3D's
- * ground is under the point), the thing it picks, and the keys held; or a command for the
- * selection, and whether a key or a button gave it.
+ * ground is under the point), the thing it picks, and the keys held; a drag let go, the map point
+ * it grabbed and the one under the pointer now; or a command for the selection, and whether a key
+ * or a button gave it.
  */
-export function capture(
-  input: MapClick | CommandPress,
-  screen: ScreenReader,
-): Result<InputEvent, GladeError> {
+export function capture(input: Press, screen: ScreenReader): Result<InputEvent, GladeError> {
   if (isCommand(input)) {
     const { command, from, view } = input;
     return ok({ input: from, command, view });
   }
+  if (isDrop(input)) {
+    const { grabbed, view } = input;
+    const point = screen.pointAt(input.drop);
+    return ok({ input: "drop", pointer: pointerOf(input.pointerType), view, from: grabbed, point });
+  }
   const click = input;
-  const pointer = POINTERS.find((p) => p === click.pointerType) ?? "mouse";
+  const pointer = pointerOf(click.pointerType);
   const point = screen.pointAt(click.at);
   const thing = screen.thingAt?.(click.at, pointer) ?? null;
   const keys = click.keys ?? NO_KEYS;
@@ -143,19 +188,35 @@ export function capture(
 }
 
 /**
+ * A drag let go, with the Pointer carrying things: they move by the steps the pointer made from
+ * where it grabbed them. Let go where the view shows no ground, where a thing would leave its
+ * grid, or where it started, it means nothing.
+ */
+function interpretDrop(input: DropEvent, hand: ToolInHand): Intent | null {
+  const tool = hand.move;
+  if (hand.tool !== "pointer" || !tool || !input.point) return null;
+  const step = moveStep(tool, input.from, input.point);
+  if (stillStep(step) || !moveFits(tool, step)) return null;
+  const things = tool.things.map((t) => ({ layer: t.layer, id: t.thing.id }));
+  return { kind: "Move", things, ...step, grid: tool.grid };
+}
+
+/**
  * Step 2, Interpret: a command turns the selected things (Rotate, right clockwise) or takes them
- * off the map (Delete), whatever the tool in hand; with nothing selected it means nothing. With a
- * card in hand, a click on the ground places one, its footprint's middle under the pointer
- * (snapped to the layer's grid); a click on no ground, or where the footprint would leave the
- * grid, means nothing. With the Pointer in a mode that selects things, a click selects the thing
- * it picks (or, on empty ground, nothing), combined as the keys held say, else as the side panel's
- * Set, Add or Subtract. Any other tool means nothing yet.
+ * off the map (Delete), whatever the tool in hand; with nothing selected it means nothing. A drag
+ * let go moves the things the Pointer carries (Move). With a card in hand, a click on the ground
+ * places one, its footprint's middle under the pointer (snapped to the layer's grid); a click on no
+ * ground, or where the footprint would leave the grid, means nothing. With the Pointer in a mode
+ * that selects things, a click selects the thing it picks (or, on empty ground, nothing), combined
+ * as the keys held say, else as the side panel's Set, Add or Subtract. Any other tool means
+ * nothing yet.
  */
 export function interpret(
   input: InputEvent,
   hand: ToolInHand,
   selected: readonly ThingRef[] = [],
 ): Result<Intent | null, GladeError> {
+  if (input.input === "drop") return ok(interpretDrop(input, hand));
   if (input.input !== "click") {
     if (selected.length === 0) return ok(null);
     const things = selected.map((t) => ({ layer: t.layer, id: t.id }));
@@ -192,7 +253,9 @@ const turns = (game: Bound, layer: string) => !!game.objects?.[layer]?.turn;
  * selection after the click (a selection is not a map edit, and not an undo step). Rotate is a
  * rotate op for each selected thing that turns (a thing whose layer has no turn steps, a tree,
  * stays as it is); Delete a remove op for each (what stands on a deleted thing goes with it, the
- * map's `onTop`). Each is one undo step, named for Undo: "rotate 2 items", "delete 1 item".
+ * map's `onTop`); Move a move op for each moved thing, all by the same steps (what stands on one
+ * comes along). Each is one undo step, named for Undo: "rotate 2 items", "delete 1 item", "move
+ * 1 item".
  */
 export function planOps(intent: Intent, ctx: PlanContext): Result<PlannedOps, GladeError> {
   if (intent.kind === "Select") {
@@ -212,6 +275,11 @@ export function planOps(intent: Intent, ctx: PlanContext): Result<PlannedOps, Gl
     const order = [...intent.things.filter(onTop), ...intent.things.filter(placed)];
     const ops: ObjectOp[] = order.map((t) => ({ op: "remove", id: t.id }));
     return ok({ ops, label: `delete ${items(ops.length)}` });
+  }
+  if (intent.kind === "Move") {
+    const { dx, dy, grid } = intent;
+    const ops: ObjectOp[] = intent.things.map((t) => ({ op: "move", id: t.id, dx, dy, grid }));
+    return ok({ ops, label: `move ${items(ops.length)}` });
   }
   const op: PlaceOp = { op: "place", type: intent.type, x: intent.cell.x, y: intent.cell.y };
   return ok({ ops: [op], label: "place 1 item" });

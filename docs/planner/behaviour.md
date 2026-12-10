@@ -486,6 +486,26 @@ Example:
 
 The cursor shows what will happen ([cursors](#the-tool-in-hand)).
 
+Built so far: dragging items with a mouse or a pen, in Items. A drag on an item selects it and
+moves it; on the selection, it moves all of it, with what stands on it. The copy follows the
+pointer in the Plan and in 3D, in half tiles (whole tiles once a tree comes along), red where the
+editor worker's check refuses the spot. Let go on a free spot: one undo step, "move 1 item". Let
+go on a red spot: nothing moves, the problems chip says why, and the red copy waits (steps 7 and 8
+above); it goes back to where the things stand, not to a last good spot. A drag that ends where it
+started is a click. `Esc` or a right press mid-drag also puts the selection back as it was before
+the drag. A drag that would take only a thing on a surface (a cup on a table that isn't
+selected), or one with `Alt` or Subtract on an item that isn't selected, slides the map. Not yet:
+the start check, the ⚠ icon and the stripes, the cells flashing, the map sliding at the view's edge,
+touch, and Move in the actions menu.
+
+| The Plan: the chair dragged two tiles west                    | The Plan: the chair dragged onto a maple, red                    |
+| ------------------------------------------------------------- | ---------------------------------------------------------------- |
+| ![The chair's copy two tiles west of it](img/moving-plan.png) | ![The chair's copy in red on the maple](img/moving-plan-red.png) |
+
+| Iso: the chair dragged west                              | Iso: the chair dragged onto a flower barrel, red                            |
+| -------------------------------------------------------- | --------------------------------------------------------------------------- |
+| ![The chair's copy west of it in 3D](img/moving-iso.jpg) | ![The chair's copy in red on a flower barrel in 3D](img/moving-iso-red.jpg) |
+
 ### Which layer wins
 
 Glade orders things as **furniture → terrain → paths**. Things higher in the list can move without caring about the ones below.

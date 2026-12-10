@@ -131,6 +131,16 @@ describe("an action's lines", () => {
     expect(step("presented", { result: "selected", ms: 1.5 })).toBe(
       "Present: selected, 1.5 ms in all",
     );
+    // A drag on the selection let go: on the ground, or off it.
+    expect(step("captured", { input: "drop", pointer: "mouse", view: "2d", onMap: true })).toBe(
+      "Capture: a mouse drag let go in the Plan",
+    );
+    expect(step("captured", { input: "drop", pointer: "pen", view: "3d", onMap: false })).toBe(
+      "Capture: a pen drag let go in 3D, off the ground",
+    );
+    expect(step("planned", { intent: "Move", ops: { move: 2 }, mode: "items" })).toBe(
+      "Plan: move 2 in items mode",
+    );
     // A command for the selection: its key or its button on the selection bar.
     expect(step("captured", { input: "key", command: "rotate-right", view: "2d" })).toBe(
       "Capture: the Rotate right key in the Plan",

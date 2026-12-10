@@ -15,7 +15,9 @@
 // map, and each click on the map places one (planner/use-placing.ts), through the action pipeline,
 // logging to `actions`. A placing the rules refuse adds a message to the problems chip
 // (planner/use-problems.ts), which F8 opens at its newest message. With the Pointer in Items mode a
-// click selects (planner/use-selecting.ts); Esc and Clear Selection clear it. The selection bar
+// click selects (planner/use-selecting.ts); Esc and Clear Selection clear it. A drag on an item or
+// on the selection moves it (planner/use-moving.ts): one undo step, or on a spot the rules refuse
+// nothing moved, the copy red and the problems chip saying why. The selection bar
 // over it, and R, Shift + R, Delete and Backspace, turn and delete the selected items; a turn the
 // rules refuse adds a message to the problems chip too. Undo and Redo, by their buttons or their
 // keys, take a change back and bring it again (planner/use-undo.ts). Every change is kept on this
@@ -54,6 +56,7 @@ import type { GamePlanner, GladeGame } from "./games";
 import { PlannerBar } from "./planner/planner-bar";
 import { PlannerMap } from "./planner/planner-map";
 import { useMapCopy } from "./planner/use-map-copy";
+import { useMoving } from "./planner/use-moving";
 import { usePlacing } from "./planner/use-placing";
 import { usePlanner } from "./planner/use-planner";
 import { useProblems } from "./planner/use-problems";
@@ -230,6 +233,16 @@ export function PlannerPage(props: PlannerPageProps) {
     viewport,
     onRefused: problems.refused,
   });
+  const moving = useMoving({
+    planner,
+    plan,
+    doc,
+    editor,
+    actions: props.actions,
+    viewport,
+    selecting,
+    onRefused: problems.refused,
+  });
   const history = useUndo(editor, planner, plan);
   useEffect(() => {
     selection.current = selecting;
@@ -352,6 +365,7 @@ export function PlannerPage(props: PlannerPageProps) {
             onNorthUp={northUp}
             phone={phone}
             placing={placing}
+            moving={moving}
             problems={phone ? problemsChipHere : undefined}
             selecting={selecting}
             history={history}
