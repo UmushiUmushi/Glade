@@ -490,3 +490,7 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
   5 to 10 times slower than a laptop: a test of 2.5 s here took 10 to 23 s there. Time it with
   `pnpm exec vitest run --project unit <file> --coverage --coverage.thresholds={}`. Many tests make
   a new island, so `newDoc` stays cheap: the hills and ponds are worked out once (`new-island.ts`).
+- **Open ground on the real-size island, for edit tests:** blocks 34..50 of row 24 are flat, dry
+  and empty at level 1. Paths and items ring the town centre on every side, so a stroke beside it
+  also meets P2 and I2. A problem names cells on its rule's own grid (items: minor, paths and
+  plants: major, terrain: blocks); `convertRect` from `@glade/core` turns one into blocks.
