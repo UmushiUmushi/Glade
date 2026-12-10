@@ -697,6 +697,26 @@ top edge.
 The bar has these buttons and no others: no level arrows. While a thing is carried on touch, the bar
 shows only Rotate left, Rotate right, ✓ and ✕.
 
+Built so far, in Items: Rotate left, Rotate right and Delete, and their keys. The bar is a pill in
+the popups' colour with the soft float shadow, 12 px above the top of the selection as it shows on
+screen and centred on it, in the Plan and in 3D; it follows the selection as the view moves. On a
+desktop it keeps clear of the cards over the map: where the tool rail, the options bar or a panel
+would cover it, it goes to the nearest spot beside or under them (under the options bar when the
+selection's top is above the view there), so every button takes a click. The rotate buttons are cream; Delete is the dark round button with its bin in the danger colour
+(`danger-on-strong`). The bar and its keys work with the Pointer or Select in hand, not with the
+Camera or a card, and not in Preview; in 3D a selection wholly behind the camera has no bar. Its
+name says what is selected: "Park Bench options", "3 items options". Rotate and Delete are one undo
+step each ("rotate 2 items", "delete 1 item"); a turn the rules refuse changes nothing and the
+problems chip says why. Delete takes along what stands on a deleted item (a vase on a stall); the
+note that says how many comes later. Not yet: More and the actions menu, ✓ / ✕ on touch, and
+selections in Paths, Cliffs and Water.
+
+![The Plan: a bench selected in blue, the selection bar above it: Rotate left, Rotate right and the dark Delete](img/selection-bar-plan.png)
+
+![Iso: the same bench selected, the bar above it where the 3D view shows it](img/selection-bar-iso.jpg)
+
+![The bench's top above the view, under the options bar: the bar just under the options bar, all three buttons in reach](img/selection-bar-under-options.png)
+
 A right click (with any tool) and a long press (with the Pointer or the Camera) also open the
 actions menu. The menu opens beside the bar. Its top line is a title that says what is selected,
 with a close `X`; the rows are under it, each with an icon.

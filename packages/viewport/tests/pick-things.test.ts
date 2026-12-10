@@ -1,7 +1,8 @@
 // Picking things and outlining them (docs/planner/behaviour.md, The Pointer; docs/planner/screen.md,
 // Highlights): the pointer picks what it touches on screen, the one on top, else the nearest
 // within 8 px (22 px for a finger); never a thing on a hidden layer. The thing under a mouse is
-// outlined in yellow and named; the selected ones in blue with a soft glow. In the Plan by the
+// outlined in yellow and named; the selected ones in blue with a soft glow, and the box round them
+// on screen is said as it changes (the selection bar floats above it). In the Plan by the
 // footprints, in 3D by the shapes the scene shows.
 
 import type { Doc, Entity, ThingRef } from "@glade/core";
@@ -16,8 +17,10 @@ import {
   pickReach,
   SELECTED_GLOW,
   SELECTED_LINE,
+  selectionBox,
   shownThings,
   thingToggle,
+  type SelectionBox,
 } from "../src/pick-things";
 import { createViewport, type ShownMap } from "../src/viewport";
 import {
@@ -106,6 +109,7 @@ function setup(opts: { own?: boolean; picking?: string[] | null } = {}) {
   const parts = fakeCanvases();
   const hovers: (ThingRef | null)[] = [];
   const hoverAt: ({ x: number; y: number } | null)[] = [];
+  const boxes: (SelectionBox | null)[] = [];
   const vp = createViewport(parts.canvases, {
     requestFrame: frames.requestFrame,
     cancelFrame: frames.cancelFrame,
@@ -114,6 +118,7 @@ function setup(opts: { own?: boolean; picking?: string[] | null } = {}) {
       hovers.push(t);
       hoverAt.push(at);
     },
+    onSelectionBox: (box) => boxes.push(box),
     makePath: fakePath,
   });
   vp.resize({ w: 400, h: 300 }, 1);
@@ -124,7 +129,7 @@ function setup(opts: { own?: boolean; picking?: string[] | null } = {}) {
   let now = 0;
   const step = () => frames.step((now += 16));
   step();
-  return { vp, step, parts, hovers, hoverAt };
+  return { vp, step, parts, hovers, hoverAt, boxes };
 }
 
 describe("how near is near enough", () => {
@@ -342,6 +347,56 @@ describe("the selection's outlines", () => {
   });
 });
 
+describe("where the selection shows (for the selection bar)", () => {
+  it("is the box round the selected footprints on screen, said when it changes", () => {
+    const { vp, step, boxes } = setup();
+    expect(boxes).toEqual([]);
+    vp.setSelected([ref("chair"), ref("lamp", "lamps")]);
+    step();
+    // The chair from (40, 60) to (60, 70), the lamp from (100, 200) to (120, 210).
+    expect(boxes).toEqual([{ x0: 40, y0: 60, x1: 120, y1: 210 }]);
+    // Hover alone, or a frame with nothing new, says nothing again.
+    vp.setPointer({ x: 300, y: 100 }, "mouse");
+    step();
+    step();
+    expect(boxes).toHaveLength(1);
+    // The map slides: the box goes with it, and may leave the view.
+    vp.setPlanCamera({ cx: 20, cy: 25, pxPerUnit: 10 });
+    step();
+    expect(boxes.at(-1)).toEqual({ x0: 40, y0: -40, x1: 120, y1: 110 });
+  });
+
+  it("follows the things as they change, and is none when nothing selected shows", () => {
+    const { vp, step, boxes } = setup();
+    vp.setSelected([ref("chair")]);
+    step();
+    vp.setDoc(docWith({ chair: thing("chair", 4, 6, 1, 2) }));
+    step();
+    expect(boxes.at(-1)).toEqual({ x0: 40, y0: 60, x1: 50, y1: 80 });
+    vp.setLayers({ things: false, lamps: true });
+    step();
+    expect(boxes.at(-1)).toBeNull();
+    vp.setLayers({ things: true, lamps: true });
+    step();
+    expect(boxes.at(-1)).toEqual({ x0: 40, y0: 60, x1: 50, y1: 80 });
+    vp.setSelected([]);
+    step();
+    expect(boxes.at(-1)).toBeNull();
+  });
+
+  it("is worked out from the shapes alone (pure)", () => {
+    expect(selectionBox([])).toBeNull();
+    expect(selectionBox([new Float32Array()])).toBeNull();
+    const tri = Float32Array.from([10, 20, 0, 30, 5, 0, 15, 40, 0]);
+    expect(selectionBox([tri, Float32Array.from([-5, 8, 0, 0, 0, 0, 1, 1, 0])])).toEqual({
+      x0: -5,
+      y0: 0,
+      x1: 30,
+      y1: 40,
+    });
+  });
+});
+
 describe("in 3D", () => {
   /** A square on the canvas from (x0, y0) to (x1, y1) at one depth. */
   const square = (x0: number, y0: number, x1: number, y1: number, d: number) =>
@@ -396,6 +451,22 @@ describe("in 3D", () => {
     step();
     expect(parts.marks.ctx.clears).toBe(clears + 1);
     expect(parts.marks.ctx.ops.filter((o) => o.includes("glow")).at(-1)).toContain("M 10,90");
+  });
+
+  it("says where the selection shows as the camera moves, none while it shows nothing", async () => {
+    const { vp, step, scene, boxes } = await in3d();
+    vp.setSelected([ref("table")]);
+    step();
+    expect(boxes.at(-1)).toEqual({ x0: 110, y0: 90, x1: 200, y1: 130 });
+    scene.view++;
+    scene.shapes.set("table", square(10, 90, 100, 130, 0.6));
+    step();
+    expect(boxes.at(-1)).toEqual({ x0: 10, y0: 90, x1: 100, y1: 130 });
+    // Behind the camera: the scene gives no triangles.
+    scene.view++;
+    scene.shapes.set("table", new Float32Array());
+    step();
+    expect(boxes.at(-1)).toBeNull();
   });
 
   it("hovers under a mouse, as in the Plan", async () => {

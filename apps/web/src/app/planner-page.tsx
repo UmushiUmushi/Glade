@@ -15,11 +15,13 @@
 // map, and each click on the map places one (planner/use-placing.ts), through the action pipeline,
 // logging to `actions`. A placing the rules refuse adds a message to the problems chip
 // (planner/use-problems.ts), which F8 opens at its newest message. With the Pointer in Items mode a
-// click selects (planner/use-selecting.ts); Esc and Clear Selection clear it. Undo and Redo, by
-// their buttons or their keys, take a change back and bring it again (planner/use-undo.ts). Every
-// change is kept on this device by itself, and a reload opens the map as it was: the save status
-// after the map's name (on a phone under Undo and Redo) says where saving stands, and a save the
-// browser refused adds a message to the problems chip.
+// click selects (planner/use-selecting.ts); Esc and Clear Selection clear it. The selection bar
+// over it, and R, Shift + R, Delete and Backspace, turn and delete the selected items; a turn the
+// rules refuse adds a message to the problems chip too. Undo and Redo, by their buttons or their
+// keys, take a change back and bring it again (planner/use-undo.ts). Every change is kept on this
+// device by itself, and a reload opens the map as it was: the save status after the map's name (on
+// a phone under Undo and Redo) says where saving stands, and a save the browser refused adds a
+// message to the problems chip.
 
 import type { GladeError } from "@glade/errors";
 import {
@@ -208,6 +210,7 @@ export function PlannerPage(props: PlannerPageProps) {
     problems: () => problemsChip.current?.openAtNewest(),
     undo,
     redo,
+    selectionCommand: (command) => selection.current?.command(command, "key"),
   });
   const placing = usePlacing({
     planner,
@@ -218,7 +221,15 @@ export function PlannerPage(props: PlannerPageProps) {
     viewport,
     onRefused: problems.refused,
   });
-  const selecting = useSelecting({ planner, plan, doc, editor, actions: props.actions, viewport });
+  const selecting = useSelecting({
+    planner,
+    plan,
+    doc,
+    editor,
+    actions: props.actions,
+    viewport,
+    onRefused: problems.refused,
+  });
   const history = useUndo(editor, planner, plan);
   useEffect(() => {
     selection.current = selecting;

@@ -1,6 +1,7 @@
 // A made-up map type for the editing tests: a 6 × 4 yard of lettered cells, things on cells that
-// turn (a table is 2 × 1, a long thing 3 × 1), posts on 2 × 2 blocks, two local rules, and an op
-// table. Shared packages can't import a real game.
+// turn (a table is 2 × 1, a long thing 3 × 1), posts on 2 × 2 blocks, cups standing on things
+// (`on` names the thing), two local rules, and an op table. Shared packages can't import a real
+// game.
 
 import {
   bind,
@@ -53,6 +54,7 @@ const layers: LayerSchema = {
   },
   things: { kind: "entities", description: "placed things" },
   posts: { kind: "entities", description: "posts on blocks" },
+  cups: { kind: "entities", description: "cups standing on things" },
 };
 
 const cellRect = (x: number, y: number) => ({ grid: "cell", x, y, w: 1, h: 1 });
@@ -134,6 +136,7 @@ const yard = {
     },
     posts: { grid: "block", at: { x: "x", y: "y" }, takes: [{ kind: "post" }] },
   },
+  onTop: { cups: { field: "on" } },
   rules: [noX, oneEach],
   newDoc: (name: string) =>
     blankDoc({ game: "toy", map: "yard" }, space, layers, name, new Date("2026-10-03T00:00:00Z")),

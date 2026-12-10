@@ -182,7 +182,7 @@ function RailClearAndRuler(
       <IconButton
         label="Ruler"
         icon="ruler"
-        shortcut="R"
+        shortcut="U"
         variant="float"
         tooltipPlacement={tip}
         selected={props.state.ruler}

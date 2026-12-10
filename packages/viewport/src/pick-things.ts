@@ -213,6 +213,38 @@ export interface HighlightShapes {
 }
 
 /**
+ * Where the selection shows on screen: the box round its outlines, in CSS px from the map's top
+ * left (`x0`, `y0` its top left, `x1`, `y1` its bottom right). It may reach past the map's edges.
+ */
+export interface SelectionBox {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+/** The box round some shapes on screen, or null when none has a corner. */
+export function selectionBox(shapes: readonly ScreenTriangles[]): SelectionBox | null {
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const tris of shapes) {
+    for (let i = 0; i + 2 < tris.length; i += 3) {
+      x0 = Math.min(x0, tris[i]);
+      x1 = Math.max(x1, tris[i]);
+      y0 = Math.min(y0, tris[i + 1]);
+      y1 = Math.max(y1, tris[i + 1]);
+    }
+  }
+  return x0 <= x1 ? { x0, y0, x1, y1 } : null;
+}
+
+/** Whether two boxes are the same to a tenth of a pixel (both none counts). */
+export function sameBox(a: SelectionBox | null, b: SelectionBox | null): boolean {
+  if (!a || !b) return a === b;
+  const near = (p: number, q: number) => Math.abs(p - q) < 0.1;
+  return near(a.x0, b.x0) && near(a.y0, b.y0) && near(a.x1, b.x1) && near(a.y1, b.y1);
+}
+
+/**
  * Triangles as one path in device px, each wound the same way, so that filling it fills where any
  * of them is (where two overlap with opposite windings, a nonzero fill would leave a hole).
  */

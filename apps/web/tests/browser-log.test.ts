@@ -131,6 +131,16 @@ describe("an action's lines", () => {
     expect(step("presented", { result: "selected", ms: 1.5 })).toBe(
       "Present: selected, 1.5 ms in all",
     );
+    // A command for the selection: its key or its button on the selection bar.
+    expect(step("captured", { input: "key", command: "rotate-right", view: "2d" })).toBe(
+      "Capture: the Rotate right key in the Plan",
+    );
+    expect(step("captured", { input: "button", command: "delete", view: "3d" })).toBe(
+      "Capture: the Delete button in 3D",
+    );
+    expect(step("planned", { intent: "Rotate", ops: { rotate: 2 }, mode: "items" })).toBe(
+      "Plan: rotate 2 in items mode",
+    );
     const done = { intent: "Place", ops: { place: 1 }, changes: 1, mode: "items", ms: 4.2 };
     expect(step("committed", done)).toBe("Check: done, 1 change (4.2 ms)");
     expect(step("committed", { ...done, changes: 3 })).toBe("Check: done, 3 changes (4.2 ms)");

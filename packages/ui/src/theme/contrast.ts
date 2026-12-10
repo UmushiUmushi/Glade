@@ -22,6 +22,7 @@ export const TEXT_PAIRS: readonly [text: keyof ThemeColors, on: keyof ThemeColor
   ["onFloat", "floatPress"],
   ["alertOnFloat", "float"],
   ["onDanger", "danger"],
+  ["dangerOnStrong", "strong"],
   ["onAccent", "accent"],
   ["onWarm", "warm"],
 ];

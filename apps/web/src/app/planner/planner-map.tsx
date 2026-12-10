@@ -8,13 +8,15 @@
 // editor worker has sent one there is no map to draw, and if it never can, a line says so. With an
 // item card in hand the map shows its see-through copy and takes clicks (use-placing.ts); with the
 // Pointer in a mode that selects things it outlines and names the thing under the mouse, and a
-// click selects (use-selecting.ts). The selection is outlined in every mode. Undo and Redo name the
-// steps they would take back and bring again (use-undo.ts). On a phone the problems chip sits
+// click selects (use-selecting.ts). The selection is outlined in every mode, and the selection bar
+// floats above it while it shows, following it as the view or the things move. Undo and Redo name
+// the steps they would take back and bring again (use-undo.ts). On a phone the problems chip sits
 // left of the viewport menu, and the save status under Undo and Redo.
 
 import {
   activeTool,
   hostLines,
+  SelectionBar,
   ThingTip,
   toolHint,
   ViewportHud,
@@ -22,8 +24,15 @@ import {
 } from "@glade/planner";
 import type { Doc } from "@glade/core";
 import { messageOf, type GladeError } from "@glade/errors";
-import { MapViewport, TURN_STEP_DEG, viewsOf, type MapLines, type Viewport } from "@glade/viewport";
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  MapViewport,
+  TURN_STEP_DEG,
+  viewsOf,
+  type MapLines,
+  type SelectionBox,
+  type Viewport,
+} from "@glade/viewport";
+import { useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { GamePlanner } from "../games";
 import type { Placing } from "./use-placing";
 import type { Plan } from "./use-planner";
@@ -107,7 +116,50 @@ export function PlannerMap(props: {
   );
 }
 
-/** The page's copy of the map, drawn as the planner's state says. */
+/** Where the selection shows on screen, as the viewport last said: a store the bar reads. */
+interface BoxStore {
+  get: () => SelectionBox | null;
+  set: (box: SelectionBox | null) => void;
+  subscribe: (heard: () => void) => () => void;
+}
+
+function boxStore(): BoxStore {
+  let box: SelectionBox | null = null;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => box,
+    set: (next) => {
+      box = next;
+      for (const heard of listeners) heard();
+    },
+    subscribe: (heard) => {
+      listeners.add(heard);
+      return () => listeners.delete(heard);
+    },
+  };
+}
+
+/**
+ * The selection bar over where the selection shows, while it shows (Selecting.bar); none while
+ * nothing selected shows on screen.
+ */
+function SelectionBarOver(props: { at: BoxStore; selecting?: Selecting }) {
+  const box = useSyncExternalStore(props.at.subscribe, props.at.get);
+  const { selecting } = props;
+  if (!box || !selecting?.bar) return null;
+  return (
+    <SelectionBar
+      anchor={box}
+      title={selecting.bar.title}
+      onCommand={(command) => selecting.command(command, "button")}
+    />
+  );
+}
+
+/**
+ * The page's copy of the map, drawn as the planner's state says, and the selection bar over where
+ * the selection shows.
+ */
 function MapCopy(props: {
   title: string;
   planner: GamePlanner;
@@ -122,31 +174,37 @@ function MapCopy(props: {
   selecting?: Selecting;
 }) {
   const { planner, plan, placing, selecting } = props;
+  // Where the selection shows: it moves with every frame the view moves, so only the bar hears it.
+  const [selectionAt] = useState(boxStore);
   return (
-    <MapViewport
-      map={planner.map}
-      doc={props.doc}
-      view={plan.state.view}
-      camera={plan.state.camera}
-      environment={plan.environment}
-      layers={plan.layers}
-      lines={props.lines}
-      handDrag={activeTool(plan.state) === "hand"}
-      label={`${props.title} map, new and empty`}
-      onFps={props.onFps}
-      onPointer={props.onPointer}
-      onView={(view) => plan.dispatch({ type: "view", view })}
-      onHeading={props.onHeading}
-      onReady={props.onReady}
-      ghost={placing?.ghost}
-      onMapPoint={placing?.onMapPoint}
-      onClick={placing?.onClick ?? selecting?.onClick}
-      onRightClick={placing?.onRightClick}
-      cursor={placing?.cursor}
-      picking={selecting?.picking}
-      onHover={selecting?.onHover}
-      selected={selecting?.selected}
-    />
+    <>
+      <MapViewport
+        map={planner.map}
+        doc={props.doc}
+        view={plan.state.view}
+        camera={plan.state.camera}
+        environment={plan.environment}
+        layers={plan.layers}
+        lines={props.lines}
+        handDrag={activeTool(plan.state) === "hand"}
+        label={`${props.title} map, new and empty`}
+        onFps={props.onFps}
+        onPointer={props.onPointer}
+        onView={(view) => plan.dispatch({ type: "view", view })}
+        onHeading={props.onHeading}
+        onReady={props.onReady}
+        ghost={placing?.ghost}
+        onMapPoint={placing?.onMapPoint}
+        onClick={placing?.onClick ?? selecting?.onClick}
+        onRightClick={placing?.onRightClick}
+        cursor={placing?.cursor}
+        picking={selecting?.picking}
+        onHover={selecting?.onHover}
+        selected={selecting?.selected}
+        onSelectionBox={selectionAt.set}
+      />
+      <SelectionBarOver at={selectionAt} selecting={selecting} />
+    </>
   );
 }
 

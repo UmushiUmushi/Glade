@@ -68,6 +68,7 @@ the same look as the screen they came from.
 | `alert-on-float`                 | `#a8372a`             | same                  | A problem on a float pill: "Not saved"    |
 | `selected` / `on-selected` (sun) | `#f9e260` / `#3d3632` | same                  | The selected state; the primary button    |
 | `danger` / `on-danger`           | `#a8372a` / `#f5f0d1` | same                  | Delete                                    |
+| `danger-on-strong`               | `#ff7a6b`             | same                  | The selection bar's Delete, on cocoa      |
 | `accent` / `on-accent` (lagoon)  | `#89b5b2` / `#3d3632` | same                  | Logged in: the Menu button and picture    |
 | `warm` / `on-warm` (honey)       | `#efc05a` / `#3d3632` | same                  | Buy me a Ko-fi; the WARN chip in the log  |
 | `scrim`                          | `rgba(36,30,26,.38)`  | same                  | Behind a dialog                           |

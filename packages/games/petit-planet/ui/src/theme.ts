@@ -17,6 +17,7 @@ const FIXED = {
   alertOnFloat: "#a8372a",
   danger: "#a8372a",
   onDanger: "#f5f0d1",
+  dangerOnStrong: "#ff7a6b",
   accent: "#89b5b2",
   onAccent: "#3d3632",
   warm: "#efc05a",

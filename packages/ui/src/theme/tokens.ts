@@ -42,6 +42,8 @@ export interface ThemeColors {
   /** Destroying things: Delete. */
   danger: string;
   onDanger: string;
+  /** Delete's glyph on the dark fill (`strong`): the selection bar's Delete. */
+  dangerOnStrong: string;
   /** The calm second colour: the Menu button and picture of someone logged in, INFO in the log. */
   accent: string;
   onAccent: string;
