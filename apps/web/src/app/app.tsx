@@ -3,8 +3,8 @@
 // opens the one the address names (?map=sheet), or its first. Light or dark, the interface
 // size and less motion come from the user's settings, which a reload keeps. A safety net goes
 // round each page, so a crash shows a calm message, not a blank screen. A planner's real map
-// lives in an editor worker; the app hands each planner page the way to open one, and where its
-// actions log.
+// lives in an editor worker; the app hands each planner page the way to open one, where its
+// actions log, and where its map is kept on this device.
 
 import type { GladeError } from "@glade/errors";
 import type { Account, LayoutSetting } from "@glade/planner";
@@ -12,6 +12,7 @@ import { gladeTheme, ThemeRoot, type GameIcons, type Theme } from "@glade/ui";
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import type { ApiClient } from "../platform/api-client";
 import { browserEditor, type OpenEditor } from "../platform/editor-bridge";
+import { memoryMaps, type MapStore } from "../platform/map-store";
 import { memoryActions, type ActionLog } from "./action-log";
 import "./app.css";
 import { plannerOf, games as registry, type GladeGame } from "./games";
@@ -59,6 +60,11 @@ export interface AppProps {
    * going to `onError`, unless a story or test passes its own.
    */
   openEditor?: OpenEditor;
+  /**
+   * Where each game's map is kept on this device, so a reload opens it as it was; in memory (gone
+   * on reload) unless one is passed in.
+   */
+  maps?: MapStore;
 }
 
 const DEV_BUILD: Build = { version: "0.0.0-dev", commit: "dev" };
@@ -75,6 +81,8 @@ interface Shared {
   actions: ActionLog;
   account: Account | null;
   openEditor: OpenEditor;
+  maps: MapStore;
+  onError: (error: GladeError) => void;
 }
 
 /** A page and the look it wears. */
@@ -109,6 +117,8 @@ function show(route: Route, shared: Shared): Shown {
           log={shared.log}
           actions={shared.actions}
           openEditor={shared.openEditor}
+          maps={shared.maps}
+          onError={shared.onError}
         />
       ),
       theme: game.theme ?? gladeTheme,
@@ -143,8 +153,10 @@ export function App(props: AppProps) {
   const account = props.account ?? null;
   const browser = useBrowserEditor(onError);
   const openEditor = props.openEditor ?? browser;
+  const memory = useMemo(() => memoryMaps(), []);
+  const maps = props.maps ?? memory;
   const shared = { api, games, layout, settings, onSettings, build, log, actions, account };
-  const shown = show(route, { ...shared, openEditor });
+  const shown = show(route, { ...shared, openEditor, maps, onError });
   const { page, theme, icons } = shown;
   return (
     <HistoryProvider value={history}>

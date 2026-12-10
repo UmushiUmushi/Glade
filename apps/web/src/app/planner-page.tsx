@@ -20,8 +20,12 @@
 // nothing moved, the copy red and the problems chip saying why. The selection bar
 // over it, and R, Shift + R, Delete and Backspace, turn and delete the selected items; a turn the
 // rules refuse adds a message to the problems chip too. Undo and Redo, by their buttons or their
-// keys, take a change back and bring it again (planner/use-undo.ts).
+// keys, take a change back and bring it again (planner/use-undo.ts). Every change is kept on this
+// device by itself, and a reload opens the map as it was: the save status after the map's name (on
+// a phone under Undo and Redo) says where saving stands, and a save the browser refused adds a
+// message to the problems chip.
 
+import type { GladeError } from "@glade/errors";
 import {
   drawerCount,
   drawerView,
@@ -31,6 +35,7 @@ import {
   pickedSwatch,
   PlannerLayout,
   ProblemsChip,
+  SaveStatus,
   StudioPanels,
   Toolbox,
   ToolRail,
@@ -45,6 +50,7 @@ import { gladeTheme } from "@glade/ui";
 import type { Viewport } from "@glade/viewport";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { OpenEditor } from "../platform/editor-bridge";
+import type { MapStore } from "../platform/map-store";
 import type { ActionLog } from "./action-log";
 import type { GamePlanner, GladeGame } from "./games";
 import { PlannerBar } from "./planner/planner-bar";
@@ -83,6 +89,10 @@ export interface PlannerPageProps {
   log: BrowserLog;
   /** Makes the bridge to the editor worker, where the real map lives. */
   openEditor: OpenEditor;
+  /** Where each map is kept on this device. */
+  maps: MapStore;
+  /** Where a map that couldn't be kept or read is logged. */
+  onError: (error: GladeError) => void;
   /** Where the planner's actions log, with their ids. */
   actions: ActionLog;
 }
@@ -180,7 +190,13 @@ export function PlannerPage(props: PlannerPageProps) {
     }
     itemDrawer.current?.openSearch();
   };
-  const problems = useProblems(planner);
+  const { doc, failed, editor, saving } = useMapCopy(
+    props.openEditor,
+    planner,
+    props.maps,
+    props.onError,
+  );
+  const problems = useProblems(planner, saving);
   // The keys need the selection, which needs the planner's state: they read it when a key comes.
   const selection = useRef<Selecting | null>(null);
   const clearSelection = () => selection.current?.clear();
@@ -199,7 +215,6 @@ export function PlannerPage(props: PlannerPageProps) {
     redo,
     selectionCommand: (command) => selection.current?.command(command, "key"),
   });
-  const { doc, failed, editor } = useMapCopy(props.openEditor, planner);
   const placing = usePlacing({
     planner,
     plan,
@@ -268,6 +283,14 @@ export function PlannerPage(props: PlannerPageProps) {
       phone={phone}
     />
   );
+  const saveStatus = (
+    <SaveStatus
+      state={saving.state}
+      where="on this device"
+      onRetry={saving.retry}
+      compact={phone}
+    />
+  );
   const card = plan.state.card;
   const cardName = card ? planner.drawer?.items.find((i) => i.id === card)?.name : undefined;
   useEffect(() => {
@@ -293,6 +316,7 @@ export function PlannerPage(props: PlannerPageProps) {
             onProfile={() => settingsWindow.open("account")}
             onClearSelection={clearSelection}
             history={history}
+            save={phone ? undefined : saveStatus}
             problems={phone ? undefined : problemsChipHere}
           />
         }
@@ -345,6 +369,7 @@ export function PlannerPage(props: PlannerPageProps) {
             problems={phone ? problemsChipHere : undefined}
             selecting={selecting}
             history={history}
+            saveStatus={phone ? saveStatus : undefined}
           />
         }
         toolbox={

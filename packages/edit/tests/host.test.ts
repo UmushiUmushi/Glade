@@ -1,14 +1,17 @@
 // The worker's side of the editor, without a thread: every request and answer is copied the way a
 // message between threads is (structuredClone), so nothing here leans on shared objects. Loading
-// a map, a transaction, an undo and a redo each answering with a patch, previews of which only
-// the newest runs, a new catalog keeping the undo history, and bad requests answered, not thrown.
+// a map (new, given, or read from a file), a transaction, an undo and a redo each answering with a
+// patch, previews of which only the newest runs, a new catalog keeping the undo history, and bad
+// requests answered, not thrown.
 
 import { gridLayer, type Catalog, type Doc } from "@glade/core";
+import { err, gladeError, ok, type GladeError, type Result } from "@glade/errors";
 import { describe, expect, it } from "vitest";
 import {
   applyPatch,
   createEditorHost,
   serveEditor,
+  type EditableMap,
   type EditorAnswers,
   type EditorAsk,
   type EditorAsks,
@@ -23,7 +26,7 @@ const paint = (x: number, v = "w") => [{ op: "setCell", x, y: 0, v }];
 
 /** A host whose answers are kept, and whose deferred work runs when the test says. */
 function host(
-  find = (game: string, map: string) =>
+  find: (game: string, map: string) => EditableMap | undefined = (game, map) =>
     game === "toy" && map === "yard" ? { map: yardMap, ops } : undefined,
 ) {
   const replies: EditorReply[] = [];
@@ -51,6 +54,19 @@ function host(
     return result.value as EditorAnswers[K];
   }
   return { send, ask, answerTo, runDeferred, replies, deferred, lastId: () => id };
+}
+
+/** The yard, with a reader for its files: here the map as JSON. */
+function fileYard(game: string, map: string) {
+  if (game !== "toy" || map !== "yard") return undefined;
+  const read = (text: string): Result<Doc, GladeError> => {
+    try {
+      return ok(JSON.parse(text) as Doc);
+    } catch {
+      return err(gladeError("GLD-FILE-001", { detail: { reason: "not JSON" } }));
+    }
+  };
+  return { map: yardMap, ops, read };
 }
 
 /** A host with a new yard loaded, and the screen's copy of it. */
@@ -86,6 +102,40 @@ describe("loading", () => {
     expect(h.ask("load", { source: { kind: "doc", doc: yard }, catalog: BENCHES })).toEqual({});
     // The loaded map is the one it edits: painting the same cell again changes nothing.
     expect(h.ask("transact", { ops: paint(0), label: "Paint" }).status).toBe("unchanged");
+  });
+
+  it("reads a map file with its map type's reader, and sends the map back", () => {
+    const h = host(fileYard);
+    const yard = follow(newYard(), {
+      changes: [{ kind: "cell", layer: "ground", x: 0, y: 0, before: "g", after: "w" }],
+    });
+    const text = JSON.stringify(yard);
+    const { doc } = h.ask("load", {
+      source: { kind: "file", game: "toy", map: "yard", text },
+      catalog: BENCHES,
+    });
+    expect(doc).toEqual(yard);
+    // The map it read is the one it edits, with no undo history.
+    expect(h.ask("transact", { ops: paint(0), label: "Paint" }).status).toBe("unchanged");
+    expect(h.ask("undo", {})).toBeNull();
+  });
+
+  it("refuses a file it can't read, a file of another map, and a map type that reads none", () => {
+    const file = (text: string) => ({ kind: "file" as const, game: "toy", map: "yard", text });
+    const h = host(fileYard);
+    expect(h.send("load", { source: file("{"), catalog: BENCHES })).toMatchObject({
+      ok: false,
+      error: { code: "GLD-FILE-001", detail: { reason: "not JSON" } },
+    });
+    const attic = JSON.stringify({ ...newYard(), map: "attic" });
+    expect(h.send("load", { source: file(attic), catalog: BENCHES })).toMatchObject({
+      ok: false,
+      error: { code: "GLD-FILE-001", detail: { reason: "a map of toy/attic" } },
+    });
+    expect(host().send("load", { source: file("{}"), catalog: BENCHES })).toMatchObject({
+      ok: false,
+      error: { code: "GLD-CHECK-001", detail: { reason: "this map type reads no files" } },
+    });
   });
 
   it("refuses a map type it doesn't have, and requests before a map is loaded", () => {

@@ -95,8 +95,8 @@ const SLOW = { timeout: 30_000 };
 
 /**
  * By the town square, in tiles: a bench and a chair to select, and empty ground. The bench can't
- * turn (a maple stands where it would reach); the market stall (1 × 2, turned to the west, a
- * lantern on it) and the wooden chair south of the bench can.
+ * turn (a maple stands where it would reach); the market stall (1 × 2, turned to the west, two
+ * vases on it) and the wooden chair south of the bench can.
  */
 const BENCH = { x: 72, y: 71, w: 2, h: 1 };
 const CHAIR = { x: 78, y: 68, w: 1, h: 1 };
@@ -128,7 +128,7 @@ const itemAt = (s: Spot) => items().find((i) => i.mx === s.x * 2 && i.my === s.y
 /** An item by its id, or undefined once it is gone. */
 const item = (id: string) => items().find((i) => i.id === id);
 
-/** How many things stand on an item (the lantern on the stall). */
+/** How many things stand on an item (a vase on the stall). */
 function onTopOf(id: string): number {
   const doc = opened.bridge?.doc() as Doc | null | undefined;
   if (!doc?.layers.onSurfaces) return 0;
@@ -472,7 +472,7 @@ async function selectStall(canvasElement: HTMLElement, map: MapOn) {
 /**
  * Rotate right turns the stall a quarter clockwise in place (its middle stays), Rotate left the
  * other way, each one undo step that Undo names; with a chair added, one press turns both. Delete
- * removes them, and what stands on the stall with it, one step that Undo names, and the bar goes;
+ * removes them, and the vases on the stall with it, one step that Undo names, and the bar goes;
  * Undo brings them all back.
  */
 export const RotateAndDelete: Story = {
@@ -512,11 +512,11 @@ export const RotateAndDelete: Story = {
     await expect(item(before.id)).toMatchObject({ rot: 0 });
     await undoReads(canvasElement, "rotate 2 items");
 
-    // Delete: both gone, and what stands on the stall (a lantern); one step; nothing is selected,
-    // so the bar goes.
+    // Delete: both gone, and the vases on the stall (as many as the sample island puts there);
+    // one step; nothing is selected, so the bar goes.
     const count = items().length;
-    const onStall = onTopOf(before.id);
-    await expect(onStall).toBeGreaterThan(0);
+    const vases = onTopOf(before.id);
+    await expect(vases).toBeGreaterThan(0);
     await userEvent.click(barButton(barOf(canvasElement)!, "Delete"));
     await waitFor(() => expect(items()).toHaveLength(count - 2), SLOW);
     await expect(item(before.id)).toBeUndefined();
@@ -528,7 +528,7 @@ export const RotateAndDelete: Story = {
     await userEvent.click(undoButton(canvasElement));
     await waitFor(() => expect(items()).toHaveLength(count), SLOW);
     await expect(item(before.id)).toMatchObject({ rot: 0 });
-    await expect(onTopOf(before.id)).toBe(onStall);
+    await expect(onTopOf(before.id)).toBe(vases);
     await undoReads(canvasElement, "rotate 2 items");
     await expect(args.onError).not.toHaveBeenCalled();
   },

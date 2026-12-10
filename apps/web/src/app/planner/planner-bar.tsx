@@ -1,7 +1,7 @@
 // The planner's top bar: on a desktop, a tablet or a small laptop the Studio's (the Menu, the game
-// picker and the map's name, the modes, Undo, Redo, the problems chip and Preview), and on a phone
-// the phone's (the Menu, the game's logo, and its tools, layers and time in a row). The Menu's Home
-// goes to the home page, and Settings opens the Settings window.
+// picker, the map's name and its save status, the modes, Undo, Redo, the problems chip and
+// Preview), and on a phone the phone's (the Menu, the game's logo, and its tools, layers and time
+// in a row). The Menu's Home goes to the home page, and Settings opens the Settings window.
 
 import { MainMenu, StudioTopBar, TopBar, type Account, type UndoRedo } from "@glade/planner";
 import { GamePicker, type GameChoice } from "@glade/ui";
@@ -44,6 +44,8 @@ export interface PlannerBarProps {
   onClearSelection: () => void;
   /** Undo and Redo, in the Studio's top bar. */
   history?: UndoRedo;
+  /** The save status, after the map's name in the Studio's top bar. */
+  save?: ReactNode;
   /** The problems chip, in the Studio's top bar. */
   problems?: ReactNode;
 }
@@ -96,6 +98,7 @@ export function PlannerBar(props: PlannerBarProps) {
       menu={<BarMenu {...props} />}
       picker={picker(false)}
       mapName={props.mapName}
+      save={props.save}
       modes={props.planner.modes}
       narrow={screen === "tablet"}
       history={props.history}
