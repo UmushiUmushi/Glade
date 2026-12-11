@@ -9,7 +9,7 @@
     },
     "sea": {
       "enabled": true,
-      "level": -0.35
+      "level": -0.05
     },
     "camera": {
       "walk": {
@@ -395,6 +395,22 @@
         }
       }
     },
+    "sea": {
+      "shallow": [3, 20],
+      "fade": [22, 120],
+      "edge": { "share": 0.75, "in": 0.35, "reach": 1.5 },
+      "foam": { "at": 0.3, "width": 0.22, "wobble": 0.15, "size": 3, "lace": 0.85 },
+      "wet": { "wobble": 0.35 },
+      "patches": {
+        "strength": 0.4,
+        "size": 5,
+        "share": 0.7,
+        "radius": [0.8, 2.2],
+        "soft": 0.7,
+        "drift": 0.12,
+        "fine": [0.02, 0.06]
+      }
+    },
     "objects": {
       "toonSteps": 3,
       "shade": {
@@ -419,6 +435,7 @@
         "midAt": 9.5,
         "topAt": 30,
         "horizon": "#b5e7f1",
+        "backdrop": "#f2e4e2",
         "stars": { "color": "#f6d38a", "amount": 1, "cell": 6, "share": 0.45, "size": [0.35, 0.9] },
         "sun": {
           "shape": "round",
@@ -484,7 +501,9 @@
         "deep": "#30343f",
         "fall": "#2e5a48",
         "foam": "#ddecda",
-        "sea": "#4fb8d0",
+        "sea": "#4aa9d6",
+        "seaShallow": "#a3e2ea",
+        "seaFoam": "#f5fbf8",
         "snow": "#f6f3ea",
         "land": {
           "haze": "#dbc8dc",
@@ -502,6 +521,7 @@
         "midAt": 9.5,
         "topAt": 30,
         "horizon": "#b5e7f1",
+        "backdrop": "#d9eef4",
         "stars": { "color": "#f6d38a", "amount": 1, "cell": 6, "share": 0.45, "size": [0.35, 0.9] },
         "sun": {
           "shape": "round",
@@ -567,7 +587,9 @@
         "deep": "#30343f",
         "fall": "#2e5a48",
         "foam": "#ddecda",
-        "sea": "#4fb8d0",
+        "sea": "#4aa9d6",
+        "seaShallow": "#a3e2ea",
+        "seaFoam": "#f5fbf8",
         "snow": "#f6f3ea",
         "land": {
           "haze": "#c89ea3",
@@ -585,6 +607,7 @@
         "midAt": 9.5,
         "topAt": 30,
         "horizon": "#b5e7f1",
+        "backdrop": "#f5dccb",
         "stars": { "color": "#f6d38a", "amount": 1, "cell": 6, "share": 0.45, "size": [0.35, 0.9] },
         "sun": {
           "shape": "round",
@@ -650,7 +673,9 @@
         "deep": "#30343f",
         "fall": "#2e5a48",
         "foam": "#ddecda",
-        "sea": "#4fb8d0",
+        "sea": "#4aa9d6",
+        "seaShallow": "#a3e2ea",
+        "seaFoam": "#f5fbf8",
         "snow": "#f6f3ea",
         "land": {
           "haze": "#c89ea3",
@@ -668,6 +693,7 @@
         "midAt": 4,
         "topAt": 22,
         "horizon": "#4dacf6",
+        "backdrop": "#22375c",
         "stars": { "color": "#f6d38a", "amount": 1, "cell": 6, "share": 0.45, "size": [0.35, 0.9] },
         "sun": {
           "shape": "round",
@@ -733,7 +759,9 @@
         "deep": "#30343f",
         "fall": "#2e5a48",
         "foam": "#ddecda",
-        "sea": "#4fb8d0",
+        "sea": "#4aa9d6",
+        "seaShallow": "#a3e2ea",
+        "seaFoam": "#f5fbf8",
         "snow": "#f6f3ea",
         "land": {
           "haze": "#7881df",

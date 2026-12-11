@@ -40,6 +40,7 @@ import {
   CAMERA_PRESETS,
   cloudShare,
   distanceRange,
+  edgeFadeShare,
   facingOf,
   fitDistance,
   isoHazeBegins,
@@ -65,7 +66,16 @@ import {
   type V3,
   type ZoomLimits,
 } from "./pick";
-import { cloudSize, driftClouds, hazeFrom, setChain, setCloudShare, setHazeSlide } from "./light";
+import {
+  cloudSize,
+  driftClouds,
+  hazeFrom,
+  setBackdrop,
+  setChain,
+  setCloudShare,
+  setHazeSlide,
+  showBackdrop,
+} from "./light";
 import { applySky, lit, shared, skyMaterial } from "./materials";
 import { needsPost, Post, postFor, postOf, shown, type PostLook } from "./post";
 
@@ -267,6 +277,8 @@ export class Stage {
     (this.scene.fog as Fog).color.copy(shown(look.sky.fog.color, this.post));
     this.fogBase = { near: look.sky.fog.near, far: look.sky.fog.far };
     this.scene.background = shown(look.sky.horizon, this.post);
+    // The flat views' backdrop, shown as written like the sky (fitAir says when it shows).
+    setBackdrop(look.sky.backdrop ? shown(look.sky.backdrop, this.post) : null);
     applySky(this.skyMat, look, this.post);
     this.lookCurve = look.world.curvature.enabled ? look.world.curvature.radius : 0;
     this.curveOn = curvature;
@@ -978,9 +990,10 @@ export class Stage {
   }
 
   /**
-   * The haze and the clouds' shadows for the view on show. Iso's haze begins past the map, so
-   * the whole map stays clear and what lies round it fades toward the far side (isoHazeBegins).
-   * The clouds' shadows fade as the view takes in more of them (cloudShare).
+   * The haze, the clouds' shadows and the backdrop for the view on show. Iso's haze begins past
+   * the map, so the whole map stays clear (isoHazeBegins). The clouds' shadows fade as the view
+   * takes in more of them (cloudShare). The flat views stand the map on the look's backdrop, and
+   * the more of the map they take in, the more the view's edges fade into it (edgeFadeShare).
    */
   fitAir(): void {
     const t = this.controls.target;
@@ -993,6 +1006,26 @@ export class Stage {
       setHazeSlide(begins - hazeFrom());
     }
     setCloudShare(cloudShare(2 * this.shownHalf(), cloudSize()));
+    const flat = this.mode !== "persp";
+    showBackdrop(flat, flat ? edgeFadeShare(this.shownHalf(), this.wholeHalf()) : 0);
+  }
+
+  /** The whole map in the view on show (its default way round): what shownHalf is at Fit. */
+  private wholeKey = "";
+  private whole = 1;
+  private wholeHalf(): number {
+    const aspect = this.persp.aspect;
+    const w = this.world;
+    const key = `${this.mode}:${aspect}:${w.x0},${w.x1},${w.y0},${w.y1},${w.z0},${w.z1}`;
+    if (key !== this.wholeKey) {
+      this.wholeKey = key;
+      const iso = CAMERA_PRESETS.iso;
+      this.whole =
+        this.mode === "top"
+          ? orthoHalfHeight(w, aspect)
+          : lensFit(w, iso.yaw, iso.pitch, ISO_FOV, aspect, ISO_FIT_MARGIN).distance * isoTan();
+    }
+    return this.whole;
   }
 
   /** Per frame: controls, curvature center (the camera's ground point), time, shadow box. */

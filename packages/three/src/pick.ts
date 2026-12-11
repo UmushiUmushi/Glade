@@ -436,6 +436,51 @@ export function cloudShare(shown: number, size: number, least = 0.25): number {
   return 1 - (1 - least) * t * t * (3 - 2 * t);
 }
 
+/**
+ * Where the view's edges fade into the flat views' backdrop: a rounded box round the picture,
+ * measured from its middle (0) to its edge (1) in the picture's own units, the fade beginning at
+ * the first and whole at the second (a little past the edge, so the edge itself is never quite
+ * the backdrop and the corners are).
+ */
+export const EDGE_FADE = [0.8, 1.12] as const;
+
+/**
+ * How much a point of the picture fades into the backdrop toward the view's edges, 0..1: `x` and
+ * `y` from -1 to 1 across and up the picture. The light.ts shader's gladeEdge.
+ */
+export function edgeFade(x: number, y: number): number {
+  const r = Math.pow(Math.pow(Math.abs(x), 4) + Math.pow(Math.abs(y), 4), 0.25);
+  const t = Math.min(1, Math.max(0, (r - EDGE_FADE[0]) / (EDGE_FADE[1] - EDGE_FADE[0])));
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * Degrees below the horizon over which what lies round the map fades into the flat views'
+ * backdrop, seen from the camera: whole at the horizon, none from here down. Tilted low, what lies
+ * far out is squeezed into a few rows of the picture; by its angle it fades over as many rows as
+ * the sky above the horizon takes to turn from the backdrop to the sky (materials.ts BACKDROP_UP).
+ */
+export const BACKDROP_DOWN = 8;
+
+/** How much a point `below` degrees below the horizon fades into the backdrop, 0..1. */
+export function horizonFade(below: number): number {
+  const t = Math.min(1, Math.max(0, below / BACKDROP_DOWN));
+  return 1 - t * t * (3 - 2 * t);
+}
+
+/**
+ * How much the view's edges fade into the backdrop (0..1) when the view shows `shown` of what it
+ * shows with the whole map in it (`whole`; both half the picture's height where it looks): all
+ * of it from nine tenths of the whole map, easing to none by a third. So the whole map sits on the
+ * backdrop with a gentle fade round it, and close in what lies at the view's edges keeps its
+ * colour.
+ */
+export function edgeFadeShare(shown: number, whole: number): number {
+  if (!(whole > 0)) return 0;
+  const t = Math.min(1, Math.max(0, (shown / whole - 1 / 3) / (0.9 - 1 / 3)));
+  return t * t * (3 - 2 * t);
+}
+
 /** Shadow-map size for a box of `half` so a blur of `blur` 3D units spans about 4 texels. */
 export function shadowMapSize(half: number, blur: number): number {
   const want = (2 * half) / Math.max(blur / 4, 1e-3);

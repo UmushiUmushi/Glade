@@ -101,13 +101,21 @@ view it was last seen in; a new map opens in Iso, or in the Plan on a device tha
   of it left round the island where it is tightest. The ground does not fall away: a row of tiles
   is a straight line however the view is turned, tilted or zoomed, and the far edge is a little
   narrower than the near one, so the eye reads which side is far. Example: open a new island on a
-  laptop, and its far edge is about two thirds as wide as its near edge. The island stays clear and the
-  sea round it fades into the haze toward the far side. Seen whole, the lawn is one calm green:
+  laptop, and its far edge is about two thirds as wide as its near edge. The island stays clear and stands
+  on a soft pale backdrop of the hour: round the beach a soft wet edge and a thin wavy line of
+  foam, a light band of shallow water, deeper blue further out, and the sea fading into the
+  backdrop far out and toward the view's edges, with no horizon line at any tilt (tilted low, the
+  sky shows above it). Seen whole, the lawn is one calm green:
   the clouds' shadows are faint and the lawn's light and deep areas blend into one even green far
   from the camera; close in both show whole. `Q`, `E`, the compass and a right drag turn and tilt from there.
   Pictures of the sample island at 1440 × 900: [Iso now](img/iso-lens.jpg) and [before, with no lens](img/iso-lens-before.jpg);
   on a phone: [now](img/iso-lens-phone.jpg) and [before](img/iso-lens-before-phone.jpg);
-  [close in](img/iso-lens-close.jpg).
+  [close in](img/iso-lens-close.jpg). The sea and the shore, new island at noon: [at Fit](img/iso-shore.jpg)
+  ([before](img/iso-shore-before.jpg)), [tilted low](img/iso-shore-low.jpg)
+  ([before](img/iso-shore-low-before.jpg)), [zoomed in](img/iso-shore-in.jpg)
+  ([before](img/iso-shore-in-before.jpg)); at dusk: [at Fit](img/iso-shore-dusk.jpg)
+  ([before](img/iso-shore-dusk-before.jpg)), [zoomed in](img/iso-shore-in-dusk.jpg)
+  ([before](img/iso-shore-in-dusk-before.jpg)).
 - **Iso to Walk and back keeps the spot.** Walk stands the figure on the tile that was in the
   middle of Iso. Back in Iso, that same spot is in the middle again, as close in and as tilted as
   Iso was left, and turned the way Walk looked. After a walk, Iso looks at where the figure stands

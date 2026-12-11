@@ -33,6 +33,13 @@ export interface SkyStyle {
   meteors?: number;
   /** Glowing shapes scattered in the sky: `amount` 0..1 how many, `size` in degrees. */
   glyphs?: SkyGlyphs;
+  /**
+   * The flat views' backdrop (Iso's): a soft pale colour of the hour, shown as written. There the
+   * sky below the horizon and a little above it takes it, and what lies round the map fades into
+   * it, so the map sits on a calm tabletop with no horizon line. None when absent: the sky as in
+   * Walk.
+   */
+  backdrop?: string;
   fog: { color: string; near: number; far: number };
 }
 
