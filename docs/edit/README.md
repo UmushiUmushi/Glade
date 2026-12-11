@@ -113,11 +113,11 @@ Petit Planet's terrain is a **heightmap**: one height (0–8) per block, with an
 on top. Overhangs can't exist. Another game will likely store terrain another way (Minecraft has
 3D blocks with overhangs), so its terrain ops would be different code, not different settings.
 
-| Shared by every game                                                       | Per game                                       |
-| -------------------------------------------------------------------------- | ---------------------------------------------- |
-| The tools: Brush and Eraser, Raise / Lower, select and drag                | The terrain ops behind them                    |
-| The intents the tools send (`PaintTerrain`, `RaiseLower`, `MoveSelection`) | How each intent becomes ops (the mode planner) |
-| Draft, patch, transaction, undo                                            | The terrain model and its rules (profile)      |
+| Shared by every game                                                     | Per game                                       |
+| ------------------------------------------------------------------------ | ---------------------------------------------- |
+| The tools: Brush and Eraser, Raise / Lower, select and drag              | The terrain ops behind them                    |
+| The intents the tools send (`PaintLevel`, `RaiseLower`, `MoveSelection`) | How each intent becomes ops (the mode planner) |
+| Draft, patch, transaction, undo                                          | The terrain model and its rules (profile)      |
 
 So the controls stay the same in every game, and each game's terrain is free to be its own model.
 If a second game ever uses the same heightmap, the shared parts move to `@glade/edit`.
@@ -126,7 +126,9 @@ If a second game ever uses the same heightmap, the shared parts move to `@glade/
 
 The island's terrain ops are in `@glade/petit-planet-edit` (`terrain/`), and the worker's registry
 (`game-edits.ts`) adds them to the island's shared ops. The test game has no terrain, and no
-terrain op.
+terrain op. Brush and Eraser in Cliffs make `brushLayer` through the island's mode planner
+for Cliffs, `landLevels` (its grid, a block's level, the op), which the screens' registry
+(`games.ts`) gives the planner as `GamePlanner.levels.cliffs`.
 
 | Op           | Input                   | Does                                                                                                                                        |
 | ------------ | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -221,7 +223,7 @@ The planner turns input into an **intent**; the game's mode planner turns the in
 | `Fill { cells, type }`                      | Fill tool (Paths)                                              | `setPath`                                                                                                                | `paths` (layer, corners)                                            |
 | `ShapeCorner { cell, corner, shape }`       | Cut tool                                                       | `setCorner` (paths, [path ops](#path-ops)); cliffs and water later                                                       | `paths` (corners); `setCornerAt`, `resolveTerrainCorner`            |
 | `RaiseLower { cells, delta }`               | Raise / Lower, `Page Up` / `Page Down`                         | `raise` / `lower` (Cliffs) or `raiseWater` / `lowerWater` (Water), with terraces                                         | `setTerrain`, `isEditableTerrain`, `maxStepBetweenNeighbors`        |
-| `PaintTerrain { cells, level, dir }`        | Brush and Eraser (Cliffs)                                      | `brushLayer`: only cells at `level` change, by `dir` (+1 or −1); no terraces                                             | `setTerrain`, `isEditableTerrain`                                   |
+| `PaintLevel { cells, level, dir, what }`    | Brush and Eraser (Cliffs)                                      | `brushLayer` (the island's mode planner, `landLevels`): only cells at `level` change, by `dir` (+1 or −1); no terraces   | `setTerrain`, `isEditableTerrain`                                   |
 | `PaintWater { cells, level, on }`           | Water Brush, Eraser and Fill                                   | `setWater` on cells at `level`                                                                                           | `setTerrain`                                                        |
 | `Paste { fragment, at, turn }`              | Paste, Duplicate                                               | the ops that recreate the fragment, turned; terrain uses `transplant` with live terraces                                 | —                                                                   |
 | `Select { shape, combine }`                 | Pointer click and double-click, select tools, the actions menu | none (selection is not a map edit; the planner updates its selection store)                                              | `floodRegion`, `cellsInRect`                                        |

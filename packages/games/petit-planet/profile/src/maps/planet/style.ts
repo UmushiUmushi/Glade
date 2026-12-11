@@ -46,8 +46,6 @@ export interface ColorStyle {
    * level, bandsPerLevel per level; the last level's repeat above. Wins over `strata` when given.
    */
   strataUp?: string[];
-  sand: string;
-  sandWet: string;
   /** Earth under water. Defaults to the darkest stratum. */
   bed?: string;
   /** Water seen from high up, in the sun: its own green. */
@@ -59,14 +57,6 @@ export interface ColorStyle {
   deep: string;
   fall: string;
   foam: string;
-  /**
-   * The sea round the island, as it looks in the noon sun (render3d/sea-look.ts): `sea` its deep
-   * blue further out (water when left out), `seaShallow` the light band of shallow water round the
-   * coast, `seaFoam` the thin line of foam where it meets the beach.
-   */
-  sea?: string;
-  seaShallow: string;
-  seaFoam: string;
   /** Snow on top of plants and items, where shared.objects.snow > 0. */
   snow?: string;
   /**
@@ -85,7 +75,7 @@ export interface SharedStyle {
      * `grassBorder`: a strip of grass at beach level, one minor cell wide, between the beach and
      * the land: the half of the outermost buildable tiles that lies on beach terrain.
      */
-    sand: { wetWidth: number; grassBorder?: boolean };
+    sand: { grassBorder?: boolean };
     /**
      * The crease at the foot of every cliff: up to `width` (3D units) from the wall the fill light
      * on the ground is dimmed, by `strength` (0..1) at the wall. The sunlight is not, so a crease
@@ -136,8 +126,9 @@ export interface SharedStyle {
     };
   };
   /**
-   * The sea round the island and the beach's shore (render3d/sea-look.ts; docs/look/README.md,
-   * The sea and the shore), in tiles out from the map's edge.
+   * The sea round the island and its beach (render3d/sea-look.ts; docs/look/README.md, The sea and
+   * the shore): its colour by its depth over a bed of sand, the water's light by the hour, the
+   * mirrored sky, the waves, the foam, the beach's one sand. In tiles from the waterline.
    */
   sea: SeaLook;
   /**
@@ -318,7 +309,7 @@ const shared = z.object({
           "turns purple within a set",
         ),
     }),
-    sand: z.object({ wetWidth: num, grassBorder: z.boolean().optional() }),
+    sand: z.object({ grassBorder: z.boolean().optional() }),
     contact: z.object({ width: num, strength: num }).optional(),
   }),
   water: z.object({
@@ -359,35 +350,59 @@ const shared = z.object({
   }),
   sea: z
     .object({
-      shallow: z.tuple([num.min(0), num.min(0)]),
-      fade: z.tuple([num.min(0), num.min(0)]),
-      edge: z.object({ share: num.min(0).max(1), in: num.positive(), reach: num.positive() }),
+      sand: color,
+      wet: z.tuple([num.positive(), num.min(0)]),
+      bed: z.object({ slope: z.tuple([num.min(0), num.min(0)]), out: num.positive() }),
+      way: num.positive(),
+      letThrough: z.object({ rate: num.positive(), strip: z.array(color).length(9) }),
+      cloudiness: z.object({ rate: num.positive(), strip: z.array(color).length(9) }),
+      light: z.object({ sky: num.min(0), sun: num.min(0) }),
+      hours: z
+        .array(z.object({ hour: num.min(0).max(24), sun: color, sky: color }))
+        .min(1, "is empty"),
+      mirror: z.object({ least: num.min(0).max(1), power: num.positive() }),
+      edge: num.positive(),
+      waves: z.object({
+        reach: z.tuple([num.min(0), num.positive()]),
+        apart: num.positive(),
+        speed: num.positive(),
+        height: num.min(0),
+        bend: z.tuple([num.min(0), num.positive()]),
+        up: num.min(0),
+        back: num.min(0),
+        shadow: num.min(0).max(1),
+      }),
       foam: z.object({
-        at: num.min(0),
-        width: num.positive(),
-        wobble: num.min(0),
-        size: num.positive(),
-        lace: num.min(0).max(1),
+        color,
+        water: num.min(0),
+        reach: num.positive(),
+        crest: num.positive().max(1),
+        band: z.tuple([num.min(0), num.positive()]),
+        shadow: num.min(0).max(1),
+        holes: z.tuple([num.positive(), num.positive()]),
       }),
-      wet: z.object({ wobble: num.min(0).max(1) }),
+      shine: z.object({ least: num.min(0).max(1), fade: num.positive() }),
       patches: z.object({
-        strength: num.min(0).max(1),
+        depth: z.tuple([num.min(0), num.min(0), num.min(0), num.min(0)]),
         size: num.positive(),
-        share: num.min(0).max(1),
-        radius: z.tuple([num.positive(), num.positive()]),
-        soft: num.min(0).max(1),
-        drift: num.min(0),
-        fine: z.tuple([num.positive(), num.positive()]),
+        shimmer: num.positive(),
+        strength: num.min(0),
       }),
+      far: num.positive(),
     })
-    .refine((s) => s.shallow[1] > s.shallow[0], "turns deep further out than it starts")
-    .refine((s) => s.fade[1] > s.fade[0], "fades whole further out than it starts")
-    .refine((s) => s.fade[0] >= s.shallow[1], "is deep blue before it fades")
+    .refine((s) => s.wet[0] > s.wet[1], "is dry further in than it is wet")
     .refine(
-      (s) => s.foam.at - s.foam.wobble - s.foam.width / 2 > 0,
-      "keeps its foam out on the water, past the map's edge",
+      (s) => s.waves.reach[1] > s.waves.reach[0],
+      "has its waves die out past where they are whole",
     )
-    .refine((s) => s.patches.fine[1] > s.patches.fine[0], "shows its patches close in"),
+    .refine(
+      (s) => s.foam.band[1] > s.foam.band[0],
+      "thins its band of foam out to where it is gone",
+    )
+    .refine(
+      (s) => s.patches.depth.every((d, i) => i === 0 || d >= s.patches.depth[i - 1]),
+      "has its patches' depths in order",
+    ),
   objects: z.object({
     toonSteps: num,
     shade: z.object({ lightness: num.min(0).max(1), chroma: num.min(0).max(1.5) }),
@@ -414,16 +429,11 @@ const colors = z.object({
   grassShade: color.optional(),
   strata: z.array(color).min(1, "is empty"),
   strataUp: z.array(color).optional(),
-  sand: color,
-  sandWet: color,
   bed: color.optional(),
   water: color,
   deep: color,
   fall: color,
   foam: color,
-  sea: color.optional(),
-  seaShallow: color,
-  seaFoam: color,
   snow: color.optional(),
   glow: color.optional(),
 });

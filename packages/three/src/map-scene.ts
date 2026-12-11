@@ -41,6 +41,7 @@ import { GroundLines, type LinesView, type SceneLines } from "./ground-lines";
 import { lit, MaterialSet, shared, texturesReady } from "./materials";
 import { rayBentGround, rayPlaneY, type V3 } from "./pick";
 import { Stage } from "./stage";
+import { setSurround, surroundHex } from "./light";
 import {
   arraysBox,
   boxOf,
@@ -846,7 +847,11 @@ export class MapScene {
       opts.flat,
       this.r3?.scale ?? 1,
     );
-    this.lines.setPost(this.stage.post, look.sky.backdrop ?? null);
+    // What lies round the map in a flat view (Iso), and the ink of the names along the map's edges
+    // that lie on it.
+    const surround = this.map ? (this.r3?.surround?.(look, this.map) ?? null) : null;
+    setSurround(surround);
+    this.lines.setPost(this.stage.post, surround ? surroundHex(surround, look) : null);
     return changed;
   }
 

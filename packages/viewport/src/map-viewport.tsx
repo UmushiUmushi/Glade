@@ -123,9 +123,10 @@ export interface MapViewportProps {
   onSelectionBox?: (box: SelectionBox | null) => void;
   /**
    * The map point under the pointer, in world units, in the plan or in 3D (where it touches the
-   * ground), as it moves; null when it leaves the map or points at no ground.
+   * ground), as it moves; null when it leaves the map or points at no ground. `at` is where the
+   * pointer is, in CSS px from the map's top left (null when it left).
    */
-  onMapPoint?: (p: { x: number; y: number } | null) => void;
+  onMapPoint?: (p: { x: number; y: number } | null, at: { x: number; y: number } | null) => void;
   /** The see-through copy placing carries, or null (or left out) for none. */
   ghost?: Ghost | null;
   /**
@@ -202,12 +203,12 @@ function usePointerAt(viewport: RefObject<Viewport | null>, latest: RefObject<Ma
       const canvas = canvasPoint(e);
       viewport.current?.setPointer(canvas, e.pointerType, hover);
       const onMapPoint = latest.current.onMapPoint;
-      if (onMapPoint) onMapPoint(viewport.current?.pointAt(canvas) ?? null);
+      if (onMapPoint) onMapPoint(viewport.current?.pointAt(canvas) ?? null, canvas);
     },
     leave() {
       at(null);
       viewport.current?.setPointer(null);
-      latest.current.onMapPoint?.(null);
+      latest.current.onMapPoint?.(null, null);
     },
   };
 }

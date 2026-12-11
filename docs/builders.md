@@ -558,10 +558,20 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
 - **GPU time of one frame:** begin the timer query just before the `requestAnimationFrame`
   callback and end it just after, in the same callback. Begun in one callback and ended in the
   next, it also counts the wait for the screen and reads about 16.6 ms whatever is drawn.
-- **Exact colours in front of Iso's backdrop:** at dawn and noon the pale backdrop is bright
-  enough to glow, and the glow lifts what stands in front of it by a few steps. A browser test
-  that reads an exact colour from a low Iso view turns the glow off (`chain: { glow: null }`,
-  `packages/testkit/three/items.browser.test.ts`).
+- **Exact colours in front of a bright background:** the sky or the sunlit sand behind a thing
+  can be bright enough to glow, and the glow lifts what stands in front of it by a few steps. A
+  browser test that reads an exact colour from a low Iso view turns the glow off
+  (`chain: { glow: null }`, `packages/testkit/three/items.browser.test.ts`).
+- **Blend a colour table by hour in light values, not screen values.** The sea's table of the
+  water's light (`seaLightAt`) blends its rows after undoing the tone curve; blended as screen
+  colours, 16:30's deep sea comes out `#284446`, not the page's `#2e4a54`. The chain itself still
+  blends in screen values, so a colour lit by it lands a few steps off a page value worked out the
+  other way: the check-value tests allow 6 steps at 16:30.
+- **Iso's sea beyond its plane is drawn by the sky.** In Iso and the top view the sky dome, below
+  the horizon, draws what lies round the map (`setSurround`, `packages/three/src/light.ts`): the
+  game's deep sea with the sky mirrored in it, at the sea plane's height so the clouds' shadows
+  line up. The sea plane is a disc twice the map's diagonal; past it the sky goes on with the same
+  colour, so there is no rim at any zoom or tilt.
 - **A 3D story file holds its CI machine long after its last test.** `petit-planet-selection-bar`'s
   tests take 119 s in CI, but the next file starts 310 s after it did; and one file's time can
   differ twice over between runs (`petit-planet-undo`: 182 s, then 29 s). So Vitest's own printed
@@ -574,8 +584,14 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
 - **A story that fails every time, but passes after any edit to its file** (even a comment): a
   stale cache, not the code. Move `node_modules/.vite` and `node_modules/.cache/storybook` aside
   and run it again; CI starts without them.
+- **Where the pointer is in 3D, in a story:** the coordinates pill shows only in the Plan, but in
+  Cliffs the label by the pointer names the level under it ("Level 2 → 3"). A story that needs a
+  block of some level in Iso hovers until the label says so (`InIso` in
+  `.storybook/stories/petit-planet-cliffs-painting.stories.tsx`).
+- **A story in 3D: keep the frames slowed to its end.** A story that slows the page's frames for
+  its 3D steps and speeds them up again before its last clicks (Undo, the problems chip) or the
+  accessibility check after the play steps lets software 3D starve them: Cliffs' `InIso` ran out
+  of 150 s in CI that way, and takes 3 s slowed to the end. Put the speed back in `beforeEach`.
 - **A press near a selected thing grabs it.** A press within a pointer's reach (8 px) of a selected
   thing moves the selection, also with a select tool in hand. A story that draws a shape starts it
   more than 8 px from the selection, or holds `Shift` or `Alt` (then a select tool always draws).
-- **The coordinates pill is the Plan's only.** In 3D it shows nothing, so a story can't read the
-  ground under the pointer there off it.

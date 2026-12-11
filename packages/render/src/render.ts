@@ -208,6 +208,24 @@ export interface MaterialSpec {
   fragmentShader?: string;
 }
 
+/**
+ * What lies round a map out to the horizon in a flat view (Iso), drawn where the map's own meshes
+ * end: a level surface that mirrors the sky. Light values (before the tone curve).
+ */
+export interface Surround {
+  /** Its own colour with the sun out, as light values. */
+  color: [number, number, number];
+  /** The part of `color` the sun gives, which a cloud's shadow takes, as light values. */
+  sun: [number, number, number];
+  /** Its height, in 3D units. */
+  level: number;
+  /**
+   * How much of the sky it mirrors where the view meets it at s (the sine of its angle):
+   * `least + (1 − least) × (1 − s)^power`.
+   */
+  mirror: [least: number, power: number];
+}
+
 /** A 3D world box (x and z horizontal, y up). */
 export interface Bounds {
   x0: number;
@@ -249,6 +267,12 @@ export interface Render3D {
     look: Look,
     opts: { flat: boolean; layers: Record<string, boolean>; doc?: Doc; game?: Bound },
   ): Record<string, MaterialSpec>;
+  /**
+   * What lies round the map out to the horizon in a flat view (Iso), for a look: the host draws
+   * it below the horizon where the chunks' meshes end, so it runs to every edge of the view. It
+   * must match what the map draws far from it. Optional: without it, the sky shows there.
+   */
+  surround?(look: Look, game: Bound): Surround | null;
   /** A raycast hit on a pickable mesh as a world point (and floor). */
   pick(hit: { point: V3; normal: V3 }, game: Bound): { x: number; y: number; floor?: number };
   /** 3D height of what stands at a world point; the host drapes overlays on it. */

@@ -101,20 +101,23 @@ view it was last seen in; a new map opens in Iso, or in the Plan on a device tha
   of it left round the island where it is tightest. The ground does not fall away: a row of tiles
   is a straight line however the view is turned, tilted or zoomed, and the far edge is a little
   narrower than the near one, so the eye reads which side is far. Example: open a new island on a
-  laptop, and its far edge is about two thirds as wide as its near edge. The island stays clear and stands
-  on a soft pale backdrop of the hour: round the beach a soft wet edge and a thin wavy line of
-  foam, a light band of shallow water, deeper blue further out, and the sea fading into the
-  backdrop far out and toward the view's edges, with no horizon line at any tilt (tilted low, the
-  sky shows above it). Seen whole, the lawn is one calm green:
+  laptop, and its far edge is about two thirds as wide as its near edge. The island stays clear and the sea
+  runs to every edge of the view, at every zoom and tilt: peach sand, wetter and darker toward the
+  water, a sand-coloured see-through edge, mint and turquoise over the shallows, and the deep
+  colour of the hour from about 12 tiles out (teal blue at noon, a dark grey-blue at 16:30). Waves
+  roll in with lace foam and leave the sand shining for a moment. Tilted low, the sea mirrors more
+  of the sky toward the horizon and meets it with no line or band; the sky is the same as in Walk.
+  Seen whole, the lawn is one calm green:
   the clouds' shadows are faint and the lawn's light and deep areas blend into one even green far
   from the camera; close in both show whole. `Q`, `E`, the compass and a right drag turn and tilt from there.
   Pictures of the sample island at 1440 × 900: [Iso now](img/iso-lens.jpg) and [before, with no lens](img/iso-lens-before.jpg);
   on a phone: [now](img/iso-lens-phone.jpg) and [before](img/iso-lens-before-phone.jpg);
   [close in](img/iso-lens-close.jpg). The sea and the shore, new island at noon: [at Fit](img/iso-shore.jpg)
-  ([before](img/iso-shore-before.jpg)), [tilted low](img/iso-shore-low.jpg)
+  ([before, on the pale backdrop](img/iso-shore-before.jpg)), [tilted low](img/iso-shore-low.jpg)
   ([before](img/iso-shore-low-before.jpg)), [zoomed in](img/iso-shore-in.jpg)
-  ([before](img/iso-shore-in-before.jpg)); at dusk: [at Fit](img/iso-shore-dusk.jpg)
-  ([before](img/iso-shore-dusk-before.jpg)), [zoomed in](img/iso-shore-in-dusk.jpg)
+  ([before](img/iso-shore-in-before.jpg)); at 16:30: [at Fit](img/iso-shore-dusk.jpg)
+  ([before](img/iso-shore-dusk-before.jpg)), [tilted low](img/iso-shore-low-dusk.jpg)
+  ([before](img/iso-shore-low-dusk-before.jpg)), [zoomed in](img/iso-shore-in-dusk.jpg)
   ([before](img/iso-shore-in-dusk-before.jpg)).
 - **Iso to Walk and back keeps the spot.** Walk stands the figure on the tile that was in the
   middle of Iso. Back in Iso, that same spot is in the middle again, as close in and as tilted as
@@ -294,8 +297,9 @@ palette's picked type, or erases paths of any type, as one undo step, "paint pat
 paths". A click paints one spot. Tiles the rules refuse (the beach, water, a plant on a path that
 doesn't allow plants) stay as they were, and the problems chip says why. `Esc` or a right press
 during a stroke cancels it (step 8). With Paths hidden nothing is outlined or painted, and the
-chip says "Paths are hidden" (step 11). Not yet: Shape, Straight, Trim, Flip, Fill, Cut, the drawn
-cursors, touch, and Cliffs and Water.
+chip says "Paths are hidden" (step 11). In Cliffs they are built too
+([one-layer tools](#one-layer-tools-brush-and-eraser)). Not yet: Shape, Straight, Trim, Flip, Fill,
+Cut, the drawn cursors, touch, and Water.
 
 | The Plan: Brush at Size 3 over the lawn                    | The Plan: a Dirt track painted, a second stroke under way                 |
 | ---------------------------------------------------------- | ------------------------------------------------------------------------- |
@@ -641,6 +645,24 @@ A (level 1) and E (level 3) are not the stroke's level, so they stay as they are
 | Fill   | Water  | Click a dry block: water fills the connected dry blocks at that level, stopping at every edge. Clicked inside a selection, it fills the selection's dry blocks at that level. The area shows before you click. |
 
 Cliffs has no Fill.
+
+Built so far: Brush and Eraser in Cliffs, with a mouse or a pen, in the Plan and in Iso. Before a
+press they outline the blocks of the square under the pointer that stand at the level of the block
+under it, and a label by the pointer names the change: "Level 2 → 3" (Brush) or "Level 2 → 1"
+(Eraser); over water there is no outline and no label. A drag marks only its blocks at the
+stroke's level and never moves the view; letting go raises or lowers them by one level, as one
+undo step, "raise land" or "lower land". A click changes one spot. A stroke begun on water changes
+nothing. Blocks the rules refuse stay as they were, and the problems chip says why (step 2,
+without the red stripes yet). `Esc` or a right press cancels. The hint reads "Raise land" or
+"Lower land". Not yet: the red stripes, Shape, `Shift`, `Alt`, Cut, touch, and Water's tools.
+
+| The Plan: Brush at Size 3 on level 2                                | The Plan: one stroke let go, level 2 is level 3                                  |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| ![Three by three blocks outlined, Level 2 → 3](img/cliffs-plan.png) | ![The level-2 blocks of the stroke raised to level 3](img/cliffs-plan-after.png) |
+
+| Iso: Brush at Size 3 on the hillside, "Level 3 → 4"          | Iso: one stroke let go, the level-3 blocks a level up                       |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| ![Blocks outlined on the hillside in 3D](img/cliffs-iso.png) | ![A strip of the hillside raised one level in 3D](img/cliffs-iso-after.png) |
 
 ### Raise / Lower (land)
 

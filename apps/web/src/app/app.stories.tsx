@@ -303,7 +303,8 @@ async function controlPlaces(canvasElement: HTMLElement) {
   await expect(box(undo).right).toBeLessThanOrEqual(box(redo).left);
   await expect(box(redo).right).toBeLessThan(box(preview).left);
   const rail = canvas.getByRole("region", { name: "Tool rail" });
-  await expect(names(rail, "radio")).toEqual(["Pointer", "Select"]);
+  // The rail starts with the Pointer and Select; a mode with paint tools adds them after.
+  await expect(names(rail, "radio").slice(0, 2)).toEqual(["Pointer", "Select"]);
   await expect(canvas.queryByRole("radio", { name: "Camera" })).toBeNull();
   await expect(toolName(canvasElement)).toBe("Pointer");
   const panels = canvas.getByRole("complementary", { name: "Panels" });
@@ -429,16 +430,17 @@ async function inPlan(canvasElement: HTMLElement) {
 }
 
 /**
- * Brush and Eraser on the rail in Paths (issue #102): a thin line, then Brush and Eraser; Items,
- * Cliffs and Water show neither. B takes Brush and X Eraser, in Paths only. A second click on the
- * tool in hand gives the Pointer back, and so does leaving Paths, by a key or a mode button.
- * Nothing is painted yet.
+ * Brush and Eraser on the rail in Paths (issue #102): a thin line, then Brush and Eraser; Items
+ * and Water show neither (Cliffs has its own, CliffsBrushAndEraser). B takes Brush and X Eraser
+ * only in a mode that has them. A second click on the tool in hand gives the Pointer back, and so
+ * does leaving Paths for a mode without it, by a key or a mode button; Cliffs has Brush too, so
+ * it stays in hand there.
  */
 export const PathsBrushAndEraser: Story = {
   args: { history: memoryHistory("/petit-planet/planner") },
   play: async ({ canvasElement }) => {
     const { canvas, user, blur, radio } = await inPlan(canvasElement);
-    for (const key of ["1", "3", "4"]) {
+    for (const key of ["1", "4"]) {
       await user.keyboard(key);
       await expect(railNames(canvasElement)).toEqual(["Pointer", "Select"]);
       await user.keyboard("bx");
@@ -465,11 +467,15 @@ export const PathsBrushAndEraser: Story = {
     blur();
 
     // Leaving Paths gives the Pointer back, and coming back arms nothing.
-    for (const key of ["1", "3", "4"]) {
+    for (const key of ["1", "4"]) {
       await user.keyboard(`2b${key}`);
       await expect(toolName(canvasElement)).toBe("Pointer");
       await expect(railNames(canvasElement)).toEqual(["Pointer", "Select"]);
     }
+    await user.keyboard("2b3");
+    await expect(toolName(canvasElement)).toBe("Brush");
+    await expect(railNames(canvasElement)).toEqual(["Pointer", "Select", "—", "Brush", "Eraser"]);
+    await user.keyboard("v");
     await user.keyboard("2");
     await expect(radio("Pointer")).toBeChecked();
     await user.keyboard("x");
@@ -523,6 +529,41 @@ export const PathsBrushOptions: Story = {
     await expect(toolName(canvasElement)).toBe("Pointer");
     await expect(options.queryByRole("slider", { name: "Size" })).toBeNull();
     await expect(hintText(canvasElement)).toBe("Click to select. Drag a selected thing to move it");
+  },
+};
+
+/**
+ * Brush and Eraser in Cliffs (issue #126): the rail shows a thin line under Select, then Brush (B)
+ * and Eraser (X); the options bar reads "Brush" or "Eraser", then Size, which `[` and `]` change;
+ * the hint reads "Raise land" or "Lower land". Leaving Cliffs gives the Pointer back.
+ */
+export const CliffsBrushAndEraser: Story = {
+  args: { history: memoryHistory("/petit-planet/planner") },
+  play: async ({ canvasElement }) => {
+    const { user, options, radio } = await inPlan(canvasElement);
+    await user.keyboard("3");
+    await expect(railNames(canvasElement)).toEqual(["Pointer", "Select", "—", "Brush", "Eraser"]);
+    await expect(radio("Pointer")).toBeChecked();
+    await user.keyboard("b");
+    await expect(radio("Brush")).toBeChecked();
+    await expect(toolName(canvasElement)).toBe("Brush");
+    await expect(hintText(canvasElement)).toBe("Raise land");
+    const size = options.getByRole("slider", { name: "Size" });
+    await expect(size).toHaveValue("2");
+    // ] and [ change it. In user-event, "[[" is one "[".
+    await user.keyboard("]]");
+    await expect(size).toHaveValue("4");
+    await user.keyboard("x");
+    await expect(radio("Eraser")).toBeChecked();
+    await expect(toolName(canvasElement)).toBe("Eraser");
+    await expect(hintText(canvasElement)).toBe("Lower land");
+    await expect(options.getByRole("slider", { name: "Size" })).toHaveValue("4");
+    await user.keyboard("[[[[");
+    await expect(options.getByRole("slider", { name: "Size" })).toHaveValue("2");
+    // Leaving Cliffs gives the Pointer back.
+    await user.keyboard("1");
+    await expect(toolName(canvasElement)).toBe("Pointer");
+    await expect(railNames(canvasElement)).toEqual(["Pointer", "Select"]);
   },
 };
 

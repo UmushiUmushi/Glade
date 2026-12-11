@@ -19,7 +19,7 @@ import type { Look } from "../style";
 import { lawnColours } from "./greens";
 import { ITEM_PARS, itemShadeUniform } from "./item-light";
 import { lowUniform, patchUniform, UNDER_PARS, underUniform, WATER_PARS } from "./water-look";
-import { SEA_PARS, SEA_PATCH_OFFSET, seaUniform } from "./sea-look";
+import { deepColour, SEA_PARS, seaHour, seaLightAt, seaUniform } from "./sea-look";
 import { profile } from "../data";
 import {
   capUnder,
@@ -210,8 +210,9 @@ const TERRAIN_OUT: [string, string] = [
   vec3 gladeAsBed = gladeBaseOf(gladeToLinear(gladeDay)) * gladeLight(vec3(0.0, 1.0, 0.0), vGladeWorld, 0.0, 1.0);
   outgoingLight = gladeHazed(mix(gladeLitHere, gladeAsBed, gladeUnder), vGladeWorld);
 }
-if (gladeSkirt && uChain > 0.5) {
-  outgoingLight = gladeLit(gladeBaseOf(diffuseColor.rgb), vec3(0.0, 1.0, 0.0), vGladeWorld, 0.0, 1.0);
+float gladeSeaPx = max(fwidth(gladeCoast(vGladeWorld.xz)), 1e-4);
+if (gladeSea && uChain > 0.5) {
+  outgoingLight = gladeHazed(gladeSeaShore(vGladeWorld.xz, vGladeWorld, gladeShade, gladeSeaPx, gladeSeaS(vGladeWorld), uTime), vGladeWorld);
 }
 #include <opaque_fragment>`,
 ];
@@ -268,33 +269,25 @@ vec3 gladeFaceColor(vec3 n) {
   c *= 1.0 + (gladeSbFbm(vec2(u * 5.0, y * 0.6) + 9.0) - 0.5) * 2.0 * gladeFace_vStreaks;
   // The face's own light in the day; faces turned away a cooler mauve, easing in round corners.
   return c * gladeFaceDay(n, uRefSunDir);
-}
-// The beach's sand at a point of it (docs/look/README.md, The sea and the shore; sea-look.ts): dry,
-// then wet behind the water's edge, its grain fading out there so it meets the sea's colour.
-vec3 gladeSand(vec2 p) {
-  float d = gladeCoast(p);
-  float backdrop;
-  vec3 c = gladeShore(d, p, backdrop);
-  if (uFlat < 0.5) c *= 1.0 + (gladeNoise(p * 3.0) - 0.5) * 0.06 * smoothstep(0.0, uSea[10], -d);
-  return c;
 }`,
   ],
   [
     "vec4 diffuseColor = vec4( diffuse, opacity );",
     `bool gladeOwn = false;
-// The island's skirt at the map's edge, the strip of it over the sea: lit as the sand's top.
-bool gladeSkirt = false;
+// The beach's sand and the island's skirt at the map's edge (the strip of it over the sea): the
+// beach and the sea's colour (sea-look.ts gladeSeaShore), so the sand and the sea meet in one.
+bool gladeSea = false;
 vec3 gladeDay = vec3(1.0);
 vec3 gladeN = vec3(0.0, 1.0, 0.0);
 vec3 gladeL = uSunDir;
 vec3 gladeBase = uBed;
 float gladeUnder = 0.0;
 if (uPlain > 0.5) {
-  gladeBase = vFace > 1.5 && vFace < 2.5 ? uSand : vec3(0.78, 0.84, 0.72);
+  gladeBase = vFace > 1.5 && vFace < 2.5 ? uSeaSand : vec3(0.78, 0.84, 0.72);
 } else if (vFace < 1.5 && gladeCoast(vWorld.xz) > -0.01) {
-  // The skirt over the sea, at the map's edge: the sand's last tile, under the foam.
-  gladeSkirt = true;
-  gladeBase = gladeSand(vWorld.xz);
+  // The skirt over the sea, at the map's edge: the beach and the sea's colour there.
+  gladeSea = true;
+  gladeBase = uSeaSand;
 } else if (vFace < 1.5) {
   if (uFlat > 0.5) gladeBase = uLandLow[0];
   else {
@@ -324,9 +317,10 @@ if (uPlain > 0.5) {
     }
   }
 } else if (vFace < 2.5) {
-  gladeBase = gladeSand(vWorld.xz);
+  gladeSea = true;
+  gladeBase = uSeaSand;
 }
-gladeOwnLight = gladeOwn;
+gladeOwnLight = gladeOwn || (gladeSea && uChain > 0.5);
 vec4 diffuseColor = vec4( gladeBase, opacity );`,
   ],
   TERRAIN_OUT,
@@ -563,8 +557,6 @@ vec3 gladeLawn(vec3 vV, float shade) {
   [
     "vec4 diffuseColor = vec4( diffuse, opacity );",
     `bool gladeOwn = false;
-// The island's skirt at the map's edge, the strip of it over the sea: lit as the sand's top.
-bool gladeSkirt = false;
 vec3 gladeDay = vec3(1.0);
 vec3 gladeN = vec3(0.0, 1.0, 0.0);
 gladeLift = vLevel < uBaseLevel + 0.5 ? uTone[15] : 0.0;
@@ -623,8 +615,6 @@ varying vec3 vWorld;`,
   [
     "vec4 diffuseColor = vec4( diffuse, opacity );",
     `bool gladeOwn = false;
-// The island's skirt at the map's edge, the strip of it over the sea: lit as the sand's top.
-bool gladeSkirt = false;
 vec3 gladeDay = vec3(1.0);
 vec3 gladeN = vec3(0.0, 1.0, 0.0);
 vec3 gladeL = uSunDir;
@@ -1059,53 +1049,28 @@ void main() {
 
 // ---- the sea round the island ----
 
-/** The sea's place on the picture (clip x, y and w), for the view's edges (gladeToBackdrop). */
-const SEA_VERTEX: [string, string][] = [
-  ["#include <common>", "#include <common>\nvarying vec3 vSeaClip;"],
-  ["#include <fog_vertex>", "#include <fog_vertex>\nvSeaClip = gl_Position.xyw;"],
-];
-
 /**
- * The sea (docs/look/README.md, The sea and the shore; sea-look.ts): by its distance out from the
- * map's edge, the foam on the waterline, the sand through the shallowest water, the shallow colour
- * turning deep further out. Lit by the chain as the ground is, facing up; outside the flat views
- * it takes the haze, and in them (Iso) it fades into the backdrop instead, far out and toward the
- * view's edges.
+ * The sea (docs/look/README.md, The sea and the shore; sea-look.ts gladeSeaShore): its colour by
+ * its depth over a bed of wet sand, the water's light of the hour, the sky mirrored in it, the
+ * waves, the foam and the light patches, lit by the chain. In Walk it takes the haze as the land
+ * does; in the flat views (Iso) none, and past its rim the sky dome carries it on to the horizon
+ * (the map's surround, index.ts), so it runs to every edge of the view.
  */
 const SEA_FRAGMENT: [string, string][] = [
   [
     "#include <common>",
     `#include <common>
+#include <glade_noise>
 ${HASH_PARS}
-${SEA_PARS}
-${WATER_PARS}
-uniform float uTime;
-varying vec3 vSeaClip;`,
-  ],
-  [
-    "vec4 diffuseColor = vec4( diffuse, opacity );",
-    `vec2 seaP = vGladeWorld.xz;
-float seaD = gladeCoast(seaP);
-// How many tiles a pixel spans here: the foam and the patches as fine as the picture shows them.
-float seaPx = max(fwidth(seaD), 1e-4);
-float seaBackdrop;
-vec3 seaColour = gladeShore(seaD, seaP, seaBackdrop);
-float seaShow = gladeSeaPatches(seaPx);
-if (seaShow > 0.0) {
-  float lift = gladeWaterPatch(seaP + ${SEA_PATCH_OFFSET.toFixed(1)}, uTime) * uPatch[0] * seaShow;
-  seaColour = mix(seaColour, uSeaFoam, lift);
-}
-seaColour = mix(seaColour, uSeaFoam, gladeFoamAt(seaD, seaP, seaPx));
-gladeOwnLight = true;
-vec4 diffuseColor = vec4( seaColour, opacity );`,
+${SEA_PARS}`,
   ],
   [
     "#include <opaque_fragment>",
-    `if (uChain > 0.5) {
-  vec3 seaLit = gladeBaseOf(diffuseColor.rgb) * gladeLight(vec3(0.0, 1.0, 0.0), vGladeWorld, gladeShade, 1.0);
-  outgoingLight = uBackdrop.w > 0.5 ? seaLit : gladeHazed(seaLit, vGladeWorld);
+    `float seaPx = max(fwidth(gladeCoast(vGladeWorld.xz)), 1e-4);
+if (uChain > 0.5) {
+  outgoingLight = gladeSeaShore(vGladeWorld.xz, vGladeWorld, gladeShade, seaPx, gladeSeaS(vGladeWorld), uTime);
+  if (uSurround.w < 0.5) outgoingLight = gladeHazed(outgoingLight, vGladeWorld);
 }
-outgoingLight = gladeToBackdrop(outgoingLight, seaBackdrop, vSeaClip, vGladeWorld);
 #include <opaque_fragment>`,
   ],
 ];
@@ -1142,14 +1107,19 @@ export function materials(
   coast: Coast = ISLAND_COAST,
 ): Record<string, MaterialSpec> {
   const c = look.colors;
+  // The beach and the sea (sea-look.ts): the sand, the foam and the strips are written as
+  // colours (three takes them to light values); the water's light of the hour is light values.
+  const S = look.sea;
+  const water = seaLightAt(S, seaHour(look));
   const sea = {
-    uSea: seaUniform(look.sea, look.terrain.sand.wetWidth),
+    uSea: seaUniform(S),
     uCoast: coast,
-    uSand: c.sand,
-    uSandWet: c.sandWet,
-    uSeaShallow: c.seaShallow,
-    uSeaDeep: c.sea ?? c.water,
-    uSeaFoam: c.seaFoam,
+    uSeaLet: S.letThrough.strip,
+    uSeaCloud: S.cloudiness.strip,
+    uSeaSand: S.sand,
+    uSeaFoam: S.foam.color,
+    uSeaSky: water.sky,
+    uSeaSun: water.sun,
   };
   const land = { ...landUniforms(look, opts), uBaseLevel: baseLevel };
   // Plants and items: their colour strips' deep end, and the light colours are written in.
@@ -1254,12 +1224,8 @@ export function materials(
       fragmentPatches: ITEM_FRAGMENT,
     },
     sea: toon("pp-sea", {
-      uniforms: {
-        ...sea,
-        uPatch: patchUniform(look.sea.patches),
-        uLow: lowUniform(look.water),
-      },
-      vertexPatches: SEA_VERTEX,
+      color: deepColour(S, water),
+      uniforms: sea,
       fragmentPatches: SEA_FRAGMENT,
     }),
     water: {

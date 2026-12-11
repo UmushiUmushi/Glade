@@ -9,6 +9,7 @@
 
 import { gridDef, type Bound } from "@glade/core";
 import type { PaintToolId } from "../state";
+import type { LevelPaint } from "./level-paint";
 
 type Point = { x: number; y: number };
 
@@ -26,20 +27,40 @@ export interface PaintTool {
   cells: { w: number; h: number };
   /** How many cells across a press paints: 1 to 5. */
   size: number;
-  /** The path type Brush paints (the palette's pick); null for the Eraser. */
+  /** The path type Brush paints (the palette's pick); null for the Eraser, and for one layer. */
   type: string | null;
+  /**
+   * In a mode whose Brush raises and whose Eraser lowers: the game's one-layer painting, and what
+   * it moves in the mode's words ("land"). Left out: the tool paints paths.
+   */
+  levels?: { paint: LevelPaint; what: string };
 }
 
 /**
- * The paint tool for a map: null when the map has no paths (no grid layer for them), or for Brush
- * with no path type picked.
+ * The paint tool for a map: with `levels`, one that moves one layer of the game's blocks, on their
+ * grid. Else one that paints paths: null when the map has no paths (no grid layer for them), or
+ * for Brush with no path type picked.
  */
 export function paintTool(
   game: Bound,
   tool: PaintToolId,
   size: number,
   type: string | null,
+  levels?: { paint: LevelPaint; what: string } | null,
 ): PaintTool | null {
+  if (levels) {
+    const def = gridDef(game.space, levels.paint.grid);
+    return {
+      tool,
+      grid: levels.paint.grid,
+      origin: def.origin,
+      cell: def.cell,
+      cells: { w: def.size[0], h: def.size[1] },
+      size: Math.max(1, Math.round(size)),
+      type: null,
+      levels,
+    };
+  }
   const spec = game.paths;
   const layer = spec ? game.layers[spec.layer] : undefined;
   if (!layer || layer.kind !== "grid") return null;
@@ -82,6 +103,13 @@ function square(tool: PaintTool, at: Point): PaintCell[] {
     }
   }
   return out;
+}
+
+/** The cell under a map point, or null off the grid: where a press begins. */
+export function cellUnder(tool: PaintTool, p: Point): PaintCell | null {
+  const c = inCells(tool, p);
+  const [x, y] = [Math.floor(c.x), Math.floor(c.y)];
+  return x >= 0 && y >= 0 && x < tool.cells.w && y < tool.cells.h ? [x, y] : null;
 }
 
 /**

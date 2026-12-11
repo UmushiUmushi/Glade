@@ -6,11 +6,12 @@
 // returns a Result and never throws; none of them changes anything.
 
 import type { Bound, Doc, ThingRef } from "@glade/core";
-import type { ObjectOp, PathOp, PlaceOp } from "@glade/edit";
+import type { ObjectOp, Op, PathOp, PlaceOp } from "@glade/edit";
 import { ok, type GladeError, type Result } from "@glade/errors";
 import { combineShapeSelection, selectShapeOf, type SelectShapeKind } from "../select-shape";
 import { combineSelection, selectHow, type HeldKeys } from "../selection";
 import type { SelectMode, ToolId } from "../state";
+import { levelDir, levelLabel, type LevelPaint } from "./level-paint";
 import { moveFits, moveStep, stillStep, type MoveTool } from "./move-tool";
 import type { PaintCell, PaintTool } from "./paint-tool";
 import { fitsGrid, placeCell, type PlaceTool } from "./place-tool";
@@ -45,6 +46,11 @@ export interface MapDrop {
  */
 export interface MapStroke {
   stroke: readonly PaintCell[];
+  /**
+   * With a tool that moves one layer: the level of the block where the press began, read when it
+   * began; null where no stroke starts (a wet block). Left out for paths.
+   */
+  level?: number | null;
   pointerType: string;
   view: "2d" | "3d";
 }
@@ -110,6 +116,8 @@ export interface StrokeEvent {
   pointer: "mouse" | "pen" | "touch";
   view: "2d" | "3d";
   cells: readonly PaintCell[];
+  /** The stroke's level, with a tool that moves one layer; null for none. */
+  level: number | null;
 }
 
 /** Step 1's output for a select tool's shape: the things it touched, and the keys held. */
@@ -178,10 +186,21 @@ export type Intent =
       kind: "ErasePath";
       /** The cells of the map's path grid an Eraser stroke covered. */
       cells: readonly PaintCell[];
+    }
+  | {
+      kind: "PaintLevel";
+      /**
+       * The blocks a Brush (`dir` 1) or Eraser (-1) stroke covered in a mode where they move one
+       * layer, the level of the block where it began, and what they move in the mode's words.
+       */
+      cells: readonly PaintCell[];
+      level: number;
+      dir: 1 | -1;
+      what: string;
     };
 
-/** The ops the pipeline plans: the shared ones for things and for paths. */
-export type MapOp = ObjectOp | PathOp;
+/** The ops the pipeline plans: the shared ones for things and for paths, and a game's own. */
+export type MapOp = ObjectOp | PathOp | Op;
 
 /**
  * Step 3's output: the ops to run as one transaction, and its label (for undo); for Select, no
@@ -258,7 +277,8 @@ export function capture(input: Press, screen: ScreenReader): Result<InputEvent, 
   }
   if (isStroke(input)) {
     const { stroke, view } = input;
-    return ok({ input: "stroke", pointer: pointerOf(input.pointerType), view, cells: stroke });
+    const pointer = pointerOf(input.pointerType);
+    return ok({ input: "stroke", pointer, view, cells: stroke, level: input.level ?? null });
   }
   if (isDrop(input)) {
     const { grabbed, view } = input;
@@ -290,13 +310,20 @@ function interpretDrop(input: DropEvent, hand: ToolInHand): Intent | null {
 
 /**
  * A paint stroke, with Brush or Eraser in hand: Brush paints the palette's path type on its cells
- * (PaintPath), the Eraser erases the paths there (ErasePath). A stroke that covered no cell, or
- * that another tool's hand let go, means nothing.
+ * (PaintPath), the Eraser erases the paths there (ErasePath). In a mode where they move one layer,
+ * Brush raises and the Eraser lowers the blocks at the stroke's level (PaintLevel); a stroke begun
+ * where none starts means nothing. A stroke that covered no cell, or that another tool's hand let
+ * go, means nothing.
  */
 function interpretStroke(input: StrokeEvent, hand: ToolInHand): Intent | null {
   const paint = hand.paint;
   if (!paint || hand.tool !== paint.tool || input.cells.length === 0) return null;
   const cells = input.cells.map(([x, y]) => [x, y] as const);
+  if (paint.levels) {
+    if (input.level === null) return null;
+    const { what } = paint.levels;
+    return { kind: "PaintLevel", cells, level: input.level, dir: levelDir(paint.tool), what };
+  }
   if (paint.tool === "eraser") return { kind: "ErasePath", cells };
   return paint.type ? { kind: "PaintPath", cells, type: paint.type } : null;
 }
@@ -355,6 +382,8 @@ export interface PlanContext {
   doc: Doc;
   mode: string;
   selected?: readonly ThingRef[];
+  /** The mode's one-layer painting, from its game, when it has one. */
+  levels?: LevelPaint | null;
 }
 
 /** "1 item", "3 items". */
@@ -370,8 +399,10 @@ const turns = (game: Bound, layer: string) => !!game.objects?.[layer]?.turn;
  * a tree, stays as it is); Delete a remove op for each (what stands on a deleted thing goes with
  * it, the map's `onTop`); Move a move op for each moved thing, all by the same steps (what stands
  * on one comes along). A stroke is one op on all its cells: setPath for Brush, clearPath for the
- * Eraser (cells a rule refuses are left out by the op itself). Each is one undo step, named for
- * Undo: "rotate 2 items", "delete 1 item", "move 1 item", "paint paths", "erase paths".
+ * Eraser (cells a rule refuses are left out by the op itself). A one-layer stroke is the game's one
+ * op (its mode planner's), for the blocks at the stroke's level. Each is one undo step, named for
+ * Undo: "rotate 2 items", "delete 1 item", "move 1 item", "paint paths", "erase paths", "raise
+ * land", "lower land".
  */
 export function planOps(intent: Intent, ctx: PlanContext): Result<PlannedOps, GladeError> {
   if (intent.kind === "Select") {
@@ -404,6 +435,11 @@ export function planOps(intent: Intent, ctx: PlanContext): Result<PlannedOps, Gl
   if (intent.kind === "PaintPath") {
     const op: PathOp = { op: "setPath", cells: intent.cells, type: intent.type };
     return ok({ ops: [op], label: "paint paths" });
+  }
+  if (intent.kind === "PaintLevel") {
+    if (!ctx.levels) return ok({ ops: [], label: levelLabel(intent.dir, intent.what) });
+    const op = ctx.levels.op(intent.cells, intent.level, intent.dir);
+    return ok({ ops: [op], label: levelLabel(intent.dir, intent.what) });
   }
   if (intent.kind === "ErasePath") {
     return ok({ ops: [{ op: "clearPath", cells: intent.cells }], label: "erase paths" });

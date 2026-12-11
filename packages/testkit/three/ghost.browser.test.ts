@@ -86,4 +86,6 @@ describe("the copy placing carries, in 3D", () => {
       scene.stage.renderer.dispose();
     }
   });
-});
+  // Each test builds the whole island, twice in the last: seconds on a laptop, more than 30 s on
+  // CI's software 3D with coverage on.
+}, 120_000);

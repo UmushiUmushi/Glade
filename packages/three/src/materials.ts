@@ -356,9 +356,6 @@ export class MaterialSet {
   }
 }
 
-/** Degrees above the horizon by which a flat view's backdrop has turned into the sky. */
-export const BACKDROP_UP = 12;
-
 /**
  * The sky dome (docs/look/README.md, The sky; the formulas are @glade/render's sky.ts, here in
  * GLSL): a gradient from horizon through an optional middle stop to top (by degrees above the
@@ -369,11 +366,6 @@ export const BACKDROP_UP = 12;
 export function skyMaterial(): ShaderMaterial {
   const m = new ShaderMaterial({
     uniforms: {
-      uTop: { value: new Color() },
-      uMid: { value: new Color() },
-      uHorizon: { value: new Color() },
-      uMidAt: { value: 0 },
-      uTopAt: { value: 90 },
       /** Stars: their colour; how strongly they show, the patch (degrees), the share with a star. */
       uStarColor: { value: new Color() },
       uStars: { value: new Vector3() },
@@ -391,16 +383,13 @@ export function skyMaterial(): ShaderMaterial {
       uClouds: { value: new Vector4() },
       /** Across, degrees: the smallest cloud and the largest; their drift, degrees a second. */
       uCloudSize: { value: new Vector3() },
-      /** The haze's far colour (light values), and how much of it the horizon takes, fading by `y` degrees up. */
-      uSkyHaze: { value: new Color() },
-      uSkyHazeAt: { value: new Vector2(0, 1) },
       uMeteors: { value: 0 },
       uGlyphs: { value: 0 },
       uGlyphShape: { value: 0 },
       uGlyphSize: { value: 3 },
       uGlyphColor: { value: new Color() },
-      /** The flat views' backdrop (light.ts): its colour, and 1 while a flat view shows it. */
-      uBackdrop: light.uBackdrop,
+      // The chain's: the sky's gradient and haze (uSky*), and a flat view's surround (light.ts).
+      ...light,
       uTime: shared.uTime,
       uCurve: shared.uCurve,
       uCurveGround: shared.uCurveGround,
@@ -417,16 +406,16 @@ void main() {
   gl_Position = p.xyww;
 }`,
     fragmentShader: /* glsl */ `
+#include <glade_light_pars>
 ${NOISE}
 #define STAR_POINTS ${STAR_POINTS.toFixed(4)}
-uniform vec3 uTop, uMid, uHorizon, uStarColor, uSunCore, uSunRim, uSunGlow, uCloudColor, uSkyHaze;
-uniform float uMidAt, uTopAt, uTime, uCurve, uCurveGround;
+uniform vec3 uStarColor, uSunCore, uSunRim, uSunGlow, uCloudColor;
+uniform float uTime, uCurve, uCurveGround;
 uniform vec3 uStars, uCloudSize;
 uniform vec4 uSun, uClouds;
-uniform vec2 uStarSize, uSunGlowAt, uSkyHazeAt;
+uniform vec2 uStarSize, uSunGlowAt;
 uniform float uMeteors, uGlyphs, uGlyphShape, uGlyphSize;
 uniform vec3 uGlyphColor;
-uniform vec4 uBackdrop;
 varying vec3 vDir;
 // 0..1 from a point, by chance but always the same, with no sine so every graphics card agrees
 // (sky.ts skyHash): where the stars and clouds stand.
@@ -488,14 +477,7 @@ void main() {
   float t = clamp(sin(el), 0.0, 1.0);
   // The reflection stays near the horizon's color for longer, so the land's edge meets it softly.
   float deg = degrees(el) * mix(1.0, 0.35, below);
-  vec3 col;
-  if (uMidAt > 0.0) {
-    col = deg < uMidAt
-      ? mix(uHorizon, uMid, smoothstep(0.0, uMidAt, deg))
-      : mix(uMid, uTop, smoothstep(uMidAt, max(uTopAt, uMidAt + 1.0), deg));
-  } else {
-    col = mix(uHorizon, uTop, pow(uTopAt >= 90.0 ? t : clamp(deg / uTopAt, 0.0, 1.0), 0.55));
-  }
+  vec3 col = gladeSkyGradient(deg);
   // Where on the sky: compass degrees round (0 north, 90 east), degrees up from the horizon. One
   // pixel in degrees keeps every edge clean at every zoom.
   float az = degrees(atan(d.x, -d.z));
@@ -588,13 +570,11 @@ void main() {
   }
   // The haze low down: the haze's far colour at the horizon, as much as the hour says, fading
   // out uSkyHazeAt.y degrees up (sky.ts skyHaze). Far land in the haze meets it in one colour.
-  col = mix(col, uSkyHaze, uSkyHazeAt.x * (1.0 - smoothstep(0.0, max(uSkyHazeAt.y, 1e-3), up)));
-  // A flat view (Iso) stands the map on the backdrop: the sky below the horizon is the backdrop,
-  // which what lies round the map fades into, and it turns into the sky by ${BACKDROP_UP} degrees
-  // up. So no horizon line shows at any tilt; tilted low, the sky shows above it.
-  if (uBackdrop.w > 0.0) {
-    col = mix(uBackdrop.rgb, col, below > 0.5 ? 0.0 : smoothstep(0.0, ${BACKDROP_UP.toFixed(1)}, up));
-  }
+  col = gladeSkyHazed(col, up);
+  // A flat view (Iso) with a surround: below the horizon lies what lies round the map, out to the
+  // horizon, where it mirrors all of the sky; so it meets the sky with no line, and it carries on
+  // where the map's own meshes end with no edge (light.ts gladeSurroundAt).
+  if (uSurround.w > 0.0 && raw < 0.0) col = gladeSurroundAt(d);
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
 }`,
@@ -611,11 +591,10 @@ void main() {
 export function applySky(m: ShaderMaterial, look: Look, post: PostLook | null = null): void {
   const u = m.uniforms;
   const sky = look.sky;
-  u.uTop.value.copy(shown(sky.top, post));
-  u.uMid.value.copy(shown(sky.mid ?? sky.top, post));
-  u.uMidAt.value = sky.mid ? (sky.midAt ?? 10) : 0;
-  u.uTopAt.value = sky.topAt ?? 90;
-  u.uHorizon.value.copy(shown(sky.horizon, post));
+  u.uSkyTop.value.copy(shown(sky.top, post));
+  u.uSkyMid.value.copy(shown(sky.mid ?? sky.top, post));
+  u.uSkyAt.value.set(sky.mid ? (sky.midAt ?? 10) : 0, sky.topAt ?? 90);
+  u.uSkyHorizon.value.copy(shown(sky.horizon, post));
   const chain = post?.tone ? look.light.chain : undefined;
   const stars = sky.stars;
   u.uStars.value.set(stars?.amount ?? 0, stars?.cell ?? 1, stars?.share ?? 0);

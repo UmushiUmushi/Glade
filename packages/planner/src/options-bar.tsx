@@ -49,13 +49,15 @@ const HINTS: Partial<Record<ToolId, string>> = {
 
 /**
  * What the tool in hand does, in one line for the hint; null when there is none to give. Brush and
- * Eraser say what they paint in `mode`: "Paint paths", "Erase paths".
+ * Eraser say what they paint in `mode`: "Paint paths", "Erase paths"; where they move one layer,
+ * "Raise land", "Lower land".
  */
 export function toolHint(state: PlannerState, mode?: ModeDef): string | null {
   const now = activeTool(state);
   const what = mode?.paint?.what;
-  if (now === "brush") return what ? `Paint ${what}` : null;
-  if (now === "eraser") return what ? `Erase ${what}` : null;
+  const raises = !!mode?.paint?.raises;
+  if (now === "brush") return what ? `${raises ? "Raise" : "Paint"} ${what}` : null;
+  if (now === "eraser") return what ? `${raises ? "Lower" : "Erase"} ${what}` : null;
   return HINTS[now] ?? null;
 }
 

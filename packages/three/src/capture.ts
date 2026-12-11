@@ -29,7 +29,7 @@ import {
   type V3,
 } from "./pick";
 import type { Stage } from "./stage";
-import { light, setCloudShare, showBackdrop } from "./light";
+import { setCloudShare, showSurround, surroundShows } from "./light";
 import { shared } from "./materials";
 import { needsPost, Post, postFor } from "./post";
 
@@ -139,8 +139,7 @@ export function capture(host: CaptureHost, req: RenderRequest): string {
     overlays: host.overlays.visible,
     figure: figure.visible,
     figureAt: figure.position.clone(),
-    backdrop: light.uBackdrop.value.w,
-    edgeFade: light.uEdgeFade.value,
+    surround: surroundShows(),
   };
   const rt = new WebGLRenderTarget(w, h, { samples: 4, colorSpace: SRGBColorSpace });
   try {
@@ -194,8 +193,8 @@ export function capture(host: CaptureHost, req: RenderRequest): string {
           : Infinity,
       );
       setCloudShare(1);
-      // A framed picture from above (Iso's, the top view's) stands the whole map on the backdrop.
-      showBackdrop(!pose && req.camera !== "walk", 1);
+      // A framed picture from above (Iso's, the top view's) shows the map's surround round it.
+      showSurround(!pose && req.camera !== "walk");
     }
     host.overlays.visible = !!req.overlays;
     figure.visible = !!pose || (view && st.walking);
@@ -225,8 +224,7 @@ export function capture(host: CaptureHost, req: RenderRequest): string {
     host.overlays.visible = saved.overlays;
     figure.visible = saved.figure;
     figure.position.copy(saved.figureAt);
-    light.uBackdrop.value.w = saved.backdrop;
-    light.uEdgeFade.value = saved.edgeFade;
+    showSurround(saved.surround);
     host.restore();
   }
 }

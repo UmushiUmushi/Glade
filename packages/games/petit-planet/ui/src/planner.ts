@@ -6,7 +6,8 @@
 // words, and the areas' names. Items mode's toolbox holds the item drawer (drawer.ts), and there the
 // Pointer selects the items, the things on them and the plants. Paths mode's first panel holds the
 // palette of path types (palette.ts), and its rail Brush and Eraser, which paint paths (and paint
-// nothing while the Paths row is hidden).
+// nothing while the Paths row is hidden). In Cliffs the rail's Brush and Eraser raise and lower one
+// layer of land, at the level where the press began.
 
 import type { Doc } from "@glade/core";
 import {
@@ -66,6 +67,7 @@ export const islandModes = [
     tip: "Cliffs mode: shape the land (terrain grid)",
     grid: "terrain",
     panels: ["layers", "environment"],
+    paint: { tools: ["brush", "eraser"], what: "land", raises: true },
   },
   {
     id: "water",

@@ -10,10 +10,12 @@
 // Pointer in a mode that selects things it outlines and names the thing under the mouse, and a
 // click selects (use-selecting.ts); a drag on an item, or on the selection, moves it, its copy
 // following the pointer (use-moving.ts). With Brush or Eraser in hand the tiles a press would
-// change are outlined, and a drag or a click paints (use-painting.ts). With Rectangle, Circle or
-// Freehand in hand a drag off the selection draws the shape and selects what it touches
-// (use-shaping.ts). The selection is outlined in every mode, and the selection bar floats above it
-// while it shows (not while a shape is drawn), following it as the view or the things move. Undo and Redo name the steps they would take back and bring again
+// change are outlined, and a drag or a click paints (use-painting.ts); in Cliffs a label by the
+// pointer names the change a press makes ("Level 2 → 3"). With Rectangle, Circle or Freehand in
+// hand a drag off the selection draws the shape and selects what it touches (use-shaping.ts). The
+// selection is outlined in every mode, and the selection bar floats above it while it shows (not
+// while a shape is drawn), following it as the view or the things move. Undo and Redo name the
+// steps they would take back and bring again
 // (use-undo.ts). On a phone the problems chip sits left of the viewport menu, and the save status
 // under Undo and Redo. With the names along the map's edges showing, Fit shows the map and them in
 // the part of it that the bars, panels and controls floating over it leave free.
@@ -109,6 +111,7 @@ export function PlannerMap(props: {
         props.failed && <MapNotOpened error={props.failed} />
       )}
       {doc && props.selecting?.tip && <ThingTip {...props.selecting.tip} />}
+      {doc && props.painting?.label && <ThingTip {...props.painting.label} />}
       <ViewportHud
         state={plan.state}
         dispatch={plan.dispatch}
@@ -225,9 +228,9 @@ function MapCopy(props: {
         ghost={placing?.ghost ?? moving?.ghost}
         cells={painting?.cells}
         shape={shaping?.shape}
-        onMapPoint={(p) => {
+        onMapPoint={(p, at) => {
           placing?.onMapPoint(p);
-          painting?.onMapPoint(p);
+          painting?.onMapPoint(p, at);
         }}
         onClick={placing?.onClick ?? painting?.onClick ?? moving?.onClick ?? selecting?.onClick}
         onRightClick={placing?.onRightClick ?? moving?.onRightClick}

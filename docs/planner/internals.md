@@ -87,16 +87,23 @@ refuses are left out, not the whole stroke: `committed` (or `unchanged`, when ev
 out) logs how many (`leftOut`), and the page hands their rules to the problems chip. The page wires
 it in `apps/web/src/app/planner/use-painting.ts`: the outline under the pointer and the stroke under
 way are the viewport's `cells` (drawn on the marks canvas, in 3D at the ground's height), and the
-stroke is a drag the tool takes (`onThingDrag`), so the view never moves. A select tool's shape
-(Rectangle, Circle, Freehand) ends in an action when it is let go: the shape is in world units on
-the ground (`select-shape.ts`), the viewport finds the things whose footprints it touches
-(`thingsIn`, `shape-marks.ts`: never one on a hidden layer), Capture logs a `shape` (which, and how
-many things), Interpret makes `SelectShape { things, combine }` (Set, Add or Subtract, or the keys
-held at the press), and Plan works out the new selection, which Present shows: no map change. The
-page wires it in `apps/web/src/app/planner/use-shaping.ts`: the shape under way is the viewport's
+stroke is a drag the tool takes (`onThingDrag`), so the view never moves. In a mode whose Brush
+raises and whose Eraser lowers (`ModeDef.paint.raises`: Cliffs), the paint tool works on the grid
+of the game's `LevelPaint` for that mode (`GamePlanner.levels`, from the game's edit package: the
+island's `landLevels`), the stroke carries the level of the block where it began (`MapStroke.level`,
+read on the page's copy), Interpret makes `PaintLevel { cells, level, dir, what }`, and Plan asks
+the game's `LevelPaint.op` for the one op (`brushLayer`), labelled "raise land" or "lower land"
+(`pipeline/level-paint.ts`). The outline shows only the blocks at the level under the pointer, and
+the page puts a label by the pointer ("Level 2 → 3"). A select tool's shape (Rectangle, Circle,
+Freehand) ends in an action when it is let go: the shape is in world units on the ground
+(`select-shape.ts`), the viewport finds the things whose footprints it touches (`thingsIn`,
+`shape-marks.ts`: never one on a hidden layer), Capture logs a `shape` (which, and how many
+things), Interpret makes `SelectShape { things, combine }` (Set, Add or Subtract, or the keys held
+at the press), and Plan works out the new selection, which Present shows: no map change. The page
+wires it in `apps/web/src/app/planner/use-shaping.ts`: the shape under way is the viewport's
 `shape` (dashed on the marks canvas, in 3D on the ground), and it is a drag the tool takes, so the
-view never moves. Place, Select, SelectShape, Rotate, Delete, Move, PaintPath and ErasePath are the
-intents so far.
+view never moves. Place, Select, SelectShape, Rotate, Delete, Move, PaintPath, ErasePath and
+PaintLevel are the intents so far.
 
 ## Intents and ops
 
@@ -219,9 +226,9 @@ flowchart LR
   box, the areas, lines laid on the ground, and the names along the map's edges. Every area
   shows as one thin, faint line in the grid's ink; each row and column is named once, on the
   ground just outside the map (`edgeLabels`, `placeEdgeLabels`): rows down the west side,
-  columns along the south side. In 3D they take an ink that reads on the look's backdrop for the
-  hour (`edgeInk`): a soft dark slate on a light one, as Iso's is by day, else white, as in the
-  Plan. A name is about the same size on screen at every zoom but never more than a share of its
+  columns along the south side. In 3D they take an ink that reads on what lies round the map at
+  that hour (`edgeInk`, from the game's `surround`): a soft dark slate on light ground, else
+  white, as in the Plan and on Iso's deep sea. A name is about the same size on screen at every zoom but never more than a share of its
   row or column, however it turns, so names can't meet: each keeps to its own strip of ground,
   and shapes apart on the ground stay apart in any view. The faint
   lines and the names fade out as the view closes in to a few areas across (`areaFade`); the

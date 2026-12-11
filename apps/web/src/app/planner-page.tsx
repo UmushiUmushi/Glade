@@ -252,6 +252,7 @@ export function PlannerPage(props: PlannerPageProps) {
   const painting = usePainting({
     planner,
     plan,
+    doc,
     editor,
     actions: props.actions,
     viewport,

@@ -443,8 +443,10 @@ stripes and a message in the problems chip
 | Water  | Fill   | Click a dry block: water fills the connected dry blocks at that level. One click fills a dug hole. Inside a selection: fills the selection's dry blocks at that level. | `G` |
 | Water  | Cut    | The same as in Cliffs, for water corners.                                                                                                                              | `C` |
 
-Brush and Eraser have a size from 1 to 5, as in Paths. Hold `Alt` to flip Brush and Eraser for one
-stroke. Cliffs has no Fill. To move a whole selection up or down, use
+Brush and Eraser have a size from 1 to 5, as in Paths, shared with Paths' (`[` and `]` change it).
+On the rail they sit under a thin line below Select, as in Paths. The hint reads "Raise land" or
+"Lower land", and before a press a label by the pointer names the change ("Level 2 → 3"). Hold
+`Alt` to flip Brush and Eraser for one stroke (not yet built). Cliffs has no Fill. To move a whole selection up or down, use
 **Raise / Lower** in the [actions menu](#selection-bar-and-actions-menu).
 
 ### Layers
@@ -496,9 +498,9 @@ the land moves ([the Pointer](behaviour.md#the-pointer)).
   ink, faint, so the map stays calm. Each row and each column is named once, on the sea just
   outside the island: the rows' letters (A, B, C…) down its left side, the columns' numbers (1,
   2, 3…) along its near side, the bottom in the Plan, the side nearest you in Iso. Each name
-  stands by the middle of its row or column. In Iso by day, at dawn and at dusk the names are a
-  soft dark slate, because the sea round the island is pale; at night, and in the Plan on its deep
-  blue sea, they are white.
+  stands by the middle of its row or column. They are white on the deep sea round the island: in
+  Iso by day, at dusk and at night, and in the Plan. At dawn the sea is a light green teal, and
+  they are a soft dark slate.
 - The names lie on the ground. In Iso they take the view's lens, so the far ones are smaller,
   and turn with the view so they read upright. They are about as big on screen at every zoom,
   never bigger than a share of their row, so no two names ever cover each other, and none covers
