@@ -3,7 +3,9 @@
 // the pointer; a click or a tap runs the action pipeline's Select: the thing it picks is selected,
 // `Shift` (or Add) adds it, `Alt` (or Subtract) takes it out, and with neither a click on empty
 // ground clears the selection. The selected things are outlined in blue, in every mode. A thing on
-// a hidden layer, or gone from the map, is not selected. Esc and Clear Selection clear it.
+// a hidden layer, or gone from the map, is not selected. Esc and Clear Selection clear it. With
+// Rectangle, Circle or Freehand in hand, the hover and a click do the same (a drag draws the shape:
+// use-shaping.ts).
 // With things selected, the Pointer or a select tool in hand, in a mode that selects things, the
 // selection bar floats above them: Rotate left, Rotate right and Delete, and their keys (R, Shift
 // + R, Delete, Backspace), each run the pipeline's five steps: one undo step that Undo names. A
@@ -15,6 +17,7 @@ import {
   keptSelection,
   runAction,
   selectionBarShows,
+  selectShapeOf,
   type SelectionCommand,
 } from "@glade/planner";
 import { thingOf, thingShows, type ClickKeys, type Picking, type Viewport } from "@glade/viewport";
@@ -77,10 +80,15 @@ export function thingName(planner: GamePlanner, doc: Doc, ref: ThingRef): string
   return card?.name ?? typeWords(thing.type);
 }
 
-/** What the Pointer picks now: the mode's things, while the Pointer is in hand. */
+/**
+ * What the Pointer picks now: the mode's things, while the Pointer is in hand, or Rectangle,
+ * Circle or Freehand (a click with one selects as the Pointer's does; a drag draws its shape).
+ */
 function usePicking(planner: GamePlanner, plan: Plan): Picking | null {
   const mode = planner.modes.find((m) => m.id === plan.state.mode);
-  const layers = activeTool(plan.state) === "pointer" ? mode?.selects : undefined;
+  const tool = activeTool(plan.state);
+  const picks = tool === "pointer" || !!selectShapeOf(tool);
+  const layers = picks ? mode?.selects : undefined;
   return useMemo(() => (layers?.length ? { layers } : null), [layers]);
 }
 

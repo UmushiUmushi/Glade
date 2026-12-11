@@ -295,6 +295,11 @@ selects as much as is wanted.
 
 What each tool selects depends on the mode ([Selecting](behaviour.md#selecting)).
 
+Built so far: in Items, a drag with Rectangle, Circle or Freehand draws the shape with a dashed edge
+in the selected blue (`#2F7DF6`) over a pale line, and a faint blue fill, in the Plan and in 3D,
+and letting go selects what it touches; Set, Add and Subtract, and `Shift` and `Alt`, combine it
+with the selection ([Selecting](behaviour.md#selecting), Built so far). Magic does nothing yet.
+
 ### Brush and Eraser
 
 | Part      | Looks like                                                                           | Does                                                                                                    |

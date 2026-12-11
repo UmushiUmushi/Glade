@@ -70,15 +70,28 @@ const COMMAND_WORD: Record<string, string> = {
   delete: "Delete",
 };
 
+/** A select tool's shape, in words. */
+const SHAPE_WORD: Record<string, string> = {
+  rect: "rectangle",
+  circle: "circle",
+  freehand: "freehand shape",
+};
+
 /**
  * Step 1's line: "a mouse click in the Plan, on a thing", "a mouse drag let go in 3D", "a mouse
- * stroke in the Plan, 9 cells", or "the Rotate left key in 3D".
+ * stroke in the Plan, 9 cells", "a mouse rectangle in 3D, on 2 things", or "the Rotate left key in
+ * 3D".
  */
 function captureText(a: LogLine["attrs"]): string {
   const view = VIEW_WORD[text(a.view)] ?? text(a.view);
   if (a.input === "key" || a.input === "button") {
     const command = COMMAND_WORD[text(a.command)] ?? text(a.command);
     return `Capture: the ${command} ${text(a.input)} in ${view}`;
+  }
+  if (a.input === "shape") {
+    const shape = SHAPE_WORD[text(a.shape)] ?? text(a.shape);
+    const n = Number(a.things);
+    return `Capture: a ${text(a.pointer)} ${shape} in ${view}, on ${n} thing${n === 1 ? "" : "s"}`;
   }
   if (a.input === "stroke") {
     const cells = Number(a.cells);

@@ -10,6 +10,7 @@ import { defineEvents } from "../registry";
 export const INTENT_NAMES = [
   "Place",
   "Select",
+  "SelectShape",
   "Rotate",
   "Delete",
   "Move",
@@ -34,10 +35,11 @@ export const plannerEvents = defineEvents({
     fields: {
       /**
        * A click on the map, a drag on it let go (`drop`), a paint stroke (`stroke`: a drag or a
-       * click with Brush or Eraser), or a command for the selection by its key or its button.
+       * click with Brush or Eraser), a select tool's shape let go (`shape`), or a command for the
+       * selection by its key or its button.
        */
-      input: z.enum(["click", "drop", "stroke", "key", "button"]),
-      /** A click's, a drop's or a stroke's. */
+      input: z.enum(["click", "drop", "stroke", "shape", "key", "button"]),
+      /** A click's, a drop's, a stroke's or a shape's. */
       pointer: z.enum(["mouse", "pen", "touch"]).optional(),
       view: z.enum(["2d", "3d"]),
       /**
@@ -51,6 +53,9 @@ export const plannerEvents = defineEvents({
       command: z.enum(["rotate-left", "rotate-right", "delete"]).optional(),
       /** A stroke's: how many cells it covered. */
       cells: z.number().int().nonnegative().optional(),
+      /** A shape's: which (a select tool's), and how many things it touched. */
+      shape: z.enum(["rect", "circle", "freehand"]).optional(),
+      things: z.number().int().nonnegative().optional(),
     },
   },
   "planner.action.interpreted": {
@@ -104,7 +109,7 @@ export const plannerEvents = defineEvents({
   "planner.action.presented": {
     severity: "INFO",
     fields: {
-      /** "selected": a click with the Pointer set the selection (no map edit). */
+      /** "selected": a click with the Pointer, or a select tool's shape, set the selection. */
       result: z.enum(["committed", "rejected", "unchanged", "selected", "none", "failed"]),
       /** The whole action, from the press to the screen. */
       ms,

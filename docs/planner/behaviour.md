@@ -450,6 +450,27 @@ key away); a second click to reach the thing underneath (it would clash with the
 8. There is no Select all. `Ctrl + A` does nothing on the map, and does not select the page's text.
 9. A hidden layer can't be selected ([the Pointer](#the-pointer)).
 
+Built so far, in Items, with a mouse or a pen, in the Plan and in 3D: Rectangle, Circle and
+Freehand. A drag draws the shape on the ground with a dashed blue edge and a faint blue fill, and
+never moves the view: Rectangle from the press to the pointer, corner to corner; Circle round the
+press, its edge under the pointer; Freehand along the pointer's path, closed back to its start.
+Letting go selects every house, furniture piece and plant whose footprint the shape touches (inside
+it, across its edge, or round it), never one on a hidden layer, as step 2 and 3 say, and the
+selection bar shows over the result. A drag that starts on the selection (or within a pointer's
+reach of it, as a click picks) moves it, unless `Shift` or `Alt` is held or Add or Subtract is on
+(step 6). `Esc` or a right press during the drag cancels the shape: the selection stays as it was.
+Until shapes by two clicks come (step 7), a click with Rectangle, Circle or Freehand selects what it
+picks, as the Pointer's click does. Not yet: Magic, shapes by two clicks, selections in Paths,
+Cliffs and Water, touch, the drawn **+** and **−** by the cursor, and the keyboard cursor.
+
+| The Plan: a Rectangle under way                                                       | The Plan: a Freehand loop under way                                                                  |
+| ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| ![A dashed blue box over a bush and two benches](img/shape-select-plan-rectangle.png) | ![A dashed blue freehand loop round a flower barrel and a stool](img/shape-select-plan-freehand.png) |
+
+| Iso: a Rectangle under way, west of the square                                            | Iso: let go, everything it touched selected, the bar over it                                         |
+| ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| ![A dashed blue box on the ground west of the town square](img/shape-select-iso-drag.jpg) | ![The trees, houses and fences it touched outlined in blue, the bar above](img/shape-select-iso.jpg) |
+
 ### What each tool selects, per mode
 
 | Mode       | Pointer click                                                                                              | Double-click, or Magic                                                                              | Lasso / Rectangle / Circle                                                                                                                                                     |

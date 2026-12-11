@@ -141,6 +141,19 @@ describe("an action's lines", () => {
     expect(step("planned", { intent: "Move", ops: { move: 2 }, mode: "items" })).toBe(
       "Plan: move 2 in items mode",
     );
+    // A select tool's shape: which, and how many things it touched.
+    expect(
+      step("captured", { input: "shape", pointer: "mouse", view: "3d", shape: "rect", things: 2 }),
+    ).toBe("Capture: a mouse rectangle in 3D, on 2 things");
+    expect(
+      step("captured", {
+        input: "shape",
+        pointer: "pen",
+        view: "2d",
+        shape: "freehand",
+        things: 1,
+      }),
+    ).toBe("Capture: a pen freehand shape in the Plan, on 1 thing");
     // A paint stroke: the cells it covered, and those the rules left out.
     expect(step("captured", { input: "stroke", pointer: "mouse", view: "2d", cells: 9 })).toBe(
       "Capture: a mouse stroke in the Plan, 9 cells",

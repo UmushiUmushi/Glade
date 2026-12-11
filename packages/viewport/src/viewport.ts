@@ -21,7 +21,8 @@
 // A wheel notch, a zoom step, a turn step, N and Fit glide there over a few frames (camera-glide),
 // unless motion is reduced; a drag, fingers and a pinch move the view at once.
 // And it marks the cells a paint tool would change, or a stroke under way (cell-marks), on the
-// canvas over the map, in either view.
+// canvas over the map, in either view. And a shape a select tool drags on the ground (shape-marks),
+// dashed in the selected colour, in either view, and which things it touches.
 
 import {
   gridDef,
@@ -94,6 +95,14 @@ import {
   type Quad,
 } from "./cell-marks";
 import { lookAt, type Environment } from "./environment";
+import {
+  densify,
+  drawShapeMarks,
+  planOutline,
+  sameShape,
+  thingsTouching,
+  type GroundShape,
+} from "./shape-marks";
 import { createFpsMeter } from "./fps";
 import {
   defaultAreaNames,
@@ -330,6 +339,16 @@ export interface Viewport {
    */
   setCells(cells: CellMarks | null): void;
   /**
+   * A shape a select tool drags on the ground, or null for none: its edge dashed in the selected
+   * colour (the outlines' look, setSelected), over the map, in either view.
+   */
+  setShape(shape: GroundShape | null): void;
+  /**
+   * The things of `layers` whose footprint a shape on the ground touches, in the document's order:
+   * never one whose layer is hidden.
+   */
+  thingsIn(shape: GroundShape, layers: readonly string[]): ThingRef[];
+  /**
    * The map point under a point of the map's box (CSS px from its top left), in world units: in
    * the plan from its camera, in 3D where it touches the ground; null where 3D shows no ground.
    */
@@ -402,6 +421,8 @@ interface State {
   /** The cells a paint tool marks, and each one's box in the world. */
   cells: CellMarks | null;
   cellBoxes: WorldBox[];
+  /** The shape a select tool drags, if any. */
+  shape: GroundShape | null;
   /** The 3D view as last seen by the hover and the outlines: they follow it when it moves. */
   sceneView: number[] | null;
   motion: Motion;
@@ -767,6 +788,21 @@ function cellQuads(s: State): Quad[] {
   return s.scene ? s.scene.groundBoxes(s.cellBoxes) : [];
 }
 
+/**
+ * The shape's outline on screen, in the view on show: in 3D on the ground, cut into pieces a tile
+ * long so it follows the land (null where a point is behind the camera); none before that view
+ * can say.
+ */
+function shapePoints(s: State): ({ x: number; y: number } | null)[] {
+  if (!s.shape) return [];
+  if (s.view === "2d") return s.plan ? planOutline(s.plan, s.size, s.shape.outline) : [];
+  if (!s.scene) return [];
+  const points = densify(s.shape.outline, s.tile);
+  return s.scene
+    .groundBoxes(points.map((p) => ({ x: p.x, y: p.y, w: 0, h: 0 })))
+    .map((q) => (q ? { x: q[0], y: q[1] } : null));
+}
+
 /** The highlighted things that are on the map and show: none on a hidden layer. */
 function shownHighlights(s: State): { hover: LayerThing | null; selected: LayerThing[] } {
   const { map, doc } = s;
@@ -833,6 +869,7 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
     selectionBox: null,
     cells: null,
     cellBoxes: [],
+    shape: null,
     sceneView: null,
     motion: STILL,
     zoomHeld: 0,
@@ -988,7 +1025,7 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
     if (!canvas) return;
     const outlined = !!shapes.hover?.length || shapes.selected.length > 0;
     const cells = s.cells && s.cells.cells.length ? s.cells : null;
-    const any = outlined || !!cells;
+    const any = outlined || !!cells || !!s.shape;
     if (!any && !s.marked) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
@@ -997,12 +1034,13 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
     if (outlined) drawHighlights(ctx, shapes, s.highlightLook, s.dpr, deps.makePath);
     // Over the outlines: those cut their things' insides out of what is under them.
     if (cells) drawCellMarks(ctx, cells, cellQuads(s), s.highlightLook, s.dpr, deps.makePath);
+    if (s.shape) drawShapeMarks(ctx, shapePoints(s), s.highlightLook, s.dpr, deps.makePath);
     s.marked = any;
   }
 
   /** In 3D, the hover and the outlines follow the camera: looked at again when it moved. */
   function followSceneView(scene: MapScene): void {
-    if (!s.picking && !s.marked && !s.selected.length && !s.cells) return;
+    if (!s.picking && !s.marked && !s.selected.length && !s.cells && !s.shape) return;
     const view = scene.viewKey();
     if (sameNumbers(view, s.sceneView)) return;
     s.sceneView = view;
@@ -1346,6 +1384,15 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
       s.ghostLook = { ...look };
       s.overlayDirty = true;
       s.scene?.setGhost(sceneGhostOf(s));
+    },
+    setShape(shape) {
+      if (sameShape(shape, s.shape)) return;
+      s.shape = shape ? { outline: shape.outline.map((p) => ({ x: p.x, y: p.y })) } : null;
+      s.marksDirty = true;
+    },
+    thingsIn(shape, layers) {
+      if (!s.map || !s.doc) return [];
+      return thingsTouching(s.map, s.doc, layers, s.layers, shape);
     },
     setCells(cells) {
       if (sameMarks(cells, s.cells)) return;

@@ -16,6 +16,7 @@ export * from "./problems-chip";
 export * from "./planner-layout";
 export * from "./rail";
 export * from "./screen-size";
+export * from "./select-shape";
 export * from "./selection";
 export * from "./selection-bar";
 export * from "./state";
