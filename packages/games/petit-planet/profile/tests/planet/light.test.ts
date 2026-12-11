@@ -224,7 +224,7 @@ describe("colours as written", () => {
   it("so at noon, facing up in the sun, every colour comes out as written", () => {
     const look = resolveLook(style, "midday", "spring") as Look;
     const { colors } = look;
-    for (const hex of [...lawnColours(look), colors.sand, colors.water, "#9d968e", "#ffffff"]) {
+    for (const hex of [...lawnColours(look), colors.water, "#9d968e", "#ffffff"]) {
       expect(shown(hex, 12)).toBe(hex);
     }
   });

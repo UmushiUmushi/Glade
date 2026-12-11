@@ -15,6 +15,7 @@ import { gridSpec, type Planet } from "../profile";
 import { toMinorRect } from "../space";
 import type { Look } from "../style";
 import { materials } from "./materials";
+import { seaHour, seaSurround } from "./sea-look";
 import { appModel } from "../../../items";
 import { instanceSpecs, type LayerInstances } from "../../../items/instances";
 import { buildInstances, footingChunks, footings, type Footings } from "./objects";
@@ -68,8 +69,9 @@ function alone(map: MapDoc, layer: string, thing: Entity): MapDoc {
 
 /**
  * The sea: a disc around the island, centered on the map and reaching far past the beach, twice
- * the map's diagonal from its middle, so that in Iso, where the world is flat, its rim lies deep
- * in the haze and never shows (on a curved world it bends away first). Its rings are close by the
+ * the map's diagonal from its middle. In Iso, where the world is flat, the sky dome carries it on
+ * past its rim to the horizon in the same colour (the surround), so its rim never shows; on a
+ * curved world it bends away first. Its rings are close by the
  * island and wider far out, fine enough to bend with curvature where it shows. It starts `inset`
  * inside the map's edge, under the beach's sand: so it meets the island's skirt with no seam
  * between them, and it never lies under the land, where a river's see-through water would show
@@ -328,6 +330,14 @@ export const render3d: Render3D = {
 
   materials(look, opts) {
     return materials(asLook(look), opts, profile.land.defaultLevel);
+  },
+
+  surround(look) {
+    // The sea to the horizon round the island in Iso, at the sea plane's height (seaPlane).
+    const l = asLook(look);
+    const sea = l.world.sea;
+    if (!sea?.enabled || !l.light.chain) return null;
+    return seaSurround(l.sea, seaHour(l), (sea.level ?? -0.35) * l.units.heightScale);
   },
 
   pick(hit, g) {

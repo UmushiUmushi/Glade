@@ -203,3 +203,13 @@ export {
   toOklab,
   type ItemShadeLook,
 } from "./maps/planet/render3d/item-light";
+
+// The sea round the island (docs/look/README.md, The sea and the shore): its colour by its depth
+// and the water's light by the hour, for tests that read the drawn picture.
+export {
+  deepSea,
+  mirrorShare,
+  seaLightAt,
+  type SeaLight,
+  type SeaLook,
+} from "./maps/planet/render3d/sea-look";

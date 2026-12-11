@@ -351,7 +351,6 @@
         }
       },
       "sand": {
-        "wetWidth": 1.5,
         "grassBorder": true
       },
       "contact": {
@@ -396,20 +395,75 @@
       }
     },
     "sea": {
-      "shallow": [3, 20],
-      "fade": [22, 120],
-      "edge": { "share": 0.75, "in": 0.35, "reach": 1.5 },
-      "foam": { "at": 0.3, "width": 0.22, "wobble": 0.15, "size": 3, "lace": 0.85 },
-      "wet": { "wobble": 0.35 },
-      "patches": {
-        "strength": 0.4,
-        "size": 5,
-        "share": 0.7,
-        "radius": [0.8, 2.2],
-        "soft": 0.7,
-        "drift": 0.12,
-        "fine": [0.02, 0.06]
-      }
+      "sand": "#de9e75",
+      "wet": [2.1, 1.1],
+      "bed": { "slope": [0.12, 0.033], "out": 12 },
+      "way": 83,
+      "letThrough": {
+        "rate": 0.1875,
+        "strip": [
+          "#ffffff",
+          "#d5ffff",
+          "#a4fefe",
+          "#72eaf5",
+          "#41c7e1",
+          "#1999c0",
+          "#036995",
+          "#003958",
+          "#000203"
+        ]
+      },
+      "cloudiness": {
+        "rate": 0.225,
+        "strip": [
+          "#000000",
+          "#444444",
+          "#777777",
+          "#9b9b9b",
+          "#b7b7b7",
+          "#cccccc",
+          "#dedede",
+          "#ececec",
+          "#f1f1f1"
+        ]
+      },
+      "light": { "sky": 0.56, "sun": 0.05 },
+      "hours": [
+        { "hour": 23, "sun": "#00d9d9", "sky": "#00687d" },
+        { "hour": 1, "sun": "#00d9d9", "sky": "#00687d" },
+        { "hour": 5, "sun": "#00bccb", "sky": "#00687d" },
+        { "hour": 6, "sun": "#69da9a", "sky": "#008995" },
+        { "hour": 7, "sun": "#bbff00", "sky": "#00cbcb" },
+        { "hour": 10, "sun": "#00ff70", "sky": "#00a5e0" },
+        { "hour": 14, "sun": "#00ff70", "sky": "#00a5e0" },
+        { "hour": 17, "sun": "#ff7300", "sky": "#265858" },
+        { "hour": 18, "sun": "#ff8800", "sky": "#405a5a" },
+        { "hour": 19, "sun": "#00cbcb", "sky": "#00677d" }
+      ],
+      "mirror": { "least": 0.02, "power": 9 },
+      "edge": 0.08,
+      "waves": {
+        "reach": [11, 14],
+        "apart": 3.4,
+        "speed": 0.5,
+        "height": 0.2,
+        "bend": [2.7, 90],
+        "up": 1.2,
+        "back": 0.5,
+        "shadow": 0.5
+      },
+      "foam": {
+        "color": "#f3f3f3",
+        "water": 1.25,
+        "reach": 10,
+        "crest": 0.1,
+        "band": [1.5, 7],
+        "shadow": 0.75,
+        "holes": [0.5, 2]
+      },
+      "shine": { "least": 0.03, "fade": 1 },
+      "patches": { "depth": [0.25, 0.7, 1.6, 2.1], "size": 4.6, "shimmer": 2, "strength": 1.3 },
+      "far": 1.5
     },
     "objects": {
       "toonSteps": 3,
@@ -435,7 +489,6 @@
         "midAt": 9.5,
         "topAt": 30,
         "horizon": "#b5e7f1",
-        "backdrop": "#f2e4e2",
         "stars": { "color": "#f6d38a", "amount": 1, "cell": 6, "share": 0.45, "size": [0.35, 0.9] },
         "sun": {
           "shape": "round",
@@ -494,16 +547,11 @@
           "#e2bcc8",
           "#eaa99e"
         ],
-        "sand": "#f0e2b6",
-        "sandWet": "#d9c79a",
         "bed": "#629c66",
         "water": "#a8da98",
         "deep": "#30343f",
         "fall": "#2e5a48",
         "foam": "#ddecda",
-        "sea": "#4aa9d6",
-        "seaShallow": "#a3e2ea",
-        "seaFoam": "#f5fbf8",
         "snow": "#f6f3ea",
         "land": {
           "haze": "#dbc8dc",
@@ -521,7 +569,6 @@
         "midAt": 9.5,
         "topAt": 30,
         "horizon": "#b5e7f1",
-        "backdrop": "#d9eef4",
         "stars": { "color": "#f6d38a", "amount": 1, "cell": 6, "share": 0.45, "size": [0.35, 0.9] },
         "sun": {
           "shape": "round",
@@ -580,16 +627,11 @@
           "#e2bcc8",
           "#eaa99e"
         ],
-        "sand": "#f0e2b6",
-        "sandWet": "#d9c79a",
         "bed": "#629c66",
         "water": "#a8da98",
         "deep": "#30343f",
         "fall": "#2e5a48",
         "foam": "#ddecda",
-        "sea": "#4aa9d6",
-        "seaShallow": "#a3e2ea",
-        "seaFoam": "#f5fbf8",
         "snow": "#f6f3ea",
         "land": {
           "haze": "#c89ea3",
@@ -607,7 +649,6 @@
         "midAt": 9.5,
         "topAt": 30,
         "horizon": "#b5e7f1",
-        "backdrop": "#f5dccb",
         "stars": { "color": "#f6d38a", "amount": 1, "cell": 6, "share": 0.45, "size": [0.35, 0.9] },
         "sun": {
           "shape": "round",
@@ -666,16 +707,11 @@
           "#e2bcc8",
           "#eaa99e"
         ],
-        "sand": "#f0e2b6",
-        "sandWet": "#d9c79a",
         "bed": "#629c66",
         "water": "#a8da98",
         "deep": "#30343f",
         "fall": "#2e5a48",
         "foam": "#ddecda",
-        "sea": "#4aa9d6",
-        "seaShallow": "#a3e2ea",
-        "seaFoam": "#f5fbf8",
         "snow": "#f6f3ea",
         "land": {
           "haze": "#c89ea3",
@@ -693,7 +729,6 @@
         "midAt": 4,
         "topAt": 22,
         "horizon": "#4dacf6",
-        "backdrop": "#22375c",
         "stars": { "color": "#f6d38a", "amount": 1, "cell": 6, "share": 0.45, "size": [0.35, 0.9] },
         "sun": {
           "shape": "round",
@@ -752,16 +787,11 @@
           "#e2bcc8",
           "#eaa99e"
         ],
-        "sand": "#f0e2b6",
-        "sandWet": "#d9c79a",
         "bed": "#629c66",
         "water": "#a8da98",
         "deep": "#30343f",
         "fall": "#2e5a48",
         "foam": "#ddecda",
-        "sea": "#4aa9d6",
-        "seaShallow": "#a3e2ea",
-        "seaFoam": "#f5fbf8",
         "snow": "#f6f3ea",
         "land": {
           "haze": "#7881df",

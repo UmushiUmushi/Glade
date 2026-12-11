@@ -10,9 +10,6 @@ import {
   CAMERA_PRESETS,
   cloudShare,
   distanceRange,
-  EDGE_FADE,
-  edgeFade,
-  edgeFadeShare,
   fitDistance,
   isoHazeBegins,
   lensFit,
@@ -478,40 +475,6 @@ describe("Iso, through a gentle lens", () => {
     expect(mid).toBeLessThan(1);
     // No clouds: nothing to fade.
     expect(cloudShare(800, 0)).toBe(1);
-  });
-});
-
-describe("Iso's soft edges", () => {
-  it("fades the picture's edges into the backdrop and leaves its middle, round a rounded box", () => {
-    expect(edgeFade(0, 0)).toBe(0);
-    expect(edgeFade(0.5, 0.5)).toBe(0);
-    expect(edgeFade(EDGE_FADE[0], 0)).toBe(0);
-    // At the edges most of the way, but not whole: the corners are the backdrop.
-    for (const [x, y] of [
-      [1, 0],
-      [0, -1],
-      [-1, 0.3],
-    ]) {
-      expect(edgeFade(x, y)).toBeGreaterThan(0.6);
-      expect(edgeFade(x, y)).toBeLessThan(1);
-    }
-    expect(edgeFade(1, 1)).toBe(1);
-    // Smooth: no step anywhere across the picture.
-    let worst = 0;
-    for (let x = -1.2; x < 1.2; x += 0.001)
-      worst = Math.max(worst, Math.abs(edgeFade(x + 0.001, 0.6) - edgeFade(x, 0.6)));
-    expect(worst).toBeLessThan(0.01);
-  });
-
-  it("is whole with the whole island in view, and gone close in", () => {
-    expect(edgeFadeShare(100, 100)).toBe(1);
-    expect(edgeFadeShare(150, 100)).toBe(1);
-    expect(edgeFadeShare(90, 100)).toBe(1);
-    expect(edgeFadeShare(60, 100)).toBeGreaterThan(0.3);
-    expect(edgeFadeShare(60, 100)).toBeLessThan(0.7);
-    expect(edgeFadeShare(33, 100)).toBe(0);
-    expect(edgeFadeShare(5, 100)).toBe(0);
-    expect(edgeFadeShare(5, 0)).toBe(0);
   });
 });
 
