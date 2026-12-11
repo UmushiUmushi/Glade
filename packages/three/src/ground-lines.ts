@@ -232,7 +232,7 @@ export class GroundLines {
   /** How much of the faint lines and the edge names show (areaFade), as of the last frame. */
   private fade = 0;
   private post: PostLook | null = null;
-  /** The names along the edges' colour, for the look's backdrop (setPost). */
+  /** The names along the edges' colour, for what lies round the map (setPost). */
   private ink: LineColor = edgeInk(null);
 
   /** Show these lines (rebuilt before the next frame, only what changed). */
@@ -273,13 +273,13 @@ export class GroundLines {
   }
 
   /**
-   * The look's post (its grade, or its tone curve), which the lines' colours make up for, and its
-   * flat views' backdrop for the hour ("#rrggbb"; none when it has none): the names along the
-   * edges take an ink that reads on it (edgeInk), dark on a light one.
+   * The look's post (its grade, or its tone curve), which the lines' colours make up for, and the
+   * colour of what lies round the map in the flat views ("#rrggbb"; none when nothing does): the
+   * names along the edges take an ink that reads on it (edgeInk), dark on a light one.
    */
-  setPost(post: PostLook | null, backdrop: string | null = null): void {
+  setPost(post: PostLook | null, ground: string | null = null): void {
     this.post = post;
-    this.ink = edgeInk(backdrop);
+    this.ink = edgeInk(ground);
     const { grid, areas } = this.lines;
     if (this.gridLine && grid) this.gridLine.material.color.copy(this.gridColor(grid.color));
     if (this.faintLine && areas?.all) {
@@ -450,8 +450,8 @@ export class GroundLines {
 
   /**
    * A name along the map's edge: its text on a clear square lying on the ground, in the ink for
-   * the look's backdrop (edgeColor), at the height of the map's edge beside it. Its size, place and
-   * turn are the view's (follow).
+   * what lies round the map (edgeColor), at the height of the map's edge beside it. Its size,
+   * place and turn are the view's (follow).
    */
   private edgeName(label: EdgeLabel, look: AreaLook, host: LinesHost): EdgeMesh {
     const canvas = document.createElement("canvas");

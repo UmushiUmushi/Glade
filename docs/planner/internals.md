@@ -211,9 +211,9 @@ flowchart LR
   box, the areas, lines laid on the ground, and the names along the map's edges. Every area
   shows as one thin, faint line in the grid's ink; each row and column is named once, on the
   ground just outside the map (`edgeLabels`, `placeEdgeLabels`): rows down the west side,
-  columns along the south side. In 3D they take an ink that reads on the look's backdrop for the
-  hour (`edgeInk`): a soft dark slate on a light one, as Iso's is by day, else white, as in the
-  Plan. A name is about the same size on screen at every zoom but never more than a share of its
+  columns along the south side. In 3D they take an ink that reads on what lies round the map at
+  that hour (`edgeInk`, from the game's `surround`): a soft dark slate on light ground, else
+  white, as in the Plan and on Iso's deep sea. A name is about the same size on screen at every zoom but never more than a share of its
   row or column, however it turns, so names can't meet: each keeps to its own strip of ground,
   and shapes apart on the ground stay apart in any view. The faint
   lines and the names fade out as the view closes in to a few areas across (`areaFade`); the

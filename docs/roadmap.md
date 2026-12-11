@@ -228,8 +228,9 @@ same night.
 
 ### Look 4.5: The sea, the shore, water and the glow
 
-Not built. It replaces the sea, the shore and the pale Iso backdrop of issue #112, and the water
-of Look 4.
+Partly built. The sea, the shore and Iso's sea to every edge are built (issue #125): they replace
+the sea, the shore and the pale Iso backdrop of issue #112. Not built yet: ponds and rivers (they
+replace the water of Look 4), the glow, and the open sea's slow swell.
 
 [Water](look/README.md#water), [the sea and the shore](look/README.md#the-sea-and-the-shore),
 [the beach](look/README.md#the-beach),

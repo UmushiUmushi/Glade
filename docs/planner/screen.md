@@ -491,9 +491,9 @@ the land moves ([the Pointer](behaviour.md#the-pointer)).
   ink, faint, so the map stays calm. Each row and each column is named once, on the sea just
   outside the island: the rows' letters (A, B, C…) down its left side, the columns' numbers (1,
   2, 3…) along its near side, the bottom in the Plan, the side nearest you in Iso. Each name
-  stands by the middle of its row or column. In Iso by day, at dawn and at dusk the names are a
-  soft dark slate, because the sea round the island is pale; at night, and in the Plan on its deep
-  blue sea, they are white.
+  stands by the middle of its row or column. They are white on the deep sea round the island: in
+  Iso by day, at dusk and at night, and in the Plan. At dawn the sea is a light green teal, and
+  they are a soft dark slate.
 - The names lie on the ground. In Iso they take the view's lens, so the far ones are smaller,
   and turn with the view so they read upright. They are about as big on screen at every zoom,
   never bigger than a share of their row, so no two names ever cover each other, and none covers

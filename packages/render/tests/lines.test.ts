@@ -313,20 +313,20 @@ describe("the names along the map's edges", () => {
     expect(labelledBox(space, [], 4)).toEqual(space.bounds);
   });
 
-  it("are white, but a soft dark slate on a light backdrop, whichever reads better on it", () => {
+  it("are white, but a soft dark slate on light ground round the map, whichever reads better on it", () => {
     const E = AREA_LOOK.edge;
     const white = { color: E.color, alpha: E.alpha };
-    // No backdrop (the Plan draws them on the map's own dark surround), or one that isn't a colour.
+    // No ground given (the Plan draws them on the map's own dark surround), or not a colour.
     expect(edgeInk(null)).toEqual(white);
     expect(edgeInk(undefined)).toEqual(white);
     expect(edgeInk("blue")).toEqual(white);
-    // Iso's backdrops by the hour: pale by day, dawn and dusk; deep navy at night. The pale
-    // shallows round a map are light too.
+    // Light ground, and dark: what lies round the map in Iso by the hour (teal by day, a dark
+    // grey at dusk, a dark teal at night) takes white.
     const light = ["#d9eef4", "#f2e4e2", "#f5dccb", "#a3e2ea", "#ffffff"];
-    const dark = ["#22375c", "#1a6f93", "#000000"];
+    const dark = ["#0089ae", "#2e4a54", "#005162", "#22375c", "#000000"];
     for (const b of light) expect(edgeInk(b)).toEqual(E.onLight);
     for (const b of dark) expect(edgeInk(b)).toEqual(white);
-    // The ink chosen stands out from the backdrop more than the other would, and clearly.
+    // The ink chosen stands out from the ground more than the other would, and clearly.
     for (const b of [...light, ...dark]) {
       const ink = edgeInk(b);
       const other = ink.color === E.color ? E.onLight : white;

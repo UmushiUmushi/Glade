@@ -23,13 +23,17 @@ import {
   cloudMean,
   cloudPattern,
   hexLight,
+  lightHex,
   sunDirection,
+  toneCurve,
   untone,
   type ChainLight,
   type LightStyle,
+  type Look,
+  type Rgb,
+  type Surround,
   type ToneCurve,
 } from "@glade/render";
-import { BACKDROP_DOWN, EDGE_FADE } from "./pick";
 
 let cloudMap: DataTexture | null = null;
 
@@ -78,15 +82,28 @@ export const light = {
   /** High ground: the height (3D units) where the haze is down to its share, and the share. */
   uHazeHigh: { value: new Vector2(1, 1) },
   /**
-   * The flat views' backdrop (sky.backdrop): its colour as it is to show (light values, the tone
-   * curve undone), and 1 while a flat view (Iso) shows it, 0 otherwise.
+   * The sky's gradient, shown as written (light values, the tone curve undone; materials.ts
+   * applySky sets them): its colour at the horizon, in the middle and at the top, and the degrees
+   * up of the middle and the top (x 0: no middle). The sky dome draws it; a surface that mirrors
+   * the sky reads it (gladeSkyGradient).
    */
-  uBackdrop: { value: new Vector4(1, 1, 1, 0) },
+  uSkyHorizon: { value: new Color() },
+  uSkyMid: { value: new Color() },
+  uSkyTop: { value: new Color() },
+  uSkyAt: { value: new Vector2(0, 90) },
+  /** The haze's far colour (light values), and how much of it the horizon takes, fading by `y` degrees up. */
+  uSkyHaze: { value: new Color() },
+  uSkyHazeAt: { value: new Vector2(0, 1) },
   /**
-   * How much the view's edges fade into the backdrop, 0..1: all of it when the view takes in the
-   * whole map, none close in (edgeFadeShare in pick.ts).
+   * A flat view's surround (setSurround): what lies round the map out to the horizon, a level
+   * surface that mirrors the sky. Its own colour where the sun is out (light values) and 1 while a
+   * flat view shows it; the part of that colour the sun gives, which a cloud's shadow takes, and
+   * the surface's height (3D units); how much of the sky it mirrors, at least and by what power of
+   * how low the view meets it.
    */
-  uEdgeFade: { value: 0 },
+  uSurround: { value: new Vector4(0, 0, 0, 0) },
+  uSurroundSun: { value: new Vector4(0, 0, 0, 0) },
+  uSurroundMirror: { value: new Vector2(0, 1) },
 };
 
 /** How fast the clouds drift, in patterns a second (x, z), for the look in use. */
@@ -172,32 +189,37 @@ vec3 gladeHazed(vec3 lit, vec3 p) {
 vec3 gladeLit(vec3 base, vec3 n, vec3 p, float shade, float crease) {
   return gladeHazed(base * gladeLight(n, p, shade, crease), p);
 }
-uniform vec4 uBackdrop;
-uniform float uEdgeFade;
-// How near the picture's edge a point of it is (clip x, y and w), 0 well inside to 1 at the edge
-// and past it: a rounded box round the picture (pick.ts edgeFade).
-float gladeEdge(vec3 clip) {
-  vec2 q = clip.xy / clip.z;
-  q *= q;
-  float r = sqrt(sqrt(dot(q, q)));
-  return smoothstep(${EDGE_FADE[0].toFixed(4)}, ${EDGE_FADE[1].toFixed(4)}, r);
+uniform vec3 uSkyHorizon, uSkyMid, uSkyTop, uSkyHaze;
+uniform vec2 uSkyAt, uSkyHazeAt;
+uniform vec4 uSurround, uSurroundSun;
+uniform vec2 uSurroundMirror;
+// The sky's gradient deg degrees up, shown as written (sky.ts skyAt, before its haze).
+vec3 gladeSkyGradient(float deg) {
+  if (uSkyAt.x > 0.0) {
+    return deg < uSkyAt.x
+      ? mix(uSkyHorizon, uSkyMid, smoothstep(0.0, uSkyAt.x, deg))
+      : mix(uSkyMid, uSkyTop, smoothstep(uSkyAt.x, max(uSkyAt.y, uSkyAt.x + 1.0), deg));
+  }
+  float t = clamp(uSkyAt.y >= 90.0 ? sin(radians(deg)) : deg / uSkyAt.y, 0.0, 1.0);
+  return mix(uSkyHorizon, uSkyTop, pow(t, 0.55));
 }
-// How near the horizon a point of the world lies, seen from the camera: 1 at the horizon, none
-// from BACKDROP_DOWN degrees below it (pick.ts horizonFade).
-float gladeNearHorizon(vec3 world) {
-  vec3 v = world - cameraPosition;
-  float below = degrees(asin(clamp(-v.y / max(length(v), 1e-6), 0.0, 1.0)));
-  return 1.0 - smoothstep(0.0, ${BACKDROP_DOWN.toFixed(1)}, below);
+// A colour of the sky deg degrees up with the haze low down: its far colour at the horizon, as
+// much as the hour says, fading out uSkyHazeAt.y degrees up (sky.ts skyHaze).
+vec3 gladeSkyHazed(vec3 col, float deg) {
+  return mix(col, uSkyHaze, uSkyHazeAt.x * (1.0 - smoothstep(0.0, max(uSkyHazeAt.y, 1e-3), deg)));
 }
-// A colour (light values) of a point of the world faded into the flat views' backdrop: by
-// \`share\` (0..1, the material's own reason, such as its distance from the map's edge), near
-// the horizon, and toward the picture's edges as much as the view asks (uEdgeFade). As it is
-// outside the flat views.
-vec3 gladeToBackdrop(vec3 c, float share, vec3 clip, vec3 world) {
-  if (uBackdrop.w <= 0.0) return c;
-  float k = max(clamp(share, 0.0, 1.0), gladeNearHorizon(world));
-  if (uEdgeFade > 0.0) k = max(k, uEdgeFade * gladeEdge(clip));
-  return mix(c, uBackdrop.rgb, k * uBackdrop.w);
+// How much of the sky a surface mirrors where the view meets it at s (the sine of its angle).
+float gladeMirrorShare(float s) {
+  return uSurroundMirror.x + (1.0 - uSurroundMirror.x) * pow(1.0 - clamp(s, 0.0, 1.0), uSurroundMirror.y);
+}
+// A flat view's surround seen along the view's direction d (below the horizon), light values: its
+// own colour, the cloud's shadow where the view meets it, and the sky mirrored in it.
+vec3 gladeSurroundAt(vec3 d) {
+  float s = max(-d.y, 1e-4);
+  vec3 p = cameraPosition + d * ((cameraPosition.y - uSurroundSun.w) / s);
+  vec3 own = uSurround.rgb + uSurroundSun.rgb * (gladeCloud(p) - 1.0);
+  float deg = degrees(asin(s));
+  return mix(own, gladeSkyHazed(gladeSkyGradient(deg), deg), gladeMirrorShare(s));
 }
 `;
 
@@ -324,28 +346,37 @@ export function setChain(look: LightStyle, flat: boolean, scale: number): void {
   } else light.uHaze.value.set(1e9, 0, 1, 0);
 }
 
-/** The look's backdrop for the flat views: its colour as it is to show, or null for none. */
-let backdropOn = false;
+/** A flat view's surround (Render3D surround): none until a map gives one. */
+let surroundOn = false;
 
 /**
- * The flat views' backdrop (sky.backdrop) for the look in use: its colour as it is to show (the
- * post undone: post.ts shown), or null when the look has none.
+ * The surround for the look in use, or null for none: its colour and sun part (light values), its
+ * height (3D units) and how it mirrors the sky.
  */
-export function setBackdrop(c: Color | null): void {
-  backdropOn = !!c;
-  if (c) light.uBackdrop.value.set(c.r, c.g, c.b, light.uBackdrop.value.w);
-  else light.uBackdrop.value.w = 0;
+export function setSurround(s: Surround | null): void {
+  surroundOn = !!s;
+  if (!s) {
+    light.uSurround.value.w = 0;
+    return;
+  }
+  light.uSurround.value.set(...s.color, light.uSurround.value.w);
+  light.uSurroundSun.value.set(...s.sun, s.level);
+  light.uSurroundMirror.value.set(...s.mirror);
 }
 
-/**
- * Show the backdrop (a flat view: Iso) or not, with the view's edges fading into it by `edge`
- * (0..1, edgeFadeShare). A look with no backdrop never shows one.
- */
-export function showBackdrop(on: boolean, edge = 0): void {
-  const shows = on && backdropOn;
-  light.uBackdrop.value.w = shows ? 1 : 0;
-  light.uEdgeFade.value = shows ? edge : 0;
+/** Show the surround (a flat view: Iso) or not. A look with none never shows one. */
+export function showSurround(on: boolean): void {
+  light.uSurround.value.w = on && surroundOn ? 1 : 0;
 }
+
+/** How a surround shows on screen far off ("#rrggbb"): its colour through the look's tone curve. */
+export function surroundHex(s: Surround, look: Look): string {
+  const tone = look.light.chain?.tone;
+  return lightHex(s.color.map((x) => (tone ? toneCurve(tone, x) : x)) as Rgb);
+}
+
+/** Whether a flat view's surround shows now. */
+export const surroundShows = () => light.uSurround.value.w > 0;
 
 /** The clouds drift on by dt seconds. */
 export function driftClouds(dt: number): void {

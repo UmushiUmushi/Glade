@@ -321,8 +321,8 @@ export const AREA_LOOK = {
    * The names along the map's edges, lying on the ground: about `px` interface pixels tall at the
    * middle of the view, but between `min` and `max` of an area, and so that two side by side keep
    * `room` of an area round them, however they turn; `gap` of their height off the map's edge; in
-   * white (`color`, r,g,b) at `alpha`, but in a soft dark slate (`onLight`) on a light backdrop
-   * (edgeInk), where white would not show. A name's box is `em` times its font's size.
+   * white (`color`, r,g,b) at `alpha`, but in a soft dark slate (`onLight`) on light ground round
+   * the map (edgeInk), where white would not show. A name's box is `em` times its font's size.
    */
   edge: {
     px: 22,
@@ -478,20 +478,19 @@ export function labelledBox(space: Space, labels: readonly EdgeLabel[], h: numbe
 }
 
 /**
- * A backdrop at least this light (its relative luminance, 0 for black to 1 for white) takes the
- * edge names' dark ink: about where white and the dark slate read equally well on it.
+ * Ground round the map at least this light (its relative luminance, 0 for black to 1 for white)
+ * takes the edge names' dark ink: about where white and the dark slate read equally well on it.
  */
 export const LIGHT_BACKDROP = 0.25;
 
 /**
- * The colour of the names along the map's edges in a view whose backdrop is `backdrop` ("#rrggbb",
- * the look's for the hour; none in the Plan, which draws them on the map's own dark surround):
- * white, or the soft dark slate on a light backdrop (Iso by day, where the ground round the map
- * is pale too), so they read.
+ * The colour of the names along the map's edges in a view where what lies round the map shows as
+ * `ground` ("#rrggbb", the look's for the hour; none in the Plan, which draws them on the map's
+ * own dark surround): white, or the soft dark slate on light ground, so they read.
  */
-export function edgeInk(backdrop?: string | null): LineColor {
+export function edgeInk(ground?: string | null): LineColor {
   const E = AREA_LOOK.edge;
-  const light = !!backdrop && luminance(backdrop) >= LIGHT_BACKDROP;
+  const light = !!ground && luminance(ground) >= LIGHT_BACKDROP;
   return light ? { ...E.onLight } : { color: E.color, alpha: E.alpha };
 }
 

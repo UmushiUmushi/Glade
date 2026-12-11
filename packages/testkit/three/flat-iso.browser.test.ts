@@ -2,16 +2,33 @@
 // with the real 3D scene. Iso opens, and Fit comes back, north up and square to the screen, looking
 // down at 50° through a gentle lens (ISO_FOV), with the whole island filling the view. The ground
 // stays flat: no bend, straight rows, the far edge a little narrower than the near one. The haze
-// begins past the island, so the sea fades toward the far side, and the clouds' shadows are faint
+// begins past the island, and the clouds' shadows are faint
 // over the whole island. Walk bends the world as the style says. Iso to Walk and back shows the
 // same spot in the middle of the view. And the pointer lands on the tile under it all over the
 // view, at the island's corners and in its middle: the ground a click places on, and the thing a
-// hover or a click picks.
+// hover or a click picks. The sea runs to every edge of the view, coloured by its depth, and meets
+// the sky with no line however low the view is tilted.
 
 import { bind, type Doc, type Entity, type ThingRef } from "@glade/core";
-import { petitPlanet, putPlant } from "@glade/petit-planet-profile";
+import {
+  deepSea,
+  mirrorShare,
+  petitPlanet,
+  putPlant,
+  seaLightAt,
+  type Look,
+} from "@glade/petit-planet-profile";
 import { flatIsland, islandCatalog } from "@glade/petit-planet-profile/samples";
-import { resolveLook } from "@glade/render";
+import {
+  chainAt,
+  hexLight,
+  lightHex,
+  resolveLook,
+  resolveLookAt,
+  skyAt,
+  toneCurve,
+  untone,
+} from "@glade/render";
 import { CAMERA_PRESETS, ISO_FOV, light, MapScene, shared } from "@glade/three";
 import {
   createViewport,
@@ -338,7 +355,7 @@ describe("Iso is a calm tabletop view", () => {
     straight();
   }, 120_000);
 
-  it("draws the haze, the lawn's leaves and the sky through its own lens, and the sea fades past the island", async () => {
+  it("draws the haze, the lawn's leaves and the sky through its own lens, the haze beginning past the island", async () => {
     const s = await inIso();
     const { stage } = s.scene;
     // To three.js it is a perspective camera: the looks work out the haze and the lawn's leaves
@@ -346,8 +363,7 @@ describe("Iso is a calm tabletop view", () => {
     const cam = stage.camera as { isPerspectiveCamera?: boolean; isOrthographicCamera?: boolean };
     expect(cam.isPerspectiveCamera).toBe(true);
     expect(cam.isOrthographicCamera).not.toBe(true);
-    // The haze begins past the island's farthest corner from the camera: the island is clear,
-    // and the sea round it fades toward the far side.
+    // The haze begins past the island's farthest corner from the camera: the island is clear.
     const [from, , , slide] = light.uHaze.value.toArray();
     const k = s.scene.scale;
     const p = stage.camera.position;
@@ -624,7 +640,6 @@ function picture(s: Shown): (x: number, y: number) => Rgb {
   };
 }
 
-const luma = ([r, g, b]: Rgb) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 const step = (a: Rgb, b: Rgb) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
 
 /** Tilt the camera to about `deg` degrees down (a right drag up or down), and draw. */
@@ -634,75 +649,118 @@ function tiltTo(s: Shown, deg: number): number {
   return tilt(s);
 }
 
-describe("Iso stands the island on a soft backdrop", () => {
-  it("fades the sea into the backdrop of the hour, round the whole view at Fit and only far out close in; Walk keeps its sky", async () => {
+/** The look of the island at an hour: its chain, its sea, its sky. */
+function lookAtHour(hour: number): Look {
+  return resolveLookAt(island.style.defaults, hour) as unknown as Look;
+}
+
+/**
+ * The deep sea of an hour as drawn from a view that meets it at `deg` degrees: the water's light
+ * (sea-look.ts deepSea) with the sky mirrored in it, through the tone curve, as "#rrggbb".
+ */
+function deepSeaShown(hour: number, deg: number): Rgb {
+  const look = lookAtHour(hour);
+  const chain = look.light.chain!;
+  const S = look.sea;
+  const s = Math.sin((deg * Math.PI) / 180);
+  const sea = deepSea(S, seaLightAt(S, hour));
+  const sky = hexLight(
+    skyAt(look.sky, chainAt(island.style.defaults.chain as never, hour), deg),
+  ).map((y) => untone(chain.tone, y));
+  const share = mirrorShare(S, s);
+  const lit = sea.map((x, i) => x + (sky[i] - x) * share);
+  return rgbOf(lightHex(lit.map((x) => toneCurve(chain.tone, x)) as [number, number, number]));
+}
+
+const rgbOf = (hex: string): Rgb => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as Rgb;
+
+describe("The sea runs to every edge in Iso", () => {
+  it("is the deep sea's colour of the hour in the view's four corners at Fit, at 12:00 and 16:30", async () => {
     const s = await inIso();
-    const sky = s.scene.stage.sky.material as unknown as { uniforms: Record<string, unknown> };
-    // The sky below the horizon and the sea take the same backdrop.
-    expect(sky.uniforms.uBackdrop).toBe(light.uBackdrop);
-    expect(light.uBackdrop.value.w).toBe(1);
-    // At Fit the view's edges fade into it all round the island.
-    expect(light.uEdgeFade.value).toBe(1);
-    // Close in the sea at the view's edges keeps its colour; it still fades far out.
-    s.vp.zoom(10, MIDDLE);
-    s.frame();
-    expect(light.uEdgeFade.value).toBe(0);
-    expect(light.uBackdrop.value.w).toBe(1);
-    // Walk has its own sky and horizon (not in this change): no backdrop there.
+    for (const hour of [12, 16.5]) {
+      s.vp.setEnvironment({ hour });
+      s.vp.fit();
+      s.frame(FIT_GLIDE_MS);
+      // A flat view shows the sea to the horizon below it; the sky is the sky.
+      expect(light.uSurround.value.w).toBe(1);
+      const at = picture(s);
+      // Seen at Fit the view meets the sea at 32° or more: 2 % of the sky in it.
+      const want = deepSeaShown(hour, 40);
+      for (const [x, y] of [
+        [3, 3],
+        [W - 4, 3],
+        [3, H - 4],
+        [W - 4, H - 4],
+      ]) {
+        const got = at(x, y);
+        expect(
+          step(got, want),
+          `${hour}:00 at (${x}, ${y}): ${got}, the deep sea ${want}`,
+        ).toBeLessThanOrEqual(4);
+      }
+    }
+    // Walk has its own sea to its own horizon, bending away: the flat views' surround is off.
     s.vp.setCamera("walk");
     s.frame();
-    expect(light.uBackdrop.value.w).toBe(0);
-    expect(light.uEdgeFade.value).toBe(0);
-    s.vp.setCamera("iso");
-    s.vp.fit();
-    s.frame(FIT_GLIDE_MS);
-    expect(light.uBackdrop.value.w).toBe(1);
-    expect(light.uEdgeFade.value).toBe(1);
-  }, 120_000);
+    expect(light.uSurround.value.w).toBe(0);
+  }, 180_000);
 
-  it("shows no horizon line or band edge at Fit or at any tilt Iso goes to", async () => {
+  it("shows no step between rows from the sky down to the sea, at every tilt Iso goes to, at 12:00 and 16:30", async () => {
     const s = await inIso();
     const mid = bounds.x + bounds.w / 2;
     const fov = (ISO_FOV * Math.PI) / 180;
-    let lowest = Infinity;
-    for (const want of [50, 89, 65, 40, 30, 25, 20, 15]) {
-      const t = tiltTo(s, want);
-      lowest = Math.min(lowest, t);
-      const at = picture(s);
-      // Where the horizon is, level with the camera: in view only tilted low.
-      const horizon = H / 2 - (H / 2) * (Math.tan((t * Math.PI) / 180) / Math.tan(fov / 2));
-      if (t >= 30) expect(horizon, `tilt ${t}`).toBeLessThan(0);
-      // From the top of the view down to the sea 20 tiles out from the island's far edge: the
-      // horizon, the sky and the backdrop, and the sea fading into it. Soft gradients only: no
-      // row more than a few steps from the one above it, on any channel, across the whole width.
-      // Squeezed by the tilt, the sea's fade takes up to 10 a row at 640 × 400 tilted lowest;
-      // main's sky band jumped by 151 at 25°.
-      const far = Math.min(H, onLevel(s, mid, bounds.y - 20).y);
-      if (horizon > 0) expect(far, `tilt ${t}`).toBeGreaterThan(horizon + 10);
-      let worst = 0;
-      for (let x = 2; x < W - 2; x += 26)
-        for (let y = 1; y < far; y++) worst = Math.max(worst, step(at(x, y - 1), at(x, y)));
-      expect(worst, `tilt ${t}: a step of ${worst} between rows`).toBeLessThanOrEqual(12);
+    for (const hour of [12, 16.5]) {
+      s.vp.setEnvironment({ hour });
+      s.vp.fit();
+      s.frame(FIT_GLIDE_MS);
+      let lowest = Infinity;
+      for (const want of [50, 89, 65, 40, 30, 25, 20, 15]) {
+        const t = tiltTo(s, want);
+        lowest = Math.min(lowest, t);
+        const at = picture(s);
+        // Where the horizon is, level with the camera: in view only tilted low.
+        const horizon = H / 2 - (H / 2) * (Math.tan((t * Math.PI) / 180) / Math.tan(fov / 2));
+        if (t >= 30) expect(horizon, `tilt ${t}`).toBeLessThan(0);
+        // From the top of the view down to the sea 16 tiles out from the island's far edge, past
+        // the waves: the sky, the horizon and the sea mirroring more and more of it toward the
+        // horizon. No row a step from the one above it, on any channel, across the whole width.
+        const far = Math.min(H, onLevel(s, mid, bounds.y - 16).y);
+        if (horizon > 0) expect(far, `tilt ${t}`).toBeGreaterThan(horizon + 10);
+        let worst = 0;
+        for (let x = 2; x < W - 2; x += 26)
+          for (let y = 1; y < far; y++) worst = Math.max(worst, step(at(x, y - 1), at(x, y)));
+        expect(worst, `${hour}:00, tilt ${t}: a step of ${worst} between rows`).toBeLessThanOrEqual(
+          6,
+        );
+      }
+      expect(lowest).toBeCloseTo(15, 0);
     }
-    expect(lowest).toBeCloseTo(15, 0);
-  }, 300_000);
+  }, 400_000);
 
-  it("shows a light band of shallow water round the coast, deeper blue further out", async () => {
+  it("is sand through the shallowest water, turquoise over the shallows and the deep sea's colour from 12 tiles out", async () => {
     const s = await inIso();
     const at = picture(s);
-    // West of the island, through its middle, at Fit.
+    // West of the island, through its middle, at Fit and noon.
     const y = bounds.y + bounds.h / 2;
     const out = (d: number) => {
       const p = onLevel(s, bounds.x - d, y);
       return at(p.x, p.y);
     };
-    const shallow = [1, 2, 3].map(out);
-    const deep = [10, 12, 14, 16, 18].map(out);
-    for (const c of [...shallow, ...deep]) expect(c[2], `${c}`).toBeGreaterThan(c[0]);
-    // Light for the first tiles out, a deeper blue further out: no flat sheet of one colour.
-    const light = Math.min(...shallow.map(luma));
-    const darkest = Math.min(...deep.map(luma));
-    expect(light - darkest).toBeGreaterThan(25);
-    expect(Math.max(...shallow.map(luma)) - light).toBeLessThan(8);
+    // A tile or two out the sand shows through the water, under the band of lace along the
+    // waterline (from far an even pale tone): light, and far redder than the deep sea. Five or six
+    // out it is turquoise (green and blue over red), and from 12 tiles out the deep sea.
+    for (const d of [1.5, 2]) {
+      const [r, g] = out(d);
+      expect(r, `${d} tiles out: ${out(d)}`).toBeGreaterThan(150);
+      expect(g, `${d} tiles out: ${out(d)}`).toBeGreaterThan(150);
+    }
+    for (const d of [5.5, 6]) {
+      const [r, g, b] = out(d);
+      expect(g, `${d} tiles out: ${out(d)}`).toBeGreaterThan(r + 40);
+      expect(b, `${d} tiles out: ${out(d)}`).toBeGreaterThan(r + 40);
+    }
+    const deep = deepSeaShown(12, 50);
+    for (const d of [14, 18, 24])
+      expect(step(out(d), deep), `${d} tiles out: ${out(d)}`).toBeLessThanOrEqual(6);
   }, 120_000);
 });

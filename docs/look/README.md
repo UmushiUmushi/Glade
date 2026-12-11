@@ -306,8 +306,7 @@ preset's `sky`).
   is no orange rim under a blue sky.
 - **In Iso the sky is the same sky.** It shows only when the view is tilted low. Under the
   horizon lies the sea, which takes the sky's colour toward the horizon
-  ([the sea is the backdrop](#the-sea-is-the-backdrop-iso)). Not built yet: until Look 4.5, Iso
-  shows a pale backdrop of the hour under the horizon.
+  ([the sea is the backdrop](#the-sea-is-the-backdrop-iso)).
 - **Stars.** Small gold four-pointed stars, `#f6d38a`, by day and night. The sky is cut into
   patches 6° on a side, in rows up from the horizon; 45 % of them hold a star, at a chance place
   in the patch, a little turned. A star is 0.35° to 0.9° across, most of them small. Its four
@@ -430,8 +429,9 @@ waterline, the line where still water meets the sand: "out" is toward the open s
 the land. Depths are in tiles too (a tile is two units). On Glade's map the waterline is the map's
 edge, where the beach ends.
 
-Not built yet. Until Look 4.5 is built, Glade draws the sea of issue #112: colours by the distance
-from the map's edge, on a pale backdrop.
+Built (issue #125), but for the open sea's slow swell ([waves](#the-sea-and-the-shore), below).
+The rules are Petit Planet's `render3d/sea-look.ts`, the numbers its look's `shared.sea`; the
+lace's pattern and the crests' profile are Glade's own.
 
 **The sea's colour comes from its depth.** Nothing is painted by the distance from the shore. Each
 spot of the sea is worked out from how much water the view passes through there:
@@ -520,8 +520,8 @@ see below), [glow](#glow-and-the-tone-curve), tone curve.
 
 **Waves.**
 
-- **The open sea is nearly flat.** A slow swell, at most 0.07 tiles high near the shore and half
-  that from 25 tiles out. Its pattern is 8 tiles across and takes 20 seconds to come round. It
+- **The open sea is nearly flat.** Not built yet: Glade's open sea is flat. A slow swell, at
+  most 0.07 tiles high near the shore and half that from 25 tiles out. Its pattern is 8 tiles across and takes 20 seconds to come round. It
   bends the mirrored sky a little and shows only from a low view.
 - **Shore waves.** Within 14 tiles of the waterline, and at full strength within 11, waves roll
   in. Their crests follow the shore's outline, 3.4 tiles apart, and move in at half a tile a
