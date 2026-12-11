@@ -1,8 +1,9 @@
 // The problems chip's messages for the page (docs/planner/screen.md, Problems): a change the rules
 // refused adds a message per rule, in the map's own words (GamePlanner.ruleText); a save that
-// failed adds "Couldn't save your changes", which goes once a save works; Dismiss and Dismiss all
-// take them away. The chip itself (@glade/planner, ProblemsChip) shows them. Another map is another
-// page, so its messages start empty.
+// failed adds "Couldn't save your changes", which goes once a save works; a paint tool on a hidden
+// layer adds "Paths are hidden"; Dismiss and Dismiss all take them away. The chip itself
+// (@glade/planner, ProblemsChip) shows them. Another map is another page, so its messages start
+// empty.
 
 import type { Violation } from "@glade/core";
 import {
@@ -11,6 +12,7 @@ import {
   SAVE_PROBLEM,
   SAVE_PROBLEM_ID,
   type ProblemsAction,
+  type RuleText,
 } from "@glade/planner";
 import { useCallback, useEffect, useReducer, type Dispatch } from "react";
 import type { Saving } from "../../platform/saving";
@@ -38,7 +40,12 @@ export function useProblems(planner: GamePlanner, saving?: Saving) {
       dispatch({ type: "refused", rules: violations.map((v) => v.ruleId), text }),
     [text],
   );
+  /** A message no rule sent, by its own id ("Paths are hidden"). */
+  const note = useCallback(
+    (id: string, words: RuleText) => dispatch({ type: "note", id, text: words }),
+    [],
+  );
   const dismiss = useCallback((ruleId: string) => dispatch({ type: "dismiss", ruleId }), []);
   const dismissAll = useCallback(() => dispatch({ type: "dismiss-all" }), []);
-  return { problems, refused, dismiss, dismissAll };
+  return { problems, refused, note, dismiss, dismissAll };
 }

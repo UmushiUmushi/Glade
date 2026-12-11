@@ -7,7 +7,15 @@ import { z } from "zod";
 import { defineEvents } from "../registry";
 
 /** The intents the pipeline knows so far (docs/edit/README.md, Intents and ops). */
-export const INTENT_NAMES = ["Place", "Select", "Rotate", "Delete", "Move"] as const;
+export const INTENT_NAMES = [
+  "Place",
+  "Select",
+  "Rotate",
+  "Delete",
+  "Move",
+  "PaintPath",
+  "ErasePath",
+] as const;
 
 export type IntentName = (typeof INTENT_NAMES)[number];
 
@@ -25,11 +33,11 @@ export const plannerEvents = defineEvents({
     severity: "INFO",
     fields: {
       /**
-       * A click on the map, a drag on it let go (`drop`), or a command for the selection by its
-       * key or its button.
+       * A click on the map, a drag on it let go (`drop`), a paint stroke (`stroke`: a drag or a
+       * click with Brush or Eraser), or a command for the selection by its key or its button.
        */
-      input: z.enum(["click", "drop", "key", "button"]),
-      /** A click's or a drop's. */
+      input: z.enum(["click", "drop", "stroke", "key", "button"]),
+      /** A click's, a drop's or a stroke's. */
       pointer: z.enum(["mouse", "pen", "touch"]).optional(),
       view: z.enum(["2d", "3d"]),
       /**
@@ -41,6 +49,8 @@ export const plannerEvents = defineEvents({
       onThing: z.boolean().optional(),
       /** A command's: what the selection bar's button, or its key, asks. */
       command: z.enum(["rotate-left", "rotate-right", "delete"]).optional(),
+      /** A stroke's: how many cells it covered. */
+      cells: z.number().int().nonnegative().optional(),
     },
   },
   "planner.action.interpreted": {
@@ -73,6 +83,8 @@ export const plannerEvents = defineEvents({
       changes: z.number().int().nonnegative(),
       mode,
       ms,
+      /** A stroke's: how many of its cells the rules left out (none: left out). */
+      leftOut: z.number().int().positive().optional(),
     },
   },
   "planner.action.rejected": {
@@ -81,7 +93,13 @@ export const plannerEvents = defineEvents({
   },
   "planner.action.unchanged": {
     severity: "INFO",
-    fields: { intent: z.enum(INTENT_NAMES), mode, ms },
+    fields: {
+      intent: z.enum(INTENT_NAMES),
+      mode,
+      ms,
+      /** A stroke's: how many of its cells the rules left out (none: left out). */
+      leftOut: z.number().int().positive().optional(),
+    },
   },
   "planner.action.presented": {
     severity: "INFO",

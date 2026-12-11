@@ -6,10 +6,11 @@
 // changes no map: Plan works out the new selection, Check has nothing to run, and Present shows it.
 // A command for the selection (the selection bar's buttons and their keys) runs the same steps:
 // Rotate and Delete act on the things selected. So does a drag let go: Move moves the things it
-// carries.
+// carries. And so does a paint stroke: PaintPath and ErasePath paint and erase the paths it
+// covered, leaving out the cells a rule refuses (the answer names them, `leftOut`).
 
 import type { ThingRef } from "@glade/core";
-import type { ObjectOp, TxAnswer } from "@glade/edit";
+import type { TxAnswer } from "@glade/edit";
 import { err, toGladeError, type GladeError, type Result } from "@glade/errors";
 import type { IntentName, Logger, plannerEvents } from "@glade/logging";
 import {
@@ -17,6 +18,7 @@ import {
   interpret,
   planOps,
   type InputEvent,
+  type MapOp,
   type PlanContext,
   type Press,
   type ToolInHand,
@@ -26,10 +28,14 @@ import {
 export type Outcome =
   /**
    * Nothing to do: no card in hand, the click was off the ground or the grid, a command came with
-   * nothing selected, or a drag was let go off the ground, off the grid or where it started.
+   * nothing selected, a drag was let go off the ground, off the grid or where it started, or a
+   * stroke covered no cell.
    */
   | { action: string; result: "none" }
-  /** The map changed (`answer.patch`), the copy has followed; or the rules refused (`answer.added`). */
+  /**
+   * The map changed (`answer.patch`), the copy has followed; or the rules refused (`answer.added`).
+   * A stroke names the cells it left out, and the rules that kept them (`answer.leftOut`).
+   */
   | { action: string; result: "committed" | "rejected" | "unchanged"; answer: TxAnswer }
   /** A click with the Pointer: the selection after it (the same list when nothing changed). */
   | { action: string; result: "selected"; selection: readonly ThingRef[] }
@@ -54,7 +60,7 @@ export interface PipelineDeps {
    * undo step, named `label` ("place 1 item"), made in `mode`.
    */
   transact(
-    ops: readonly ObjectOp[],
+    ops: readonly MapOp[],
     label: string,
     mode: string,
   ): Promise<Result<TxAnswer, GladeError>>;
@@ -71,7 +77,15 @@ function opCounts(ops: readonly { op: string }[]): Record<string, number> {
 
 const tenth = (ms: number) => Math.round(ms * 10) / 10;
 
-/** Step 4's line: what the transaction did, the rules that refused it, how long it took. */
+/** How many cells the rules left out of a stroke: each cell once. */
+function leftOutCount(answer: TxAnswer): number {
+  return new Set(answer.leftOut.flatMap((v) => v.cells.map((c) => `${c.grid}|${c.x},${c.y}`))).size;
+}
+
+/**
+ * Step 4's line: what the transaction did, the rules that refused it, the cells they left out of a
+ * stroke, how long it took.
+ */
 function logCheck(
   log: PipelineDeps["log"],
   answer: TxAnswer,
@@ -79,22 +93,24 @@ function logCheck(
   context: { trace: string; span: string },
 ) {
   const { intent, mode, ms } = run;
+  const out = leftOutCount(answer);
+  const leftOut = out ? { leftOut: out } : {};
   if (answer.status === "committed") {
     const changes = answer.patch.changes.length;
     const ops = opCounts(run.ops);
-    log.log("planner.action.committed", { intent, ops, changes, mode, ms }, context);
+    log.log("planner.action.committed", { intent, ops, changes, mode, ms, ...leftOut }, context);
   } else if (answer.status === "rejected") {
     const rules = [...new Set(answer.added.map((v) => v.ruleId))];
     log.log("planner.action.rejected", { intent, rules, mode, ms }, context);
   } else {
-    log.log("planner.action.unchanged", { intent, mode, ms }, context);
+    log.log("planner.action.unchanged", { intent, mode, ms, ...leftOut }, context);
   }
 }
 
 /** Step 4, Check: the editor worker's transaction, a throw turned into an error. */
 async function check(
   deps: PipelineDeps,
-  ops: readonly ObjectOp[],
+  ops: readonly MapOp[],
   step: { label: string; mode: string },
 ): Promise<Result<TxAnswer, GladeError>> {
   try {
@@ -129,9 +145,14 @@ function presenter(deps: PipelineDeps, action: string, started: number) {
 
 /**
  * Step 1's line: a click (the pointer, the view, where it landed), a drag let go (the pointer, the
- * view, whether on the ground), or a command and its source.
+ * view, whether on the ground), a paint stroke (the pointer, the view, how many cells it covered),
+ * or a command and its source.
  */
 function captured(input: InputEvent) {
+  if (input.input === "stroke") {
+    const { pointer, view, cells } = input;
+    return { input: "stroke", pointer, view, cells: cells.length } as const;
+  }
   if (input.input === "drop") {
     const { pointer, view, point } = input;
     return { input: "drop", pointer, view, onMap: point !== null } as const;
@@ -145,8 +166,8 @@ function captured(input: InputEvent) {
 }
 
 /**
- * Runs one action, from a click on the map, a drag let go on it, or a command for the selection, to
- * the screen. Never throws.
+ * Runs one action, from a click on the map, a drag let go on it, a paint stroke, or a command for
+ * the selection, to the screen. Never throws.
  */
 export async function runAction(press: Press, deps: PipelineDeps): Promise<Outcome> {
   const action = deps.newAction();

@@ -502,3 +502,18 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
   and empty at level 1. Paths and items ring the town centre on every side, so a stroke beside it
   also meets P2 and I2. A problem names cells on its rule's own grid (items: minor, paths and
   plants: major, terrain: blocks); `convertRect` from `@glade/core` turns one into blocks.
+- **Aiming at tiles in a story:** the bars round the map change with the mode and the tool (the
+  options bar, the Paths panel), and the map's box with them; the view keeps its middle in the
+  box's middle. Measure the box each time you turn a tile into a page point
+  (`.storybook/stories/petit-planet-painting.stories.tsx`).
+- **Sliding the map in a story:** with the Pointer in Paths a left drag slides nothing. Take the
+  Hand (`H`), slide, then take the tool back.
+- **Iso frames the whole island, not what the Plan showed.** On the sample island its middle is
+  the town square, where paths can't go. And each map change builds the island in 3D again: in
+  software a story's 150 s holds about two of them.
+- **Story tests on a busy machine:** while other jobs draw 3D (`uptime` load over 30), a few
+  stories fail by timing alone, on main too: `Grid And Area Lines` (`app.stories.tsx`) reads the
+  map's layer before the new island has come from the worker, `Open A Planner` waits too short,
+  and a 3D story (`petit-planet-undo`, In Iso) passes 150 s. Run the file again alone before you
+  chase one; to compare with main, commit, `git checkout origin/main -- <files>`, run, then
+  `git checkout HEAD -- .`.
