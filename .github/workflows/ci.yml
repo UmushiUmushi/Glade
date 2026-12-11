@@ -8,7 +8,7 @@ on:
   # A push to a branch with a pull request runs CI once, for the pull request.
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "job/63-*"] # for measuring this branch before its pull request; taken out before it
 
 # A new push to a pull request stops the run it makes out of date. Runs on main all finish.
 concurrency:
