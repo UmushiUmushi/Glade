@@ -192,3 +192,14 @@ export {
 
 // The look's types.
 export type { Look, Style } from "./maps/planet/style";
+
+// Light on plants and items (docs/look/README.md, Items): each colour's strip, from its own deeper
+// tone in the shade to the colour in the sun.
+export {
+  fromOklab,
+  itemColor,
+  itemDeep,
+  itemLight,
+  toOklab,
+  type ItemShadeLook,
+} from "./maps/planet/render3d/item-light";

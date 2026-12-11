@@ -228,6 +228,10 @@ same night.
 
 ### Look 5: Light on items
 
+The shade is built ([items](look/README.md#items)): each colour's strip, from its own deeper tone
+in the shade to the colour in the sun. Not built yet: the ink line, the soft dark in creases, and
+rim lights.
+
 - Items take their light from colour strips: the shade has its own colour, not a darker grey.
 - Items have a thin ink line, soft dark in their creases, and rim and fill lights.
 

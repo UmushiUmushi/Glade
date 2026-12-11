@@ -21,6 +21,7 @@ import {
   islandCatalog,
   LAWN_SHOT_10,
   LAWN_SHOT_14,
+  LAWN_SHOT_5,
   lawnCatalog,
   lawnMap,
   maps,
@@ -102,7 +103,7 @@ export const games: Record<string, GameSamples> = {
           items: lawnCatalog.entries,
           map: () => lawnMap(LAWN_DATE),
           test: (style, elevation) => testLawnStyle(style as never, elevation) as Style,
-          poses: { 10: LAWN_SHOT_10, 14: LAWN_SHOT_14 },
+          poses: { 5: LAWN_SHOT_5, 10: LAWN_SHOT_10, 14: LAWN_SHOT_14 },
         },
       },
       interior_home_1_10: {

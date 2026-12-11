@@ -370,6 +370,31 @@ look in the noon sun. The rules are code in Petit Planet's `render3d/water-look.
   a whole cap. A pit one level deep with water at the lawn's level, as in shot 8, shows a strip
   of face 0.25 units tall.
 
+### Items
+
+Items and plants are built from simple parts, each in one colour. Their shaded side is a deeper
+tone of their own colour, at every hour: never grey and never near black. Shot 5's posts show it:
+pale tops, brown sides, a deeper brown on the side away from the sun, about two thirds as light as
+the side in the sun.
+
+- **Colour strips.** Each colour has its own strip, from the colour itself in the sun down to its
+  deep end in the shade. The deep end is the colour with its lightness times 0.65 and its
+  colourfulness times 0.8, its hue kept (in OKLab). So the deep end is darker and, for its
+  lightness, more colourful than the colour: wood `#b07d52` ends in `#664121`, stone `#b9b2a6` in
+  `#676259`, leaf `#62a34c` in `#2b5b19`.
+- **The sun** lights an item as the chain lights everything: its colour at the hour, shadows and
+  cloud shadows.
+- **The fill** lights the deep end with its brightness only, not its colour. Taken whole, its blue
+  turned a grey stone blue-grey (`#525b62` at noon) and bark near black at night (`#181313`).
+- Both are set so that at noon an item's top shows its colour as written, and its side away from
+  the sun its deep end. At other hours both follow the light: at night the deep end is about four
+  fifths as light as at noon.
+- Haze and glow come after, as on everything else.
+- The two numbers are the look's `objects.shade`. Tests: Petit Planet's
+  `tests/planet/item-light.test.ts` (a wood, a stone and a leaf at the four stops, and shot 5's
+  posts), the catalog's tests (every colour of every base item) and
+  `packages/testkit/three/items.browser.test.ts` (the same, as the graphics card draws it).
+
 ### Check values
 
 Worked through the chain by hand, for a flat lawn at noon with no haze, no glow and no tint. A
@@ -521,7 +546,20 @@ the lawn is blue-green, deepest near the camera, and the faces purple, as in sho
 by day: water, paths, sand and items, and the thin low haze; from Iso the lawn is a light
 blue-green, lighter than the ponds.
 
-Not compared yet: paths and roads, items.
+Then Look 5 gave items their shade ([items](#items)). Before on the left and after on the right, in
+spring: the calibration lawn from shot 5's spot at 16:30, the sun low in the west
+([picture](media/look-5-items-shot-05.png), the calibration lawn's `LAWN_SHOT_5` pose); and the
+real-size island from Iso, close over the pond by the village (the render page's `sample=large`,
+tiles 82 to 102 across and 100 to 114 down) at noon ([picture](media/look-5-items-iso-noon.png))
+and at 17:30 ([picture](media/look-5-items-iso-1730.png)). Before, the posts were orange all over
+with orange tops, and a shaded side took the sky's colour: at 17:30 the blue shed's roof turned
+grey and the stones orange-brown. Now the posts have pale cut tops and a deeper brown on the side
+away from the sun, as in shot 5, and every item's shaded side is its own colour: the roof stays
+blue, the stones grey, the trees green. At 17:30 the trees now look cooler than the golden lawn
+round them; a pair picture at that hour decides whether that is right. Not built yet: the ink
+line, the soft dark in creases, and rim lights.
+
+Not compared yet: paths and roads.
 
 ## Walk is the game's camera
 
@@ -600,6 +638,7 @@ steps; the names of the steps in Settings (Auto, High, Medium, Low, Lowest).
 | Nothing is blurred by distance, in Iso or in Walk. Distance adds haze.                                                                             | Nothing in the reference pictures is blurred, and a blurred far half reads as mud.                                                                                                                                                                                                                                                                            |
 | "Quality before exact colour" was a step on the way, not a rule. The five qualities stay as checks.                                                | The fault at the time was quality, so colour waited. The goal was always the game's exact look, quality included.                                                                                                                                                                                                                                             |
 | Until a part has its base colours, Glade reads its colour as how the part looks in the noon sun, and works the base colour out.                    | Glade's colours for cliffs, sand, water, paths and items were picked off pictures taken in the sun. Read this way they stay as they are at noon, and every shadow and every other hour follows the chain.                                                                                                                                                     |
+| An item's shade is a deeper tone of its own colour: the deep end of its colour strip, lit by the fill's brightness only.                           | Lit by the chain's fill, a shaded side took the sky's colour: a grey stone turned blue-grey at noon, and bark near black at night. The game's posts in shot 5 are a deeper brown on the side away from the sun. Each colour's own strip keeps its hue at every hour.                                                                                          |
 | Iso keeps the ground flat and looks through a gentle lens (35° from top to bottom), north up and square to the screen, 50° down.                   | With no lens every tile was the same size near and far, so nothing told the eye which side was far: from a corner the island read as a skewed board. A mild lens makes the far side a little narrower and the view calm, as a tabletop looks, and rows stay straight on flat ground (Q-61). Haze, grass detail and the sky go by the real camera, as in Walk. |
 | In Iso the haze begins past the map, at its corner farthest from the camera, and never nearer than behind what the camera looks at.                | Iso's camera stands far from the island. Measured from the camera, the whole island would lie in haze; begun past the map, the island is clear and the sea round it fades toward the far side, so it never ends in a rim.                                                                                                                                     |
 | From far off the clouds' shadows are faint: a quarter of their strength once the view takes in a cloud and a half.                                 | Over the whole island in Iso a few big cloud shadows blotch the lawn. In Walk and close in they are whole, as in the game.                                                                                                                                                                                                                                    |
@@ -645,7 +684,9 @@ steps; the names of the steps in Settings (Auto, High, Medium, Low, Lowest).
 - **Cliffs by the same method.** Their rules are not written yet; lines 3, 4 and 6 still stand
   on the reference shots alone.
 - **Other painted detail.** Whether people paint Glade's own pictures for rock and wood, or formulas stay.
-- **Items.** How far the light of this page lifts items built from simple parts.
+- **Items.** Their shade is built ([items](#items)). Still open: whether 0.65 and 0.8 hold for
+  every item, on pair pictures beyond shot 5's posts; the ink line, the soft dark in creases and
+  rim lights.
 - **Cost on real devices.** No phone is measured yet (risk R2). Until one is, nobody knows which
   step a 2021 mid phone lands on, or what tufts cost there.
 - **Paths, roads and edge lines.** Not compared yet.
