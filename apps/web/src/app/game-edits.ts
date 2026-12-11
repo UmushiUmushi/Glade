@@ -8,6 +8,7 @@ import { objectOps, pathOps, type EditableMap, type OpTable } from "@glade/edit"
 import { ok } from "@glade/errors";
 import { readMapFile } from "@glade/formats";
 import { fixture } from "@glade/fixture-profile";
+import { ownOps as petitPlanetOps } from "@glade/petit-planet-edit";
 import { petitPlanet } from "@glade/petit-planet-profile";
 
 export interface GameEdits {
@@ -17,21 +18,23 @@ export interface GameEdits {
 }
 
 /**
- * The shared ops a game's map uses: placing, moving, turning and removing things, on a map whose
- * profile describes its `objects`, and painting and erasing paths, on a map that describes its
- * `paths`. A game's own ops join these with its edit package.
+ * The ops a game's map uses: the shared ones for placing, moving, turning and removing things, on
+ * a map whose profile describes its `objects`, and for painting and erasing paths, on a map that
+ * describes its `paths`; then the game's own, from its edit package, by map (`own`).
  */
-const sharedOps =
-  (profile: GameProfile) =>
+const opsOf =
+  (profile: GameProfile, own: Readonly<Record<string, OpTable>> = {}) =>
   (map: string): OpTable => {
     if (!Object.hasOwn(profile.maps, map)) return {};
     const { objects, paths } = profile.maps[map];
-    return { ...(objects ? objectOps : {}), ...(paths ? pathOps : {}) };
+    const mine = Object.hasOwn(own, map) ? own[map] : {};
+    return { ...(objects ? objectOps : {}), ...(paths ? pathOps : {}), ...mine };
   };
 
 export const gameEdits: readonly GameEdits[] = [
-  { profile: petitPlanet, ops: sharedOps(petitPlanet) },
-  { profile: fixture, ops: sharedOps(fixture) },
+  // The island's terrain ops are its own (@glade/petit-planet-edit).
+  { profile: petitPlanet, ops: opsOf(petitPlanet, petitPlanetOps) },
+  { profile: fixture, ops: opsOf(fixture) },
 ];
 
 /**

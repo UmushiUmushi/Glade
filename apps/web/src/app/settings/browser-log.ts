@@ -71,14 +71,18 @@ const COMMAND_WORD: Record<string, string> = {
 };
 
 /**
- * Step 1's line: "a mouse click in the Plan, on a thing", "a mouse drag let go in 3D", or "the
- * Rotate left key in 3D".
+ * Step 1's line: "a mouse click in the Plan, on a thing", "a mouse drag let go in 3D", "a mouse
+ * stroke in the Plan, 9 cells", or "the Rotate left key in 3D".
  */
 function captureText(a: LogLine["attrs"]): string {
   const view = VIEW_WORD[text(a.view)] ?? text(a.view);
   if (a.input === "key" || a.input === "button") {
     const command = COMMAND_WORD[text(a.command)] ?? text(a.command);
     return `Capture: the ${command} ${text(a.input)} in ${view}`;
+  }
+  if (a.input === "stroke") {
+    const cells = Number(a.cells);
+    return `Capture: a ${text(a.pointer)} stroke in ${view}, ${cells} cell${cells === 1 ? "" : "s"}`;
   }
   const ground = a.onMap ? "" : ", off the ground";
   if (a.input === "drop") return `Capture: a ${text(a.pointer)} drag let go in ${view}${ground}`;
@@ -91,6 +95,10 @@ const opsText = (ops: unknown) =>
   Object.entries((ops ?? {}) as Record<string, number>)
     .map(([op, n]) => `${op} ${n}`)
     .join(", ");
+
+/** The cells the rules left out of a stroke: ", 3 cells left out", or nothing. */
+const leftOutText = (a: LogLine["attrs"]) =>
+  a.leftOut ? `, ${text(a.leftOut)} cell${a.leftOut === 1 ? "" : "s"} left out` : "";
 
 /** The planner's action pipeline, a step at a time (docs/planner/internals.md). */
 function actionMessage(line: LogLine): string | null {
@@ -106,11 +114,11 @@ function actionMessage(line: LogLine): string | null {
     case "planner.action.planned":
       return `Plan: ${opsText(a.ops) || "no map change"}${mode}`;
     case "planner.action.committed":
-      return `Check: done, ${text(a.changes)} change${a.changes === 1 ? "" : "s"} (${text(a.ms)} ms)`;
+      return `Check: done, ${text(a.changes)} change${a.changes === 1 ? "" : "s"}${leftOutText(a)} (${text(a.ms)} ms)`;
     case "planner.action.rejected":
       return `Check: refused by rule ${(a.rules as string[]).join(", ")} (${text(a.ms)} ms)`;
     case "planner.action.unchanged":
-      return `Check: nothing changed (${text(a.ms)} ms)`;
+      return `Check: nothing changed${leftOutText(a)} (${text(a.ms)} ms)`;
     case "planner.action.presented":
       return `Present: ${text(a.result)}, ${text(a.ms)} ms in all`;
     default:

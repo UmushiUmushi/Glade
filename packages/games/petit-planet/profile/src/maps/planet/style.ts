@@ -7,6 +7,7 @@
 import { z } from "zod";
 import type { Look as CoreLook, Style as CoreStyle } from "@glade/render";
 import { TUFT_STEPS, type LandLook } from "./render3d/land";
+import type { ItemShadeLook } from "./render3d/item-light";
 import type { PatchLook } from "./render3d/water-look";
 
 export interface ColorStyle {
@@ -128,10 +129,12 @@ export interface SharedStyle {
     };
   };
   /**
+   * `shade`: the deep end of each item colour's strip, the colour of an item's side away from the
+   * sun (render3d/item-light.ts): its OKLab lightness and chroma times these, its hue kept.
    * `snow` 0..1: how much of the upward faces of plants and items is snow-covered. `glass` 0..1:
    * how solid see-through model parts (finish "glass") look.
    */
-  objects: { toonSteps: number; snow?: number; glass?: number };
+  objects: { toonSteps: number; shade: ItemShadeLook; snow?: number; glass?: number };
   /**
    * How every path is drawn (each path's color and pattern are its catalog entry's). `gap`: how far
    * (tiles) a path stops short of a different path type beside it; different types never merge.
@@ -344,6 +347,7 @@ const shared = z.object({
   }),
   objects: z.object({
     toonSteps: num,
+    shade: z.object({ lightness: num.min(0).max(1), chroma: num.min(0).max(1.5) }),
     snow: num.min(0).max(1).optional(),
     glass: num.min(0).max(1).optional(),
   }),

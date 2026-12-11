@@ -54,16 +54,20 @@ describe("the worker's list of games", () => {
     expect(editableMap("_fixture", "toString")).toBeUndefined();
   });
 
-  it("gives a map that has things or paths the shared ops for them, and others none", () => {
+  it("gives a map that has things or paths the shared ops for them, and only the island more", () => {
     for (const planner of planners) {
-      const ops = editableMap(planner.map.game, planner.map.id)?.ops;
+      const ops = editableMap(planner.map.game, planner.map.id)?.ops ?? {};
       const shared = {
         ...(planner.map.objects ? objectOps : {}),
         ...(planner.map.paths ? pathOps : {}),
       };
-      expect(ops, `${planner.map.game} ${planner.map.id}`).toEqual(shared);
+      const where = `${planner.map.game} ${planner.map.id}`;
+      expect(ops, where).toMatchObject(shared);
+      const own = Object.keys(ops).filter((name) => !Object.hasOwn(shared, name));
+      expect(own, where).toEqual(planner.map.id === "planet" ? ["brushLayer"] : []);
     }
-    // The island: place, move, rotate and remove things; paint and erase paths, shape corners.
+    // The island: place, move, rotate and remove things; paint and erase paths, shape corners;
+    // and its own terrain op, the one layer of Brush and Eraser in Cliffs.
     expect(Object.keys(editableMap("petit-planet", "planet")?.ops ?? {})).toEqual([
       "place",
       "move",
@@ -72,7 +76,12 @@ describe("the worker's list of games", () => {
       "setPath",
       "clearPath",
       "setCorner",
+      "brushLayer",
     ]);
+    // The test game has no terrain, and no such op.
+    for (const map of ["board", "sheet"]) {
+      expect(editableMap("_fixture", map)?.ops, map).not.toHaveProperty("brushLayer");
+    }
   });
 });
 
@@ -107,6 +116,52 @@ describe("the worker's file", () => {
       expect(made, `${game} ${map}`).toBe(true);
       const doc = (reply.result as { value: { doc: { meta: unknown } } }).value.doc;
       expect(doc).toEqual({ ...planner.newDoc(), meta: doc.meta });
+    });
+  });
+
+  it("raises one layer of the island's land, and the test game refuses the op", async () => {
+    const { sent, send } = await worker();
+    const brush = {
+      op: "brushLayer",
+      cells: [
+        [40, 40],
+        [41, 40],
+        [40, 40],
+      ],
+      level: 1,
+      dir: 1,
+    };
+    const island = { kind: "new", game: "petit-planet", map: "planet", name: "Island" } as const;
+    const planet = planners.find((p) => p.map.id === "planet");
+    send({ id: 1, type: "load", source: island, catalog: planet?.map.catalog ?? { entries: [] } });
+    send({ id: 2, type: "transact", ops: [brush], label: "Brush" });
+    expect(sent[1]).toMatchObject({ id: 2, result: { ok: true, value: { status: "committed" } } });
+    const changes = (sent[1].result as unknown as { value: { patch: { changes: unknown[] } } })
+      .value.patch.changes;
+    expect(changes).toEqual([
+      {
+        kind: "cell",
+        layer: "terrain",
+        x: 40,
+        y: 40,
+        before: { h: 1, water: false },
+        after: { h: 2, water: false },
+      },
+      {
+        kind: "cell",
+        layer: "terrain",
+        x: 41,
+        y: 40,
+        before: { h: 1, water: false },
+        after: { h: 2, water: false },
+      },
+    ]);
+    const board = { kind: "new", game: "_fixture", map: "board", name: "Board" } as const;
+    send({ id: 3, type: "load", source: board, catalog: { entries: [] } });
+    send({ id: 4, type: "transact", ops: [brush], label: "Brush" });
+    expect(sent[3]).toMatchObject({
+      id: 4,
+      result: { ok: false, error: { code: "GLD-CHECK-001", detail: { reason: "no such op" } } },
     });
   });
 

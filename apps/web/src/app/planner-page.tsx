@@ -17,7 +17,9 @@
 // (planner/use-problems.ts), which F8 opens at its newest message. With the Pointer in Items mode a
 // click selects (planner/use-selecting.ts); Esc and Clear Selection clear it. A drag on an item or
 // on the selection moves it (planner/use-moving.ts): one undo step, or on a spot the rules refuse
-// nothing moved, the copy red and the problems chip saying why. The selection bar
+// nothing moved, the copy red and the problems chip saying why. In Paths, Brush and Eraser outline
+// the tiles a press would change and paint a stroke or a click (planner/use-painting.ts): one undo
+// step; tiles the rules refuse stay as they were, and the problems chip says why. The selection bar
 // over it, and R, Shift + R, Delete and Backspace, turn and delete the selected items; a turn the
 // rules refuse adds a message to the problems chip too. Undo and Redo, by their buttons or their
 // keys, take a change back and bring it again (planner/use-undo.ts). Every change is kept on this
@@ -57,6 +59,7 @@ import { PlannerBar } from "./planner/planner-bar";
 import { PlannerMap } from "./planner/planner-map";
 import { useMapCopy } from "./planner/use-map-copy";
 import { useMoving } from "./planner/use-moving";
+import { usePainting } from "./planner/use-painting";
 import { usePlacing } from "./planner/use-placing";
 import { usePlanner } from "./planner/use-planner";
 import { useProblems } from "./planner/use-problems";
@@ -243,6 +246,15 @@ export function PlannerPage(props: PlannerPageProps) {
     selecting,
     onRefused: problems.refused,
   });
+  const painting = usePainting({
+    planner,
+    plan,
+    editor,
+    actions: props.actions,
+    viewport,
+    onRefused: problems.refused,
+    onNote: problems.note,
+  });
   const history = useUndo(editor, planner, plan);
   useEffect(() => {
     selection.current = selecting;
@@ -366,6 +378,7 @@ export function PlannerPage(props: PlannerPageProps) {
             phone={phone}
             placing={placing}
             moving={moving}
+            painting={painting}
             problems={phone ? problemsChipHere : undefined}
             selecting={selecting}
             history={history}

@@ -338,6 +338,16 @@ export class FakeScene {
     this.shapeAsks.push({ ids: things.map((t) => t.thing.id), near });
     return things.map((t) => this.shapes.get(t.thing.id) ?? null);
   }
+  /** What groundBoxes was asked last: world boxes. */
+  groundAsks: { x: number; y: number; w: number; h: number }[][] = [];
+  /** Flat boxes on the canvas: ten CSS px a world unit, as if the map lay flat (pickAt's way back). */
+  groundBoxes(boxes: { x: number; y: number; w: number; h: number }[]) {
+    this.groundAsks.push(boxes);
+    return boxes.map((b) => {
+      const [x0, y0, x1, y1] = [b.x * 10, b.y * 10, (b.x + b.w) * 10, (b.y + b.h) * 10];
+      return [x0, y0, x1, y0, x1, y1, x0, y1];
+    });
+  }
   /** Points deeper than this are behind the ground. */
   groundDepth = Infinity;
   inFront(_x: number, _y: number, depth: number) {

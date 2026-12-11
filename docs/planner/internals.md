@@ -77,8 +77,18 @@ op for each thing, labelled "move 1 item", and Check runs them as one strict tra
 the rules refuse is `rejected`. The page wires it in `apps/web/src/app/planner/use-moving.ts`: the
 viewport asks it, once a left press has moved 4 px, whether the drag carries things
 (`onThingDrag`); while it does, the copy follows the pointer and asks the worker's `preview`
-whether the spot is free, as placing does. Place, Select, Rotate, Delete and Move are the intents
-so far.
+whether the spot is free, as placing does. A paint stroke ends in an action when it is let go, or
+with a click: Capture logs a `stroke` (`input` is `stroke`, with how many cells it covered),
+Interpret makes `PaintPath { cells, type }` from Brush and the palette's picked type, or
+`ErasePath { cells }` from Eraser (the paint tool in hand, `paint-tool.ts`: its grid, its size and
+the square of cells a point covers; none for another tool or no cells), Plan makes one `setPath` or
+`clearPath` op, labelled "paint paths" or "erase paths", and Check runs it. Cells a local rule
+refuses are left out, not the whole stroke: `committed` (or `unchanged`, when every cell was left
+out) logs how many (`leftOut`), and the page hands their rules to the problems chip. The page wires
+it in `apps/web/src/app/planner/use-painting.ts`: the outline under the pointer and the stroke under
+way are the viewport's `cells` (drawn on the marks canvas, in 3D at the ground's height), and the
+stroke is a drag the tool takes (`onThingDrag`), so the view never moves. Place, Select, Rotate,
+Delete, Move, PaintPath and ErasePath are the intents so far.
 
 ## Intents and ops
 

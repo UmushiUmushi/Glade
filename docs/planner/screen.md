@@ -59,7 +59,7 @@ card frames the map: the sea runs to the window's edges, under every control.
 
 Built so far: the top bar with the Menu, the game picker, the map's name, the save status, the
 modes, Undo, Redo, the problems chip and Preview; the tool rail with Pointer and Select, and in
-Paths Brush and Eraser; the options bar for the Pointer, Select, Place, the Camera, and Brush and
+Paths Brush and Eraser, which paint paths; the options bar for the Pointer, Select, Place, the Camera, and Brush and
 Eraser with their Size; the Items, Paths, Layers and Environment panels; the view controls; the
 hint, FPS and the coordinates. Not yet: Share in the top bar, Fill and Cut, the paint tools in
 Cliffs and Water, Shape and Trim, the zoom number between **−** and **+**, and someone else's map.
@@ -393,9 +393,12 @@ takes Brush and `X` Eraser, in Paths only; a second click on the tool in hand, o
 gives the Pointer back. The options bar reads "Brush" or "Eraser", then Size, a slider from 1 to 5
 on an inset pill with its number, which both share and `[` and `]` change; the size starts at 2, as
 the Studio canvas draws it, and Paths keeps its size through a visit to another mode. The hint
-reads "Paint paths" or "Erase paths". They don't paint yet, and have no drawn cursors; Shape, Trim,
-Fill, Cut and the phone's sheet come later. A game says which paint tools a mode has, and what they
-paint in the hint's words, in its mode list (`paint` on `ModeDef`).
+reads "Paint paths" or "Erase paths". Over the map they outline the tiles a press would change, and
+a drag or a click paints the picked type or erases paths, one undo step
+([Paint tools](behaviour.md#paint-tools)); the cursor is a crosshair. They have no drawn cursors
+yet; Shape, Trim, Fill, Cut and the phone's sheet come later. A game says which paint tools a mode
+has, what they paint in the hint's words, and which Layers row shows it, in its mode list (`paint`
+on `ModeDef`): while that row is hidden they paint nothing, and the chip says "Paths are hidden".
 
 | Open                                             | Folded                                                            |
 | ------------------------------------------------ | ----------------------------------------------------------------- |
