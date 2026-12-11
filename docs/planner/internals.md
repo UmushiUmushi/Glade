@@ -87,8 +87,15 @@ refuses are left out, not the whole stroke: `committed` (or `unchanged`, when ev
 out) logs how many (`leftOut`), and the page hands their rules to the problems chip. The page wires
 it in `apps/web/src/app/planner/use-painting.ts`: the outline under the pointer and the stroke under
 way are the viewport's `cells` (drawn on the marks canvas, in 3D at the ground's height), and the
-stroke is a drag the tool takes (`onThingDrag`), so the view never moves. Place, Select, Rotate,
-Delete, Move, PaintPath and ErasePath are the intents so far.
+stroke is a drag the tool takes (`onThingDrag`), so the view never moves. In a mode whose Brush
+raises and whose Eraser lowers (`ModeDef.paint.raises`: Cliffs), the paint tool works on the grid
+of the game's `LevelPaint` for that mode (`GamePlanner.levels`, from the game's edit package: the
+island's `landLevels`), the stroke carries the level of the block where it began (`MapStroke.level`,
+read on the page's copy), Interpret makes `PaintLevel { cells, level, dir, what }`, and Plan asks
+the game's `LevelPaint.op` for the one op (`brushLayer`), labelled "raise land" or "lower land"
+(`pipeline/level-paint.ts`). The outline shows only the blocks at the level under the pointer, and
+the page puts a label by the pointer ("Level 2 → 3"). Place, Select, Rotate, Delete, Move,
+PaintPath, ErasePath and PaintLevel are the intents so far.
 
 ## Intents and ops
 

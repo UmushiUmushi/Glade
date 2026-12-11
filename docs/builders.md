@@ -584,3 +584,11 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
 - **A story that fails every time, but passes after any edit to its file** (even a comment): a
   stale cache, not the code. Move `node_modules/.vite` and `node_modules/.cache/storybook` aside
   and run it again; CI starts without them.
+- **Where the pointer is in 3D, in a story:** the coordinates pill shows only in the Plan, but in
+  Cliffs the label by the pointer names the level under it ("Level 2 → 3"). A story that needs a
+  block of some level in Iso hovers until the label says so (`InIso` in
+  `.storybook/stories/petit-planet-cliffs-painting.stories.tsx`).
+- **A story in 3D: keep the frames slowed to its end.** A story that slows the page's frames for
+  its 3D steps and speeds them up again before its last clicks (Undo, the problems chip) or the
+  accessibility check after the play steps lets software 3D starve them: Cliffs' `InIso` ran out
+  of 150 s in CI that way, and takes 3 s slowed to the end. Put the speed back in `beforeEach`.

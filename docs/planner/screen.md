@@ -438,8 +438,10 @@ stripes and a message in the problems chip
 | Water  | Fill   | Click a dry block: water fills the connected dry blocks at that level. One click fills a dug hole. Inside a selection: fills the selection's dry blocks at that level. | `G` |
 | Water  | Cut    | The same as in Cliffs, for water corners.                                                                                                                              | `C` |
 
-Brush and Eraser have a size from 1 to 5, as in Paths. Hold `Alt` to flip Brush and Eraser for one
-stroke. Cliffs has no Fill. To move a whole selection up or down, use
+Brush and Eraser have a size from 1 to 5, as in Paths, shared with Paths' (`[` and `]` change it).
+On the rail they sit under a thin line below Select, as in Paths. The hint reads "Raise land" or
+"Lower land", and before a press a label by the pointer names the change ("Level 2 → 3"). Hold
+`Alt` to flip Brush and Eraser for one stroke (not yet built). Cliffs has no Fill. To move a whole selection up or down, use
 **Raise / Lower** in the [actions menu](#selection-bar-and-actions-menu).
 
 ### Layers
