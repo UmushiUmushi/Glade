@@ -8,7 +8,7 @@ on:
   # A push to a branch with a pull request runs CI once, for the pull request.
   pull_request:
   push:
-    branches: [main, "job/63-*"] # for measuring this branch before its pull request; taken out before it
+    branches: [main]
 
 # A new push to a pull request stops the run it makes out of date. Runs on main all finish.
 concurrency:
@@ -34,7 +34,7 @@ jobs:
       - run: pnpm build
 
   # One machine per line. Story files are shared by the seconds each takes (tests/ci/split.ts);
-  # to add a story machine, add a line and make every `shard` read <n>/<new count>.
+  # to add a story machine, add a line and make every `--shard` read <n>/<new count>.
   tests:
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest

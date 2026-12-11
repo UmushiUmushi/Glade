@@ -15,19 +15,19 @@ import {
  * Seconds a test file holds a CI machine, from its start to the next file's start, for the files
  * that take longer than DEFAULT_SECONDS. A story machine prints them for its files at the end of its
  * log (SecondsPerFile); rough is fine, the order matters, and one file's time can differ twice over
- * between runs. These are the mean of two runs. A 3D story file holds its machine for minutes after
+ * between runs. These are the mean of three runs. A 3D story file holds its machine for minutes after
  * its last test.
  */
 export const CI_SECONDS: Readonly<Record<string, number>> = {
-  ".storybook/stories/petit-planet-selection-bar.stories.tsx": 295,
+  ".storybook/stories/petit-planet-selection-bar.stories.tsx": 265,
   ".storybook/stories/petit-planet-painting.stories.tsx": 260,
-  ".storybook/stories/petit-planet-moving.stories.tsx": 210,
-  ".storybook/stories/petit-planet-viewport.stories.tsx": 125,
-  ".storybook/stories/petit-planet-walk.stories.tsx": 120,
-  ".storybook/stories/petit-planet-undo.stories.tsx": 105,
-  "apps/web/src/app/app.stories.tsx": 34,
-  "apps/web/src/app/menu-and-settings.stories.tsx": 22,
-  ".storybook/stories/petit-planet-selecting.stories.tsx": 20,
+  ".storybook/stories/petit-planet-moving.stories.tsx": 245,
+  ".storybook/stories/petit-planet-viewport.stories.tsx": 155,
+  ".storybook/stories/petit-planet-walk.stories.tsx": 115,
+  ".storybook/stories/petit-planet-undo.stories.tsx": 95,
+  "apps/web/src/app/app.stories.tsx": 38,
+  "apps/web/src/app/menu-and-settings.stories.tsx": 23,
+  ".storybook/stories/petit-planet-selecting.stories.tsx": 21,
   ".storybook/stories/test-game-planner.stories.tsx": 14,
   "apps/web/src/app/editor-worker.stories.tsx": 13,
   ".storybook/stories/petit-planet-layers.stories.tsx": 12,

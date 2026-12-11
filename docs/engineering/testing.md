@@ -72,11 +72,11 @@ main          ├─ browser tests            ├─▶ check
 
 | Machine                | Runs                                                                | Takes about |
 | ---------------------- | ------------------------------------------------------------------- | ----------- |
-| lint, types and builds | `pnpm lint`, `pnpm typecheck`, `pnpm build-storybook`, `pnpm build` | 2 min       |
-| unit tests             | the `unit` project                                                  | 3 min       |
-| browser tests          | the `browser` project                                               | 5 min       |
-| story tests 1/5 … 5/5  | the `stories` project, about a fifth of its time each               | 6 min       |
-| check                  | waits for all of them, then merges their results and coverage       | 1 min       |
+| lint, types and builds | `pnpm lint`, `pnpm typecheck`, `pnpm build-storybook`, `pnpm build` | 1.5 min     |
+| unit tests             | the `unit` project                                                  | 1.5 min     |
+| browser tests          | the `browser` project                                               | 3 min       |
+| story tests 1/5 … 5/5  | the `stories` project, about a fifth of its time each               | 4 to 7 min  |
+| check                  | waits for all of them, then merges their results and coverage       | 0.5 min     |
 
 - **Each test machine** runs `vitest run --project <name> --coverage` with `GLADE_CI_PART` set to
   its name: a part covers only some of the code, so it holds no coverage targets. It writes its
