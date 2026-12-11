@@ -1,13 +1,25 @@
+# CI: lint, types, builds and every test, shared between machines that run at the same time. The
+# last job, `check`, merges the tests' results and coverage, holds the coverage targets, and is
+# green only when every part is: main's ruleset requires it (docs/engineering/testing.md, "How CI
+# is split"; docs/engineering/ci-and-deploy.md).
 name: CI
 
 on:
-  push:
-    branches: ["**"]
+  # A push to a branch with a pull request runs CI once, for the pull request.
   pull_request:
+  push:
+    branches: [main]
+
+# A new push to a pull request stops the run it makes out of date. Runs on main all finish.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
-  check:
+  lint:
+    name: lint, types and builds
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -16,10 +28,89 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # Story tests run in a real browser (Chromium, headless).
-      - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm test:coverage
       - run: pnpm build-storybook
       - run: pnpm build
+
+  # One machine per line. Story files are shared by the seconds each takes (tests/ci/split.ts);
+  # to add a story machine, add a line and make every `shard` read <n>/<new count>.
+  tests:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: unit tests, part: unit, args: --project unit }
+          - { name: browser tests, part: browser, args: --project browser }
+          - { name: story tests 1/5, part: stories-1, args: --project stories --shard=1/5 }
+          - { name: story tests 2/5, part: stories-2, args: --project stories --shard=2/5 }
+          - { name: story tests 3/5, part: stories-3, args: --project stories --shard=3/5 }
+          - { name: story tests 4/5, part: stories-4, args: --project stories --shard=4/5 }
+          - { name: story tests 5/5, part: stories-5, args: --project stories --shard=5/5 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Browser and story tests run in a real browser (Chromium, headless).
+      - if: matrix.part != 'unit'
+        run: pnpm exec playwright install --with-deps chromium
+      # The part's results and coverage go to `check`, which holds the coverage targets.
+      - run: >-
+          pnpm vitest run ${{ matrix.args }} --coverage
+          --reporter=default --reporter=blob --outputFile.blob=.vitest-reports/${{ matrix.part }}.json
+        env:
+          GLADE_CI_PART: "1"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tests-${{ matrix.part }}
+          path: .vitest-reports/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+  check:
+    needs: [lint, tests]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Every part passed
+        run: |
+          echo "lint, types and builds: ${{ needs.lint.result }}"
+          echo "tests: ${{ needs.tests.result }}"
+          test "${{ needs.lint.result }}" = success
+          test "${{ needs.tests.result }}" = success
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: tests-*
+          path: .vitest-reports
+          merge-multiple: true
+      # Every part's tests in one list, and coverage measured on the whole against its targets.
+      - run: pnpm vitest run --merge-reports --coverage --reporter=default --reporter=json --outputFile.json=ran.json
+      - name: Every test file ran on a machine
+        run: |
+          pnpm --silent vitest list --filesOnly --json=all.json
+          node -e '
+            const all = require("./all.json").map((f) => f.file);
+            const ran = new Set(require("./ran.json").testResults.map((r) => r.name));
+            const missed = all.filter((f) => !ran.has(f));
+            console.log(`${ran.size} of ${all.length} test files ran`);
+            if (missed.length) {
+              console.log(`No CI part runs these:\n${missed.join("\n")}`);
+              process.exit(1);
+            }
+          '

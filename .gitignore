@@ -21,3 +21,6 @@ storybook-static
 
 # Failure screenshots of the browser tests.
 .vitest
+
+# One CI machine's test results and coverage (GLADE_CI_PART=1 --reporter=blob).
+.vitest-reports
