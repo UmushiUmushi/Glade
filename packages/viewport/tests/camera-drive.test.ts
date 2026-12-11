@@ -573,6 +573,34 @@ describe("the 3D camera", () => {
     expect(told).toEqual([90, 0]);
   });
 
+  it("tells the page the degree a turn lands on, under a degree past the last it told", async () => {
+    const frames = fakeFrames();
+    const told: number[] = [];
+    const vp = createViewport(fakeCanvases().canvases, {
+      ...frames,
+      load3d,
+      onHeading: (deg) => told.push(Math.round(deg)),
+    });
+    vp.resize(size, 1);
+    vp.show(fakeMap({ plan: true, scene: true }), doc);
+    await vp.setView("3d");
+    const { camera, controls } = FakeScene.made[0].stage;
+    // The camera 10 out from what it looks at, north `deg` to the right.
+    const facing = (deg: number) => {
+      const a = (deg * Math.PI) / 180;
+      Object.assign(camera.position, {
+        x: controls.target.x + 10 * Math.sin(a),
+        z: controls.target.z + 10 * Math.cos(a),
+      });
+    };
+    // A step's glide: its last frames at 44.4°, then it lands on 45°, 0.6° on.
+    facing(44.4);
+    frames.step(16);
+    facing(45);
+    frames.step(32);
+    expect(told).toEqual([44, 45]);
+  });
+
   it("zooms towards the pointer", async () => {
     const { vp, scene } = await setup3d();
     vp.zoom(2, { x: 300, y: 100 });

@@ -149,7 +149,7 @@ export interface ViewportDeps {
   onError?(error: GladeError): void;
   /** The view changed by itself (3D lost: back to the plan). */
   onView?(view: ViewKind): void;
-  /** Where north is turned to now (`heading()`), each time it turns by a degree or more. */
+  /** Where north is turned to now (`heading()`), each time its whole degree changes. */
   onHeading?(deg: number): void;
   /**
    * The thing under a mouse or a pen as it changes (null: none), while the tool in hand picks
@@ -736,11 +736,14 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
   let frameId: number | null = null;
   let heading = 0;
 
-  /** Tell the page where north is, when it has turned by a degree or more since last told. */
+  /**
+   * Tell the page where north is, when its whole degree has changed since last told. Not "by a
+   * degree or more": a turn's glide lands less than a degree past its last frame, and the compass
+   * stayed at 44° for a step of 45°.
+   */
   function reportHeading(): void {
     const now = headingOf(s);
-    const turned = Math.abs(((now - heading + 540) % 360) - 180);
-    if (turned < 1 && !(now === 0 && heading !== 0)) return;
+    if (Math.round(now) === Math.round(heading)) return;
     heading = now;
     deps.onHeading?.(now);
   }
