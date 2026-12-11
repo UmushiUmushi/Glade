@@ -61,16 +61,15 @@ jobs:
       # Browser and story tests run in a real browser (Chromium, headless).
       - if: matrix.part != 'unit'
         run: pnpm exec playwright install --with-deps chromium
-      # The part's results and coverage go to `check`, which holds the coverage targets.
-      - run: >-
-          pnpm vitest run ${{ matrix.args }} --coverage
-          --reporter=default --reporter=blob --outputFile.blob=.vitest-reports/${{ matrix.part }}.json
+      # A part writes its results and coverage to .vitest/blob for `check`, which holds the coverage
+      # targets (GLADE_CI_PART in vitest.config.ts).
+      - run: pnpm vitest run ${{ matrix.args }} --coverage
         env:
-          GLADE_CI_PART: "1"
+          GLADE_CI_PART: ${{ matrix.part }}
       - uses: actions/upload-artifact@v4
         with:
           name: tests-${{ matrix.part }}
-          path: .vitest-reports/
+          path: .vitest/blob/
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 7
@@ -97,7 +96,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           pattern: tests-*
-          path: .vitest-reports
+          path: .vitest/blob
           merge-multiple: true
       # Every part's tests in one list, and coverage measured on the whole against its targets.
       - run: pnpm vitest run --merge-reports --coverage --reporter=default --reporter=json --outputFile.json=ran.json

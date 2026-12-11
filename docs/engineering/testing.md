@@ -78,18 +78,19 @@ main          ├─ browser tests            ├─▶ check
 | story tests 1/5 … 5/5  | the `stories` project, about a fifth of its time each               | 6 min       |
 | check                  | waits for all of them, then merges their results and coverage       | 1 min       |
 
-- **Each test machine** runs `vitest run --project <name> --coverage` with `GLADE_CI_PART=1`:
-  a part covers only some of the code, so it holds no coverage targets. It writes its results and
-  coverage to a blob report, which `check` downloads.
+- **Each test machine** runs `vitest run --project <name> --coverage` with `GLADE_CI_PART` set to
+  its name: a part covers only some of the code, so it holds no coverage targets. It writes its
+  results and coverage to `.vitest/blob/<part>.json` (a blob report), which `check` downloads.
 - **`check`** is red when any machine is red. Then it merges the reports
   (`vitest run --merge-reports --coverage`): one list of every test file and test, the coverage
   of the whole held to the targets above, and a check that every test file `vitest list` finds ran
   on some machine. `main`'s ruleset requires `check` ([CI and deploy](ci-and-deploy.md)).
 - **When it runs:** on every push to a pull request (once, not once more for the branch), and on
   every push to `main`. A new push to a pull request stops its run that was still going.
-- **Story files are shared by time**, not by count: a few files that draw the planner in 3D take
-  minutes each, the rest seconds. `tests/ci/split.ts` lists the seconds the slow files take in CI
-  (`CI_SECONDS`); every other file counts as 5 s. Every story machine works out the same split
+- **Story files are shared by time**, not by count: a few files that draw the planner in 3D hold
+  their machine for minutes each (long after their last test), the rest for seconds.
+  `tests/ci/split.ts` lists the seconds the slow files take in CI (`CI_SECONDS`); every other
+  file counts as 5 s. Every story machine works out the same split
   (the longest file first, each to the machine with the least time so far) and runs its share.
 
 **Where a new test runs.** You choose by its name, as always; nothing else to do, except for a slow
@@ -102,9 +103,9 @@ story file.
 | a story file (`*.stories.tsx`)               | one of the story machines      | If the file takes more than about 15 s in CI (it shows the planner, above all in 3D), add its line to `CI_SECONDS` |
 | a new Vitest project in `vitest.config.ts`   | nothing yet: `check` turns red | Add a line for it to the `tests` list in `ci.yml`                                                                  |
 
-A story file's seconds in CI: open its story machine's log, turn on timestamps, and take the time
-from the line of the file before it to its own line. When one story machine takes much longer than
-the others, those times are out of date.
+**A story file's seconds in CI** are at the end of its story machine's log, under "Seconds each
+file held this machine", written as `CI_SECONDS` lines: copy the ones over 5 s. When one story
+machine takes much longer than the others, those times are out of date: copy them from all five.
 
 **One machine's part on your own computer:** `pnpm vitest run --project stories --shard=2/5`.
 **Another story machine:** add a line to the `tests` list in `ci.yml` and make every story line's

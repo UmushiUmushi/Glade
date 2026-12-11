@@ -1,11 +1,19 @@
 // CI shares test files between machines by time (tests/ci/split.ts): every file runs on exactly
-// one machine, the slow ones are spread out, and the list of slow files names files that exist.
+// one machine, the slow ones are spread out, the list of slow files names files that exist, and a
+// story machine prints its files' seconds as lines for that list.
 
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { TestSpecification, Vitest } from "vitest/node";
 import { describe, expect, it } from "vitest";
-import { CI_SECONDS, DEFAULT_SECONDS, SplitByTime, ciSeconds, splitByTime } from "./split";
+import {
+  CI_SECONDS,
+  DEFAULT_SECONDS,
+  SplitByTime,
+  ciSeconds,
+  secondsPerFile,
+  splitByTime,
+} from "./split";
 
 const ROOT = join(__dirname, "../..");
 
@@ -63,6 +71,21 @@ describe("SplitByTime", () => {
   it("runs on machine i of n the files splitByTime gives it", async () => {
     const expected = splitByTime(FILES, 3).map((part) => part.map((f) => join(ROOT, f)).sort());
     expect([await machine(1, 3), await machine(2, 3), await machine(3, 3)]).toEqual(expected);
+  });
+});
+
+describe("secondsPerFile", () => {
+  it("counts each file from its start to the next file's start, longest first", () => {
+    const starts = new Map([
+      ["b.stories.tsx", 10_000],
+      ["a.stories.tsx", 0],
+      ["c.stories.tsx", 12_400],
+    ]);
+    expect(secondsPerFile(starts, 140_000)).toEqual([
+      '  "c.stories.tsx": 128,',
+      '  "a.stories.tsx": 10,',
+      '  "b.stories.tsx": 2,',
+    ]);
   });
 });
 
