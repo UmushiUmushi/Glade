@@ -15,7 +15,7 @@ export {
 export { DEFAULT_WALK, ISO_FOV, Stage, type CameraKind } from "./stage";
 export { light } from "./light";
 export { curved, curvedLine, lit, MaterialSet, shared, texturesReady } from "./materials";
-export { GroundLines, type LinesHost, type SceneLines } from "./ground-lines";
+export { GroundLines, type LinesHost, type LinesView, type SceneLines } from "./ground-lines";
 export {
   focusing,
   glowing,
@@ -40,6 +40,7 @@ export {
   yawOf,
   yawPitch,
   type Bounds,
+  type PicturePart,
   type V3,
 } from "./pick";
 export { geometryOf, unitGeometry } from "./geometry";

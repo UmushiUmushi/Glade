@@ -176,8 +176,11 @@ export function fakeCanvas() {
       const shape = path ? ` [${path.ops.join(" ")}]` : "";
       this.ops.push(`fill ${this.fillStyle}${glow}${how}${shape}`);
     },
-    fillText(text: string) {
+    /** Each text drawn, where and how: its middle in the context's units, its font and colour. */
+    texts: [] as { text: string; x: number; y: number; font: string; fill: string }[],
+    fillText(text: string, x = 0, y = 0) {
       this.ops.push(`fillText ${text}`);
+      this.texts.push({ text, x, y, font: this.font, fill: this.fillStyle });
     },
     globalAlpha: 1,
     fillRect(x: number, y: number, w: number, h: number) {
@@ -251,8 +254,17 @@ export class FakeScene {
     walkSpeed: 8,
     standing: { feet: [0, 0, 0] as [number, number, number], facing: 0, zoom: 1 },
     resize: (w: number, h: number) => this.calls.push(`resize ${w}x${h}`),
-    frame: (kind: string) => {
+    /** The part of the picture the last frame showed the map in (lensFit's PicturePart). */
+    framedIn: null as { x0: number; x1: number; y0: number; y1: number } | null,
+    frame: (
+      kind: string,
+      _b?: unknown,
+      _yaw?: number,
+      _pitch?: number,
+      part?: { x0: number; x1: number; y0: number; y1: number },
+    ) => {
       this.stage.walking = false;
+      this.stage.framedIn = part ?? null;
       this.calls.push(`frame ${kind}`);
     },
     switchPreset: (kind: string, at?: { x: number; z: number }) => {
@@ -305,6 +317,10 @@ export class FakeScene {
   setGhost(ghost: { things: readonly { layer: string; thing: unknown }[]; tint: string } | null) {
     this.ghost = ghost;
     this.calls.push(ghost ? `ghost ${ghost.tint}` : "no ghost");
+  }
+  /** World units a CSS px covers at the middle of the view: a tenth, as pickAt reads it. */
+  viewPerPx() {
+    return 0.1;
   }
   /** The ground under a canvas point: a tenth of its CSS px, as if the map lay flat. */
   pickAt(x: number, y: number) {

@@ -121,13 +121,62 @@ export function orthoHalfHeight(b: Bounds, aspect: number, margin = 1.04): numbe
 }
 
 /**
+ * A part of the picture: from -1 to 1 across it (left to right) and up it (bottom to top), as
+ * three's own screen coordinates.
+ */
+export interface PicturePart {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}
+
+/** The whole picture. */
+export const WHOLE_PICTURE: PicturePart = { x0: -1, x1: 1, y0: -1, y1: 1 };
+
+/**
+ * For lensFit: with the camera `at` ahead of the origin, its place across (`axis` 0) or up (1)
+ * that puts the corners `seen` (across, up and ahead of the origin, the camera's way) in the
+ * middle of a part of the picture that way, `middle` its tangent off the picture's middle: as
+ * much of the map on each side. Also how far out the map then reaches from there, as a tangent.
+ * Null when a corner is behind the camera.
+ */
+function centreOn(
+  seen: readonly V3[],
+  at: number,
+  axis: 0 | 1,
+  middle: number,
+): { place: number; reach: number } | null {
+  if (seen.some((c) => c[2] - at <= 0)) return null;
+  const off = (place: number) => seen.map((c) => (c[axis] - place) / (c[2] - at) - middle);
+  // How far the map reaches one way less how far it reaches the other: smaller further on.
+  const lean = (place: number) => {
+    const o = off(place);
+    return Math.max(...o) + Math.min(...o);
+  };
+  let [lo, hi] = [Math.min(...seen.map((c) => c[axis])), Math.max(...seen.map((c) => c[axis]))];
+  // A part off the middle puts the camera off the map: widen the search until it holds the place.
+  const span = hi - lo + 1;
+  for (let step = span; lean(lo) < 0; step *= 2) lo -= step;
+  for (let step = span; lean(hi) > 0; step *= 2) hi += step;
+  for (let i = 0; i < 60; i++) {
+    const mid = (lo + hi) / 2;
+    if (lean(mid) > 0) lo = mid;
+    else hi = mid;
+  }
+  const place = (lo + hi) / 2;
+  return { place, reach: Math.max(...off(place).map(Math.abs)) };
+}
+
+/**
  * Where a camera with a lens of `fovDeg` (vertical) stands to show all of `b` at `aspect`, looking
  * from `yaw` and `pitch` (orbitPosition's): as close as it can, with `margin` of the view left
  * round the map on each side where it is tightest (0.04: 4 % of the view), and the map in the
  * middle of the picture. A perspective view makes the near side of the map wider on screen than
  * the far side, so the camera does not look at the map's middle: it looks at the point of the
  * level ground at height `ground` that is in the middle of the picture. Returns that point and the
- * camera's distance from it.
+ * camera's distance from it. With a `part` of the picture (the part the page's panels leave free),
+ * all of `b` shows in that part, in its middle, and the margin is a share of the part.
  */
 export function lensFit(
   b: Bounds,
@@ -137,6 +186,7 @@ export function lensFit(
   aspect: number,
   margin = 0.04,
   ground = b.y0,
+  part: PicturePart = WHOLE_PICTURE,
 ): { target: V3; distance: number } {
   const y = (yaw * Math.PI) / 180;
   const p = (pitch * Math.PI) / 180;
@@ -150,29 +200,14 @@ export function lensFit(
     for (const h of [b.y0, b.y1]) for (const z of [b.z0, b.z1]) corners.push([x, h, z]);
   // Each corner across, up and ahead of the world's origin, seen the camera's way.
   const seen = corners.map((c) => [dot(c, right), dot(c, up), dot(c, ahead)] as V3);
-  const tanUp = Math.tan((fovDeg * Math.PI) / 360) * (1 - 2 * margin);
+  const tan = Math.tan((fovDeg * Math.PI) / 360);
   // A view with no size yet (aspect 0 or NaN) is framed as a square one.
-  const tanAcross = tanUp * (aspect > 0 ? aspect : 1);
-  // With the camera `at` ahead of the origin: its place across (or up) that puts the map in the
-  // middle of the picture that way, as much of it on each side, and how far out the map then
-  // reaches (the tangent of its angle off the middle). Null when a corner is behind the camera.
-  const centred = (at: number, axis: 0 | 1): { place: number; reach: number } | null => {
-    if (seen.some((c) => c[2] - at <= 0)) return null;
-    const off = (place: number) => seen.map((c) => (c[axis] - place) / (c[2] - at));
-    // How far the map reaches one way less how far it reaches the other: smaller further on.
-    const lean = (place: number) => {
-      const o = off(place);
-      return Math.max(...o) + Math.min(...o);
-    };
-    let [lo, hi] = [Math.min(...seen.map((c) => c[axis])), Math.max(...seen.map((c) => c[axis]))];
-    for (let i = 0; i < 60; i++) {
-      const mid = (lo + hi) / 2;
-      if (lean(mid) > 0) lo = mid;
-      else hi = mid;
-    }
-    const place = (lo + hi) / 2;
-    return { place, reach: Math.max(...off(place).map(Math.abs)) };
-  };
+  const across = tan * (aspect > 0 ? aspect : 1);
+  // The part's middle and half its size each way, as tangents off the middle of the picture.
+  const middle = [((part.x0 + part.x1) / 2) * across, ((part.y0 + part.y1) / 2) * tan];
+  const tanAcross = ((part.x1 - part.x0) / 2) * across * (1 - 2 * margin);
+  const tanUp = ((part.y1 - part.y0) / 2) * tan * (1 - 2 * margin);
+  const centred = (at: number, axis: 0 | 1) => centreOn(seen, at, axis, middle[axis]);
   const fits = (at: number) => {
     const [x, y] = [centred(at, 0), centred(at, 1)];
     return !!x && !!y && x.reach <= tanAcross && y.reach <= tanUp;
@@ -233,10 +268,11 @@ export function orbitStep(
 
 /**
  * The step a zoom really takes: `factor` scales `value` (a distance, or 1 / an orthographic zoom),
- * which stays between `lo` and `hi`. At a limit the step is 1, so nothing slides sideways.
+ * which stays between `lo` and `hi`. At a limit the step is 1, so nothing slides sideways. Past a
+ * limit already (Fit can show more than a zoom goes out to), a step never goes the other way.
  */
 export function zoomStep(value: number, factor: number, lo: number, hi: number): number {
-  const next = Math.min(hi, Math.max(lo, value * factor));
+  const next = Math.min(Math.max(hi, value), Math.max(Math.min(lo, value), value * factor));
   return value > 0 ? next / value : 1;
 }
 

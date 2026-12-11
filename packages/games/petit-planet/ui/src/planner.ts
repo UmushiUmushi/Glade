@@ -3,7 +3,7 @@
 // sky colour for each preset of the look; the hours come from the look). Buildings hides the houses
 // (the map's `buildings` toggle) and Furniture every other item (`items`). Also the modes,
 // each with the grid it works on (tiles, or terrain blocks), the coordinates readout in each mode's
-// words, and an area's name. Items mode's toolbox holds the item drawer (drawer.ts), and there the
+// words, and the areas' names. Items mode's toolbox holds the item drawer (drawer.ts), and there the
 // Pointer selects the items, the things on them and the plants. Paths mode's first panel holds the
 // palette of path types (palette.ts), and its rail Brush and Eraser, which paint paths (and paint
 // nothing while the Paths row is hidden).
@@ -79,10 +79,27 @@ export const islandModes = [
 
 const spec = gridSpec(profile);
 
-/** An area's name from its column and row (from 0): columns are letters, rows numbers, "Area C3". */
+/** A row of areas' name, from 0: a letter, as the island's builders name them ("C"). */
+const rowName = (row: number) => String.fromCharCode(65 + row);
+
+/** A column of areas' name, from 0: a number ("3"). */
+const columnName = (column: number) => String(column + 1);
+
+/**
+ * An area's name from its column and row (from 0): its row's letter, then its column's number,
+ * "Area C3", as the island's builders name them: letters down the island's west side, numbers
+ * along its south side.
+ */
 export function islandAreaLabel(column: number, row: number): string {
-  return `Area ${String.fromCharCode(65 + column)}${row + 1}`;
+  return `Area ${rowName(row)}${columnName(column)}`;
 }
+
+/** How the island's areas are named: each row, each column, and each area ("Area C3"). */
+export const islandAreaNames = {
+  column: columnName,
+  row: rowName,
+  area: islandAreaLabel,
+} as const;
 
 /** The name of the area a point is in. */
 function areaName(x: number, y: number): string {

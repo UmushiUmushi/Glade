@@ -14,7 +14,7 @@ import {
   type Item,
   type MapDoc,
 } from "@glade/petit-planet-profile";
-import { islandAreaLabel } from "@glade/petit-planet-ui";
+import { islandAreaNames } from "@glade/petit-planet-ui";
 import {
   fitPlan,
   planToScreen,
@@ -71,7 +71,7 @@ function load(sample: Props["sample"]) {
 function PetitPlanetViewport({ sample, grid, areas, ...rest }: Props) {
   const loaded = useMemo(() => load(sample), [sample]);
   const lines = useMemo(
-    () => ({ grid: grid === "none" ? null : grid, areas, areaLabel: islandAreaLabel }),
+    () => ({ grid: grid === "none" ? null : grid, areas, areaNames: islandAreaNames }),
     [grid, areas],
   );
   return <ViewportDemo {...loaded} {...rest} lines={lines} />;
@@ -268,20 +268,51 @@ export const Island2DTileGrid: Story = {
   },
 };
 
-/** Every area in 2D, each with its dashed line, faint fill and label ("Area D5"). */
+/**
+ * Every area in 2D, the island at Fit: a thin, faint line along each side and nothing inside an
+ * area; each row's letter on the sea left of the island, each column's number below it.
+ */
 export const Island2DAreas: Story = {
   name: "Island 2D areas",
   args: { view: "2d", areas: "all", onViewport: (vp) => (shown.viewport = vp) },
   play: async ({ canvasElement }) => {
-    // The faint fill, inside two areas side by side.
-    await lookAtHill(
-      canvasElement,
-      [
-        [50, 70],
-        [46, 70],
-      ],
-      [],
-    );
+    await framesReported(canvasElement);
+    const rect = within(canvasElement).getByRole("img").getBoundingClientRect();
+    const size = { w: rect.width, h: rect.height };
+    /** The most opaque the layer over the plan is round a point of the island, CSS px off it. */
+    const inkNear = (x: number, y: number, dx: number[], dy: number[]) => {
+      const cam = shown.viewport?.planCamera();
+      if (!cam) return 0;
+      const p = planToScreen(cam, size, { x, y });
+      const all = dx.flatMap((ox) =>
+        dy.map((oy) => overlayAlpha(canvasElement, { x: p.x + ox, y: p.y + oy })),
+      );
+      return Math.max(...all);
+    };
+    const round = [-1, 0, 1];
+    // A line between two areas (16 tiles each); none in the middle of one.
+    await waitFor(() => expect(inkNear(48, 72, round, round)).toBeGreaterThan(0));
+    await expect(inkNear(56, 72, round, round)).toBe(0);
+    // Row A's letter left of the island, column 1's number below it (144 tiles tall).
+    const out = Array.from({ length: 40 }, (_, i) => 4 + i);
+    await expect(
+      inkNear(
+        0,
+        8,
+        out.map((v) => -v),
+        round,
+      ),
+    ).toBeGreaterThan(0);
+    await expect(inkNear(8, 144, round, out)).toBeGreaterThan(0);
+    // Nothing on the sea beside the line between rows A and B: each name keeps to its row.
+    await expect(
+      inkNear(
+        0,
+        16,
+        out.map((v) => -v),
+        [0],
+      ),
+    ).toBe(0);
   },
 };
 

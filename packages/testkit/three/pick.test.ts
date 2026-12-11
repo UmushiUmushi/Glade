@@ -35,6 +35,7 @@ import {
   walkZoom,
   yawOf,
   zoomStep,
+  WHOLE_PICTURE,
   type V3,
 } from "../../three/src/pick";
 import { poseCamera } from "../../three/src/capture";
@@ -411,6 +412,45 @@ describe("Iso, through a gentle lens", () => {
     }
   });
 
+  it("fits the whole map in a part of the picture, in its middle, 4 % of it round the map", () => {
+    // The part a desktop's panels leave free at 1440 × 900: 54 px in from the left, 109 down
+    // from the top, 288 in from the right and 64 up from the bottom.
+    const [w, h] = [1440, 900];
+    const part = {
+      x0: -1 + (2 * 54) / w,
+      x1: 1 - (2 * 288) / w,
+      y0: -1 + (2 * 64) / h,
+      y1: 1 - (2 * 109) / h,
+    };
+    for (const pitch of [50, 30]) {
+      const fit = lensFit(world, 0, pitch, fov, w / h, 0.04, world.y0, part);
+      const cam = new PerspectiveCamera(fov, w / h, 0.1, 5000);
+      cam.position.set(...orbitPosition(fit.target, fit.distance, 0, pitch));
+      cam.lookAt(...fit.target);
+      cam.updateMatrixWorld();
+      const corners = [world.x0, world.x1].flatMap((x) =>
+        [world.y0, world.y1].flatMap((y) =>
+          [world.z0, world.z1].map((z) => new Vector3(x, y, z).project(cam)),
+        ),
+      );
+      const [xs, ys] = [corners.map((p) => p.x), corners.map((p) => p.y)];
+      // Inside the part, with 4 % of it left round the map, and in its middle both ways.
+      const [mx, my] = [(part.x0 + part.x1) / 2, (part.y0 + part.y1) / 2];
+      const [hx, hy] = [((part.x1 - part.x0) / 2) * 0.92, ((part.y1 - part.y0) / 2) * 0.92];
+      for (const x of xs) expect(Math.abs(x - mx)).toBeLessThanOrEqual(hx + 1e-6);
+      for (const y of ys) expect(Math.abs(y - my)).toBeLessThanOrEqual(hy + 1e-6);
+      expect(Math.max(...xs) - mx).toBeCloseTo(mx - Math.min(...xs), 4);
+      expect(Math.max(...ys) - my).toBeCloseTo(my - Math.min(...ys), 4);
+      // As big as it can be there: one way round it touches the margin.
+      const reach = Math.max((Math.max(...xs) - mx) / hx, (Math.max(...ys) - my) / hy);
+      expect(reach).toBeCloseTo(1, 4);
+    }
+    // The whole picture is the part left out.
+    expect(lensFit(world, 0, 50, fov, 1.6, 0.04, 0, WHOLE_PICTURE)).toEqual(
+      lensFit(world, 0, 50, fov, 1.6, 0.04, 0),
+    );
+  });
+
   it("frames a view with no size yet as a square one, and a very narrow one too", () => {
     const square = lensFit(world, 0, 50, fov, 1);
     for (const aspect of [0, Number.NaN])
@@ -486,6 +526,13 @@ describe("zoomStep", () => {
     expect(zoomStep(2000, 4, 3, 3000)).toBeCloseTo(1.5);
     expect(zoomStep(3, 0.5, 3, 3000)).toBe(1);
     expect(zoomStep(3000, 2, 3, 3000)).toBe(1);
+  });
+
+  it("past a limit already (as Fit can be), never goes the other way", () => {
+    // Out past the farthest: out stays put, in steps in as asked.
+    expect(zoomStep(4000, 2, 3, 3000)).toBe(1);
+    expect(zoomStep(4000, 0.5, 3, 3000)).toBeCloseTo(0.5);
+    expect(zoomStep(2, 0.5, 3, 3000)).toBe(1);
   });
 });
 

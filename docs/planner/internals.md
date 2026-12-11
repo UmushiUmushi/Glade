@@ -199,18 +199,32 @@ flowchart LR
   (curvature), so the stage finds that ground with `rayCurvedGround`, not a flat plane.
 - **Grid and area lines** (Layers rows Grid and Area, [screen.md](screen.md#layers)).
   Their geometry is `@glade/render`'s `lines.ts`, the same for 2D and 3D: a grid's lines in a
-  box, the areas, and lines laid on the ground. In 2D, `viewport/map-lines.ts` draws them on the
-  layer over the plan, one pixel wide at every zoom and fainter on small cells, the areas dashed
-  in the theme's selected colour with their labels; a label shows only where there is room for
-  it. In 3D, `three/ground-lines.ts` lays them on the ground (`scene.setLines`), climbing each
-  step beside its face so they lie on cliffs too, bent with the world. Their colours make up for
-  the look's grade, and the labels are drawn over the finished frame, hidden past the horizon
-  and where they have no room. The lines are laid again only when the ground under them changed:
-  before the next frame, while lines show, the ground is compared cell by cell (a few ms for the
-  island; laying its grid takes tens of ms). Unticked, the Area row shows the area under the
-  pointer (in 3D, `scene.pickAt` once a frame while the pointer moves). The grid spotlight (Grid
-  unticked) is still to come. Pictures: [in the Plan](img/lines-plan.jpg),
-  [in 3D](img/lines-3d.jpg).
+  box, the areas, lines laid on the ground, and the names along the map's edges. Every area
+  shows as one thin, faint line in the grid's ink; each row and column is named once, on the
+  ground just outside the map (`edgeLabels`, `placeEdgeLabels`): rows down the west side,
+  columns along the south side. In 3D they take an ink that reads on the look's backdrop for the
+  hour (`edgeInk`): a soft dark slate on a light one, as Iso's is by day, else white, as in the
+  Plan. A name is about the same size on screen at every zoom but never more than a share of its
+  row or column, however it turns, so names can't meet: each keeps to its own strip of ground,
+  and shapes apart on the ground stay apart in any view. The faint
+  lines and the names fade out as the view closes in to a few areas across (`areaFade`); the
+  area under the pointer (dashed in the theme's selected colour, with its full name in a pill)
+  doesn't. Fit frames the map and its names while they show (`labelledBox`), and then, in both
+  views, in the part of the map that the page's parts floating over it leave free: the page
+  measures them as Fit runs (`fitRoom`, which the planner gives as `mapRoom`: the largest
+  rectangle that no part with `data-covers-map` overlaps), and Iso frames into that part of the
+  picture (`lensFit`'s `part`). With the names hidden, Fit takes the whole view. A zoom step
+  never goes the other way past a limit, as Fit can be. In 2D, `viewport/map-lines.ts`
+  draws them on the layer over the plan, one pixel wide at every zoom and fainter on small
+  cells. In 3D, `three/ground-lines.ts` lays them on the ground (`scene.setLines`), climbing
+  each step beside its face so they lie on cliffs too, bent with the world; each name is a flat
+  picture on the ground, turned with the view to read upright, so it takes the lens. Their
+  colours make up for the look's grade, and the pointer's pill is drawn over the finished
+  frame, hidden past the horizon. The lines are laid again only when the ground under them
+  changed: before the next frame, while lines show, the ground is compared cell by cell (a few
+  ms for the island; laying its grid takes tens of ms). Unticked, the Area row shows the area
+  under the pointer (in 3D, `scene.pickAt` once a frame while the pointer moves). The grid
+  spotlight (Grid unticked) is still to come. Pictures: [screen.md](screen.md#layers).
 - 3D code loads only when first needed (it is split into its own bundle).
 - The frame loop draws the 3D scene every frame, and the 2D plan only when something changed
   (the map, layers, the camera, the size). It counts frames for the FPS readout either way.

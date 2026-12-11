@@ -63,6 +63,7 @@ import {
   yawPitch,
   zoomStep,
   type Bounds,
+  type PicturePart,
   type V3,
   type ZoomLimits,
 } from "./pick";
@@ -385,8 +386,11 @@ export class Stage {
     this.figure.visible = this.walking;
   }
 
-  /** Point the active camera at `b` with a preset (or explicit yaw/pitch). */
-  frame(kind: CameraKind, b: Bounds, yaw?: number, pitch?: number): void {
+  /**
+   * Point the active camera at `b` with a preset (or explicit yaw/pitch). Iso shows all of `b` in
+   * `part` of the picture (the part the page's panels leave free), the whole picture when left out.
+   */
+  frame(kind: CameraKind, b: Bounds, yaw?: number, pitch?: number, part?: PicturePart): void {
     this.setWalking(false);
     const preset = CAMERA_PRESETS[kind];
     const aspect = this.persp.aspect;
@@ -404,11 +408,11 @@ export class Stage {
     } else if (kind === "iso") {
       const p = pitch ?? preset.pitch;
       const y = yaw ?? preset.yaw;
-      // All of it, filling the picture: the near side is bigger on screen than the far one, so
-      // the middle of the picture is a little short of the map's middle. It looks at the ground,
+      // All of it, filling the picture (or the part): the near side is bigger on screen than the
+      // far one, so the middle of the picture is a little short of the map's middle. It looks at the ground,
       // so the spot in the middle of the picture stays there in a turn.
       const level = this.ground ? this.ground(center[0], center[2]) : center[1];
-      const fit = lensFit(b, y, p, ISO_FOV, aspect, ISO_FIT_MARGIN, level);
+      const fit = lensFit(b, y, p, ISO_FOV, aspect, ISO_FIT_MARGIN, level, part);
       this.controls.target.set(...fit.target);
       this.isoAt(fit.distance, y, p);
       this.controls.target.copy(this.lookedAt());

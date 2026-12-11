@@ -6,9 +6,20 @@
 import type { Space } from "@glade/core";
 import { describe, expect, it } from "vitest";
 import {
+  AREA_LOOK,
   areaAt,
+  areaFade,
   areaSides,
   areasIn,
+  DEFAULT_AREA_NAMES,
+  edgeAspect,
+  edgeFont,
+  edgeInk,
+  edgeLabelHeight,
+  edgeLabels,
+  labelledBox,
+  placeEdgeLabels,
+  rowLetters,
   drapeLine,
   drapeLines,
   gridLines,
@@ -230,3 +241,145 @@ describe("how areas look", () => {
     expect(labelFont(DEFAULT_AREA_LOOK)).toBe("900 12px system-ui, sans-serif");
   });
 });
+
+describe("the areas' names", () => {
+  it("are letters for rows and numbers for columns, unless the game names them", () => {
+    expect(DEFAULT_AREA_NAMES.area(2, 2)).toBe("Area C3");
+    expect(DEFAULT_AREA_NAMES.area(4, 1)).toBe("Area B5");
+    expect([0, 25, 26, 27].map(rowLetters)).toEqual(["A", "Z", "AA", "AB"]);
+    expect(DEFAULT_AREA_NAMES.column(9)).toBe("10");
+  });
+});
+
+describe("the names along the map's edges", () => {
+  /** Every text a box as wide as tall, but "10" half as wide again. */
+  const aspect = (t: string) => (t.length > 1 ? 1.5 : 1);
+  const labels = edgeLabels(space, "area", DEFAULT_AREA_NAMES, aspect);
+
+  it("are each row's down the west side and each column's along the south side, once", () => {
+    expect(labels.map((l) => `${l.edge} ${l.text} ${l.along}`)).toEqual([
+      // Rows of 16 tiles; the map is 24 tall, so the second row is cut to 8.
+      "west A 8",
+      "west B 20",
+      "south 1 8",
+      "south 2 24",
+      "south 3 36",
+    ]);
+  });
+
+  it("lie outside the map, clear of its edge by a gap however they turn", () => {
+    const h = 4;
+    const placed = placeEdgeLabels(space, labels, h);
+    for (const p of placed) {
+      const reach = Math.hypot(p.w, p.h) / 2;
+      if (p.edge === "west") expect(p.x + reach).toBeLessThanOrEqual(-AREA_LOOK.edge.gap * h);
+      else expect(p.y - reach).toBeGreaterThanOrEqual(24 + AREA_LOOK.edge.gap * h - 1e-9);
+    }
+    // All along one edge line up: the widest sets how far out they lie.
+    expect(new Set(placed.filter((p) => p.edge === "west").map((p) => p.x)).size).toBe(1);
+  });
+
+  it("never meet, however big the view would have them: each keeps to its own row or column", () => {
+    for (const perPx of [0.01, 0.1, 1, 10]) {
+      const h = edgeLabelHeight(space, "area", labels, perPx, 1);
+      const placed = placeEdgeLabels(space, labels, h);
+      for (const a of placed) {
+        for (const b of placed) {
+          if (a === b) continue;
+          // Discs round each, as far as it reaches turned any way: apart.
+          const reach = (p: typeof a) => Math.hypot(p.w, p.h) / 2;
+          expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(reach(a) + reach(b));
+        }
+      }
+    }
+  });
+
+  it("are about the same size on screen at every zoom, between a least and a most of an area", () => {
+    const E = AREA_LOOK.edge;
+    // 0.15 world units a px: 22 px is 3.3 units.
+    expect(edgeLabelHeight(space, "area", labels, 0.15, 1)).toBeCloseTo(E.px * 0.15);
+    // At half as big again an interface, half as tall again.
+    expect(edgeLabelHeight(space, "area", labels, 0.15, 1.5)).toBeCloseTo(E.px * 0.225);
+    expect(edgeLabelHeight(space, "area", labels, 0.001, 1)).toBeCloseTo(E.min * 16);
+    expect(edgeLabelHeight(space, "area", labels, 10, 1)).toBeCloseTo(E.max * 16);
+  });
+
+  it("make a box round the map and themselves, for Fit", () => {
+    const box = labelledBox(space, labels, 4);
+    expect(box.x).toBeLessThan(0);
+    expect(box.y).toBe(0);
+    expect(box.x + box.w).toBe(40);
+    expect(box.y + box.h).toBeGreaterThan(24);
+    expect(labelledBox(space, [], 4)).toEqual(space.bounds);
+  });
+
+  it("are white, but a soft dark slate on a light backdrop, whichever reads better on it", () => {
+    const E = AREA_LOOK.edge;
+    const white = { color: E.color, alpha: E.alpha };
+    // No backdrop (the Plan draws them on the map's own dark surround), or one that isn't a colour.
+    expect(edgeInk(null)).toEqual(white);
+    expect(edgeInk(undefined)).toEqual(white);
+    expect(edgeInk("blue")).toEqual(white);
+    // Iso's backdrops by the hour: pale by day, dawn and dusk; deep navy at night. The pale
+    // shallows round a map are light too.
+    const light = ["#d9eef4", "#f2e4e2", "#f5dccb", "#a3e2ea", "#ffffff"];
+    const dark = ["#22375c", "#1a6f93", "#000000"];
+    for (const b of light) expect(edgeInk(b)).toEqual(E.onLight);
+    for (const b of dark) expect(edgeInk(b)).toEqual(white);
+    // The ink chosen stands out from the backdrop more than the other would, and clearly.
+    for (const b of [...light, ...dark]) {
+      const ink = edgeInk(b);
+      const other = ink.color === E.color ? E.onLight : white;
+      const chosen = contrastOn(ink, b);
+      expect(chosen, b).toBeGreaterThan(contrastOn(other, b));
+      expect(chosen, b).toBeGreaterThan(3);
+    }
+  });
+
+  it("measure their text in the look's font", () => {
+    const ctx = { font: "", measureText: (t: string) => ({ width: t.length * 60 }) as TextMetrics };
+    expect(edgeAspect(ctx, "10", DEFAULT_AREA_LOOK)).toBeCloseTo((120 + 20) / 100);
+    expect(ctx.font).toBe(edgeFont(DEFAULT_AREA_LOOK, 100));
+    expect(edgeFont(DEFAULT_AREA_LOOK, 100)).toBe("900 80px system-ui, sans-serif");
+  });
+});
+
+describe("the faint lines and edge names", () => {
+  it("show whole zoomed out, fade as the view closes in to a few areas, and are gone closer", () => {
+    const { full, gone } = AREA_LOOK.fade;
+    expect(areaFade(20)).toBe(1);
+    expect(areaFade(full)).toBe(1);
+    expect(areaFade((full + gone) / 2)).toBeCloseTo(0.5);
+    expect(areaFade(gone)).toBe(0);
+    expect(areaFade(1)).toBe(0);
+  });
+
+  it("show whole on a map narrower than that when it all shows, and fade closer in", () => {
+    // A map 2.5 areas wide, seen whole: a view 2.7 areas wide.
+    expect(areaFade(2.7, 2.5)).toBe(1);
+    expect(areaFade(1, 2.5)).toBe(0);
+    expect(areaFade(2.7, 10)).toBe(0);
+  });
+});
+
+/** "#rrggbb" or "r,g,b" as 0..255 numbers. */
+function rgb(c: string): number[] {
+  return c.startsWith("#")
+    ? [0, 1, 2].map((i) => parseInt(c.slice(1 + 2 * i, 3 + 2 * i), 16))
+    : c.split(",").map(Number);
+}
+
+/** Relative luminance of 0..255 numbers, as for contrast. */
+function luminanceOf([r, g, b]: number[]): number {
+  const lin = (v: number) =>
+    v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4;
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+/** The contrast between a backdrop and an ink laid over it at its alpha (1 to 21). */
+function contrastOn(ink: { color: string; alpha: number }, backdrop: string): number {
+  const under = rgb(backdrop);
+  const over = rgb(ink.color).map((v, i) => v * ink.alpha + under[i] * (1 - ink.alpha));
+  const [a, b] = [luminanceOf(under), luminanceOf(over)].sort((x, y) => y - x);
+  return (a + 0.05) / (b + 0.05);
+}

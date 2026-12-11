@@ -14,11 +14,13 @@
 // in every mode, and the selection bar floats above it while it shows, following it as the view
 // or the things move. Undo and Redo name the steps they would take back and bring again
 // (use-undo.ts). On a phone the problems chip sits left of the viewport menu, and the save status
-// under Undo and Redo.
+// under Undo and Redo. With the names along the map's edges showing, Fit shows the map and them in
+// the part of it that the bars, panels and controls floating over it leave free.
 
 import {
   activeTool,
   hostLines,
+  mapRoom,
   SelectionBar,
   ThingTip,
   toolHint,
@@ -200,6 +202,7 @@ function MapCopy(props: {
         environment={plan.environment}
         layers={plan.layers}
         lines={props.lines}
+        fitRoom={mapRoom}
         handDrag={activeTool(plan.state) === "hand"}
         label={`${props.title} map, new and empty`}
         onFps={props.onFps}
@@ -243,8 +246,8 @@ function useLines(planner: GamePlanner, plan: Plan): MapLines {
   const mode = planner.modes.find((m) => m.id === state.mode);
   const { grid, areas } = hostLines(state, planner.layers, mode, mainGrid(planner));
   return useMemo(
-    () => ({ grid, areas, areaLabel: planner.areaLabel }),
-    [grid, areas, planner.areaLabel],
+    () => ({ grid, areas, areaNames: planner.areaNames }),
+    [grid, areas, planner.areaNames],
   );
 }
 

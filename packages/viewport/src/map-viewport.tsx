@@ -24,7 +24,7 @@ import {
   type Picking,
   type SelectionBox,
 } from "./pick-things";
-import { screenToPlan } from "./plan-camera";
+import { NO_ROOM, screenToPlan, type FitRoom } from "./plan-camera";
 import { useCameraInput, type ClickKeys, type ThingDrag } from "./use-camera-input";
 import type { CameraKind, ViewKind } from "./views";
 import {
@@ -47,6 +47,12 @@ export interface MapViewportProps {
   layers?: Record<string, boolean>;
   /** The host's lines that show: a grid's cell lines and the areas. None when left out. */
   lines?: MapLines;
+  /**
+   * What the page's own parts (its bars and panels, floating over the map) take along each edge of
+   * the map's box, in CSS px, measured on that box as Fit frames the map: while the names along
+   * its edges show, Fit shows the map and them in the part the parts leave free. None when left out.
+   */
+  fitRoom?: (map: HTMLElement) => FitRoom;
   /**
    * Whether the Hand is in hand: a left drag slides the ground, in the plan and in 3D, and the
    * cursor is an open hand. Off, a left drag is the tool's. A middle drag slides and a right drag
@@ -229,8 +235,14 @@ export function areaLookOf(el: Element): AreaLook {
   };
 }
 
-/** What the viewport needs of the page: its frames, the 3D code, and the props' callbacks. */
-function pageDeps(latest: RefObject<MapViewportProps>): ViewportDeps {
+/**
+ * What the viewport needs of the page: its frames, the 3D code, the props' callbacks, and the room
+ * the page's parts take round the map's box (`box`).
+ */
+function pageDeps(
+  latest: RefObject<MapViewportProps>,
+  box: RefObject<HTMLElement | null>,
+): ViewportDeps {
   return {
     requestFrame: (run) => requestAnimationFrame(run),
     cancelFrame: (id) => cancelAnimationFrame(id),
@@ -240,7 +252,11 @@ function pageDeps(latest: RefObject<MapViewportProps>): ViewportDeps {
     onView: (v) => latest.current.onView?.(v),
     onHeading: (deg) => latest.current.onHeading?.(deg),
     onHover: (thing, at) => latest.current.onHover?.(thing, at),
-    onSelectionBox: (box) => latest.current.onSelectionBox?.(box),
+    onSelectionBox: (at) => latest.current.onSelectionBox?.(at),
+    fitRoom: () => {
+      const { fitRoom } = latest.current;
+      return fitRoom && box.current ? fitRoom(box.current) : NO_ROOM;
+    },
   };
 }
 
@@ -320,7 +336,7 @@ export function MapViewport(props: MapViewportProps) {
   useEffect(() => {
     const canvases = canvasesOf(plan, scene, hover, marks);
     if (!box.current || !canvases) return;
-    const vp = createViewport(canvases, pageDeps(latest));
+    const vp = createViewport(canvases, pageDeps(latest, box));
     viewport.current = vp;
     const el = box.current;
     vp.setAreaLook(areaLookOf(el));
