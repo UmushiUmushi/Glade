@@ -226,6 +226,40 @@ purple faces. Not built yet: the thin low haze.
 **Exit:** next to reference shots 3, 8 and 14, a person sees the same sky, the same pond and the
 same night.
 
+### Look 4.5: The sea, the shore, water and the glow
+
+Not built. It replaces the sea, the shore and the pale Iso backdrop of issue #112, and the water
+of Look 4.
+
+[Water](look/README.md#water), [the sea and the shore](look/README.md#the-sea-and-the-shore),
+[the beach](look/README.md#the-beach),
+[the sea is the backdrop](look/README.md#the-sea-is-the-backdrop-iso) and
+[glow](look/README.md#glow-and-the-tone-curve).
+
+- In Iso the sea runs to every edge of the view, at every zoom and tilt. There is no backdrop
+  colour and no fade to a pale colour or toward the view's edges.
+- The sea's colour comes from its depth over a bed of sand: see-through at the edge, mint and
+  turquoise over the shallows, the deep sea's colour of the hour from 12 tiles out.
+- The deep sea follows the hour: teal blue by day, green teal at dawn, dark warm grey at dusk,
+  dark teal at night. A shadow on it is faint.
+- The sea mirrors the sky: 2 % from above, all of it at the horizon. Tilted low in Iso, and in
+  Walk, no line shows where the sea ends.
+- Sand is one warm peach; wet sand is deeper and richer, in a band along the waterline; the sand
+  shines where the water's edge has just been.
+- Waves roll in every 6.8 seconds, with foam on their crests, a run-up of lace foam and a band of
+  lace along the waterline. Soft light patches lie on the bed in the shallows.
+- Ponds and rivers take their colour from their depth by the same sum: green over a shallow bed,
+  dark teal where deep, darker from a low view, with a soft edge and wet banks
+  ([water](look/README.md#water)).
+- The glow uses the page's numbers: bright sand, foam and white things shed a soft glow.
+- In Iso a frame takes at most 10 % longer than before.
+
+**Exit:** a person opens a new island in Iso at noon and sees peach sand, a turquoise band of
+shallow water and teal sea out to all four edges of the view, with no pale area anywhere. They
+tilt the view as low as it goes and see the sea meet the sky without a line. They switch to dusk
+and the same holds. The sand and the sea land on the
+[check values](look/README.md#check-values) within a small margin.
+
 ### Look 5: Light on items
 
 The shade is built ([items](look/README.md#items)): each colour's strip, from its own deeper tone
