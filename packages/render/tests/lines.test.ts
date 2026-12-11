@@ -316,12 +316,12 @@ describe("the names along the map's edges", () => {
   it("are white, but a soft dark slate on a light backdrop, whichever reads better on it", () => {
     const E = AREA_LOOK.edge;
     const white = { color: E.color, alpha: E.alpha };
-    // No backdrop (the Plan draws them on its own deep sea), or one that isn't a colour.
+    // No backdrop (the Plan draws them on the map's own dark surround), or one that isn't a colour.
     expect(edgeInk(null)).toEqual(white);
     expect(edgeInk(undefined)).toEqual(white);
     expect(edgeInk("blue")).toEqual(white);
-    // Iso's backdrops by the hour: pale by day, dawn and dusk; deep navy at night. The pale sea
-    // round an island is light too.
+    // Iso's backdrops by the hour: pale by day, dawn and dusk; deep navy at night. The pale
+    // shallows round a map are light too.
     const light = ["#d9eef4", "#f2e4e2", "#f5dccb", "#a3e2ea", "#ffffff"];
     const dark = ["#22375c", "#1a6f93", "#000000"];
     for (const b of light) expect(edgeInk(b)).toEqual(E.onLight);

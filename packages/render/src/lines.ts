@@ -485,8 +485,9 @@ export const LIGHT_BACKDROP = 0.25;
 
 /**
  * The colour of the names along the map's edges in a view whose backdrop is `backdrop` ("#rrggbb",
- * the look's for the hour; none in the Plan, which draws them on its own deep sea): white, or the
- * soft dark slate on a light backdrop (Iso by day, the pale sea round the island), so they read.
+ * the look's for the hour; none in the Plan, which draws them on the map's own dark surround):
+ * white, or the soft dark slate on a light backdrop (Iso by day, where the ground round the map
+ * is pale too), so they read.
  */
 export function edgeInk(backdrop?: string | null): LineColor {
   const E = AREA_LOOK.edge;
