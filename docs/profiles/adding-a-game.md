@@ -244,8 +244,9 @@ and `style.defaults` is the style used when the file is missing.
 3. **UI** (`@glade/<id>-ui`): theme, icons and fonts, and for each map you support: modes, layers,
    environment, rule text and screen reader text. Data only, no React (lint refuses it).
    - Each mode names the snap grid whose lines the Grid row shows in it (`grid`; the map's first
-     snap grid when left out), and a map with areas may name them (`areaLabel`, "Area C3" when
-     left out). A mode may name the entity layers whose things the Pointer selects in it
+     snap grid when left out), and a map with areas may name them (`areaNames`: a row's name,
+     a column's name and an area's full name; rows A, B, C…, columns 1, 2, 3… and "Area C3"
+     when left out). A mode may name the entity layers whose things the Pointer selects in it
      (`selects`; Petit Planet's Items mode: its items, the things on them and its plants).
    - The theme fills in `@glade/ui`'s tokens (`Theme`) and must pass `contrastProblems`.
    - Draw only the icons the game wants as its own, as SVG files in `theme/icons/`. Every other

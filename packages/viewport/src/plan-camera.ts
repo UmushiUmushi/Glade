@@ -45,6 +45,60 @@ export function fitPlan(bounds: Box, size: Size, margin = FIT_MARGIN): PlanCamer
   };
 }
 
+/**
+ * CSS px along each edge of the view that the page's own parts take (its bars and panels, which
+ * float over the map): Fit keeps the map clear of them.
+ */
+export interface FitRoom {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+/** No room taken: the whole view is free. */
+export const NO_ROOM: FitRoom = { top: 0, right: 0, bottom: 0, left: 0 };
+
+/**
+ * The share of the view, each way, that the page's parts must leave free for Fit to keep clear of
+ * them: past that (a window too small for its panels), Fit takes the whole view that way.
+ */
+const LEAST_FREE = 0.4;
+
+/**
+ * The room Fit keeps clear of, in a view of `size`: the room asked for, none below 0, and none
+ * across or up the view where it would leave less than LEAST_FREE of it free.
+ */
+export function usableRoom(room: FitRoom, size: Size): FitRoom {
+  const [top, right, bottom, left] = [room.top, room.right, room.bottom, room.left].map((v) =>
+    Number.isFinite(v) ? Math.max(0, v) : 0,
+  );
+  const across = size.w - left - right >= LEAST_FREE * size.w;
+  const up = size.h - top - bottom >= LEAST_FREE * size.h;
+  return {
+    top: up ? top : 0,
+    right: across ? right : 0,
+    bottom: up ? bottom : 0,
+    left: across ? left : 0,
+  };
+}
+
+/**
+ * The whole box, centred in the part of the view the room leaves free, with a small margin: as
+ * fitPlan, in that part.
+ */
+export function fitPlanIn(bounds: Box, size: Size, room: FitRoom, margin = FIT_MARGIN): PlanCamera {
+  const free = {
+    w: Math.max(1, size.w - room.left - room.right),
+    h: Math.max(1, size.h - room.top - room.bottom),
+  };
+  const cam = fitPlan(bounds, free, margin);
+  // The free part's middle lies this far right of and below the view's.
+  const right = (room.left - room.right) / 2;
+  const down = (room.top - room.bottom) / 2;
+  return { ...cam, cx: cam.cx - right / cam.pxPerUnit, cy: cam.cy - down / cam.pxPerUnit };
+}
+
 /** The world box on screen. */
 export function planVisible(cam: PlanCamera, size: Size): Box {
   const w = size.w / cam.pxPerUnit;
@@ -86,7 +140,8 @@ export function planZoomRange(bounds: Box, size: Size, tile: number): ZoomRange 
 
 /**
  * Zoom by `factor` (above 1 zooms in) keeping the world point under `at` (CSS pixels) where it
- * is, within `range`. At a limit the view stays put: it does not slide towards the point.
+ * is, within `range`. At a limit the view stays put: it does not slide towards the point. Past a
+ * limit already (Fit can show more than a zoom goes out to), a zoom never goes the other way.
  */
 export function zoomPlan(
   cam: PlanCamera,
@@ -95,7 +150,8 @@ export function zoomPlan(
   size: Size,
   range: ZoomRange,
 ): PlanCamera {
-  const pxPerUnit = Math.min(range.max, Math.max(range.min, cam.pxPerUnit * factor));
+  const [min, max] = [Math.min(range.min, cam.pxPerUnit), Math.max(range.max, cam.pxPerUnit)];
+  const pxPerUnit = Math.min(max, Math.max(min, cam.pxPerUnit * factor));
   if (pxPerUnit === cam.pxPerUnit) return cam;
   const before = screenToPlan(cam, size, at);
   const zoomed = { ...cam, pxPerUnit };

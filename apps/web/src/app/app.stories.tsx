@@ -545,8 +545,9 @@ async function linesLayer(canvasElement: HTMLElement) {
 /**
  * The Grid and Area rows draw on the island's plan. With Grid shown, the mode's grid: tiles in
  * Items and Paths, blocks in Cliffs and Water, so a mode change swaps them. Its eye and its
- * "Always on" hide them. "Always on: Area" ticked shows every area; its eye hides them; unticked,
- * only the area under the pointer shows.
+ * "Always on" hide them. "Always on: Area" ticked shows every area's faint line and their names
+ * along the island's edges; its eye hides them; unticked, only the area under the pointer shows.
+ * Zoomed in to a few areas across, only the grid shows.
  */
 export const GridAndAreaLines: Story = {
   args: { history: memoryHistory("/petit-planet/planner") },
@@ -559,9 +560,21 @@ export const GridAndAreaLines: Story = {
     await new Promise((done) => setTimeout(done, FIT_GLIDE_MS + 150));
     // Layers starts folded in Items: open it.
     await userEvent.click(panel(canvasElement, "Layers").head);
-    const tiles = await gridFollowsTheMode(canvasElement);
+    await gridFollowsTheMode(canvasElement);
+    // Back out to the whole island: zoomed in to a few areas across, the areas' lines fade away.
+    const zoomOut = canvas.getByRole("button", { name: "Zoom out" });
+    for (let i = 0; i < 4; i++) await userEvent.click(zoomOut);
+    await new Promise((done) => setTimeout(done, FIT_GLIDE_MS + 150));
+    const tiles = await linesLayer(canvasElement);
     const areas = await areasShowAndHide(canvasElement, tiles.picture);
     await areaUnderThePointer(canvasElement, tiles, areas);
+    // Close in again and only the grid shows, every area or not.
+    await userEvent.click(canvas.getByRole("checkbox", { name: "Always on: Area" }));
+    for (let i = 0; i < 8; i++) await userEvent.click(zoomIn);
+    await new Promise((done) => setTimeout(done, FIT_GLIDE_MS + 150));
+    const near = await linesLayer(canvasElement);
+    await userEvent.click(canvas.getByRole("checkbox", { name: "Always on: Area" }));
+    await expect((await linesLayer(canvasElement)).picture).toBe(near.picture);
   },
 };
 
@@ -611,7 +624,7 @@ async function areasShowAndHide(canvasElement: HTMLElement, tiles: string) {
 async function areaUnderThePointer(
   canvasElement: HTMLElement,
   tiles: { picture: string; inked: number },
-  areas: { inked: number },
+  areas: { picture: string; inked: number },
 ) {
   const canvas = within(canvasElement);
   await expect(areas.inked).toBeGreaterThan(tiles.inked);
@@ -625,7 +638,8 @@ async function areaUnderThePointer(
   });
   const one = await linesLayer(canvasElement);
   await expect(one.inked).toBeGreaterThan(tiles.inked);
-  await expect(one.inked).toBeLessThan(areas.inked);
+  // Not every area: no names along the edges.
+  await expect(one.picture).not.toBe(areas.picture);
   await fireEvent.pointerOut(map, { relatedTarget: canvasElement.ownerDocument.body });
   await expect((await linesLayer(canvasElement)).picture).toBe(tiles.picture);
 }

@@ -1,10 +1,13 @@
 # CI, Docker, deploy and rollback
 
-> **In short:** Every push, to any branch, runs all checks and builds the Docker image. `main` only takes commits whose checks passed. Merging to `main` publishes the image to GitHub's registry. A deploy job updates the host, waits for a health check, and **rolls back by itself** if the check fails. Rolling back by hand is one button.
+> **In short:** Every pull request, and every push to `main`, runs all checks and builds the Docker image. `main` only takes commits whose checks passed. Merging to `main` publishes the image to GitHub's registry. A deploy job updates the host, waits for a health check, and **rolls back by itself** if the check fails. Rolling back by hand is one button.
 
-## CI on every push
+## CI on every pull request
 
-Today CI runs lint, typecheck and the tests (`.github/workflows/ci.yml`). The other jobs below are
+Today CI runs lint, typecheck, the builds and the tests (`.github/workflows/ci.yml`), on several
+machines at the same time; its last job, `check`, is green only when all of them are
+([How CI is split](testing.md#how-ci-is-split)). It runs on every push to a pull request and every
+push to `main`; a push to a branch with no pull request runs nothing. The other jobs below are
 added as the apps they check arrive. Docker, deploy, rollback, backups and monitoring arrive in
 [release prep](../roadmap.md#phase-8-release-prep-polish-and-audit-m--10), before 1.0.
 
@@ -36,7 +39,7 @@ flowchart LR
 
 ## Branches and versions
 
-- Work happens on a branch. CI runs on every push to it.
+- Work happens on a branch, with a pull request. CI runs on every push to it.
 - `main` is protected by a GitHub ruleset: **required status checks** (the `check` job), **block
   force pushes**, **restrict deletions**, and an empty bypass list. GitHub then refuses any commit
   on `main` whose checks haven't passed, from anyone. No pull request or review is needed.

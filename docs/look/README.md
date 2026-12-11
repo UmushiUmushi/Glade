@@ -304,8 +304,10 @@ preset's `sky`).
   hour: none from 19:00 to 14:00, then more each hour to all of it from 17:00 to 18:00, and none
   again by 19:00. So at dusk far land in the haze and the sky over it meet in one orange, and there
   is no orange rim under a blue sky.
-- **In Iso, the backdrop.** Below the horizon the sky is the hour's backdrop, which turns into the
-  sky by 12° up ([the sea and the shore](#the-sea-and-the-shore)). In Walk the sky is as above.
+- **In Iso the sky is the same sky.** It shows only when the view is tilted low. Under the
+  horizon lies the sea, which takes the sky's colour toward the horizon
+  ([the sea is the backdrop](#the-sea-is-the-backdrop-iso)). Not built yet: until Look 4.5, Iso
+  shows a pale backdrop of the hour under the horizon.
 - **Stars.** Small gold four-pointed stars, `#f6d38a`, by day and night. The sky is cut into
   patches 6° on a side, in rows up from the horizon; 45 % of them hold a star, at a chance place
   in the patch, a little turned. A star is 0.35° to 0.9° across, most of them small. Its four
@@ -325,9 +327,21 @@ preset's `sky`).
 
 ### Glow and the tone curve
 
-- **Glow.** Parts of the picture brighter than 0.8, as a light value, spread a soft glow around
-  them. The brightest parts of a sunlit spring lawn are near that mark, so the lawn glows a
-  little. The glow is added before the tone curve.
+- **Glow.** Bright parts of the picture spread a soft glow around them. The glow is what makes
+  the air of the picture look soft and warm.
+  - **What glows.** For each of red, green and blue, the part of a light value above 0.8 gives
+    0.4 of itself: `0.4 × max(0, x − 0.8)`. A light value above 13.6 counts as 13.6.
+  - **How far it spreads.** That glow is blurred four times, each time on a smaller copy of the
+    picture: 256, 128, 64 and 32 rows tall. The four blurs are added with the shares 0.3, 0.3, 0.2
+    and 0.2. So a third of the glow hugs the bright thing, and a fifth of it is a wide soft veil,
+    about a tenth of the picture across. Proposed: each blur is a soft one of a few pixels on its
+    copy ([open](#open)).
+  - **Where it goes.** The sum is added to the picture at full strength, before the tone curve.
+  - Examples at noon. A white wall in the sun has a light value near 1.76, so it sheds a glow of
+    0.38: the lawn beside it is visibly lifted. Dry sand in the sun reaches 1.43 in red, so the
+    beach glows warm, 0.25 in red and nothing in blue. The sunlit spring lawn is near 0.95 in
+    green and glows by 0.06, about 3 %. Foam and the sun glow most.
+  - Glade today draws a fainter glow than this. On [Step 1](#what-it-may-cost) there is none.
 - **The tone curve.** Each of red, green and blue goes through the same curve. For a light value
   `x`, the value on screen is
 
@@ -339,34 +353,71 @@ preset's `sky`).
 
 ### Water
 
-Ponds, rivers and the water in a pit (line 9). Like the lawn, the colours are written as they
-look in the noon sun. The rules are code in Petit Planet's `render3d/water-look.ts`, with tests.
+Ponds, rivers and the water in a pit (line 9). Inland water takes its colour from its depth, by
+the same sum as [the sea](#the-sea-and-the-shore), with its own numbers. Depths are in tiles (a
+tile is two units).
 
-- **Green and see-through.** From above, the water's own colour covers a twenty-fifth of what
-  lies under it (`opacity` 0.04). So its green is its bed's green seen through it, `#629c66`, a
-  little bluer than the lawn and about as light. Its own colour, `#a8da98`, shows in its patches.
-  Colours mix as light, not as paint, so a little of a light colour lifts a dark one a lot: with a
-  fifth of its own colour, the dark under a pit's face was mid-green.
-- **Soft round lighter patches.** The surface is cut into squares 1 unit across; four in five
-  hold one round patch, at a chance place in its square, 0.15 to 0.4 units from its middle to its
-  rim. A patch is full in its middle and fades out over the outer 60 % of it, at a chance 40 to
-  100 % of its strength. Under a full patch the water covers 25 % of what lies under it instead
-  of 4 %. So a patch is lighter, and shows most where the water lies over something dark, as on
-  the band under a pit's face in shot 8. The patches drift 0.04 units a second, all one way.
-- **No lines.** No light lines, glints or sparkles on the surface.
-- **What lies under the surface fades into the deep colour `#30343f`, a dark slate, by its
-  depth:** two thirds of it 0.12 units down, nearly all of it 0.4 units down. So a cliff's face
-  going down into the water is a dark band under the strip that shows above the water, as in
-  shots 4 and 8. Over the last 0.4 units to the bed it turns to the bed's colour, so the band meets
-  the bed softly.
-- **Under the surface the water spreads the light.** No sun's shadow falls on the bed. A face
-  under the water is lit as the bed is, from above and with no shadow, as much as the deep colour
-  or the bed's covers it. So at its foot it is the bed's colour as the bed is drawn: a sunlit wall
-  there would be lighter than the bed and show a light line along the bank.
-- **Seen from low down the water is the deep colour.** It hides what lies under it. Below a view
-  0.35 up (the sine of the angle the view meets the water) it is all deep colour; from 0.6 up it
-  is all see-through. Shot 8 is seen from about 0.86 up and shot 4 from about 0.62 up, so both see
-  in.
+Not built yet. Until Look 4.5 is built, Glade draws the water that was fitted by eye to shots 4
+and 8: a see-through green with a dark slate deep colour. Shots 4 and 8 stay the test: the rebuilt
+water replaces today's only when a person finds it closer to them.
+
+```
+ the bed, as lit   × let-through
+ + water's light   × cloudiness
+ = the water's own colour
+   then reflection, haze, glow, tone curve
+```
+
+- **The way through the water** is the sea's: `way = depth × (1 + 1 / s)`, in tiles, with `s` the
+  sine of the angle at which the view meets the water.
+- **Let-through.** For each of red, green and blue it is `e^(−k × way)`, with `k` 1.13 for red and
+  0.57 for green and for blue. The water takes red out twice as fast, so a bed under water turns
+  green, then deep green, then dark teal. Example from Iso: half a tile of water lets through 27 %
+  of the red and 52 % of the green and blue; 1 tile lets through 7 % and 27 %; 2 tiles 1 % and
+  7 %.
+- **Cloudiness** is `(1 − let-through) × c`, with `c` 0 for red, 0.305 for green and 0.266 for
+  blue.
+- **The water's light.** Unlike the sea's, it is the real light of the hour:
+  `0.08 × the sun's colour × the sine of the sun's height + 0.19 × the fill from the sky`, with
+  the colours of [light by hour](#light-by-hour). In a shadow the sun part falls away.
+- **The bed** is whatever lies under the water, lit as ground is, with the shadows that fall on
+  it. A cliff's face that goes down into the water is seen through more and more water, so it
+  darkens downward by the same rule.
+- **Deep water is a dark teal.** Past about 4 tiles of depth nothing of the bed is left: at noon
+  the water is `#002e32`. A pond is rarely that deep, so a pond is mostly its bed's colour, made
+  greener and deeper.
+
+What a person sees at noon, over a bed of the lawn's light green (`#bfe756` in the sun):
+
+| Depth        | From Iso  | From Walk | From Iso, bed in shadow |
+| ------------ | --------- | --------- | ----------------------- |
+| 0.25 tiles   | `#90d74d` | `#79ce49` | `#368832`               |
+| Half a tile  | `#63c446` | `#41b041` | `#217430`               |
+| 1 tile       | `#279a3c` | `#0e7537` | `#0a542d`               |
+| 2 tiles      | `#035835` | `#003c32` | `#01322b`               |
+| 4 and deeper | `#003232` | `#002f32` | `#00232b`               |
+
+- **Seen from low down the water is darker.** The way through it is longer, so less of the bed
+  shows: the table's Walk column. No other rule is needed for it.
+- **The sky in the water.** As on the sea, with a power of 8: the share of the mirrored sky is
+  `0.02 + 0.98 × (1 − s)⁸`. That is 2 % from Iso, 3 % from 25°, 11 % from 15°, 23 % from 10° and
+  49 % from 5°.
+- **The surface is level.** There are no waves. Two layers of fine ripples drift over it, one with
+  a pattern 6.7 tiles across at 0.13 tiles a second, one 16.7 tiles across at 0.8 tiles a second,
+  the other way. They tilt the surface by at most 8° and show only in the mirrored sky: from a low
+  view the sky in the water wavers between 2 % and 8 %. On a river the ripples run with the
+  river, at most 0.8 tiles a second.
+- **Soft round lighter patches** on the bed, where the water is 0.42 to 1 tile deep, and whole
+  from 0.56 to 0.85. So they show on the sloping banks and on a face under the water, as on the
+  band under a pit's face in shot 8, and not on a level bed a full tile down. The pattern is 4.4
+  tiles across and changes fully about every 2 seconds. At its brightest a patch adds 0.8 × the
+  sun's light on the bed, seen through the water as the bed is. There are none in a shadow.
+- **No foam, no lines.** Inland water has no foam, no light lines, no glints and no sparkles.
+- **The edge is soft.** Where the view passes through less than 0.17 tiles of water, the water is
+  see-through in proportion. So water meets its bank without a line.
+- **Wet banks.** The bed and the bank, up to a third of a tile above the water, are wet: deeper
+  and richer, as [wet sand](#the-beach) is. Proposed strength: 0.8 of the wet sand's
+  ([open](#open)).
 - **In a pit, the cliff's face shows above the water.** Over water a cliff's cap is cut short, so
   that its lowest leaves end 0.25 units over the surface. It is never cut to less than a sixth of
   a whole cap. A pit one level deep with water at the lawn's level, as in shot 8, shows a strip
@@ -374,56 +425,188 @@ look in the noon sun. The rules are code in Petit Planet's `render3d/water-look.
 
 ### The sea and the shore
 
-The sea round the island and where the beach meets it, judged in Iso next to
-`iso-island-with-sea-grid-labels.webp` (issue #112). Distances are in tiles out from the map's
-edge, where the beach ends. As for the lawn, the colours are written as they look in the noon sun,
-the same at every hour; the light of the hour does the rest. The rules are code in Petit Planet's
-`render3d/sea-look.ts`, with tests; the numbers are `look/planet.json`'s `shared.sea`.
+The sea round the island, and the beach where the two meet. Distances are in tiles from the
+waterline, the line where still water meets the sand: "out" is toward the open sea, "in" is toward
+the land. Depths are in tiles too (a tile is two units). On Glade's map the waterline is the map's
+edge, where the beach ends.
 
-- **One ramp for the sand and the sea.** The beach's sand and the sea take their colours from one
-  ramp by the distance from the map's edge. So where the two surfaces meet, at the map's straight
-  edge, both sides have the same colour and no line shows.
-- **Dry sand, then wet.** About 1.5 tiles in from the edge (the sand's `wetWidth`) the sand
-  `#f0e2b6` turns to wet sand `#d9c79a`. How far in the wet band reaches waves along the beach,
-  by up to a third of it, in waves about 3 tiles long. The sand's grain fades out over the wet band.
-- **The water's edge.** On the last 0.35 tiles of the beach and the first 1.5 tiles of the sea:
-  the wet sand with three quarters of the shallow water's colour over it. The sand seems to show
-  through the shallowest water.
-- **A thin line of foam**, `#f5fbf8`, 0.22 tiles across and 0.3 tiles out, waving in and out by
-  0.15 tiles in waves about 3 tiles long. It lies on the water and never on the sand. Close in it
-  thins to a thread here and there, so it reads as lace. From far it is an even, fainter line at
-  least a pixel and a half across, so it never flickers.
-- **Shallow, then deep.** Light shallow water `#a3e2ea` for the first 3 tiles, turning to a deeper
-  blue `#4aa9d6` by 20 tiles out. Never one flat colour.
-- **Soft lighter patches, close in.** Round patches as on [water](#water), larger (squares 5 units
-  across, 0.8 to 2.2 units from middle to rim), lifting the sea 40 % of the way to the foam's
-  colour. They show whole while a pixel spans a fiftieth of a tile or less and are gone when it
-  spans a sixteenth, so from Fit the sea is calm.
-- **Lit as the ground is**, facing up, with no shading of its own. In Walk it takes the
-  [haze](#haze); in Iso it fades into the backdrop instead.
-- **No wall at the edge.** The sea lies 0.05 levels under the beach, so the beach's skirt at the
-  map's edge is a hair tall. It is coloured as the sand's last tile, so no straight cut shows.
+Not built yet. Until Look 4.5 is built, Glade draws the sea of issue #112: colours by the distance
+from the map's edge, on a pale backdrop.
 
-**The backdrop (Iso).** Each hour has a soft pale colour, the sky's `backdrop`, shown as written:
-`#f2e4e2` at 07:00, `#d9eef4` at 12:00, `#f5dccb` at 16:30 and `#22375c` at 21:00, blended between
-by the hour. At dawn and noon it is bright enough for the [glow](#glow-and-the-tone-curve), which
-lifts it and what stands in front of it by a step or two, as it does anything that bright. Iso
-stands the island on it:
+**The sea's colour comes from its depth.** Nothing is painted by the distance from the shore. Each
+spot of the sea is worked out from how much water the view passes through there:
 
-- Below the horizon the sky is the backdrop. Above the horizon the backdrop turns into the sky by
-  12° up, so tilted low the sky shows, with no line where it begins.
-- The sea fades into the backdrop from 22 to 120 tiles out, and within 8° under the horizon. Tilted
-  low, the far sea is squeezed into a few rows of the picture; by its angle it still fades over
-  many.
-- With the whole island in view (Fit) the sea also fades into it toward the view's edges, from
-  0.8 of the way from the middle to the edge, round a rounded box, to all of it a little past the
-  edge. This is whole while the view shows nine tenths of what it shows at Fit or more, eases off
-  as the view closes in, and is gone once it shows a third. Only the sea fades; the island never
-  does. The fade is part of the chain, toward the hour's own backdrop before the tone curve: no
-  vignette is laid over the finished picture.
+```
+ the bed, as lit   × let-through
+ + water's light   × cloudiness
+ = the sea's own colour
+   then reflection, glow, tone curve
+```
 
-So at Fit and at every tilt Iso goes to there is no horizon line and no band edge. Walk keeps its
-own sky and horizon.
+- **The way through the water.** `way = depth × (1 + 1 / s)`, in tiles, and never more than 83.
+  `s` is the sine of the angle at which the view meets the water: 1 from straight above, 0.77 from
+  Iso's 50°, 0.41 from Walk's 24.5°. So from a low view the same water looks deeper.
+- **Let-through** is how much of the bed's colour the water lets pass. It is read from a strip of
+  nine evenly spaced colours, at the place `1 − e^(−0.1875 × way)` along the strip, blended as
+  light values: `#ffffff`, `#d5ffff`, `#a4fefe`, `#72eaf5`, `#41c7e1`, `#1999c0`, `#036995`,
+  `#003958`, `#000203`. The water takes the red out first, so sand under shallow water turns mint,
+  then turquoise. Example from Iso: under 1 tile of water the bed keeps `#7eeef7` of its colour,
+  under 3 tiles `#08749e`, under 5 tiles almost nothing.
+- **Cloudiness** is how much of the water's own light shows. It is read the same way, at the place
+  `1 − e^(−0.225 × way)`, from nine greys: `#000000`, `#444444`, `#777777`, `#9b9b9b`, `#b7b7b7`,
+  `#cccccc`, `#dedede`, `#ececec`, `#f1f1f1`. As a light value the last one is 0.88. Example from
+  Iso: 0.16 under half a tile of water, 0.62 under 2 tiles, 0.86 under 5.
+- **The water's light** is `0.56 × the water's sky colour + 0.05 × the water's sun colour`, both of
+  the hour, from the table below. It is a light value as it stands: the sun and the fill of
+  [light by hour](#light-by-hour) do not multiply it. In a shadow the sun part falls away, and
+  under a cloud's shadow as much of it as the cloud takes.
+- **The bed** is wet sand ([the beach](#the-beach) below), lit as the beach is: the sun, the fill,
+  and the shadows that fall on it.
+
+| Hour           | The water's sun colour | The water's sky colour | Deep sea, on screen |
+| -------------- | ---------------------- | ---------------------- | ------------------- |
+| 23:00 to 01:00 | `#00d9d9`              | `#00687d`              | `#005162`           |
+| 05:00          | `#00bccb`              | `#00687d`              | `#004d60`           |
+| 06:00          | `#69da9a`              | `#008995`              | `#086d70`           |
+| 07:00          | `#bbff00`              | `#00cbcb`              | `#1aa69b`           |
+| 10:00 to 14:00 | `#00ff70`              | `#00a5e0`              | `#0089ae`           |
+| 17:00          | `#ff7300`              | `#265858`              | `#353731`           |
+| 18:00          | `#ff8800`              | `#405a5a`              | `#403a32`           |
+| 19:00          | `#00cbcb`              | `#00677d`              | `#004f60`           |
+
+Colours blend evenly between the hours of the table.
+
+- **Deep sea.** Where the water is deeper than about 6 tiles the bed is gone and the cloudiness is
+  full. So the open sea is one colour, 0.88 × the water's light: the last column. It is a teal blue
+  by day, a green teal at dawn, a dark warm grey at dusk and a dark teal at night. A shadow on deep
+  sea is faint: at noon `#007aac` beside `#0089ae`.
+- **The bed's shape.** From the waterline the sand runs on under the water and falls away:
+  `depth = 0.12 × d + 0.033 × d²` for a spot `d` tiles out, to 6.2 tiles deep at 12 tiles out, and
+  level from there. Proposed: the game's own slope is not known ([open](#open)).
+
+What a person sees from Iso, by the two rules together:
+
+| Tiles out  | Depth | At 12:00  | At 16:30  |
+| ---------- | ----- | --------- | --------- |
+| 1          | 0.15  | `#ebbc83` | `#e49547` |
+| 2          | 0.37  | `#dbbf8d` | `#d3974c` |
+| 3          | 0.66  | `#bdc39b` | `#b59954` |
+| 4          | 1.0   | `#90bfa6` | `#8c935a` |
+| 5          | 1.4   | `#59b6ad` | `#5e865d` |
+| 6          | 1.9   | `#2aabaf` | `#3d775d` |
+| 8          | 3.1   | `#0396b1` | `#2c5c5b` |
+| 10         | 4.5   | `#008eb0` | `#2d5057` |
+| 12 and out | 6.2   | `#008bae` | `#2e4c55` |
+
+So at noon the sand shows through the first 3 tiles, the water is mint and turquoise from 4 to 6,
+and teal blue from 8 tiles out to the horizon. No band has an edge: the colour changes smoothly
+because the depth does.
+
+**The sky in the sea.** The sea mirrors the sky, a little from above and wholly at the horizon.
+
+- The share of the mirrored sky is `0.02 + 0.98 × (1 − s)⁹`, with `s` as above. That is 2 % from
+  30° up to straight above, 3 % at 25°, 9 % at 15°, 20 % at 10°, 45 % at 5°, 73 % at 2° and all of
+  it at 0°.
+- The sea's colour is its own colour and the sky's, mixed by that share. The sky's colour is taken
+  where the mirrored view points: the sky's colours of [the sky](#the-sky), without its sun, stars
+  and clouds.
+- So at the horizon the sea is exactly the sky's colour at the horizon. There is no line where the
+  sea ends, at any hour.
+
+**How the sea is lit.** Only as above: the water's light is its own, the bed takes the sun, the
+fill and shadows, and the sky is mirrored. The sea has no shading of its own and no sparkles.
+After that the sea goes through the chain as everything does: [haze](#haze) in Walk (none in Iso,
+see below), [glow](#glow-and-the-tone-curve), tone curve.
+
+**Waves.**
+
+- **The open sea is nearly flat.** A slow swell, at most 0.07 tiles high near the shore and half
+  that from 25 tiles out. Its pattern is 8 tiles across and takes 20 seconds to come round. It
+  bends the mirrored sky a little and shows only from a low view.
+- **Shore waves.** Within 14 tiles of the waterline, and at full strength within 11, waves roll
+  in. Their crests follow the shore's outline, 3.4 tiles apart, and move in at half a tile a
+  second: one reaches the sand every 6.8 seconds. A crest is at most 0.2 tiles high. Crest lines
+  bend gently, by up to 2.7 tiles over a stretch of about 90 tiles, so they are never ruled lines.
+- **The water's edge moves.** Each wave pushes the water's edge up the sand, at most 1.2 tiles in
+  from the waterline, and lets it fall back to at most half a tile out.
+- **A soft shadow under each crest.** Where the water is deeper than half a tile, the bed under a
+  crest is up to half as bright.
+
+**Foam.** Foam is a white, `#f3f3f3`, lit as the ground is (sun, shadows, fill) and with 1.25 ×
+the water's light added, so foam in shade is a pale blue, never grey. In the noon sun it is white;
+in noon shade `#b0def5`; at 16:30 in the sun `#fbefdd`. There are three kinds, all within 10
+tiles of the waterline:
+
+- **On the crests:** a thin broken line on the front tenth of each wave.
+- **The run-up:** a sheet of foam that each wave carries up the sand. It breaks into lace and
+  thins as it climbs, and it reaches as far as the water's edge does.
+- **Along the waterline:** a band of lace that is always there, thickest from the waterline to 1.5
+  tiles out and gone by 7 tiles out.
+- Foam lies on water only. Where the water is thinner than 0.08 tiles the foam fades out with it.
+- The bed under foam is up to three quarters darker: foam casts a shadow down.
+- The lace is Glade's own pattern, with holes from half a tile to 2 tiles across. It drifts with
+  the wave that carries it.
+
+**Light patches on the bed.** The soft round lighter patches of [water](#water), on the sea's bed.
+
+- They show where the water is 0.25 to 2.1 tiles deep, and whole from 0.7 to 1.6. So they form a
+  ring in the shallows, about 1.5 to 6 tiles out, and never show on the open sea.
+- The pattern is 4.6 tiles across and shimmers: it changes fully about every 2 seconds.
+- A patch is sunlight (or moonlight) gathered on the bed: at its brightest it adds 1.3 × the sun's
+  light on the bed. It is seen through the water, so it takes the let-through as the bed does.
+  There are none in a shadow.
+
+**The water's edge is soft.** Water thinner than 0.08 tiles is see-through in proportion: half as
+thin, half as visible. At the very edge there is nothing, so the edge is never a line.
+
+#### The beach
+
+- **Sand is one colour**, `#de9e75`, a warm peach, at every hour and in every season. The light
+  does the rest: in the noon sun it shows as `#f8d5a5`, in noon shade as `#a08374`, at 16:30 in
+  the sun as `#f2b162`. Proposed: the exact peach is checked on a picture of the game
+  ([open](#open)).
+- **Wet sand is deeper and richer.** For each of red, green and blue, as a light value `c`, wet
+  sand is `c × (0.5 + 0.5 × c)`. For the sand's peach that is `#d0845b`: in the noon sun
+  `#f2bb7e`.
+- **Where the sand is wet.** Dry from 2.1 tiles in from the waterline; evenly wetter from there to
+  1.1 tiles in; fully wet from there out, and under the water. This band does not move with the
+  waves.
+- **The shine follows the water.** Where the water's edge has just been, the sand shines: it
+  mirrors the sky faintly, 3 % from above and more from a low view, as the sea does. The shine
+  follows the edge up and down the sand and fades within a second after the water leaves. Sand
+  under water does not shine; the water over it does.
+- **Grain.** The sand's fine grain is Glade's own and fades out over the wet band.
+- **No step, no wall.** The beach runs on under the water as the bed. At the waterline the water
+  has no depth and shows the wet sand under it, so the two meet without a line.
+- **Glade's beach is flat.** In the game the beach slopes down into the sea, and sand is wet by
+  its height over the water. Glade's beach is flat, because the map is, so the sand is wet by its
+  distance from the waterline instead; the numbers above are the game's on its own slope.
+
+#### The sea is the backdrop (Iso)
+
+In Iso the island stands in open sea, and the sea is all there is behind it.
+
+- **To every edge.** The sea runs out to every edge of the view, at every zoom and every tilt
+  Iso goes to. Nothing else lies behind the island: no backdrop colour, no fade to white or to any
+  pale colour, no fade toward the view's edges and no dark corners.
+- **Deeper with distance, by its depth.** From the waterline the sea goes from sand through mint
+  and turquoise to the deep sea's colour of the hour by 12 tiles out, as in the table above. From
+  there it is that one colour to the edges of the view.
+- **No haze on the sea in Iso.** The island takes haze past the map as before; the sea takes none.
+- **At Fit no sky shows in the sea.** Iso opens looking 50° down through a lens of 35°, so the
+  view meets the water at 32° or more everywhere, and the mirrored sky is 2 % of the sea's colour.
+  Example: at noon all four corners of the view are the deep sea's `#0089ae`.
+- **Tilted low, the sea meets the sky without a band.** Lower than about 28°, the top of the view
+  meets the water at under 10°, and the far sea takes more and more of the sky's colour, by the
+  rule above. At Iso's lowest tilt (15°) the horizon is in view: the sea there is exactly the
+  sky's colour at the horizon, and above it is the sky of [the sky](#the-sky), as in Walk. No row
+  of the picture differs from the next by a step.
+- **Calm from far.** Seen from far, a foam line or a patch thinner than a pixel and a half blends
+  into an even, fainter tone. Nothing flickers when the view moves.
+- **Clouds' shadows are faint on the sea**, as any shadow on deep water is.
+
+Walk has the same sea. There the world is curved, so the sea turns away toward the horizon and
+takes the sky sooner; it takes the [haze](#haze) as the land does.
 
 ### Items
 
@@ -463,6 +646,25 @@ build that follows the rules lands on these within a small margin.
 | Summer, deep green  | `#52bb2e`          | `#5bc432`          | `#1e711d` |
 
 Reference 15 shows `#b0d858` on its open lawn and `#c2e75e` on its sunlit plateau.
+
+The sand and the sea, worked the same way: a flat beach and the sea seen from Iso's 50°, with no
+haze, no glow, no foam, no patches and no mirrored sky (which adds 2 % of the sky's colour). At
+12:00 the sun is 60° up; at 16:30, Glade's Dusk stop, 28° up.
+
+| Part                   | At 12:00  | At 16:30  |
+| ---------------------- | --------- | --------- |
+| Dry sand, in sun       | `#f8d5a5` | `#f2b162` |
+| Dry sand, in shadow    | `#a08374` | `#d17739` |
+| Wet sand, in sun       | `#f2bb7e` | `#ec9444` |
+| Water half a tile deep | `#d0c194` | `#c8984f` |
+| Water 1 tile deep      | `#92bfa6` | `#8d9359` |
+| Water 2 tiles deep     | `#24a8b0` | `#39745d` |
+| Water 4 tiles deep     | `#0191b1` | `#2d5459` |
+| Deep sea               | `#0089ae` | `#2e4a54` |
+| Deep sea, in a shadow  | `#007aac` | `#0a4153` |
+
+At 17:30 the deep sea is `#3b3832` and at 21:00 `#005061`. No picture of the game's sea is on the
+shelf yet, so these are the rules' own values and not yet a match with the game ([open](#open)).
 
 ## Five checks
 
@@ -505,18 +707,19 @@ deviation over its mean.
 Each line is what the game shows, with the reference pictures that show it. Glade's picture of the
 same spot passes a line when a person can see the same thing in it.
 
-| #   | Part            | The game shows                                                                                                                                                                                   | Pictures      | Glade today                                                                                                                                                                                                                                       |
-| --- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Lawn            | Two greens by season and hour, mixed in soft areas. Deeper near the camera, light and even far away. Leaf tufts near the camera only, in the lawn's own colour.                                  | 2, 3, 11, 15  | Two greens by season and hour, mixed in soft areas about 8 tiles across, one even green far off (from 40 to 75 tiles). Tufts by distance from the camera: all to 15 tiles, none past 42. Deeper near the camera.                                  |
-| 2   | Light patches   | Soft cloud shadows drift over everything; between them the ground is slightly brighter. No dark patches.                                                                                         | 15            | Soft cloud shadows drift over lawn, cliffs, paths, items and the sea. Their strength is proposed.                                                                                                                                                 |
-| 3   | Top of a cliff  | A thick, rounded cap of grass, like a trimmed hedge. Big round leaves hang over the face. The cap is dark underneath. From far its edge is a sharp, small leaf line. Cap and lawn are one green. | 6, 10, 13, 15 | A thick, round cap, its leaves over the face, dark low down. The face is in its shade under it. From far a small leaf line. Cap and lawn are one green.                                                                                           |
-| 4   | Foot of a cliff | Leaves of the lawn stand in front of the foot of the face.                                                                                                                                       | 1, 10         | Two rows of the lawn's leaves stand over the foot of the face. Compared with shot 13.                                                                                                                                                             |
-| 5   | Shadows         | The lit colour without the sun: on grass a deeper, cooler green, never grey and never near black. Small, at the foot of the thing. Soft at the rim.                                              | 2, 8, 12, 15  | The lit colour without the sun, on everything. On grass soft at the rim from far. The rim is not softer far from its thing yet.                                                                                                                   |
-| 6   | Face of a cliff | A low cliff: light salmon with soft bands. A tall cliff: stripes of pink, lavender and purple. The bands have clean edges.                                                                       | 3, 10, 15     | A low cliff: light salmon, one soft band low down, no hard lines. A tall cliff: stripes of pink, rose, lavender and purple, clean edges. Compared with 3, 10, 13.                                                                                 |
-| 7   | Distance        | Sharp all over, in Iso and in Walk. Far cliffs fade into haze: blue by day, orange at dusk.                                                                                                      | 1, 3, 15      | Sharp all over. Far things fade into the haze of the table. At dusk the sky takes the haze's orange low down. The thin low haze is not built.                                                                                                     |
-| 8   | Sky             | A few small gold stars with four points. A glowing sun in the shape of a paw. Small flat clouds.                                                                                                 | 3, 10         | A few small gold stars with four points. A round sun that glows; the paw is a cosmetic option in the game, not drawn. Small flat clouds over the far cliffs. Deep blue above, light at the horizon, orange there at dusk. Compared with 3 and 10. |
-| 9   | Water           | Green and see-through, with soft round lighter patches. In a pit, the cliff's face shows above the water.                                                                                        | 4, 8          | Green and see-through, with soft round lighter patches and no lines. In a pit the face shows above the water, a dark band under it. Compared with 4 and 8.                                                                                        |
-| 10  | Night           | Moonlight is blue-grey and about half as bright as the sun. The lawn turns blue-green. Cliff faces turn purple. Shadows stay.                                                                    | 14            | Blue-grey moonlight, about half as bright as the noon sun. The lawn blue-green, a little greener near the camera than in shot 14. Cliff faces purple. Shadows deeper than the lawn, never near black. Compared with shot 14.                      |
+| #   | Part            | The game shows                                                                                                                                                                                                                         | Pictures      | Glade today                                                                                                                                                                                                                                       |
+| --- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Lawn            | Two greens by season and hour, mixed in soft areas. Deeper near the camera, light and even far away. Leaf tufts near the camera only, in the lawn's own colour.                                                                        | 2, 3, 11, 15  | Two greens by season and hour, mixed in soft areas about 8 tiles across, one even green far off (from 40 to 75 tiles). Tufts by distance from the camera: all to 15 tiles, none past 42. Deeper near the camera.                                  |
+| 2   | Light patches   | Soft cloud shadows drift over everything; between them the ground is slightly brighter. No dark patches.                                                                                                                               | 15            | Soft cloud shadows drift over lawn, cliffs, paths, items and the sea. Their strength is proposed.                                                                                                                                                 |
+| 3   | Top of a cliff  | A thick, rounded cap of grass, like a trimmed hedge. Big round leaves hang over the face. The cap is dark underneath. From far its edge is a sharp, small leaf line. Cap and lawn are one green.                                       | 6, 10, 13, 15 | A thick, round cap, its leaves over the face, dark low down. The face is in its shade under it. From far a small leaf line. Cap and lawn are one green.                                                                                           |
+| 4   | Foot of a cliff | Leaves of the lawn stand in front of the foot of the face.                                                                                                                                                                             | 1, 10         | Two rows of the lawn's leaves stand over the foot of the face. Compared with shot 13.                                                                                                                                                             |
+| 5   | Shadows         | The lit colour without the sun: on grass a deeper, cooler green, never grey and never near black. Small, at the foot of the thing. Soft at the rim.                                                                                    | 2, 8, 12, 15  | The lit colour without the sun, on everything. On grass soft at the rim from far. The rim is not softer far from its thing yet.                                                                                                                   |
+| 6   | Face of a cliff | A low cliff: light salmon with soft bands. A tall cliff: stripes of pink, lavender and purple. The bands have clean edges.                                                                                                             | 3, 10, 15     | A low cliff: light salmon, one soft band low down, no hard lines. A tall cliff: stripes of pink, rose, lavender and purple, clean edges. Compared with 3, 10, 13.                                                                                 |
+| 7   | Distance        | Sharp all over, in Iso and in Walk. Far cliffs fade into haze: blue by day, orange at dusk.                                                                                                                                            | 1, 3, 15      | Sharp all over. Far things fade into the haze of the table. At dusk the sky takes the haze's orange low down. The thin low haze is not built.                                                                                                     |
+| 8   | Sky             | A few small gold stars with four points. A glowing sun in the shape of a paw. Small flat clouds.                                                                                                                                       | 3, 10         | A few small gold stars with four points. A round sun that glows; the paw is a cosmetic option in the game, not drawn. Small flat clouds over the far cliffs. Deep blue above, light at the horizon, orange there at dusk. Compared with 3 and 10. |
+| 9   | Water           | Green and see-through, with soft round lighter patches. In a pit, the cliff's face shows above the water.                                                                                                                              | 4, 8          | Green and see-through, with soft round lighter patches and no lines. In a pit the face shows above the water, a dark band under it. Compared with 4 and 8.                                                                                        |
+| 10  | Night           | Moonlight is blue-grey and about half as bright as the sun. The lawn turns blue-green. Cliff faces turn purple. Shadows stay.                                                                                                          | 14            | Blue-grey moonlight, about half as bright as the noon sun. The lawn blue-green, a little greener near the camera than in shot 14. Cliff faces purple. Shadows deeper than the lawn, never near black. Compared with shot 14.                      |
+| 11  | Sea and shore   | Peach sand, deeper and richer where it is wet. Water see-through at its edge, mint and turquoise over the shallows, one deep teal blue beyond, out to the horizon. Waves roll in with lace foam. The sea meets the sky without a line. | None yet      | The sea of #112: colours by distance from the map's edge, fading into a pale backdrop. Rebuilt in Look 4.5.                                                                                                                                       |
 
 How the lawn got here. Lines 1, 2 and 5 were first built to shots 2, 4, 11 and 12 alone (Look 2),
 and compared near the spots of those shots: shot 2 ([picture](media/look-2-shot-02.png), the "Shot
@@ -655,7 +858,11 @@ with fewer tufts still shows the plan.
 | Step 2 | Step 1, and simpler shadows                                           | Shadows have a rougher edge                        |
 | Step 3 | Step 2, and fewer pixels                                              | The whole picture is a little less sharp           |
 
-- Every colour, the light, the haze and the tone curve are the same on every step.
+- Every colour, the light, the haze and the tone curve are the same on every step. The sea's
+  colour by depth, its mirrored sky and its foam are too.
+- The sea may cost no more than it does today: in Iso a frame takes at most 10 % longer than
+  before Look 4.5. Proposed: from Step 2 down the sea drops its light patches and the shadow under
+  its crests, and from Step 3 the sand's shine.
 - Glade picks the step by itself. It starts at Full, and steps down when the frame rate stays under
   30 frames a second.
 - A person can pick a step in Settings instead. Glade then leaves the step alone.
@@ -672,37 +879,47 @@ steps; the names of the steps in Settings (Auto, High, Medium, Low, Lowest).
   reference 15. Later.
 - Summer and autumn as seasons a person can pick. Their lawn colours are in the table for the day
   they are added.
+- On the sea and on inland water: the sun's own glint (a small mirror image of the sun, seen only
+  along its mirror line), trees and cliffs mirrored in the water, light shafts from the sun, and
+  rings where a figure wades. Later.
+- Water that changes with the weather: under rain the game's inland water turns cloudier.
+- A sloped beach, and sand that is wet from rain.
 
 ## Decisions
 
-| Decision                                                                                                                                                                                              | Reason                                                                                                                                                                                                                                                                                                                                                        |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The game is the yardstick for the 3D look, and its exact look and feel is the goal.                                                                                                                   | Each planner looks like its game, and a plan can be trusted only as far as its picture matches.                                                                                                                                                                                                                                                               |
-| No game files. Painted and modelled parts are Glade's own, drawn to match.                                                                                                                            | The live site sends its files to every visitor, so the risk is the site itself. Rules and numbers carry the colour and the light without any file.                                                                                                                                                                                                            |
-| Glade may copy how others light such models, with its own data.                                                                                                                                       | A way of lighting is a method, not a file: colour strips for light, ink lines, soft dark in creases, rim and fill lights.                                                                                                                                                                                                                                     |
-| The fourteen beta calibration screenshots are the reference set for shapes and sizes; reference 15 is it for colour and light.                                                                        | The beta shots were taken close, with a low sun. Reference 15 is in full sun, and the rules of this page land on its colours.                                                                                                                                                                                                                                 |
-| The terrain lines are worked in the order of the table, the lawn first.                                                                                                                               | The lawn covers most of every picture, so fixing it changes the most.                                                                                                                                                                                                                                                                                         |
-| On a slow device the look gives way in fixed steps, and 30 frames a second holds.                                                                                                                     | A planner that stutters is hard to use. This answers roadmap Q-30 for graphics quality and shadows.                                                                                                                                                                                                                                                           |
-| Walk is the game's camera, with a plain figure made by Glade. The zoom moves the view nearer or farther, and no longer walks.                                                                         | Every reference shot is taken from that camera, and the figure gives the scale. Zooming as the game does lets a person match a zoomed shot.                                                                                                                                                                                                                   |
-| Walk zooms the lens, as the game does: the camera stays where it is.                                                                                                                                  | One camera place with a lens per shot fits shots 1, 2 and 3 better than a camera that moves nearer, and only that way does shot 2 line up.                                                                                                                                                                                                                    |
-| The picture is made by one chain: base colour, light, haze, glow, tone curve. Nothing changes colour after the tone curve.                                                                            | Worked by hand, the chain turns the spring lawn's green into the lawn colour of reference 15. Hand-tuned contrast and saturation cannot do that every hour.                                                                                                                                                                                                   |
-| The lawn has two greens per season and hour, mixed by a pattern on the ground. The lightness level is gone.                                                                                           | One green made lighter stays blue-ish; the lawn's light green is yellower. No level on the sheet could match.                                                                                                                                                                                                                                                 |
-| Grass detail, the lawn's near tint and how much of its pattern shows depend on the distance from the camera along the ground, and on nothing else.                                                    | Fading leaves by their size on screen left the middle of the lawn smooth and its edges textured. One rule for the whole picture cannot do that.                                                                                                                                                                                                               |
-| A shadow takes away the sun only. Its colour comes from the fill light.                                                                                                                               | That is why a shadow on the lawn is a deeper, cooler green at noon and a warmer one at dusk, with no tint to tune per hour.                                                                                                                                                                                                                                   |
-| The brighter areas on the lawn are gaps between drifting cloud shadows, and they fall on everything.                                                                                                  | Painted on the lawn alone, they stop at a cliff or a path, which reads as a stain.                                                                                                                                                                                                                                                                            |
-| Nothing is blurred by distance, in Iso or in Walk. Distance adds haze.                                                                                                                                | Nothing in the reference pictures is blurred, and a blurred far half reads as mud.                                                                                                                                                                                                                                                                            |
-| "Quality before exact colour" was a step on the way, not a rule. The five qualities stay as checks.                                                                                                   | The fault at the time was quality, so colour waited. The goal was always the game's exact look, quality included.                                                                                                                                                                                                                                             |
-| Until a part has its base colours, Glade reads its colour as how the part looks in the noon sun, and works the base colour out.                                                                       | Glade's colours for cliffs, sand, water, paths and items were picked off pictures taken in the sun. Read this way they stay as they are at noon, and every shadow and every other hour follows the chain.                                                                                                                                                     |
-| An item's shade is a deeper tone of its own colour: the deep end of its colour strip, lit by the fill's brightness only.                                                                              | Lit by the chain's fill, a shaded side took the sky's colour: a grey stone turned blue-grey at noon, and bark near black at night. The game's posts in shot 5 are a deeper brown on the side away from the sun. Each colour's own strip keeps its hue at every hour.                                                                                          |
-| Iso keeps the ground flat and looks through a gentle lens (35° from top to bottom), north up and square to the screen, 50° down.                                                                      | With no lens every tile was the same size near and far, so nothing told the eye which side was far: from a corner the island read as a skewed board. A mild lens makes the far side a little narrower and the view calm, as a tabletop looks, and rows stay straight on flat ground (Q-61). Haze, grass detail and the sky go by the real camera, as in Walk. |
-| In Iso the haze begins past the map, at its corner farthest from the camera, and never nearer than behind what the camera looks at.                                                                   | Iso's camera stands far from the island. Measured from the camera, the whole island would lie in haze; begun past the map, the island is clear. Since #112 the sea takes no haze in Iso: it fades into the backdrop instead.                                                                                                                                  |
-| From far off the clouds' shadows are faint: a quarter of their strength once the view takes in a cloud and a half.                                                                                    | Over the whole island in Iso a few big cloud shadows blotch the lawn. In Walk and close in they are whole, as in the game.                                                                                                                                                                                                                                    |
-| Far off the lawn is one even green: its pattern fades from 40 tiles from the camera to 75, along the ground.                                                                                          | The game shows its lawn light and even far away. Over the whole island in Iso the pattern's light and deep areas, 8 tiles across, blotched the lawn more than the clouds' shadows did.                                                                                                                                                                        |
-| The sky's stars, sun and clouds are Glade's own shapes, made by formulas. The sun is round, and its shape is one setting.                                                                             | No game files. The game's paw sun is a cosmetic option: a later shape is one more name for the setting, not a new sky.                                                                                                                                                                                                                                        |
-| Until the thin low haze is built, the sky takes the haze's far colour low down, as much as the hour says.                                                                                             | Far land fades into that colour. A sky of another colour over it draws a rim the game does not show (Iso at 17:30).                                                                                                                                                                                                                                           |
-| Iso stands the island on a backdrop, a soft pale colour of the hour. Below the horizon the sky is the backdrop; the sea fades into it far out, near the horizon and, at Fit, toward the view's edges. | The game's tabletop view shows the island on calm pale water with no horizon (`iso-island-with-sea-grid-labels.webp`). With the sky behind the sea Iso drew a band edge where they met, and tilted low a hard line (#112).                                                                                                                                    |
-| The beach's sand and the sea take their colours from one ramp by the distance from the map's edge, and the foam lies on the water.                                                                    | They are two surfaces meeting at the map's straight edge. Two colours there draw a ruled line, the hard straight cut of #112.                                                                                                                                                                                                                                 |
-| Only the sea fades toward the view's edges, and only toward the backdrop.                                                                                                                             | The island is what the view is for. A vignette laid over the finished picture would change colours after the tone curve, which the chain does not allow.                                                                                                                                                                                                      |
+| Decision                                                                                                                                                                                                                  | Reason                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The game is the yardstick for the 3D look, and its exact look and feel is the goal.                                                                                                                                       | Each planner looks like its game, and a plan can be trusted only as far as its picture matches.                                                                                                                                                                                                                                                               |
+| No game files. Painted and modelled parts are Glade's own, drawn to match.                                                                                                                                                | The live site sends its files to every visitor, so the risk is the site itself. Rules and numbers carry the colour and the light without any file.                                                                                                                                                                                                            |
+| Glade may copy how others light such models, with its own data.                                                                                                                                                           | A way of lighting is a method, not a file: colour strips for light, ink lines, soft dark in creases, rim and fill lights.                                                                                                                                                                                                                                     |
+| The fourteen beta calibration screenshots are the reference set for shapes and sizes; reference 15 is it for colour and light.                                                                                            | The beta shots were taken close, with a low sun. Reference 15 is in full sun, and the rules of this page land on its colours.                                                                                                                                                                                                                                 |
+| The terrain lines are worked in the order of the table, the lawn first.                                                                                                                                                   | The lawn covers most of every picture, so fixing it changes the most.                                                                                                                                                                                                                                                                                         |
+| On a slow device the look gives way in fixed steps, and 30 frames a second holds.                                                                                                                                         | A planner that stutters is hard to use. This answers roadmap Q-30 for graphics quality and shadows.                                                                                                                                                                                                                                                           |
+| Walk is the game's camera, with a plain figure made by Glade. The zoom moves the view nearer or farther, and no longer walks.                                                                                             | Every reference shot is taken from that camera, and the figure gives the scale. Zooming as the game does lets a person match a zoomed shot.                                                                                                                                                                                                                   |
+| Walk zooms the lens, as the game does: the camera stays where it is.                                                                                                                                                      | One camera place with a lens per shot fits shots 1, 2 and 3 better than a camera that moves nearer, and only that way does shot 2 line up.                                                                                                                                                                                                                    |
+| The picture is made by one chain: base colour, light, haze, glow, tone curve. Nothing changes colour after the tone curve.                                                                                                | Worked by hand, the chain turns the spring lawn's green into the lawn colour of reference 15. Hand-tuned contrast and saturation cannot do that every hour.                                                                                                                                                                                                   |
+| The lawn has two greens per season and hour, mixed by a pattern on the ground. The lightness level is gone.                                                                                                               | One green made lighter stays blue-ish; the lawn's light green is yellower. No level on the sheet could match.                                                                                                                                                                                                                                                 |
+| Grass detail, the lawn's near tint and how much of its pattern shows depend on the distance from the camera along the ground, and on nothing else.                                                                        | Fading leaves by their size on screen left the middle of the lawn smooth and its edges textured. One rule for the whole picture cannot do that.                                                                                                                                                                                                               |
+| A shadow takes away the sun only. Its colour comes from the fill light.                                                                                                                                                   | That is why a shadow on the lawn is a deeper, cooler green at noon and a warmer one at dusk, with no tint to tune per hour.                                                                                                                                                                                                                                   |
+| The brighter areas on the lawn are gaps between drifting cloud shadows, and they fall on everything.                                                                                                                      | Painted on the lawn alone, they stop at a cliff or a path, which reads as a stain.                                                                                                                                                                                                                                                                            |
+| Nothing is blurred by distance, in Iso or in Walk. Distance adds haze.                                                                                                                                                    | Nothing in the reference pictures is blurred, and a blurred far half reads as mud.                                                                                                                                                                                                                                                                            |
+| "Quality before exact colour" was a step on the way, not a rule. The five qualities stay as checks.                                                                                                                       | The fault at the time was quality, so colour waited. The goal was always the game's exact look, quality included.                                                                                                                                                                                                                                             |
+| Until a part has its base colours, Glade reads its colour as how the part looks in the noon sun, and works the base colour out.                                                                                           | Glade's colours for cliffs, sand, water, paths and items were picked off pictures taken in the sun. Read this way they stay as they are at noon, and every shadow and every other hour follows the chain.                                                                                                                                                     |
+| An item's shade is a deeper tone of its own colour: the deep end of its colour strip, lit by the fill's brightness only.                                                                                                  | Lit by the chain's fill, a shaded side took the sky's colour: a grey stone turned blue-grey at noon, and bark near black at night. The game's posts in shot 5 are a deeper brown on the side away from the sun. Each colour's own strip keeps its hue at every hour.                                                                                          |
+| Iso keeps the ground flat and looks through a gentle lens (35° from top to bottom), north up and square to the screen, 50° down.                                                                                          | With no lens every tile was the same size near and far, so nothing told the eye which side was far: from a corner the island read as a skewed board. A mild lens makes the far side a little narrower and the view calm, as a tabletop looks, and rows stay straight on flat ground (Q-61). Haze, grass detail and the sky go by the real camera, as in Walk. |
+| In Iso the haze begins past the map, at its corner farthest from the camera, and never nearer than behind what the camera looks at.                                                                                       | Iso's camera stands far from the island. Measured from the camera, the whole island would lie in haze; begun past the map, the island is clear. The sea takes no haze in Iso: toward the horizon it takes the sky's colour by mirroring it.                                                                                                                   |
+| From far off the clouds' shadows are faint: a quarter of their strength once the view takes in a cloud and a half.                                                                                                        | Over the whole island in Iso a few big cloud shadows blotch the lawn. In Walk and close in they are whole, as in the game.                                                                                                                                                                                                                                    |
+| Far off the lawn is one even green: its pattern fades from 40 tiles from the camera to 75, along the ground.                                                                                                              | The game shows its lawn light and even far away. Over the whole island in Iso the pattern's light and deep areas, 8 tiles across, blotched the lawn more than the clouds' shadows did.                                                                                                                                                                        |
+| The sky's stars, sun and clouds are Glade's own shapes, made by formulas. The sun is round, and its shape is one setting.                                                                                                 | No game files. The game's paw sun is a cosmetic option: a later shape is one more name for the setting, not a new sky.                                                                                                                                                                                                                                        |
+| Until the thin low haze is built, the sky takes the haze's far colour low down, as much as the hour says.                                                                                                                 | Far land fades into that colour. A sky of another colour over it draws a rim the game does not show (Iso at 17:30).                                                                                                                                                                                                                                           |
+| In Iso the sea is the backdrop. It runs to every edge of the view at every zoom and tilt, with no backdrop colour, no fade to a pale colour and no fade toward the view's edges. This replaces the pale backdrop of #112. | The owner found the pale backdrop read as a white cloud round the island. The game shows its island in open sea, and its sea has no far colour to fade into: it is one deep colour out to the horizon.                                                                                                                                                        |
+| Tilted low in Iso, the sea meets the sky by mirroring it: 2 % of the sky from above, all of it at the horizon. Iso's tilt limit stays at 15°.                                                                             | It is how the game's own sea meets its sky, so there is no line and no band at any hour, with no rule made for Iso alone. Keeping the horizon out of view would need a new tilt limit and would hide the sky.                                                                                                                                                 |
+| The sea's colour comes from its depth over a bed of sand: what the water lets through of the bed, and the water's own light. Nothing is painted by the distance from the shore.                                           | One rule gives the see-through edge, the mint and turquoise shallows, the deep sea and the dark band at a low view, with no line where sand and sea meet. The colours of #112 were picked off another builder's picture; these are worked out as the game works its sea out.                                                                                  |
+| The sea's own light is two colours of the hour, not the sun and the fill.                                                                                                                                                 | That is why the deep sea is teal by day and warm grey at dusk whatever the sun's angle, and why a shadow on the sea is faint.                                                                                                                                                                                                                                 |
+| Inland water is worked out as the sea is, from its depth, with its own numbers and the real light of the hour. The water fitted by eye to shots 4 and 8 goes.                                                             | One rule then gives the green over a shallow bed, the dark band on a face going down into the water and the darker water from a low view. Fitted by eye, each of those needed its own rule and its own colour.                                                                                                                                                |
+| Sand is one peach at every hour and season; wet sand is the same sand made deeper by one rule.                                                                                                                            | The light of the hour already turns the beach gold at dusk and blue at night. A second set of sand colours by hour would count the light twice.                                                                                                                                                                                                               |
+| Glade's beach stays flat, with the waterline at the map's edge. The sand is wet by its distance from the waterline, and the bed falls away only outside the map.                                                          | In the game the beach slopes into the sea. A sloped beach would change where the map ends and what stands level on it; that belongs to the island's real outline (roadmap, Rethink 4).                                                                                                                                                                        |
+| The glow uses the game's numbers: the part of a light value above 0.8, times 0.4, blurred at four widths.                                                                                                                 | The glow is much of what makes the game's air look soft. It is a method and five numbers, not a game file. It is added before the tone curve, as the chain says, and it is the first thing dropped on a slow device.                                                                                                                                          |
 
 ## Open
 
@@ -722,6 +939,13 @@ steps; the names of the steps in Settings (Auto, High, Medium, Low, Lowest).
   lawn in sun; reference 15 shows 20 to 33 %. Proposed: keep the rules, and look at the fill's
   strength on a pair picture with reference 15. Glade's shadows on the lawn are 35 to 45 % darker
   since Look 2.8: as the rules on its light green, deeper on its deep green.
+  A second reading of the fill's three colours fits better: taken as light values as they
+  are written, not as screen colours, they are brighter (the sky's fill by day is then `#cfdff3`
+  as a screen colour, not `#a1bee6`). A shadow on the spring lawn is then 21 to 30 % darker,
+  inside the reference's range, and the lawn in sun comes out as `#c1e854`, the plateau of
+  reference 15. Proposed: draw one pair picture with reference 15, shadows as now beside shadows
+  by this reading, and change the table of [light by hour](#light-by-hour) if a person picks the
+  second. The haze's colours would change the same way.
 - **The sun's path.** How high the sun stands at each hour, and from which side it shines.
   Proposed: keep Glade's angles of today until the path is measured from the shadows in the
   reference shots. The sun drawn on the sky stands in one place until then, where shots 3 and 10
@@ -729,9 +953,31 @@ steps; the names of the steps in Settings (Auto, High, Medium, Low, Lowest).
 - **Which evening.** Two sets of dusk colours are known for the island; this page holds the warmer
   one. A pair picture at 17:30 decides. With the warmer one, the spring lawn turns golden from
   17:30 to 18:00: in the sun `#bfbe1e`, in shadow an olive `#8a8209`, its red level with its green.
-- **The glow's numbers.** How far the glow spreads and how strong it is. Not worked out yet.
-  Glade draws a faint one since Look 2.7: it starts at 0.8 and grows with the brightness, so
-  white things in the sun glow most. Settled on a pair picture with reference 15.
+- **How wide each of the glow's four blurs is.** What glows, how much and the four shares are
+  known ([glow](#glow-and-the-tone-curve)). Proposed for the width: a soft blur of a few pixels on
+  each small copy. Settled on a pair picture with reference 15.
+- **A picture of the game's sea and beach.** None is on the shelf, so the sea and the sand are not
+  yet compared with the game. Wanted: the beach and the open sea in one picture at noon, and the
+  same at dusk. Three things are settled on it:
+  - The deep sea's blue. The rules give `#0089ae` at noon. If the game shows a deeper blue, toward
+    `#005392`, the water's two colours of the hour are darker than the table says; nothing else
+    changes.
+  - The sand's peach, `#de9e75`, which is the beach's colour as seen from far.
+  - The bed's slope, and with it how wide the turquoise band is: about 3 tiles as proposed.
+- **The sea at dusk.** The rules give a dark warm grey open sea from 17:00 to 18:00, under an
+  orange sky. Whether the game's shallows also turn from turquoise to gold then is not known.
+  Proposed: they do not. A picture of the game's beach at 17:30 decides.
+- **The sand's pattern.** The game's sand has soft tone bands and fine ripples that follow the
+  shore, about 1.7 tiles apart. Their exact shape is not known. Proposed: Glade's grain of today,
+  until a close picture of the game's beach is on the shelf.
+- **The shapes of the foam and of the waves' crests.** Where foam lies, how wide and how fast is
+  known; the lace and the crest's exact profile are Glade's own. Settled on a pair picture.
+- **Where lawn meets sand.** The game blends grass into sand over a low bank of earth. Not written
+  yet.
+- **Inland water.** How deep Glade's ponds and rivers are decides their colour: the table in
+  [water](#water) is by depth. Proposed: a pond's bed lies 1 tile down, with banks that slope over
+  the last tile. How strongly a wet bank deepens is proposed too. Both are settled on a pair
+  picture with shot 8.
 - **Hours between the presets.** Glade shows four fixed hours today. Whether a person can pick any
   hour is not decided; the tables above cover every hour.
 - **Tilt in Walk.** Whether a drag tilts the view in Walk, or the zoom alone sets the tilt as the

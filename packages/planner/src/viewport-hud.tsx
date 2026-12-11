@@ -16,6 +16,9 @@
 // too short for both); the mode buttons in a row just above the toolbox sheet on the left, and the
 // FPS pill just above it on the right. The layout says how tall the sheet is (`--glade-sheet`), so
 // they ride on it as it opens and closes.
+//
+// Each part over the map says so (`data-covers-map`): Fit keeps the names along the map's edges
+// clear of them (mapRoom).
 
 import { Icon, IconButton, Menu, MenuItem, Pill, Tooltip, type IconId } from "@glade/ui";
 import {
@@ -349,7 +352,13 @@ function ViewBar({ ref, ...props }: ViewportHudProps & { ref: Ref<HTMLDivElement
   const { state, dispatch, views } = props;
   const plan = state.view === "2d";
   return (
-    <div ref={ref} role="toolbar" aria-label="View controls" className="glade-view-bar">
+    <div
+      ref={ref}
+      role="toolbar"
+      aria-label="View controls"
+      className="glade-view-bar"
+      data-covers-map=""
+    >
       {viewChoices(views).length > 1 && (
         <>
           <ViewTabs state={state} dispatch={dispatch} views={views} />
@@ -509,12 +518,12 @@ function PhoneHud(props: ViewportHudProps) {
   const { state, dispatch } = props;
   return (
     <>
-      <div className="glade-hud-side">
+      <div className="glade-hud-side" data-covers-map="">
         {props.problems}
         <ViewportMenu {...props} />
         <History saveStatus={props.saveStatus} history={props.history} phone />
       </div>
-      <div className="glade-hud-above-sheet">
+      <div className="glade-hud-above-sheet" data-covers-map="each">
         {props.modes.length > 0 ? (
           <ModeButtons state={state} dispatch={dispatch} modes={props.modes} compact />
         ) : (
@@ -532,7 +541,7 @@ export function ViewportHud(props: ViewportHudProps) {
   const { state, dispatch } = props;
   if (state.preview) {
     return (
-      <div className="glade-hud-corner">
+      <div className="glade-hud-corner" data-covers-map="">
         <IconButton
           label="Exit preview"
           icon="eye-off"
@@ -584,7 +593,7 @@ function DeskHud(props: ViewportHudProps) {
   }, []);
   return (
     <>
-      <div ref={column} className="glade-hud-stats">
+      <div ref={column} className="glade-hud-stats" data-covers-map="">
         {props.hint && <span className="glade-hud-hint">{props.hint}</span>}
         <div ref={pills} className="glade-hud-pills">
           <Stats fps={props.fps} coords={props.coords} />

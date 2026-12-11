@@ -6,12 +6,14 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   fitPlan,
+  fitPlanIn,
   keepOverMap,
   panPlan,
   planToScreen,
   planVisible,
   planZoomRange,
   screenToPlan,
+  usableRoom,
   zoomPlan,
   ZOOM_IN_TILES,
   ZOOM_OUT_MARGIN,
@@ -30,6 +32,52 @@ describe("fitPlan", () => {
     expect(seen.x).toBeLessThan(0);
     expect(seen.y).toBeLessThan(0);
     expect(seen.x + seen.w).toBeGreaterThan(320);
+  });
+});
+
+describe("fitPlanIn", () => {
+  it("centres the whole map in the part of the view the room leaves free", () => {
+    const room = { top: 100, right: 300, bottom: 60, left: 50 };
+    const cam = fitPlanIn(map, size, room, 0.05);
+    // The free part is 650 × 440, its middle at (375, 320).
+    expect(cam.pxPerUnit).toBeCloseTo((440 * 0.9) / 288);
+    const [a, b] = [
+      planToScreen(cam, size, { x: 0, y: 0 }),
+      planToScreen(cam, size, { x: 320, y: 288 }),
+    ];
+    expect((a.x + b.x) / 2).toBeCloseTo(375);
+    expect((a.y + b.y) / 2).toBeCloseTo(320);
+    expect(a.x).toBeGreaterThanOrEqual(50);
+    expect(b.x).toBeLessThanOrEqual(1000 - 300);
+    expect(a.y).toBeGreaterThanOrEqual(100);
+    expect(b.y).toBeLessThanOrEqual(600 - 60);
+  });
+
+  it("is fitPlan with no room", () => {
+    expect(fitPlanIn(map, size, { top: 0, right: 0, bottom: 0, left: 0 })).toEqual(
+      fitPlan(map, size),
+    );
+  });
+});
+
+describe("usableRoom", () => {
+  it("keeps the room asked for, none below 0", () => {
+    expect(usableRoom({ top: 109, right: 288, bottom: 64, left: -4 }, size)).toEqual({
+      top: 109,
+      right: 288,
+      bottom: 64,
+      left: 0,
+    });
+  });
+
+  it("takes the whole view a way where the room would leave less than 40 % of it", () => {
+    // 300 of 1000 px left across: the whole width; 400 of 600 up: the room asked for.
+    expect(usableRoom({ top: 100, right: 500, bottom: 100, left: 200 }, size)).toEqual({
+      top: 100,
+      right: 0,
+      bottom: 100,
+      left: 0,
+    });
   });
 });
 
@@ -116,6 +164,13 @@ describe("zoomPlan", () => {
     const far = zoomPlan(fit, 0.001, at, size, range);
     expect(far.pxPerUnit).toBeCloseTo(range.min);
     expect(zoomPlan(far, 0.5, { x: 10, y: 10 }, size, range)).toBe(far);
+  });
+
+  it("past a limit already (as Fit can be), never goes the other way", () => {
+    const at = { x: 500, y: 300 };
+    const out = { ...fit, pxPerUnit: range.min / 2 };
+    expect(zoomPlan(out, 0.5, at, size, range)).toBe(out);
+    expect(zoomPlan(out, 1.5, at, size, range).pxPerUnit).toBeCloseTo(out.pxPerUnit * 1.5);
   });
 });
 

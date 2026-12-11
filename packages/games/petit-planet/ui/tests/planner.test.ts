@@ -5,6 +5,7 @@ import { petitPlanet } from "@glade/petit-planet-profile";
 import { describe, expect, it } from "vitest";
 import {
   islandAreaLabel,
+  islandAreaNames,
   islandCoords,
   islandLayers,
   islandModes,
@@ -86,9 +87,24 @@ describe("the island's modes", () => {
 });
 
 describe("the island's areas", () => {
-  it("are named by a letter for the column and a number for the row", () => {
+  const doc = petitPlanet.maps.planet.newDoc("test");
+
+  it("are named by a letter for the row and a number for the column", () => {
     expect(islandAreaLabel(0, 0)).toBe("Area A1");
     expect(islandAreaLabel(2, 2)).toBe("Area C3");
+    // Column 4, row 1: the second row's letter, then the fifth column's number.
+    expect(islandAreaLabel(4, 1)).toBe("Area B5");
+  });
+
+  it("give each row its letter and each column its number, for the names along the edges", () => {
+    expect([0, 1, 8].map(islandAreaNames.row)).toEqual(["A", "B", "I"]);
+    expect([0, 1, 9].map(islandAreaNames.column)).toEqual(["1", "2", "10"]);
+    expect(islandAreaNames.area(4, 1)).toBe("Area B5");
+  });
+
+  it("read the same in the coordinates as on the map", () => {
+    // Tile 70, 20: the fifth column (64 to 80) and the second row (16 to 32).
+    expect(islandCoords("items", doc, { x: 70, y: 20 })).toBe("Tile 70, 20 · Area B5");
   });
 });
 
