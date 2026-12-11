@@ -21,6 +21,7 @@ import {
   items as petitPlanetItems,
   paths as petitPlanetPaths,
 } from "@glade/petit-planet-catalog";
+import { landLevels } from "@glade/petit-planet-edit";
 import { petitPlanet } from "@glade/petit-planet-profile";
 import {
   islandAreaNames,
@@ -42,6 +43,7 @@ import type {
   DrawerCategory,
   DrawerItem,
   LayerRow,
+  LevelPaint,
   ModeDef,
   RuleTextTable,
   Swatch,
@@ -107,6 +109,11 @@ export interface GamePlanner {
    * readers and a swatch for each of the catalog's path types the map takes.
    */
   palette?: { label: string; swatches: readonly Swatch[] };
+  /**
+   * The modes whose Brush raises and whose Eraser lowers one layer (ModeDef.paint.raises), by
+   * mode id: the game's one-layer painting there (its blocks, their levels and its op).
+   */
+  levels?: Readonly<Record<string, LevelPaint>>;
 }
 
 /** What a game's planner opens: its first map, or the map `?map=` names; null if there is none. */
@@ -169,6 +176,7 @@ export const games: readonly GladeGame[] = [
         label: islandPaletteLabel,
         swatches: islandPathSwatches(island, petitPlanetPaths),
       },
+      levels: { cliffs: landLevels },
     },
   },
   { id: "palworld", title: "Palworld", theme: null, planner: null },

@@ -15,6 +15,7 @@ export const INTENT_NAMES = [
   "Move",
   "PaintPath",
   "ErasePath",
+  "PaintLevel",
 ] as const;
 
 export type IntentName = (typeof INTENT_NAMES)[number];

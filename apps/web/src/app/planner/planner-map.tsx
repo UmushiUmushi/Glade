@@ -10,7 +10,8 @@
 // Pointer in a mode that selects things it outlines and names the thing under the mouse, and a
 // click selects (use-selecting.ts); a drag on an item, or on the selection, moves it, its copy
 // following the pointer (use-moving.ts). With Brush or Eraser in hand the tiles a press would
-// change are outlined, and a drag or a click paints (use-painting.ts). The selection is outlined
+// change are outlined, and a drag or a click paints (use-painting.ts); in Cliffs a label by the
+// pointer names the change a press makes ("Level 2 → 3"). The selection is outlined
 // in every mode, and the selection bar floats above it while it shows, following it as the view
 // or the things move. Undo and Redo name the steps they would take back and bring again
 // (use-undo.ts). On a phone the problems chip sits left of the viewport menu, and the save status
@@ -105,6 +106,7 @@ export function PlannerMap(props: {
         props.failed && <MapNotOpened error={props.failed} />
       )}
       {doc && props.selecting?.tip && <ThingTip {...props.selecting.tip} />}
+      {doc && props.painting?.label && <ThingTip {...props.painting.label} />}
       <ViewportHud
         state={plan.state}
         dispatch={plan.dispatch}
@@ -214,9 +216,9 @@ function MapCopy(props: {
         onReady={props.onReady}
         ghost={placing?.ghost ?? moving?.ghost}
         cells={painting?.cells}
-        onMapPoint={(p) => {
+        onMapPoint={(p, at) => {
           placing?.onMapPoint(p);
-          painting?.onMapPoint(p);
+          painting?.onMapPoint(p, at);
         }}
         onClick={placing?.onClick ?? painting?.onClick ?? moving?.onClick ?? selecting?.onClick}
         onRightClick={placing?.onRightClick ?? moving?.onRightClick}

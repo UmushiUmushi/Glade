@@ -294,8 +294,9 @@ palette's picked type, or erases paths of any type, as one undo step, "paint pat
 paths". A click paints one spot. Tiles the rules refuse (the beach, water, a plant on a path that
 doesn't allow plants) stay as they were, and the problems chip says why. `Esc` or a right press
 during a stroke cancels it (step 8). With Paths hidden nothing is outlined or painted, and the
-chip says "Paths are hidden" (step 11). Not yet: Shape, Straight, Trim, Flip, Fill, Cut, the drawn
-cursors, touch, and Cliffs and Water.
+chip says "Paths are hidden" (step 11). In Cliffs they are built too
+([one-layer tools](#one-layer-tools-brush-and-eraser)). Not yet: Shape, Straight, Trim, Flip, Fill,
+Cut, the drawn cursors, touch, and Water.
 
 | The Plan: Brush at Size 3 over the lawn                    | The Plan: a Dirt track painted, a second stroke under way                 |
 | ---------------------------------------------------------- | ------------------------------------------------------------------------- |
@@ -620,6 +621,24 @@ A (level 1) and E (level 3) are not the stroke's level, so they stay as they are
 | Fill   | Water  | Click a dry block: water fills the connected dry blocks at that level, stopping at every edge. Clicked inside a selection, it fills the selection's dry blocks at that level. The area shows before you click. |
 
 Cliffs has no Fill.
+
+Built so far: Brush and Eraser in Cliffs, with a mouse or a pen, in the Plan and in Iso. Before a
+press they outline the blocks of the square under the pointer that stand at the level of the block
+under it, and a label by the pointer names the change: "Level 2 → 3" (Brush) or "Level 2 → 1"
+(Eraser); over water there is no outline and no label. A drag marks only its blocks at the
+stroke's level and never moves the view; letting go raises or lowers them by one level, as one
+undo step, "raise land" or "lower land". A click changes one spot. A stroke begun on water changes
+nothing. Blocks the rules refuse stay as they were, and the problems chip says why (step 2,
+without the red stripes yet). `Esc` or a right press cancels. The hint reads "Raise land" or
+"Lower land". Not yet: the red stripes, Shape, `Shift`, `Alt`, Cut, touch, and Water's tools.
+
+| The Plan: Brush at Size 3 on level 2                                | The Plan: one stroke let go, level 2 is level 3                                  |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| ![Three by three blocks outlined, Level 2 → 3](img/cliffs-plan.png) | ![The level-2 blocks of the stroke raised to level 3](img/cliffs-plan-after.png) |
+
+| Iso: Brush at Size 3 on the hillside, "Level 3 → 4"          | Iso: one stroke let go, the level-3 blocks a level up                       |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| ![Blocks outlined on the hillside in 3D](img/cliffs-iso.png) | ![A strip of the hillside raised one level in 3D](img/cliffs-iso-after.png) |
 
 ### Raise / Lower (land)
 
