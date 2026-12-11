@@ -1,13 +1,14 @@
 // The pipeline's pure steps (docs/planner/internals.md, The action pipeline): Capture turns a click
-// on the map, a drag let go on it, a paint stroke let go, or a command for the selection (a button
-// of the selection bar, or its key), into an input event, Interpret turns it and the tool in hand
-// into an intent (or none), and Plan turns an intent into ops, or, for Select, into the new
-// selection (a selection is not a map edit). Each returns a Result and never throws; none of them
-// changes anything.
+// on the map, a drag let go on it, a paint stroke let go, a select tool's shape let go, or a
+// command for the selection (a button of the selection bar, or its key), into an input event,
+// Interpret turns it and the tool in hand into an intent (or none), and Plan turns an intent into
+// ops, or, for Select and SelectShape, into the new selection (a selection is not a map edit). Each
+// returns a Result and never throws; none of them changes anything.
 
 import type { Bound, Doc, ThingRef } from "@glade/core";
 import type { ObjectOp, Op, PathOp, PlaceOp } from "@glade/edit";
 import { ok, type GladeError, type Result } from "@glade/errors";
+import { combineShapeSelection, selectShapeOf, type SelectShapeKind } from "../select-shape";
 import { combineSelection, selectHow, type HeldKeys } from "../selection";
 import type { SelectMode, ToolId } from "../state";
 import { levelDir, levelLabel, type LevelPaint } from "./level-paint";
@@ -50,6 +51,18 @@ export interface MapStroke {
    * began; null where no stroke starts (a wet block). Left out for paths.
    */
   level?: number | null;
+  pointerType: string;
+  view: "2d" | "3d";
+}
+
+/**
+ * A select tool's shape let go on the map: which shape, the things it touched (the viewport finds
+ * them: every thing that shows whose footprint the shape meets), and the keys held at its press.
+ */
+export interface MapShape {
+  shape: SelectShapeKind;
+  touched: readonly ThingRef[];
+  keys?: HeldKeys;
   pointerType: string;
   view: "2d" | "3d";
 }
@@ -107,11 +120,21 @@ export interface StrokeEvent {
   level: number | null;
 }
 
+/** Step 1's output for a select tool's shape: the things it touched, and the keys held. */
+export interface ShapeEvent {
+  input: "shape";
+  pointer: "mouse" | "pen" | "touch";
+  view: "2d" | "3d";
+  shape: SelectShapeKind;
+  things: readonly ThingRef[];
+  keys: HeldKeys;
+}
+
 /**
- * Step 1's output: a click on the map, a drag let go on it, a paint stroke, or a command for the
- * selection.
+ * Step 1's output: a click on the map, a drag let go on it, a paint stroke, a select tool's shape,
+ * or a command for the selection.
  */
-export type InputEvent = ClickEvent | DropEvent | StrokeEvent | CommandEvent;
+export type InputEvent = ClickEvent | DropEvent | StrokeEvent | ShapeEvent | CommandEvent;
 
 /** What the user means: the intents the pipeline knows so far (docs/edit/README.md). */
 export type Intent =
@@ -126,6 +149,12 @@ export type Intent =
       kind: "Select";
       /** The thing clicked, or null for empty ground; and how it combines with the selection. */
       thing: ThingRef | null;
+      combine: SelectMode;
+    }
+  | {
+      kind: "SelectShape";
+      /** The things a select tool's shape touched; and how they combine with the selection. */
+      things: readonly ThingRef[];
       combine: SelectMode;
     }
   | {
@@ -209,16 +238,19 @@ export interface ScreenReader {
 }
 
 /**
- * What step 1 takes: a click on the map, a drag let go on it, a paint stroke, or a command for the
- * selection.
+ * What step 1 takes: a click on the map, a drag let go on it, a paint stroke, a select tool's
+ * shape, or a command for the selection.
  */
-export type Press = MapClick | MapDrop | MapStroke | CommandPress;
+export type Press = MapClick | MapDrop | MapStroke | MapShape | CommandPress;
 
 /** Whether step 1's input is a command for the selection, not a click on the map. */
 export const isCommand = (input: Press): input is CommandPress => "command" in input;
 
 /** Whether step 1's input is a drag let go on the map. */
 export const isDrop = (input: Press): input is MapDrop => "drop" in input;
+
+/** Whether step 1's input is a select tool's shape. */
+export const isShape = (input: Press): input is MapShape => "shape" in input;
 
 /** Whether step 1's input is a paint stroke. */
 export const isStroke = (input: Press): input is MapStroke => "stroke" in input;
@@ -236,6 +268,12 @@ export function capture(input: Press, screen: ScreenReader): Result<InputEvent, 
   if (isCommand(input)) {
     const { command, from, view } = input;
     return ok({ input: from, command, view });
+  }
+  if (isShape(input)) {
+    const { shape, view } = input;
+    const things = input.touched.map((t) => ({ layer: t.layer, id: t.id }));
+    const keys = input.keys ?? NO_KEYS;
+    return ok({ input: "shape", pointer: pointerOf(input.pointerType), view, shape, things, keys });
   }
   if (isStroke(input)) {
     const { stroke, view } = input;
@@ -256,13 +294,14 @@ export function capture(input: Press, screen: ScreenReader): Result<InputEvent, 
 }
 
 /**
- * A drag let go, with the Pointer carrying things: they move by the steps the pointer made from
- * where it grabbed them. Let go where the view shows no ground, where a thing would leave its
- * grid, or where it started, it means nothing.
+ * A drag let go, with the Pointer (or a select tool, on the selection) carrying things: they move
+ * by the steps the pointer made from where it grabbed them. Let go where the view shows no ground,
+ * where a thing would leave its grid, or where it started, it means nothing.
  */
 function interpretDrop(input: DropEvent, hand: ToolInHand): Intent | null {
   const tool = hand.move;
-  if (hand.tool !== "pointer" || !tool || !input.point) return null;
+  const carries = hand.tool === "pointer" || !!selectShapeOf(hand.tool);
+  if (!carries || !tool || !input.point) return null;
   const step = moveStep(tool, input.from, input.point);
   if (stillStep(step) || !moveFits(tool, step)) return null;
   const things = tool.things.map((t) => ({ layer: t.layer, id: t.thing.id }));
@@ -290,15 +329,26 @@ function interpretStroke(input: StrokeEvent, hand: ToolInHand): Intent | null {
 }
 
 /**
+ * A select tool's shape, with that select tool in hand in a mode that selects things: the things
+ * it touched, combined as the keys held at its press say, else as Set, Add or Subtract.
+ */
+function interpretShape(input: ShapeEvent, hand: ToolInHand): Intent | null {
+  if (!hand.selects || selectShapeOf(hand.tool) !== input.shape) return null;
+  const combine = selectHow(hand.selectMode ?? "set", input.keys);
+  return { kind: "SelectShape", things: input.things, combine };
+}
+
+/**
  * Step 2, Interpret: a command turns the selected things (Rotate, right clockwise) or takes them
  * off the map (Delete), whatever the tool in hand; with nothing selected it means nothing. A drag
- * let go moves the things the Pointer carries (Move). A paint stroke paints or erases paths
- * (PaintPath, ErasePath), as the paint tool in hand says. With a card in hand, a click on the
- * ground places one, its footprint's middle under the pointer (snapped to the layer's grid); a
- * click on no ground, or where the footprint would leave the grid, means nothing. With the Pointer
- * in a mode that selects things, a click selects the thing it picks (or, on empty ground,
- * nothing), combined as the keys held say, else as the side panel's Set, Add or Subtract. Any
- * other tool means nothing yet.
+ * let go moves the things the Pointer carries (Move). A select tool's shape selects the things it
+ * touched (SelectShape), as Set, Add or Subtract (or the keys held) say. A paint stroke paints or
+ * erases paths (PaintPath, ErasePath), as the paint tool in hand says. With a card in hand, a click
+ * on the ground places one, its footprint's middle under the pointer (snapped to the layer's grid);
+ * a click on no ground, or where the footprint would leave the grid, means nothing. With the
+ * Pointer (or Rectangle, Circle or Freehand) in a mode that selects things, a click selects the
+ * thing it picks (or, on empty ground, nothing), combined as the keys held say, else as the side
+ * panel's Set, Add or Subtract. Any other tool means nothing yet.
  */
 export function interpret(
   input: InputEvent,
@@ -307,13 +357,15 @@ export function interpret(
 ): Result<Intent | null, GladeError> {
   if (input.input === "drop") return ok(interpretDrop(input, hand));
   if (input.input === "stroke") return ok(interpretStroke(input, hand));
+  if (input.input === "shape") return ok(interpretShape(input, hand));
   if (input.input !== "click") {
     if (selected.length === 0) return ok(null);
     const things = selected.map((t) => ({ layer: t.layer, id: t.id }));
     if (input.command === "delete") return ok({ kind: "Delete", things });
     return ok({ kind: "Rotate", things, dir: input.command === "rotate-right" ? 1 : -1 });
   }
-  if (hand.tool === "pointer" && hand.selects) {
+  // A select tool's click selects as the Pointer's does (a shape by two clicks comes later).
+  if ((hand.tool === "pointer" || selectShapeOf(hand.tool)) && hand.selects) {
     const combine = selectHow(hand.selectMode ?? "set", input.keys);
     return ok({ kind: "Select", thing: input.thing, combine });
   }
@@ -342,19 +394,23 @@ const turns = (game: Bound, layer: string) => !!game.objects?.[layer]?.turn;
 
 /**
  * Step 3, Plan: placing is one place op, at the intent's cell, unturned. Selecting is no op: the
- * selection after the click (a selection is not a map edit, and not an undo step). Rotate is a
- * rotate op for each selected thing that turns (a thing whose layer has no turn steps, a tree,
- * stays as it is); Delete a remove op for each (what stands on a deleted thing goes with it, the
- * map's `onTop`); Move a move op for each moved thing, all by the same steps (what stands on one
- * comes along). A stroke is one op on all its cells: setPath for Brush, clearPath for the Eraser
- * (cells a rule refuses are left out by the op itself). A one-layer stroke is the game's one op
- * (its mode planner's), for the blocks at the stroke's level. Each is one undo step, named for
+ * selection after the click or the shape (a selection is not a map edit, and not an undo step).
+ * Rotate is a rotate op for each selected thing that turns (a thing whose layer has no turn steps,
+ * a tree, stays as it is); Delete a remove op for each (what stands on a deleted thing goes with
+ * it, the map's `onTop`); Move a move op for each moved thing, all by the same steps (what stands
+ * on one comes along). A stroke is one op on all its cells: setPath for Brush, clearPath for the
+ * Eraser (cells a rule refuses are left out by the op itself). A one-layer stroke is the game's one
+ * op (its mode planner's), for the blocks at the stroke's level. Each is one undo step, named for
  * Undo: "rotate 2 items", "delete 1 item", "move 1 item", "paint paths", "erase paths", "raise
  * land", "lower land".
  */
 export function planOps(intent: Intent, ctx: PlanContext): Result<PlannedOps, GladeError> {
   if (intent.kind === "Select") {
     const selection = combineSelection(ctx.selected ?? [], intent.thing, intent.combine);
+    return ok({ ops: [], label: `select ${selection.length}`, selection });
+  }
+  if (intent.kind === "SelectShape") {
+    const selection = combineShapeSelection(ctx.selected ?? [], intent.things, intent.combine);
     return ok({ ops: [], label: `select ${selection.length}`, selection });
   }
   if (intent.kind === "Rotate") {

@@ -94,8 +94,16 @@ island's `landLevels`), the stroke carries the level of the block where it began
 read on the page's copy), Interpret makes `PaintLevel { cells, level, dir, what }`, and Plan asks
 the game's `LevelPaint.op` for the one op (`brushLayer`), labelled "raise land" or "lower land"
 (`pipeline/level-paint.ts`). The outline shows only the blocks at the level under the pointer, and
-the page puts a label by the pointer ("Level 2 → 3"). Place, Select, Rotate, Delete, Move,
-PaintPath, ErasePath and PaintLevel are the intents so far.
+the page puts a label by the pointer ("Level 2 → 3"). A select tool's shape (Rectangle, Circle,
+Freehand) ends in an action when it is let go: the shape is in world units on the ground
+(`select-shape.ts`), the viewport finds the things whose footprints it touches (`thingsIn`,
+`shape-marks.ts`: never one on a hidden layer), Capture logs a `shape` (which, and how many
+things), Interpret makes `SelectShape { things, combine }` (Set, Add or Subtract, or the keys held
+at the press), and Plan works out the new selection, which Present shows: no map change. The page
+wires it in `apps/web/src/app/planner/use-shaping.ts`: the shape under way is the viewport's
+`shape` (dashed on the marks canvas, in 3D on the ground), and it is a drag the tool takes, so the
+view never moves. Place, Select, SelectShape, Rotate, Delete, Move, PaintPath, ErasePath and
+PaintLevel are the intents so far.
 
 ## Intents and ops
 

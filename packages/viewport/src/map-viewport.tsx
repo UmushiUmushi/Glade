@@ -9,7 +9,8 @@
 // has the thing under the pointer outlined in yellow and named (`onHover`); the selected things
 // are outlined in blue (`selected`), on a canvas of their own over the map, and `onSelectionBox`
 // hears where they show as the view or the things move. A paint tool's cells (`cells`: what a
-// press would change, or a stroke under way) are outlined in the hover colour on that canvas too.
+// press would change, or a stroke under way) are outlined in the hover colour on that canvas too,
+// and so is a select tool's shape on the ground (`shape`), its edge dashed in the selected colour.
 // Zooms, turns and Fit glide, unless the system or `reduceMotion` asks for less motion.
 
 import type { Doc, ThingRef } from "@glade/core";
@@ -26,6 +27,7 @@ import {
   type SelectionBox,
 } from "./pick-things";
 import { NO_ROOM, screenToPlan, type FitRoom } from "./plan-camera";
+import type { GroundShape } from "./shape-marks";
 import { useCameraInput, type ClickKeys, type ThingDrag } from "./use-camera-input";
 import type { CameraKind, ViewKind } from "./views";
 import {
@@ -132,6 +134,11 @@ export interface MapViewportProps {
    * and filled while a stroke lasts.
    */
   cells?: CellMarks | null;
+  /**
+   * A select tool's shape on the ground while it is dragged, or null (or left out) for none: its
+   * edge dashed in the selected colour.
+   */
+  shape?: GroundShape | null;
   /** The cursor over the map when the view is not dragged and the Hand is not in hand. */
   cursor?: string;
   /** Loads the 3D code; tests pass their own. */
@@ -318,6 +325,11 @@ function useThemeLooks(
   useLayoutEffect(() => viewport.current?.setCells(cells), [viewport, cells]);
 }
 
+/** Passes on a select tool's shape. */
+function useShape(viewport: RefObject<Viewport | null>, shape: GroundShape | null) {
+  useLayoutEffect(() => viewport.current?.setShape(shape), [viewport, shape]);
+}
+
 const NOTHING: readonly ThingRef[] = [];
 
 /** The viewport's canvases, once React has made them: a plan and a scene, and the ones on top. */
@@ -368,6 +380,7 @@ export function MapViewport(props: MapViewportProps) {
 
   useViewportProps(viewport, props);
   useThemeLooks(viewport, box, props.ghost ?? null, props.selected ?? NOTHING, props.cells ?? null);
+  useShape(viewport, props.shape ?? null);
   const pointer = usePointerAt(viewport, latest);
   const camera = useCameraInput(box, viewport, props);
 
@@ -377,6 +390,7 @@ export function MapViewport(props: MapViewportProps) {
       role="img"
       aria-label={props.label}
       data-ghost={props.ghost ? (props.ghost.bad ? "bad" : "ok") : undefined}
+      data-shape={props.shape ? "drawn" : undefined}
       style={{ ...boxStyle, cursor: camera.cursor ?? props.cursor }}
       onPointerDown={camera.start}
       onPointerMove={(e) => {

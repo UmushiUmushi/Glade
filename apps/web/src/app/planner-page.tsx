@@ -19,7 +19,9 @@
 // on the selection moves it (planner/use-moving.ts): one undo step, or on a spot the rules refuse
 // nothing moved, the copy red and the problems chip saying why. In Paths, Brush and Eraser outline
 // the tiles a press would change and paint a stroke or a click (planner/use-painting.ts): one undo
-// step; tiles the rules refuse stay as they were, and the problems chip says why. The selection bar
+// step; tiles the rules refuse stay as they were, and the problems chip says why. With Rectangle,
+// Circle or Freehand in hand a drag draws the shape and selects what it touches
+// (planner/use-shaping.ts). The selection bar
 // over it, and R, Shift + R, Delete and Backspace, turn and delete the selected items; a turn the
 // rules refuse adds a message to the problems chip too. Undo and Redo, by their buttons or their
 // keys, take a change back and bring it again (planner/use-undo.ts). Every change is kept on this
@@ -60,6 +62,7 @@ import { PlannerMap } from "./planner/planner-map";
 import { useMapCopy } from "./planner/use-map-copy";
 import { useMoving } from "./planner/use-moving";
 import { usePainting } from "./planner/use-painting";
+import { useShaping } from "./planner/use-shaping";
 import { usePlacing } from "./planner/use-placing";
 import { usePlanner } from "./planner/use-planner";
 import { useProblems } from "./planner/use-problems";
@@ -256,6 +259,14 @@ export function PlannerPage(props: PlannerPageProps) {
     onRefused: problems.refused,
     onNote: problems.note,
   });
+  const shaping = useShaping({
+    planner,
+    plan,
+    editor,
+    actions: props.actions,
+    viewport,
+    selecting,
+  });
   const history = useUndo(editor, planner, plan);
   useEffect(() => {
     selection.current = selecting;
@@ -381,6 +392,7 @@ export function PlannerPage(props: PlannerPageProps) {
             placing={placing}
             moving={moving}
             painting={painting}
+            shaping={shaping}
             problems={phone ? problemsChipHere : undefined}
             selecting={selecting}
             history={history}

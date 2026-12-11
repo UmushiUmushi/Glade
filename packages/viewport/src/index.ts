@@ -13,6 +13,7 @@ export * from "./map-lines";
 export * from "./map-viewport";
 export * from "./pick-things";
 export * from "./plan-camera";
+export * from "./shape-marks";
 export {
   inPopup,
   typingIn,

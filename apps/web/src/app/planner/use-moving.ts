@@ -12,7 +12,9 @@
 // tool or mode, or a change to the map puts it back. Esc or
 // a right press during the drag puts everything back, the selection too. Let go where it started,
 // the drag is a click; let go off the ground or the grid, it is cancelled. The cursor is four
-// arrows over a thing a drag would move.
+// arrows over a thing a drag would move. With Rectangle, Circle or Freehand in hand, only a drag
+// that starts on the selection moves it, and only with Set on and neither Shift nor Alt held; any
+// other draws the tool's shape (use-shaping.ts).
 
 import type { Doc, ThingRef, Violation } from "@glade/core";
 import {
@@ -25,6 +27,7 @@ import {
   planOps,
   runAction,
   selectHow,
+  selectShapeOf,
   stillStep,
   type MoveStep,
   type MoveTool,
@@ -141,7 +144,8 @@ function onCopy(planner: GamePlanner, doc: Doc, carry: Carry, p: Point): boolean
 /**
  * What a press on the map would drag: the selection, when it lands on it; another thing, alone or
  * added (`Shift`, Add), when it lands on one; nothing (the map slides) on empty ground, with Alt or
- * Subtract, or where none of it can move.
+ * Subtract, or where none of it can move. With a select tool in hand, only the selection, and only
+ * with neither Shift nor Alt held and Set on.
  */
 function grabbed(
   deps: MovingDeps,
@@ -152,11 +156,16 @@ function grabbed(
   const { hit, keys } = press;
   if (!hit) return null;
   const selected = selecting.selected;
+  const how = selectHow(plan.state.selectMode, keys);
+  // A select tool draws its shape (use-shaping.ts) off the selection, and with Shift or Alt held,
+  // or Add or Subtract on, anywhere.
+  const shapes = !!selectShapeOf(activeTool(plan.state));
+  if (shapes && how !== "set") return null;
   if (onSelection(planner.map, doc, selected, hit)) {
     const tool = moveTool(planner.map, doc, selected);
     return tool && { tool, things: selected };
   }
-  const how = selectHow(plan.state.selectMode, keys);
+  if (shapes) return null;
   if (how === "subtract") return null;
   const things = how === "add" ? [...selected, { layer: hit.layer, id: hit.id }] : [hit];
   const tool = moveTool(planner.map, doc, things);
@@ -395,13 +404,21 @@ export function useMoving(deps: MovingDeps): Moving {
   };
 }
 
-/** Four arrows over a thing a drag would move: the selection, or with a mouse any item. */
+/**
+ * Four arrows over a thing a drag would move: the selection, or with the Pointer and a mouse any
+ * item. With a select tool and Add or Subtract on, a drag draws: no arrows.
+ */
 function useMoveCursor(deps: MovingDeps): string | undefined {
   const { planner, doc, selecting } = deps;
   const { hovered, selected, picking } = selecting;
+  const { state } = deps.plan;
+  const shapes = !!selectShapeOf(activeTool(state));
+  const draws = shapes && state.selectMode !== "set";
   return useMemo(() => {
-    if (!picking || !hovered || !doc) return undefined;
-    const things = onSelection(planner.map, doc, selected, hovered) ? selected : [hovered];
+    if (!picking || !hovered || !doc || draws) return undefined;
+    const on = onSelection(planner.map, doc, selected, hovered);
+    if (!on && shapes) return undefined;
+    const things = on ? selected : [hovered];
     return moveTool(planner.map, doc, things) ? "move" : undefined;
-  }, [planner.map, doc, selected, hovered, picking]);
+  }, [planner.map, doc, selected, hovered, picking, shapes, draws]);
 }

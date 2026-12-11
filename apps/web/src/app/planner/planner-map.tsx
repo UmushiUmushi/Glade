@@ -11,9 +11,11 @@
 // click selects (use-selecting.ts); a drag on an item, or on the selection, moves it, its copy
 // following the pointer (use-moving.ts). With Brush or Eraser in hand the tiles a press would
 // change are outlined, and a drag or a click paints (use-painting.ts); in Cliffs a label by the
-// pointer names the change a press makes ("Level 2 → 3"). The selection is outlined
-// in every mode, and the selection bar floats above it while it shows, following it as the view
-// or the things move. Undo and Redo name the steps they would take back and bring again
+// pointer names the change a press makes ("Level 2 → 3"). With Rectangle, Circle or Freehand in
+// hand a drag off the selection draws the shape and selects what it touches (use-shaping.ts). The
+// selection is outlined in every mode, and the selection bar floats above it while it shows (not
+// while a shape is drawn), following it as the view or the things move. Undo and Redo name the
+// steps they would take back and bring again
 // (use-undo.ts). On a phone the problems chip sits left of the viewport menu, and the save status
 // under Undo and Redo. With the names along the map's edges showing, Fit shows the map and them in
 // the part of it that the bars, panels and controls floating over it leave free.
@@ -44,6 +46,7 @@ import type { Painting } from "./use-painting";
 import type { Placing } from "./use-placing";
 import type { Plan } from "./use-planner";
 import type { Selecting } from "./use-selecting";
+import type { Shaping } from "./use-shaping";
 
 export function PlannerMap(props: {
   title: string;
@@ -73,6 +76,8 @@ export function PlannerMap(props: {
   moving?: Moving;
   /** Brush and Eraser: the outline of what a press changes, and their strokes. */
   painting?: Painting;
+  /** Rectangle, Circle and Freehand: the shape a drag draws. */
+  shaping?: Shaping;
   /** Undo and Redo; left out, both are greyed. */
   history?: UndoRedo;
   /** The save status, under Undo and Redo: on a phone only. */
@@ -159,10 +164,15 @@ function boxStore(): BoxStore {
  * The selection bar over where the selection shows, while it shows (Selecting.bar); none while
  * nothing selected shows on screen, or while things are dragged or a red copy waits.
  */
-function SelectionBarOver(props: { at: BoxStore; selecting?: Selecting; moving?: Moving }) {
+function SelectionBarOver(props: {
+  at: BoxStore;
+  selecting?: Selecting;
+  moving?: Moving;
+  shaping?: Shaping;
+}) {
   const box = useSyncExternalStore(props.at.subscribe, props.at.get);
   const { selecting } = props;
-  if (!box || !selecting?.bar || props.moving?.busy) return null;
+  if (!box || !selecting?.bar || props.moving?.busy || props.shaping?.busy) return null;
   return (
     <SelectionBar
       anchor={box}
@@ -191,8 +201,9 @@ function MapCopy(props: {
   selecting?: Selecting;
   moving?: Moving;
   painting?: Painting;
+  shaping?: Shaping;
 }) {
-  const { planner, plan, placing, selecting, moving, painting } = props;
+  const { planner, plan, placing, selecting, moving, painting, shaping } = props;
   // Where the selection shows: it moves with every frame the view moves, so only the bar hears it.
   const [selectionAt] = useState(boxStore);
   return (
@@ -216,23 +227,38 @@ function MapCopy(props: {
         onReady={props.onReady}
         ghost={placing?.ghost ?? moving?.ghost}
         cells={painting?.cells}
+        shape={shaping?.shape}
         onMapPoint={(p, at) => {
           placing?.onMapPoint(p);
           painting?.onMapPoint(p, at);
         }}
         onClick={placing?.onClick ?? painting?.onClick ?? moving?.onClick ?? selecting?.onClick}
         onRightClick={placing?.onRightClick ?? moving?.onRightClick}
-        onThingDrag={painting?.onThingDrag ?? moving?.onThingDrag}
-        cursor={placing?.cursor ?? painting?.cursor ?? moving?.cursor}
+        onThingDrag={painting?.onThingDrag ?? thingDrag(moving, shaping)}
+        cursor={placing?.cursor ?? painting?.cursor ?? moving?.cursor ?? shaping?.cursor}
         picking={selecting?.picking}
         onHover={selecting?.onHover}
         selected={selecting?.selected}
         onSelectionBox={selectionAt.set}
       />
-      <SelectionBarOver at={selectionAt} selecting={selecting} moving={moving} />
+      <SelectionBarOver at={selectionAt} selecting={selecting} moving={moving} shaping={shaping} />
     </>
   );
 }
+
+/**
+ * What hears a drag: a drag that starts on the selection (or, with the Pointer, on a thing) moves
+ * it; with Rectangle, Circle or Freehand in hand any other draws the shape.
+ */
+function thingDrag(moving?: Moving, shaping?: Shaping): MapThingDrag | undefined {
+  const move = moving?.onThingDrag;
+  const shape = shaping?.onThingDrag;
+  if (!move || !shape) return move ?? shape;
+  return (from, pointerType, keys) =>
+    move(from, pointerType, keys) ?? shape(from, pointerType, keys);
+}
+
+type MapThingDrag = NonNullable<Moving["onThingDrag"]>;
 
 /** In the map's place when the editor worker could not open it. */
 function MapNotOpened({ error }: { error: GladeError }) {

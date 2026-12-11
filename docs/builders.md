@@ -592,3 +592,6 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
   its 3D steps and speeds them up again before its last clicks (Undo, the problems chip) or the
   accessibility check after the play steps lets software 3D starve them: Cliffs' `InIso` ran out
   of 150 s in CI that way, and takes 3 s slowed to the end. Put the speed back in `beforeEach`.
+- **A press near a selected thing grabs it.** A press within a pointer's reach (8 px) of a selected
+  thing moves the selection, also with a select tool in hand. A story that draws a shape starts it
+  more than 8 px from the selection, or holds `Shift` or `Alt` (then a select tool always draws).

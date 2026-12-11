@@ -7,7 +7,8 @@
 // A command for the selection (the selection bar's buttons and their keys) runs the same steps:
 // Rotate and Delete act on the things selected. So does a drag let go: Move moves the things it
 // carries. And so does a paint stroke: PaintPath and ErasePath paint and erase the paths it
-// covered, leaving out the cells a rule refuses (the answer names them, `leftOut`).
+// covered, leaving out the cells a rule refuses (the answer names them, `leftOut`). And so does a
+// select tool's shape let go: SelectShape works out the selection after it, as Select does.
 
 import type { ThingRef } from "@glade/core";
 import type { TxAnswer } from "@glade/edit";
@@ -37,7 +38,10 @@ export type Outcome =
    * A stroke names the cells it left out, and the rules that kept them (`answer.leftOut`).
    */
   | { action: string; result: "committed" | "rejected" | "unchanged"; answer: TxAnswer }
-  /** A click with the Pointer: the selection after it (the same list when nothing changed). */
+  /**
+   * A click with the Pointer, or a select tool's shape: the selection after it (the same list when
+   * nothing changed).
+   */
   | { action: string; result: "selected"; selection: readonly ThingRef[] }
   | { action: string; result: "failed"; error: GladeError };
 
@@ -149,6 +153,10 @@ function presenter(deps: PipelineDeps, action: string, started: number) {
  * or a command and its source.
  */
 function captured(input: InputEvent) {
+  if (input.input === "shape") {
+    const { pointer, view, shape, things } = input;
+    return { input: "shape", pointer, view, shape, things: things.length } as const;
+  }
   if (input.input === "stroke") {
     const { pointer, view, cells } = input;
     return { input: "stroke", pointer, view, cells: cells.length } as const;

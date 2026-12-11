@@ -395,17 +395,28 @@ describe.each(Object.entries(SIZES))("the names along the edges at Fit, %s", (ki
     async () => {
       const s = await openPlanner(size, phone);
       const scene = await sceneOf();
+      // Each step glides there over several frames: the view settles with no names.
       for (let i = 0; i < 8; i++) await s.zoomIn();
-      expect(scene.edgeNamesOnScreen()).toEqual([]);
-      expect(scene.areaFade()).toBe(0);
+      await vi.waitFor(
+        () => {
+          expect(scene.edgeNamesOnScreen()).toEqual([]);
+          expect(scene.areaFade()).toBe(0);
+        },
+        { timeout: 10_000 },
+      );
       await s.showPlan();
       const layer = watchPlanLayer(s.map);
       for (let i = 0; i < 7; i++) await s.zoomIn();
       const before = layer.frames();
       await s.zoomIn();
-      // The frame after the last step: only the grid and the land.
-      await vi.waitFor(() => expect(layer.frames()).toBeGreaterThan(before), { timeout: 10_000 });
-      expect(layer.names()).toEqual([]);
+      // Once the glide lands, the frame shows only the grid and the land.
+      await vi.waitFor(
+        () => {
+          expect(layer.frames()).toBeGreaterThan(before);
+          expect(layer.names()).toEqual([]);
+        },
+        { timeout: 10_000 },
+      );
       layer.stop();
     },
   );
