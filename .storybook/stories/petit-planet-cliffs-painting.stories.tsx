@@ -71,6 +71,7 @@ const meta = {
   parameters: { layout: "fullscreen" },
   beforeEach: () => {
     opened.bridge = null;
+    frameEvery = 0;
   },
 } satisfies Meta<typeof CliffsPlanner>;
 
@@ -528,52 +529,50 @@ export const InIso: Story = {
     const mouse = mouseOn(box);
     const r = box.getBoundingClientRect();
     const middle = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    // Slowed to the end, and past it: at full speed the 3D frames starve the clicks below and the
+    // accessibility check after the play steps. The next story's beforeEach puts it back.
     frameEvery = 3_000;
-    try {
-      // Once the island is built in 3D, the pointer finds ground: the label names its level.
-      await waitFor(
-        async () => {
-          await mouse.hover(middle);
-          await settled();
-          if (!labelText(canvasElement)) throw new Error("no ground under the pointer in 3D yet");
-        },
-        { timeout: 90_000, interval: 1_000 },
-      );
-      // North of the middle (the town square, whose ground is locked), a short drag to the east,
-      // begun on the level the label names: refused, the chip says so, and the next try is
-      // further north; let go where it may, the level's blocks under it are one level up.
-      let raised = 0;
-      for (let dy = 40; dy <= 240 && !raised; dy += 40) {
-        const at = { x: middle.x, y: middle.y - dy };
-        await mouse.hover(at);
+    // Once the island is built in 3D, the pointer finds ground: the label names its level.
+    await waitFor(
+      async () => {
+        await mouse.hover(middle);
         await settled();
-        const named = /^Level (\d) → (\d)$/.exec(labelText(canvasElement) ?? "");
-        if (!named) continue;
-        const level = Number(named[1]);
-        await expect(Number(named[2])).toBe(level + 1);
-        const counts = levelCounts();
-        const [before, said] = [opened.bridge!.doc(), chipSaid(canvasElement)];
-        await mouse.press(at);
-        await mouse.to({ x: at.x + 3, y: at.y });
-        await mouse.letGo({ x: at.x + 6, y: at.y });
-        await waitFor(
-          () =>
-            expect(opened.bridge!.doc() !== before || chipSaid(canvasElement) !== said).toBe(true),
-          SLOW,
-        );
-        if (opened.bridge!.doc() === before) continue;
-        // Only blocks of the stroke's level went up, each by one: every other level keeps its count.
-        const after = levelCounts();
-        raised = counts[level] - after[level];
-        await expect(raised).toBeGreaterThan(0);
-        await expect(after).toEqual(
-          counts.map((n, i) => (i === level ? n - raised : i === level + 1 ? n + raised : n)),
-        );
-      }
+        if (!labelText(canvasElement)) throw new Error("no ground under the pointer in 3D yet");
+      },
+      { timeout: 90_000, interval: 1_000 },
+    );
+    // North of the middle (the town square, whose ground is locked), a short drag to the east,
+    // begun on the level the label names: refused, the chip says so, and the next try is
+    // further north; let go where it may, the level's blocks under it are one level up.
+    let raised = 0;
+    for (let dy = 40; dy <= 240 && !raised; dy += 40) {
+      const at = { x: middle.x, y: middle.y - dy };
+      await mouse.hover(at);
+      await settled();
+      const named = /^Level (\d) → (\d)$/.exec(labelText(canvasElement) ?? "");
+      if (!named) continue;
+      const level = Number(named[1]);
+      await expect(Number(named[2])).toBe(level + 1);
+      const counts = levelCounts();
+      const [before, said] = [opened.bridge!.doc(), chipSaid(canvasElement)];
+      await mouse.press(at);
+      await mouse.to({ x: at.x + 3, y: at.y });
+      await mouse.letGo({ x: at.x + 6, y: at.y });
+      await waitFor(
+        () =>
+          expect(opened.bridge!.doc() !== before || chipSaid(canvasElement) !== said).toBe(true),
+        SLOW,
+      );
+      if (opened.bridge!.doc() === before) continue;
+      // Only blocks of the stroke's level went up, each by one: every other level keeps its count.
+      const after = levelCounts();
+      raised = counts[level] - after[level];
       await expect(raised).toBeGreaterThan(0);
-    } finally {
-      frameEvery = 0;
+      await expect(after).toEqual(
+        counts.map((n, i) => (i === level ? n - raised : i === level + 1 ? n + raised : n)),
+      );
     }
+    await expect(raised).toBeGreaterThan(0);
     await undoReads(canvasElement, "raise land");
     // Any refusal on the way said why; Dismiss all takes it away.
     for (const m of await chipMessages(canvasElement))
