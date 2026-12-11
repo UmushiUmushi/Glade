@@ -356,6 +356,9 @@ export class MaterialSet {
   }
 }
 
+/** Degrees above the horizon by which a flat view's backdrop has turned into the sky. */
+export const BACKDROP_UP = 12;
+
 /**
  * The sky dome (docs/look/README.md, The sky; the formulas are @glade/render's sky.ts, here in
  * GLSL): a gradient from horizon through an optional middle stop to top (by degrees above the
@@ -396,6 +399,8 @@ export function skyMaterial(): ShaderMaterial {
       uGlyphShape: { value: 0 },
       uGlyphSize: { value: 3 },
       uGlyphColor: { value: new Color() },
+      /** The flat views' backdrop (light.ts): its colour, and 1 while a flat view shows it. */
+      uBackdrop: light.uBackdrop,
       uTime: shared.uTime,
       uCurve: shared.uCurve,
       uCurveGround: shared.uCurveGround,
@@ -421,6 +426,7 @@ uniform vec4 uSun, uClouds;
 uniform vec2 uStarSize, uSunGlowAt, uSkyHazeAt;
 uniform float uMeteors, uGlyphs, uGlyphShape, uGlyphSize;
 uniform vec3 uGlyphColor;
+uniform vec4 uBackdrop;
 varying vec3 vDir;
 // 0..1 from a point, by chance but always the same, with no sine so every graphics card agrees
 // (sky.ts skyHash): where the stars and clouds stand.
@@ -583,6 +589,12 @@ void main() {
   // The haze low down: the haze's far colour at the horizon, as much as the hour says, fading
   // out uSkyHazeAt.y degrees up (sky.ts skyHaze). Far land in the haze meets it in one colour.
   col = mix(col, uSkyHaze, uSkyHazeAt.x * (1.0 - smoothstep(0.0, max(uSkyHazeAt.y, 1e-3), up)));
+  // A flat view (Iso) stands the map on the backdrop: the sky below the horizon is the backdrop,
+  // which what lies round the map fades into, and it turns into the sky by ${BACKDROP_UP} degrees
+  // up. So no horizon line shows at any tilt; tilted low, the sky shows above it.
+  if (uBackdrop.w > 0.0) {
+    col = mix(uBackdrop.rgb, col, below > 0.5 ? 0.0 : smoothstep(0.0, ${BACKDROP_UP.toFixed(1)}, up));
+  }
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
 }`,
