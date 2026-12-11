@@ -181,6 +181,15 @@ flowchart LR
   zoom by their spread and, past 10°, a turn by their twist, each at their middle.
   `camera-drive.ts` does the move to the plan's camera or the 3D stage, whichever shows; the plan
   never turns, and a twist turns the stage round the ground under the fingers (`turnAtPoint`).
+  `camera-glide.ts` makes a zoom, a turn and Fit glide, as plain numbers: the viewport keeps what
+  is left of a zoom (with the point it zooms on) and of a turn, and each frame moves the same share
+  of it (`glideShare`), so the view eases out, a notch that comes while it glides moves the target
+  on, and a zoom's target stays within the limits (`addZoom`, with the stage's `zoomRoom()` or the
+  plan's). Fit blends from where the view is to where it goes in 350 ms (`blendPlan`, or
+  `blendPose` between the stage's `pose()` and `framed(kind, bounds)`, set with `setPose`),
+  zooming about the spot both views show in the same place. Fingers, a pinch and a drag move the
+  view at once; a drag stops Fit where it is. With `reduceMotion` (Settings, or the system's)
+  they all jump.
   `use-camera-input.ts` wires the map's pointer and wheel events and the window's keys to them for
   `<MapViewport>`: a pointer whose `pointerType` is `touch` goes to the fingers, a mouse or a pen
   to the drag. `<MapViewport>` takes `handDrag` (a left drag or one finger slides the map: the

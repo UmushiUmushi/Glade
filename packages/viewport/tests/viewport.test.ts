@@ -181,7 +181,7 @@ describe("3D", () => {
   });
 
   it("passes cameras, the look for a time, layers and documents on", async () => {
-    const { vp } = setup({ plan: true, scene: true });
+    const { vp, frames } = setup({ plan: true, scene: true });
     await vp.setView("3d");
     const scene = FakeScene.made[0];
     scene.calls = [];
@@ -190,6 +190,9 @@ describe("3D", () => {
     vp.setLayers({ things: false });
     vp.setDoc(doc);
     vp.fit();
+    // Fit glides there, and lands on Fit itself.
+    frames.step(0);
+    frames.step(400);
     expect(scene.calls).toEqual([
       "preset top",
       "look curvature=false",

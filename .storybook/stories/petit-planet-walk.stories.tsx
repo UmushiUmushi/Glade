@@ -12,6 +12,7 @@ import { WHEEL_ZOOM_PER_NOTCH, type MapLines, type Viewport } from "@glade/viewp
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useEffect, useMemo, useState } from "react";
 import { expect, fireEvent, waitFor, within } from "storybook/test";
+import { glideLanded } from "./planner-steps";
 import { ViewportDemo } from "./viewport-demo";
 
 interface Props {
@@ -126,6 +127,7 @@ export const Shot1: Story = {
         clientY: rect.top + 150,
       });
     await notch(-3);
+    await glideLanded();
     const nearer = vp.figure();
     await expect(nearer).toMatchObject({ x: shot1.x, y: shot1.y, facing: shot1.facing });
     await expect(nearer?.zoom).toBeCloseTo(WHEEL_ZOOM_PER_NOTCH, 5);
@@ -133,6 +135,7 @@ export const Shot1: Story = {
     const still = vp.sceneCamera();
     for (const i of [0, 1, 2]) await expect(still?.position[i]).toBeCloseTo(cam.position[i], 6);
     await notch(3);
+    await glideLanded();
     await expect(vp.figure()).toEqual(shot1);
   },
 };

@@ -10,6 +10,7 @@
 // are outlined in blue (`selected`), on a canvas of their own over the map, and `onSelectionBox`
 // hears where they show as the view or the things move. A paint tool's cells (`cells`: what a
 // press would change, or a stroke under way) are outlined in the hover colour on that canvas too.
+// Zooms, turns and Fit glide, unless the system or `reduceMotion` asks for less motion.
 
 import type { Doc, ThingRef } from "@glade/core";
 import type { GladeError } from "@glade/errors";
@@ -61,6 +62,11 @@ export interface MapViewportProps {
   handDrag?: boolean;
   /** Whether the camera's keys work (W A S D, the arrows, Q, E, + and -). On unless false. */
   cameraKeys?: boolean;
+  /**
+   * Settings → Reduce motion: zooms, turns and Fit jump where they go instead of gliding, as they
+   * do when the system asks for less motion.
+   */
+  reduceMotion?: boolean;
   /** What the map shows, for screen readers: "Island, 3D view". */
   label: string;
   onFps?: (fps: number) => void;
@@ -235,6 +241,11 @@ export function areaLookOf(el: Element): AreaLook {
   };
 }
 
+/** Whether the system asks for less motion. */
+function systemReducesMotion(): boolean {
+  return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
 /**
  * What the viewport needs of the page: its frames, the 3D code, the props' callbacks, and the room
  * the page's parts take round the map's box (`box`).
@@ -244,6 +255,7 @@ function pageDeps(
   box: RefObject<HTMLElement | null>,
 ): ViewportDeps {
   return {
+    reduceMotion: () => !!latest.current.reduceMotion || systemReducesMotion(),
     requestFrame: (run) => requestAnimationFrame(run),
     cancelFrame: (id) => cancelAnimationFrame(id),
     load3d: () => (latest.current.load3d ?? (() => import("@glade/three")))(),

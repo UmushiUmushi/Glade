@@ -82,6 +82,18 @@ import { needsPost, Post, postFor, postOf, shown, type PostLook } from "./post";
 
 export type CameraKind = "top" | "iso" | "walk";
 
+/**
+ * Where the camera is, for a glide to move it (Fit): the point it looks at, its yaw and pitch
+ * (orbitPosition's) and its distance from there; from the top, which looks straight down, north
+ * up, how much it shows (half the picture's height) instead.
+ */
+export interface CameraPose {
+  target: V3;
+  yaw: number;
+  pitch: number;
+  reach: number;
+}
+
 /** The lens of a perspective view that is neither Walk's nor Iso's. */
 const FOV = 40;
 /**
@@ -398,8 +410,9 @@ export class Stage {
     if (kind === "top" && pitch === undefined) {
       this.mode = "top";
       this.orthoHalf = orthoHalfHeight(b, aspect);
-      this.updateOrtho(aspect);
+      // The zoom before the projection, which updateOrtho works out with it.
       this.ortho.zoom = 1;
+      this.updateOrtho(aspect);
       this.ortho.position.set(center[0], b.y1 + 400, center[2] + 0.001);
       this.ortho.up.set(0, 1, 0);
       this.ortho.lookAt(center[0], center[1], center[2]);
@@ -817,6 +830,80 @@ export class Stage {
     }
     const fov = this.mode === "iso" ? ISO_FOV : FOV;
     return limits ? distanceRange(this.world, limits, fov, aspect) : DISTANCE_LIMITS;
+  }
+
+  /**
+   * How far the view can still zoom from where it is: in (nearer) and out (farther), as factors
+   * of 1 or more on how much it shows; 1 at a limit. A glide's target stays within it.
+   */
+  zoomRoom(): { in: number; out: number } {
+    const room = (value: number, min: number, max: number) => ({
+      in: Math.max(1, value / min),
+      out: Math.max(1, max / value),
+    });
+    if (this.walking) {
+      const [lo, hi] = walkRange(this.walkCam);
+      return room(this.walkShown, lo, hi);
+    }
+    const range = this.zoomRange();
+    const value =
+      this.mode === "top"
+        ? 1 / this.ortho.zoom
+        : this.camera.position.distanceTo(this.controls.target);
+    return room(value, range.min, range.max);
+  }
+
+  /** Where the camera is now (CameraPose). */
+  pose(): CameraPose {
+    const t = this.controls.target;
+    const target: V3 = [t.x, t.y, t.z];
+    if (this.mode === "top") return { target, yaw: 0, pitch: 90, reach: this.shownHalf() };
+    const { yaw, pitch, distance } = yawPitch(this.camera.position.toArray() as V3, target);
+    return { target, yaw, pitch, reach: distance };
+  }
+
+  /**
+   * Put the camera where `pose` says, in the view it is in: from the top it looks straight down
+   * at the pose's point, showing as much as it says. Not in the walk view, which follows the
+   * figure.
+   */
+  setPose(pose: CameraPose): void {
+    if (this.walking) return;
+    const t = this.controls.target;
+    const [x, y, z] = pose.target;
+    if (this.mode === "top") {
+      const cam = this.ortho;
+      cam.position.set(x, cam.position.y + y - t.y, z + 0.001);
+      t.set(x, y, z);
+      cam.lookAt(t);
+      cam.zoom = this.orthoHalf / Math.max(pose.reach, Number.EPSILON);
+      cam.updateProjectionMatrix();
+    } else if (this.mode === "iso") {
+      t.set(x, y, z);
+      this.isoAt(pose.reach, pose.yaw, pose.pitch);
+    } else {
+      t.set(x, y, z);
+      this.persp.position.set(...orbitPosition(pose.target, pose.reach, pose.yaw, pose.pitch));
+      this.persp.lookAt(t);
+    }
+    this.controls.update();
+  }
+
+  /**
+   * Where `place` (Fit, framing the map in a view of `kind`) would put the camera, leaving it
+   * where it is: for Fit to glide there. Null in the walk view, and for a kind of view other than
+   * the one on show.
+   */
+  framed(kind: CameraKind, place: () => void): CameraPose | null {
+    if (this.walking || kind === "walk" || kind !== this.mode) return null;
+    const before = this.pose();
+    const half = this.orthoHalf;
+    place();
+    const after = this.pose();
+    this.orthoHalf = half;
+    this.updateOrtho(this.persp.aspect);
+    this.setPose(before);
+    return after;
   }
 
   /** Keep what the camera looks at over the map, moving the camera along with it. */

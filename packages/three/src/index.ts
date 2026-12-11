@@ -12,7 +12,7 @@ export {
   type SceneGhost,
   type SceneThing,
 } from "./map-scene";
-export { DEFAULT_WALK, ISO_FOV, Stage, type CameraKind } from "./stage";
+export { DEFAULT_WALK, ISO_FOV, Stage, type CameraKind, type CameraPose } from "./stage";
 export { light } from "./light";
 export { curved, curvedLine, lit, MaterialSet, shared, texturesReady } from "./materials";
 export { GroundLines, type LinesHost, type LinesView, type SceneLines } from "./ground-lines";

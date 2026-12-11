@@ -34,7 +34,11 @@ Things the last builder learned that the code does not say. One line each; add y
   `requestAnimationFrame` in the page (Playwright's `addInitScript`) with a queue you step yourself,
   take a screenshot after each step, and join the JPEGs with Playwright's own ffmpeg
   (`~/.cache/ms-playwright/ffmpeg-*/ffmpeg-linux -f image2pipe -c:v mjpeg -framerate 10 -i pipe:0 -c:v libvpx-vp9 out.webm`).
-  `docs/planner/media/camera-3d.webm` was made this way.
+  `docs/planner/media/camera-3d.webm` was made this way. A queue put in before the page loads
+  keeps a whole-planner story from opening: put it in once the map shows (the viewport asks
+  `requestAnimationFrame` afresh each frame). With `--ignore-gpu-blocklist` too, the build
+  machine's graphics card draws the island (check `WEBGL_debug_renderer_info`), a few frames a
+  second. `docs/planner/media/zoom-glide.webm` was made so.
 - **Storybook's dev server reloads** its pages when anything in the worktree is written, also
   `coverage/` and `apps/web/dist/`. Don't run `pnpm build` or the tests while a script drives it.
 - **Focus that came by a click:** a real mouse click leaves a button without `:focus-visible`, but
@@ -526,6 +530,16 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
   and a 3D story (`petit-planet-undo`, In Iso) passes 150 s. Run the file again alone before you
   chase one; to compare with main, commit, `git checkout origin/main -- <files>`, run, then
   `git checkout HEAD -- .`.
+- **The view glides.** A wheel notch, a zoom or turn step, `N` and Fit ease there by the clock, for
+  at most `FIT_GLIDE_MS`: in a story, `await glideLanded()` (`.storybook/stories/planner-steps.ts`)
+  before aiming at where the view went; in a unit test, step the fake frames 400 ms (`run()` in
+  `camera-drive.test.ts`). `vp.zoom(f, at)` and `vp.turn(deg)` without `glide` stay instant, and
+  another input (a drag, a zoom) stops Fit where it is: wait for Fit to land first.
+- **Frames in a 3D browser test are slow in CI.** The `browser` project runs its files at
+  once, and CI draws every 3D frame in software, so a test that draws dozens of frames slows the
+  3D files beside it until a test or its `afterEach` times out (`flat-iso` once drew 70 for its
+  glides, and `pick-things` and `cliff-face` failed). Step a glide in a few long frames
+  (`s.frame(2 * GLIDE_MS)` lands a step). Compare a file's time per run in the CI log.
 - **A part floating over the map** (a bar, a panel, a control): give it `data-covers-map`, or
   Fit, with the names along the map's edges showing, puts some of them under it (`mapRoom` in
   `packages/planner`). A row with gaps that show the map takes `data-covers-map="each"`: then

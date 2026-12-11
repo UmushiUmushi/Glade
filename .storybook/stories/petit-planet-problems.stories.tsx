@@ -18,7 +18,7 @@ import type { ApiClient } from "@glade/web/src/platform/api-client";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useMemo, type ComponentProps } from "react";
 import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
-import { drawerPlace, pickView } from "./planner-steps";
+import { drawerPlace, glideLanded, pickView } from "./planner-steps";
 
 /** The planner never asks the server anything yet (only the home page does). */
 const api: ApiClient = { getJson: () => new Promise(() => {}) };
@@ -133,6 +133,7 @@ async function chairOnChair(canvasElement: HTMLElement, times = 1, zoom = 0) {
   await showPlan(canvasElement);
   const zoomIn = within(canvasElement).getByRole("button", { name: "Zoom in" });
   for (let i = 0; i < zoom; i++) await userEvent.click(zoomIn);
+  await glideLanded();
   await takeChair(canvasElement);
   const mouse = await mouseOn(canvasElement, zoom);
   await mouse.hover(CHAIR);

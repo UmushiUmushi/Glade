@@ -236,6 +236,17 @@ export function fakePath() {
 }
 
 /** A 3D scene that records what the viewport asks of it. Its view looks north-east (heading 30). */
+/** A 3D camera's pose (the stage's CameraPose). */
+export interface FakePose {
+  target: [number, number, number];
+  yaw: number;
+  pitch: number;
+  reach: number;
+}
+
+/** Where the fake stage's Fit puts the camera. */
+export const FAKE_FITTED: FakePose = { target: [41, 0, 31], yaw: 0, pitch: 50, reach: 80 };
+
 export class FakeScene {
   static made: FakeScene[] = [];
   calls: string[] = [];
@@ -292,6 +303,19 @@ export class FakeScene {
     zoomAtPoint: (f: number, x: number, y: number) => this.calls.push(`zoom ${f} at ${x},${y}`),
     northUp: () => this.calls.push("north"),
     zoomLimits: null as { margin: number; tiles: number; tile: number } | null,
+    /** How far it can still zoom in and out (factors): plenty, unless a test says otherwise. */
+    room: { in: 100, out: 100 },
+    zoomRoom: () => this.stage.room,
+    /** Where the camera is, as a glide sees it; setPose moves it there. */
+    posed: { target: [1, 2, 3], yaw: 30, pitch: 40, reach: 20 } as FakePose,
+    pose: () => this.stage.posed,
+    setPose: (pose: FakePose) => {
+      this.stage.posed = pose;
+      this.calls.push(`pose ${pose.reach.toFixed(3)}`);
+    },
+    /** Where Fit would put the camera: the whole map, north up; none in Walk or another view's. */
+    framed: (kind: string, _place?: () => void): FakePose | null =>
+      kind === this.stage.mode && !this.stage.walking ? FAKE_FITTED : null,
     renderer: { dispose: () => this.calls.push("dispose") },
   };
   constructor(readonly canvas: unknown) {

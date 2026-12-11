@@ -13,7 +13,14 @@ import { petitPlanet, putPlant } from "@glade/petit-planet-profile";
 import { flatIsland, islandCatalog } from "@glade/petit-planet-profile/samples";
 import { resolveLook } from "@glade/render";
 import { CAMERA_PRESETS, ISO_FOV, light, MapScene, shared } from "@glade/three";
-import { createViewport, tileCentre, type Viewport } from "@glade/viewport";
+import {
+  createViewport,
+  FIT_GLIDE_MS,
+  GLIDE_MS,
+  tileCentre,
+  WHEEL_ZOOM_PER_NOTCH,
+  type Viewport,
+} from "@glade/viewport";
 import { PerspectiveCamera, Vector3, type Camera } from "three";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -44,10 +51,11 @@ interface Shown {
 }
 
 let open: Shown | null = null;
+// Letting go of the scene waits on the graphics, which other 3D tests share: as long as a test.
 afterEach(() => {
   open?.vp.dispose();
   open = null;
-});
+}, 120_000);
 
 /** The island in the viewport, in Iso, with one frame drawn. */
 async function inIso(): Promise<Shown> {
@@ -211,9 +219,97 @@ describe("Iso is a calm tabletop view", () => {
     expect(tilt(s)).toBeCloseTo(before - 20, 6);
     s.vp.zoom(3, { x: 200, y: 300 });
     s.frame();
+    const from = { heading: s.vp.heading(), tilt: tilt(s) };
+    // Fit glides there: half way in time, between where it was and north up at 50°.
     s.vp.fit();
-    s.frame();
+    s.frame(FIT_GLIDE_MS / 2);
+    const heading = s.vp.heading();
+    expect(Math.abs(heading)).toBeGreaterThan(1);
+    expect(Math.abs(heading)).toBeLessThan(Math.abs(from.heading));
+    expect(tilt(s)).toBeGreaterThan(from.tilt);
+    expect(tilt(s)).toBeLessThan(CAMERA_PRESETS.iso.pitch);
+    s.frame(FIT_GLIDE_MS / 2);
     expectFitted(s);
+  }, 120_000);
+
+  it("glides a wheel's notch: the ground under the pointer stays under it, and picking hits the tile under it each frame", async () => {
+    const s = await inIso();
+    const tile = { x: bounds.x + 30, y: bounds.y + 20 };
+    const at = onScreen(s, tile.x + 0.5, tile.y + 0.5);
+    const distance = () => {
+      const { position, target } = s.vp.sceneCamera()!;
+      return Math.hypot(...position.map((v, i) => v - target[i]));
+    };
+    const before = distance();
+    for (let i = 0; i < 3; i++) s.vp.zoom(WHEEL_ZOOM_PER_NOTCH, at, true);
+    const seen: number[] = [];
+    // Each frame is drawn in software, so few and far apart: 6 frames, 50 ms apart, land it.
+    for (let i = 0; i < 6; i++) {
+      s.frame(50);
+      seen.push(distance());
+      const now = onScreen(s, tile.x + 0.5, tile.y + 0.5);
+      expect(now.x).toBeCloseTo(at.x, 3);
+      expect(now.y).toBeCloseTo(at.y, 3);
+      // Another tile, where it shows at this moment, is the one picked there.
+      const other = { x: bounds.x + 50, y: bounds.y + 40 };
+      expect(tileOf(s.vp.pointAt(onScreen(s, other.x + 0.5, other.y + 0.5)))).toEqual(other);
+    }
+    // It glided: frames in between, each nearer, never past where it goes.
+    expect(seen[0]).toBeLessThan(before);
+    expect(seen[0]).toBeGreaterThan(before / WHEEL_ZOOM_PER_NOTCH ** 3);
+    for (let i = 1; i < seen.length; i++) expect(seen[i]).toBeLessThanOrEqual(seen[i - 1] + 1e-9);
+    expect(seen.at(-1)).toBeCloseTo(before / WHEEL_ZOOM_PER_NOTCH ** 3, 3);
+  }, 120_000);
+
+  it("glides the compass's turn step and N, and lands north up", async () => {
+    const s = await inIso();
+    s.vp.turnStep(1);
+    s.frame();
+    const part = s.vp.heading();
+    expect(part).toBeGreaterThan(0);
+    expect(part).toBeLessThan(45);
+    // The rest of the glide in one frame: each is drawn in software, which takes its time.
+    s.frame(2 * GLIDE_MS);
+    // Turned left: north swings 45° to the right of up.
+    expect(s.vp.heading()).toBeCloseTo(45, 6);
+    s.vp.northUp();
+    s.frame();
+    expect(Math.abs(s.vp.heading())).toBeGreaterThan(0.5);
+    s.frame(2 * GLIDE_MS);
+    expectFitted(s);
+  }, 120_000);
+
+  it("glides Fit from the top too, and lands where Fit puts it", async () => {
+    const s = await inIso();
+    s.vp.setCamera("top");
+    s.frame();
+    s.vp.fit();
+    s.frame(FIT_GLIDE_MS);
+    const fitted = s.vp.sceneCamera()!;
+    const across = () => {
+      const nw = onLevel(s, bounds.x, bounds.y);
+      const ne = onLevel(s, bounds.x + bounds.w, bounds.y);
+      return ne.x - nw.x;
+    };
+    const whole = across();
+    s.vp.zoom(4, { x: 200, y: 150 });
+    s.vp.drag("pan", 60, -40, MIDDLE);
+    s.frame();
+    const close = across();
+    expect(close).toBeGreaterThan(whole * 3);
+    s.vp.fit();
+    s.frame(FIT_GLIDE_MS / 2);
+    // Half way: between how much it showed and the whole map, still looking straight down.
+    expect(across()).toBeLessThan(close);
+    expect(across()).toBeGreaterThan(whole);
+    expect(s.vp.heading()).toBe(0);
+    s.frame(FIT_GLIDE_MS / 2);
+    expect(across()).toBeCloseTo(whole, 6);
+    const landed = s.vp.sceneCamera()!;
+    for (const i of [0, 1, 2]) {
+      expect(landed.target[i]).toBeCloseTo(fitted.target[i], 6);
+      expect(landed.position[i]).toBeCloseTo(fitted.position[i], 6);
+    }
   }, 120_000);
 
   it("keeps the ground flat: no bend, and a row of tiles is a straight line, turned, tilted and zoomed", async () => {
@@ -317,6 +413,26 @@ describe("Iso is a calm tabletop view", () => {
     s.frame();
     const f = stage.controls.target;
     expect(Math.hypot(f.x / k - camera().x, f.z / k - camera().y)).toBeLessThan(whole);
+  }, 120_000);
+
+  it("glides the figure to the middle of the map on Fit in Walk, at the game's own zoom", async () => {
+    const s = await inIso();
+    s.vp.stand({ x: bounds.x + 20.5, y: bounds.y + 30.5, facing: 90, zoom: 2 });
+    s.frame();
+    const middle = tileCentre(island, {
+      x: bounds.x + bounds.w / 2,
+      y: bounds.y + bounds.h / 2,
+    });
+    s.vp.fit();
+    s.frame(FIT_GLIDE_MS / 2);
+    const on = s.vp.figure()!;
+    expect(on.x).toBeGreaterThan(bounds.x + 20.5);
+    expect(on.x).toBeLessThan(middle.x);
+    expect(on.zoom).toBeGreaterThan(1);
+    expect(on.zoom).toBeLessThan(2);
+    expect(on.facing).toBeCloseTo(90, 6);
+    s.frame(FIT_GLIDE_MS / 2);
+    expect(s.vp.figure()).toEqual({ ...middle, facing: 90, zoom: 1 });
   }, 120_000);
 
   it("leaves Walk curved: the style's bend, through the walk camera's lens", async () => {
@@ -450,6 +566,7 @@ describe("Iso is a calm tabletop view", () => {
     check(1);
     // And at the near corner, turned.
     s.vp.fit();
+    s.frame(FIT_GLIDE_MS);
     s.vp.turn(-110);
     s.frame();
     s.vp.zoom(10, onScreen(s, bounds.x + bounds.w - 0.5, bounds.y + bounds.h - 0.5));
@@ -463,6 +580,7 @@ describe("Iso is a calm tabletop view", () => {
     for (const tree of [middleTree, cornerTree]) {
       // Close in on the tree, as a person would to click it.
       s.vp.fit();
+      s.frame(FIT_GLIDE_MS);
       const foot = onScreen(s, (tree.X as number) + 0.5, (tree.Y as number) + 0.5);
       s.vp.zoom(12, foot);
       s.frame();
@@ -537,7 +655,7 @@ describe("Iso stands the island on a soft backdrop", () => {
     expect(light.uEdgeFade.value).toBe(0);
     s.vp.setCamera("iso");
     s.vp.fit();
-    s.frame();
+    s.frame(FIT_GLIDE_MS);
     expect(light.uBackdrop.value.w).toBe(1);
     expect(light.uEdgeFade.value).toBe(1);
   }, 120_000);

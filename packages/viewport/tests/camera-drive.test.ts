@@ -2,11 +2,13 @@
 // the point under the pointer within its limits, held keys move it a little each frame, nothing
 // turns the plan from north up, the map can't be lost and Fit brings it all back; in 3D the same
 // moves go to the stage as drags, turns and zooms, and N turns it north up. In Walk a figure stands
-// on a tile, W S walk it, Q E turn round it, the zoom moves the view and never walks.
+// on a tile, W S walk it, Q E turn round it, the zoom moves the view and never walks. Zoom steps,
+// turn steps, N and Fit glide there (camera-glide.test.ts has the gliding itself).
 
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   KEY_PAN_PX_PER_S,
+  KEY_TURN_DEG_PER_S,
   KEY_ZOOM_PER_S,
   STILL,
   TURN_DEG_PER_PX,
@@ -17,12 +19,23 @@ import {
 import {
   fitPlan,
   planVisible,
+  planZoomRange,
   screenToPlan,
   ZOOM_IN_TILES,
   ZOOM_OUT_MARGIN,
 } from "../src/plan-camera";
+import { KEY_ZOOM_HOLD_MS } from "../src/camera-glide";
 import { createViewport } from "../src/viewport";
-import { doc, FakeScene, fakeCanvases, fakeFrames, fakeMap, load3d, planCalls } from "./fakes";
+import {
+  doc,
+  FAKE_FITTED,
+  FakeScene,
+  fakeCanvases,
+  fakeFrames,
+  fakeMap,
+  load3d,
+  planCalls,
+} from "./fakes";
 
 const size = { w: 400, h: 300 };
 const bounds = { x: 0, y: 0, w: 40, h: 30 };
@@ -32,9 +45,13 @@ beforeEach(() => {
   FakeScene.made = [];
 });
 
-function setup() {
+function setup(reduceMotion = false) {
   const frames = fakeFrames();
-  const vp = createViewport(fakeCanvases().canvases, { ...frames, load3d });
+  const vp = createViewport(fakeCanvases().canvases, {
+    ...frames,
+    load3d,
+    reduceMotion: () => reduceMotion,
+  });
   vp.resize(size, 1);
   vp.show(fakeMap({ plan: true, scene: true }), doc);
   const cam = () => {
@@ -42,12 +59,33 @@ function setup() {
     if (!c) throw new Error("the plan has a camera");
     return c;
   };
-  return { vp, frames, cam };
+  let now = 0;
+  frames.step(now);
+  /** Frames 16 ms apart for `ms`: long enough for any glide to land. */
+  const run = (ms = 400) => {
+    const end = now + ms;
+    while (now < end) frames.step((now += 16));
+  };
+  return { vp, frames, cam, run };
+}
+
+/** The factors of the stage's zoom calls so far, multiplied: how far they zoomed it in all. */
+function zoomedBy(calls: string[]): number {
+  return calls
+    .filter((c) => c.startsWith("zoom "))
+    .reduce((all, c) => all * Number(c.split(" ")[1]), 1);
+}
+
+/** The yaw of the stage's orbit calls so far, added up. */
+function orbitedBy(calls: string[]): number {
+  return calls
+    .filter((c) => c.startsWith("orbit "))
+    .reduce((all, c) => all + Number(c.slice(6).split(",")[0]), 0);
 }
 
 /** The same, with 3D showing and its fake stage's calls so far forgotten. */
-async function setup3d() {
-  const made = setup();
+async function setup3d(reduceMotion = false) {
+  const made = setup(reduceMotion);
   await made.vp.setView("3d");
   const scene = FakeScene.made[0];
   scene.calls = [];
@@ -123,17 +161,62 @@ describe("zooming the plan", () => {
     expect(planVisible(cam(), size).w).toBeCloseTo(ZOOM_IN_TILES);
   });
 
-  it("zooms one step (25 %) on the middle with the zoom buttons", () => {
-    const { vp, cam } = setup();
+  it("zooms one step (25 %) on the middle with the zoom buttons, gliding there", () => {
+    const { vp, cam, run } = setup();
     vp.drag("pan", 40, 30, { x: 200, y: 150 });
     const middle = screenToPlan(cam(), size, { x: 200, y: 150 });
     const before = cam().pxPerUnit;
     vp.zoomStep(1);
+    expect(cam().pxPerUnit).toBe(before);
+    run(48);
+    expect(cam().pxPerUnit).toBeGreaterThan(before);
+    expect(cam().pxPerUnit).toBeLessThan(before * 1.25);
+    run();
     expect(ZOOM_STEP).toBe(1.25);
     expect(cam().pxPerUnit).toBeCloseTo(before * 1.25);
     expect(screenToPlan(cam(), size, { x: 200, y: 150 }).x).toBeCloseTo(middle.x);
     vp.zoomStep(-1);
+    run();
     expect(cam().pxPerUnit).toBeCloseTo(before);
+  });
+
+  it("glides a wheel's notch towards the pointer: the point under it stays there each frame", () => {
+    const { vp, cam, run } = setup();
+    const at = { x: 300, y: 100 };
+    const under = screenToPlan(cam(), size, at);
+    const before = cam().pxPerUnit;
+    vp.zoom(WHEEL_ZOOM_PER_NOTCH, at, true);
+    for (let i = 0; i < 20; i++) {
+      run(16);
+      const still = screenToPlan(cam(), size, at);
+      expect(still.x).toBeCloseTo(under.x, 9);
+      expect(still.y).toBeCloseTo(under.y, 9);
+    }
+    expect(cam().pxPerUnit).toBeCloseTo(before * WHEEL_ZOOM_PER_NOTCH, 9);
+  });
+
+  it("follows a pinch at once: a zoom that is not a wheel's notch does not glide", () => {
+    const { vp, cam, run } = setup();
+    const at = { x: 300, y: 100 };
+    const under = screenToPlan(cam(), size, at);
+    const before = cam().pxPerUnit;
+    vp.zoom(1.5, at);
+    expect(cam().pxPerUnit).toBeCloseTo(before * 1.5, 9);
+    expect(screenToPlan(cam(), size, at).x).toBeCloseTo(under.x, 9);
+    // Nothing is left to come.
+    const pinched = cam();
+    run();
+    expect(cam()).toEqual(pinched);
+  });
+
+  it("picks the point under the pointer as the view is at that moment, while it glides", () => {
+    const { vp, cam, run } = setup();
+    const at = { x: 300, y: 100 };
+    vp.zoom(WHEEL_ZOOM_PER_NOTCH ** 3, { x: 80, y: 220 }, true);
+    run(32);
+    const now = cam();
+    expect(now.pxPerUnit).not.toBeCloseTo(fitPlan(bounds, size).pxPerUnit, 3);
+    expect(vp.pointAt(at)).toEqual(screenToPlan(now, size, at));
   });
 
   it("stops the zoom buttons at the same limits as the wheel", () => {
@@ -141,21 +224,79 @@ describe("zooming the plan", () => {
     const buttons = setup();
     for (const dir of [1, -1] as const) {
       for (let i = 0; i < 100; i++) {
-        wheel.vp.zoom(WHEEL_ZOOM_PER_NOTCH ** dir, { x: 200, y: 150 });
+        wheel.vp.zoom(WHEEL_ZOOM_PER_NOTCH ** dir, { x: 200, y: 150 }, true);
         buttons.vp.zoomStep(dir);
+        wheel.run(16);
+        buttons.run(16);
       }
+      wheel.run();
+      buttons.run();
       expect(buttons.cam().pxPerUnit).toBeCloseTo(wheel.cam().pxPerUnit);
     }
     expect(planVisible(buttons.cam(), size).w).toBeCloseTo(bounds.w / (1 - 2 * ZOOM_OUT_MARGIN));
   });
 
-  it("Fit shows the whole map again after any panning and zooming", () => {
-    const { vp, cam } = setup();
-    vp.drag("pan", 140, -90, { x: 200, y: 150 });
-    vp.zoom(6, { x: 10, y: 290 });
-    expect(cam()).not.toEqual(fitPlan(bounds, size));
+  it("eases a glide to a limit and stops there: it never goes past and back", () => {
+    const { vp, cam, run } = setup();
+    const max = planZoomRange(bounds, size, 1).max;
+    const seen: number[] = [];
+    for (let i = 0; i < 30; i++) {
+      vp.zoom(WHEEL_ZOOM_PER_NOTCH, { x: 200, y: 150 }, true);
+      run(16);
+      seen.push(cam().pxPerUnit);
+    }
+    for (let i = 0; i < 30; i++) {
+      run(16);
+      seen.push(cam().pxPerUnit);
+    }
+    for (const [i, px] of seen.entries()) {
+      expect(px).toBeLessThanOrEqual(max);
+      if (i > 0) expect(px).toBeGreaterThanOrEqual(seen[i - 1]);
+    }
+    expect(seen.at(-1)).toBeCloseTo(max, 9);
+    // Its last steps were small: it eased into the limit.
+    expect(seen.at(-1)! / seen.at(-4)!).toBeLessThan(1.01);
+  });
+
+  it("jumps where it goes when motion is reduced, as it did before glides", () => {
+    const { vp, cam } = setup(true);
+    const before = cam().pxPerUnit;
+    vp.zoom(WHEEL_ZOOM_PER_NOTCH, { x: 300, y: 100 }, true);
+    expect(cam().pxPerUnit).toBeCloseTo(before * WHEEL_ZOOM_PER_NOTCH);
+    vp.zoomStep(1);
+    expect(cam().pxPerUnit).toBeCloseTo(before * WHEEL_ZOOM_PER_NOTCH * ZOOM_STEP);
     vp.fit();
     expect(cam()).toEqual(fitPlan(bounds, size));
+  });
+
+  it("Fit glides back to the whole map after any panning and zooming", () => {
+    const { vp, cam, run } = setup();
+    vp.drag("pan", 140, -90, { x: 200, y: 150 });
+    vp.zoom(6, { x: 10, y: 290 });
+    const from = cam();
+    expect(from).not.toEqual(fitPlan(bounds, size));
+    vp.fit();
+    expect(cam()).toEqual(from);
+    run(160);
+    // Half way in time, most of the way there: it eases out.
+    const half = cam().pxPerUnit;
+    expect(half).toBeLessThan(from.pxPerUnit);
+    expect(half).toBeGreaterThan(fitPlan(bounds, size).pxPerUnit);
+    run(160);
+    expect(cam()).not.toEqual(fitPlan(bounds, size));
+    run(48);
+    expect(cam()).toEqual(fitPlan(bounds, size));
+  });
+
+  it("lets a drag take the view from Fit where it is", () => {
+    const { vp, cam, run } = setup();
+    vp.zoom(6, { x: 10, y: 290 });
+    vp.fit();
+    run(64);
+    vp.drag("pan", 10, 0, { x: 200, y: 150 });
+    const left = cam();
+    run();
+    expect(cam()).toEqual(left);
   });
 });
 
@@ -186,15 +327,35 @@ describe("held keys on the plan", () => {
     expect(cam()).toEqual(moved);
   });
 
-  it("zoom on the middle of the screen, and leave the plan's north up when turning (Q, E)", () => {
-    const { vp, frames, cam } = setup();
-    frames.step(0);
+  it("zoom one step on the middle of the screen when pressed, and leave the plan's north up when turning (Q, E)", () => {
+    const { vp, cam, run } = setup();
     const before = cam();
     vp.setMotion({ ...STILL, zoom: 1, turn: 1 });
-    frames.step(100);
-    expect(cam().pxPerUnit).toBeCloseTo(before.pxPerUnit * KEY_ZOOM_PER_S ** 0.1);
+    run(160);
+    vp.setMotion(STILL);
+    run();
+    expect(cam().pxPerUnit).toBeCloseTo(before.pxPerUnit * ZOOM_STEP);
     expect(cam().cx).toBeCloseTo(before.cx);
     expect(cam().cy).toBeCloseTo(before.cy);
+  });
+
+  it("go on zooming while a zoom key is held past the press's step", () => {
+    const { vp, cam, run } = setup();
+    const before = cam().pxPerUnit;
+    vp.setMotion({ ...STILL, zoom: 1 });
+    // Held for a second: the press's step, then the rest of it at the held speed.
+    run(1008);
+    vp.setMotion(STILL);
+    run();
+    const held = 1.008 - KEY_ZOOM_HOLD_MS / 1000;
+    expect(cam().pxPerUnit).toBeCloseTo(before * ZOOM_STEP * KEY_ZOOM_PER_S ** held);
+    // A second press is another step; the same key held again does not add one.
+    const now = cam().pxPerUnit;
+    vp.setMotion({ ...STILL, zoom: 1 });
+    vp.setMotion({ ...STILL, zoom: 1, right: 1 });
+    vp.setMotion(STILL);
+    run();
+    expect(cam().pxPerUnit).toBeCloseTo(now * ZOOM_STEP);
   });
 
   it("a stalled frame moves the camera no further than a tenth of a second does", () => {
@@ -237,14 +398,23 @@ describe("the 3D camera", () => {
     expect(scene.calls).toEqual([]);
   });
 
-  it("turns north up with N, and leaves the plan, always north up, as it is", async () => {
-    const { vp, scene, cam } = await setup3d();
+  it("turns north up with N, gliding the short way round, and leaves the plan as it is", async () => {
+    const { vp, scene, cam, run } = await setup3d();
+    // The fake camera looks from 18.4° round: north is 18.4° to the right.
     vp.northUp();
-    expect(scene.calls).toEqual(["north"]);
+    expect(scene.calls).toEqual([]);
+    run(32);
+    expect(orbitedBy(scene.calls)).toBeLessThan(0);
+    expect(orbitedBy(scene.calls)).toBeGreaterThan(-vp.heading());
+    run();
+    expect(orbitedBy(scene.calls)).toBeCloseTo(-vp.heading(), 9);
+    // It lands exactly north up.
+    expect(scene.calls.at(-1)).toBe("north");
     await vp.setView("2d");
     const before = cam();
     scene.calls = [];
     vp.northUp();
+    run();
     expect(scene.calls).toEqual([]);
     expect(cam()).toBe(before);
   });
@@ -259,23 +429,79 @@ describe("the 3D camera", () => {
     });
   });
 
-  it("zooms one step on the middle with the zoom buttons, within the stage's limits", async () => {
-    const { vp, scene } = await setup3d();
+  it("zooms one step on the middle with the zoom buttons, gliding within the stage's limits", async () => {
+    const { vp, scene, run } = await setup3d();
+    vp.zoomStep(1);
+    run();
+    // The stage takes the distance's factor, and zooms on what it looks at.
+    expect(scene.calls.length).toBeGreaterThan(3);
+    expect(scene.calls.every((c) => c.endsWith(" toward null"))).toBe(true);
+    expect(zoomedBy(scene.calls)).toBeCloseTo(0.8, 9);
+    // Only as far as the stage's limit: there it eases to a stop.
+    scene.calls = [];
+    scene.stage.room = { in: 1.1, out: 100 };
+    vp.zoomStep(1);
+    vp.zoomStep(1);
+    run();
+    expect(zoomedBy(scene.calls)).toBeCloseTo(1 / 1.1, 9);
+  });
+
+  it("zooms one step at once when motion is reduced", async () => {
+    const { vp, scene } = await setup3d(true);
     vp.zoomStep(1);
     vp.zoomStep(-1);
-    // The stage takes the distance's factor, and zooms on what it looks at.
     expect(scene.calls).toEqual(["zoom 0.8 toward null", "zoom 1.25 toward null"]);
   });
 
-  it("turns one step with the compass's arrows: left above 0, like Q; never from the top", async () => {
-    const { vp, scene } = await setup3d();
-    vp.turn(TURN_STEP_DEG);
-    vp.turn(-TURN_STEP_DEG);
-    expect(scene.calls).toEqual(["orbit 45,0", "orbit -45,0"]);
+  it("turns one step with the compass's arrows, gliding: left above 0, like Q; never from the top", async () => {
+    const { vp, scene, run } = await setup3d();
+    vp.turnStep(1);
+    run(32);
+    expect(orbitedBy(scene.calls)).toBeGreaterThan(0);
+    expect(orbitedBy(scene.calls)).toBeLessThan(TURN_STEP_DEG);
+    // A second click adds a step: the view goes on to 90°.
+    vp.turnStep(1);
+    run();
+    expect(orbitedBy(scene.calls)).toBeCloseTo(2 * TURN_STEP_DEG, 9);
+    scene.calls = [];
+    vp.turnStep(-1);
+    run();
+    expect(orbitedBy(scene.calls)).toBeCloseTo(-TURN_STEP_DEG, 9);
     vp.setCamera("top");
     scene.calls = [];
-    vp.turn(TURN_STEP_DEG);
+    vp.turnStep(1);
+    run();
     expect(scene.calls).toEqual([]);
+  });
+
+  it("turns one step at once when motion is reduced", async () => {
+    const { vp, scene } = await setup3d(true);
+    vp.turnStep(1);
+    vp.turnStep(-1);
+    vp.northUp();
+    expect(scene.calls).toEqual(["orbit 45,0", "orbit -45,0", "north"]);
+  });
+
+  it("Fit glides the 3D camera to the whole map, and lands on Fit itself", async () => {
+    const { vp, scene, run } = await setup3d();
+    const from = scene.stage.posed;
+    vp.fit();
+    expect(scene.calls).toEqual([]);
+    run(160);
+    const half = scene.stage.posed;
+    expect(half.reach).toBeGreaterThan(from.reach);
+    expect(half.reach).toBeLessThan(FAKE_FITTED.reach);
+    expect(half.yaw).toBeGreaterThan(0);
+    expect(half.yaw).toBeLessThan(from.yaw);
+    run();
+    expect(scene.calls.at(-1)).toBe("frame iso");
+    expect(scene.calls.filter((c) => c.startsWith("frame"))).toHaveLength(1);
+  });
+
+  it("Fit jumps there in 3D when motion is reduced", async () => {
+    const { vp, scene } = await setup3d(true);
+    vp.fit();
+    expect(scene.calls).toEqual(["frame iso"]);
   });
 
   it("turns round the ground between two fingers with a twist, in Iso and Walk; never from the top", async () => {
@@ -347,24 +573,60 @@ describe("the 3D camera", () => {
     expect(told).toEqual([90, 0]);
   });
 
+  it("tells the page the degree a turn lands on, under a degree past the last it told", async () => {
+    const frames = fakeFrames();
+    const told: number[] = [];
+    const vp = createViewport(fakeCanvases().canvases, {
+      ...frames,
+      load3d,
+      onHeading: (deg) => told.push(Math.round(deg)),
+    });
+    vp.resize(size, 1);
+    vp.show(fakeMap({ plan: true, scene: true }), doc);
+    await vp.setView("3d");
+    const { camera, controls } = FakeScene.made[0].stage;
+    // The camera 10 out from what it looks at, north `deg` to the right.
+    const facing = (deg: number) => {
+      const a = (deg * Math.PI) / 180;
+      Object.assign(camera.position, {
+        x: controls.target.x + 10 * Math.sin(a),
+        z: controls.target.z + 10 * Math.cos(a),
+      });
+    };
+    // A step's glide: its last frames at 44.4°, then it lands on 45°, 0.6° on.
+    facing(44.4);
+    frames.step(16);
+    facing(45);
+    frames.step(32);
+    expect(told).toEqual([44, 45]);
+  });
+
   it("zooms towards the pointer", async () => {
     const { vp, scene } = await setup3d();
     vp.zoom(2, { x: 300, y: 100 });
     expect(scene.calls).toEqual(["zoom 0.5 at 300,100"]);
   });
 
-  it("slides, turns and zooms with held keys, each frame", async () => {
+  it("slides with held keys each frame, and glides their turn and zoom", async () => {
     const { vp, frames, scene } = await setup3d();
-    frames.step(0);
     vp.setMotion({ forward: 1, right: -1, turn: 1, zoom: -1 });
     frames.step(100);
     const px = KEY_PAN_PX_PER_S * 0.1;
-    expect(scene.calls).toEqual([
-      `pan ${-px},${-px} of 300`,
-      "orbit 9,0",
-      // Zooming out: the stage takes the distance's factor, above 1.
-      `zoom ${1 / KEY_ZOOM_PER_S ** -0.1} toward null`,
-    ]);
+    expect(scene.calls[0]).toBe(`pan ${-px},${-px} of 300`);
+    // Zooming out: the stage takes the distance's factor, above 1, on what it looks at.
+    const [zoom, orbit] = scene.calls.slice(1);
+    expect(zoom).toMatch(/^zoom 1\.\d+ toward null$/);
+    // The turn eases in: under the 9° a tenth of a second of Q turns.
+    expect(orbit).toMatch(/^orbit \d/);
+    expect(orbitedBy([orbit])).toBeGreaterThan(0);
+    expect(orbitedBy([orbit])).toBeLessThan(9);
+  });
+
+  it("turns and zooms with held keys at once when motion is reduced", async () => {
+    const { vp, frames, scene } = await setup3d(true);
+    vp.setMotion({ ...STILL, turn: 1, zoom: -1 });
+    frames.step(100);
+    expect(scene.calls).toEqual(["zoom 1.25 toward null", "orbit 9,0"]);
   });
 
   it("leaves the plan's camera alone, and says where it is", async () => {
@@ -410,25 +672,29 @@ describe("the walk view", () => {
     expect(scene.calls).toEqual([`walk 0.8,0 turn 0`, `walk -0.8,0.8 turn 0`]);
   });
 
-  it("turns the view round the figure with Q and E", async () => {
-    const { vp, frames, scene } = await walking();
-    frames.step(0);
+  it("turns the view round the figure with Q and E, easing in and out", async () => {
+    const { vp, scene, run } = await walking();
     vp.setMotion({ ...STILL, turn: -1 });
-    frames.step(100);
-    expect(scene.calls).toEqual([`walk 0,0 turn -9`]);
+    run(96);
+    vp.setMotion(STILL);
+    expect(orbitedBy(scene.calls)).toBeGreaterThan(-0.096 * KEY_TURN_DEG_PER_S);
+    run();
+    // As far as the key was held for, all of it, after it was let go.
+    expect(orbitedBy(scene.calls)).toBeCloseTo(-0.096 * KEY_TURN_DEG_PER_S, 9);
+    expect(scene.calls.some((c) => c.startsWith("walk"))).toBe(false);
   });
 
   it("zooms nearer to the figure or farther from it, and never walks it", async () => {
-    const { vp, frames, scene } = await walking();
-    frames.step(0);
+    const { vp, scene, run } = await walking();
     vp.setMotion({ ...STILL, zoom: 1 });
-    frames.step(100);
-    vp.zoom(1.2, { x: 300, y: 100 });
+    run(96);
+    vp.setMotion(STILL);
+    run();
     // The stage zooms the walk view on the figure (packages/three: walkZoom), wherever the pointer.
-    expect(scene.calls).toEqual([
-      `zoom ${1 / KEY_ZOOM_PER_S ** 0.1} toward null`,
-      `zoom ${1 / 1.2} at 300,100`,
-    ]);
+    expect(zoomedBy(scene.calls)).toBeCloseTo(1 / ZOOM_STEP, 9);
+    scene.calls = [];
+    vp.zoom(1.2, { x: 300, y: 100 });
+    expect(scene.calls).toEqual([`zoom ${1 / 1.2} at 300,100`]);
     expect(scene.calls.some((c) => c.startsWith("walk"))).toBe(false);
   });
 
@@ -444,14 +710,40 @@ describe("the walk view", () => {
     expect(vp.figure()).toEqual({ x: 3.5, y: 7.5, facing: 90, zoom: 2 });
   });
 
-  it("stands the figure at once when 3D is ready, and Fit takes it to the middle of the map", async () => {
-    const { vp, scene } = await walking();
-    vp.stand({ x: 10, y: 20, facing: 180 });
-    expect(scene.calls).toEqual(["stand 21,41 facing 180"]);
+  it("stands the figure at once when 3D is ready, and Fit glides it to the middle of the map", async () => {
+    const { vp, scene, run } = await walking();
+    vp.stand({ x: 10, y: 20, facing: 180, zoom: 2 });
+    expect(scene.calls).toEqual(["stand 21,41 facing 180 zoom 2"]);
     scene.calls = [];
     vp.fit();
-    // The middle of the 40 × 30 map, facing the way the view looks.
-    expect(scene.calls).toEqual(["stand 41,31 facing 30"]);
+    expect(scene.calls).toEqual([]);
+    run(160);
+    // On the way: between where it stood and the middle, zooming back out to the game's own.
+    const [x, z, zoom] = scene.calls
+      .at(-1)!
+      .match(/^stand ([\d.]+),([\d.]+) facing 30 zoom ([\d.]+)$/)!
+      .slice(1)
+      .map(Number);
+    expect(x).toBeGreaterThan(21);
+    expect(x).toBeLessThan(41);
+    expect(z).toBeLessThan(41);
+    expect(z).toBeGreaterThan(31);
+    expect(zoom).toBeLessThan(2);
+    expect(zoom).toBeGreaterThan(1);
+    run();
+    // The middle of the 40 × 30 map, facing the way the view looks, at the game's own zoom.
+    expect(scene.calls.at(-1)).toBe("stand 41,31 facing 30 zoom 1");
+  });
+
+  it("Fit stands the figure in the middle at once when motion is reduced", async () => {
+    const { vp } = setup(true);
+    vp.setCamera("walk");
+    await vp.setView("3d");
+    const scene = FakeScene.made[0];
+    vp.stand({ x: 10, y: 20, facing: 180 });
+    scene.calls = [];
+    vp.fit();
+    expect(scene.calls).toEqual(["stand 41,31 facing 30 zoom 1"]);
   });
 
   it("starts in the middle of the map, facing north, when 3D first shows in Walk", async () => {

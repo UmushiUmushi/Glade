@@ -28,10 +28,11 @@ function islandWith(bench?: { x: number; y: number }): Doc {
 }
 
 let scene: MapScene | null = null;
+// Letting go of the scene waits on the graphics, which other 3D tests share: as long as a test.
 afterEach(() => {
   scene?.stage.renderer.dispose();
   scene = null;
-});
+}, 60_000);
 
 /** The scene in Iso, looking at the oak, the world bent as it is drawn. */
 function inIso(doc: Doc): MapScene {

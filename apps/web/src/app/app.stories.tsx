@@ -6,6 +6,7 @@
 // open in "Test game/Planner".
 
 import { err, gladeError, ok } from "@glade/errors";
+import { FIT_GLIDE_MS } from "@glade/viewport";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
 import type { ApiClient } from "../platform/api-client";
@@ -553,21 +554,24 @@ export const GridAndAreaLines: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await showPlan(canvasElement);
-    // Near enough for the tiles' lines to show at full strength.
+    // Near enough for the tiles' lines to show at full strength, once the zoom has glided there.
     const zoomIn = canvas.getByRole("button", { name: "Zoom in" });
     for (let i = 0; i < 4; i++) await userEvent.click(zoomIn);
+    await new Promise((done) => setTimeout(done, FIT_GLIDE_MS + 150));
     // Layers starts folded in Items: open it.
     await userEvent.click(panel(canvasElement, "Layers").head);
     await gridFollowsTheMode(canvasElement);
     // Back out to the whole island: zoomed in to a few areas across, the areas' lines fade away.
     const zoomOut = canvas.getByRole("button", { name: "Zoom out" });
     for (let i = 0; i < 4; i++) await userEvent.click(zoomOut);
+    await new Promise((done) => setTimeout(done, FIT_GLIDE_MS + 150));
     const tiles = await linesLayer(canvasElement);
     const areas = await areasShowAndHide(canvasElement, tiles.picture);
     await areaUnderThePointer(canvasElement, tiles, areas);
     // Close in again and only the grid shows, every area or not.
     await userEvent.click(canvas.getByRole("checkbox", { name: "Always on: Area" }));
     for (let i = 0; i < 8; i++) await userEvent.click(zoomIn);
+    await new Promise((done) => setTimeout(done, FIT_GLIDE_MS + 150));
     const near = await linesLayer(canvasElement);
     await userEvent.click(canvas.getByRole("checkbox", { name: "Always on: Area" }));
     await expect((await linesLayer(canvasElement)).picture).toBe(near.picture);

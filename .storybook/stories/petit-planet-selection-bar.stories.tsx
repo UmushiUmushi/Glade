@@ -23,7 +23,7 @@ import { browserEditor, type EditorBridge } from "@glade/web/src/platform/editor
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useMemo } from "react";
 import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
-import { drawerPlace, pickView } from "./planner-steps";
+import { drawerPlace, glideLanded, pickView } from "./planner-steps";
 
 /** The planner never asks the server anything yet (only the home page does). */
 const api: ApiClient = { getJson: () => new Promise(() => {}) };
@@ -157,6 +157,7 @@ async function mapOn(canvasElement: HTMLElement, tilePx = 14, pointerType = "mou
   while (fit.pxPerUnit * ZOOM_STEP ** steps < tilePx) steps++;
   for (let i = 0; i < steps; i++)
     await userEvent.click(canvas.getByRole("button", { name: "Zoom in" }));
+  await glideLanded();
   const cam = { ...fit, pxPerUnit: fit.pxPerUnit * ZOOM_STEP ** steps };
   const slid = { x: 0, y: 0 };
   /** A point of the island, in tiles, on the page. */
@@ -486,12 +487,13 @@ export const RotateAndDelete: Story = {
     await waitFor(() => expect(item(before.id)).toMatchObject({ rot: 0 }), SLOW);
     await expect(itemAt(STALL_ACROSS)?.id).toBe(before.id);
     await undoReads(canvasElement, "rotate 1 item");
-    // The bar follows: over the stall as it now shows, wider than tall.
+    // The bar follows: over the stall as it now shows, wider than tall. Each look waits for six
+    // frames, which a busy machine draws slowly.
     await waitFor(async () => {
       const outline = await outlineOf(map);
       await expect(outline.x1 - outline.x0).toBeGreaterThan(outline.y1 - outline.y0);
       await sitsOver(canvasElement, map);
-    });
+    }, SLOW);
     // Left, twice: back where it was, then a quarter the other way (to the south).
     await userEvent.click(barButton(barOf(canvasElement)!, "Rotate left"));
     await waitFor(() => expect(item(before.id)).toEqual(before), SLOW);

@@ -20,7 +20,7 @@ import { browserEditor, type OpenEditor } from "@glade/web/src/platform/editor-b
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useMemo } from "react";
 import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
-import { drawerPlace, openPanel, pickView } from "./planner-steps";
+import { drawerPlace, glideLanded, openPanel, pickView } from "./planner-steps";
 
 /** The planner never asks the server anything yet (only the home page does). */
 const api: ApiClient = { getJson: () => new Promise(() => {}) };
@@ -120,6 +120,7 @@ async function mapOn(canvasElement: HTMLElement, tilePx = 14) {
   while (fit.pxPerUnit * ZOOM_STEP ** steps < tilePx) steps++;
   for (let i = 0; i < steps; i++)
     await userEvent.click(canvas.getByRole("button", { name: "Zoom in" }));
+  await glideLanded();
   const cam = { ...fit, pxPerUnit: fit.pxPerUnit * ZOOM_STEP ** steps };
   const slid = { x: 0, y: 0 };
   const screen = (tile: { x: number; y: number }) => {

@@ -31,7 +31,6 @@ import type { Doc } from "@glade/core";
 import { messageOf, type GladeError } from "@glade/errors";
 import {
   MapViewport,
-  TURN_STEP_DEG,
   viewsOf,
   type MapLines,
   type SelectionBox,
@@ -53,9 +52,10 @@ export function PlannerMap(props: {
   /** Why the map could not be opened, when it could not. */
   failed?: GladeError | null;
   plan: Plan;
-  /** Settings → Appearance: Show FPS counter, Show coordinates. */
+  /** Settings → Appearance: Show FPS counter, Show coordinates, Reduce motion. */
   showFps: boolean;
   showCoords: boolean;
+  reduceMotion?: boolean;
   /** The viewport, once made, for Fit and N. */
   onViewport: (viewport: Viewport) => void;
   onFit: () => void;
@@ -112,7 +112,7 @@ export function PlannerMap(props: {
         views={views}
         onFit={props.onFit}
         onZoom={(direction) => viewport.current?.zoomStep(direction)}
-        onTurn={(direction) => viewport.current?.turn(direction * TURN_STEP_DEG)}
+        onTurn={(direction) => viewport.current?.turnStep(direction)}
         onNorthUp={props.onNorthUp}
         heading={heading}
         fps={props.showFps ? fps : null}
@@ -184,6 +184,7 @@ function MapCopy(props: {
   onPointer: (point: { x: number; y: number } | null) => void;
   onHeading: (degrees: number) => void;
   onReady: (viewport: Viewport) => void;
+  reduceMotion?: boolean;
   placing?: Placing;
   selecting?: Selecting;
   moving?: Moving;
@@ -202,6 +203,7 @@ function MapCopy(props: {
         environment={plan.environment}
         layers={plan.layers}
         lines={props.lines}
+        reduceMotion={props.reduceMotion}
         fitRoom={mapRoom}
         handDrag={activeTool(plan.state) === "hand"}
         label={`${props.title} map, new and empty`}
