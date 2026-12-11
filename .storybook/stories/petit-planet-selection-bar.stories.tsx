@@ -487,12 +487,13 @@ export const RotateAndDelete: Story = {
     await waitFor(() => expect(item(before.id)).toMatchObject({ rot: 0 }), SLOW);
     await expect(itemAt(STALL_ACROSS)?.id).toBe(before.id);
     await undoReads(canvasElement, "rotate 1 item");
-    // The bar follows: over the stall as it now shows, wider than tall.
+    // The bar follows: over the stall as it now shows, wider than tall. Each look waits for six
+    // frames, which a busy machine draws slowly.
     await waitFor(async () => {
       const outline = await outlineOf(map);
       await expect(outline.x1 - outline.x0).toBeGreaterThan(outline.y1 - outline.y0);
       await sitsOver(canvasElement, map);
-    });
+    }, SLOW);
     // Left, twice: back where it was, then a quarter the other way (to the south).
     await userEvent.click(barButton(barOf(canvasElement)!, "Rotate left"));
     await waitFor(() => expect(item(before.id)).toEqual(before), SLOW);

@@ -526,3 +526,8 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
   before aiming at where the view went; in a unit test, step the fake frames 400 ms (`run()` in
   `camera-drive.test.ts`). `vp.zoom(f, at)` and `vp.turn(deg)` without `glide` stay instant, and
   another input (a drag, a zoom) stops Fit where it is: wait for Fit to land first.
+- **Frames in a 3D browser test are slow in CI.** The `browser` project runs its files at
+  once, and CI draws every 3D frame in software, so a test that draws dozens of frames slows the
+  3D files beside it until a test or its `afterEach` times out (`flat-iso` once drew 70 for its
+  glides, and `pick-things` and `cliff-face` failed). Step a glide in a few long frames
+  (`s.frame(2 * GLIDE_MS)` lands a step). Compare a file's time per run in the CI log.

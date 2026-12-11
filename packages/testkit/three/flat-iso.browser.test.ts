@@ -16,6 +16,7 @@ import { CAMERA_PRESETS, ISO_FOV, light, MapScene, shared } from "@glade/three";
 import {
   createViewport,
   FIT_GLIDE_MS,
+  GLIDE_MS,
   tileCentre,
   WHEEL_ZOOM_PER_NOTCH,
   type Viewport,
@@ -50,10 +51,11 @@ interface Shown {
 }
 
 let open: Shown | null = null;
+// Letting go of the scene waits on the graphics, which other 3D tests share: as long as a test.
 afterEach(() => {
   open?.vp.dispose();
   open = null;
-});
+}, 120_000);
 
 /** The island in the viewport, in Iso, with one frame drawn. */
 async function inIso(): Promise<Shown> {
@@ -241,8 +243,9 @@ describe("Iso is a calm tabletop view", () => {
     const before = distance();
     for (let i = 0; i < 3; i++) s.vp.zoom(WHEEL_ZOOM_PER_NOTCH, at, true);
     const seen: number[] = [];
-    for (let i = 0; i < 20; i++) {
-      s.frame();
+    // Each frame is drawn in software, so few and far apart: 6 frames, 50 ms apart, land it.
+    for (let i = 0; i < 6; i++) {
+      s.frame(50);
       seen.push(distance());
       const now = onScreen(s, tile.x + 0.5, tile.y + 0.5);
       expect(now.x).toBeCloseTo(at.x, 3);
@@ -265,13 +268,14 @@ describe("Iso is a calm tabletop view", () => {
     const part = s.vp.heading();
     expect(part).toBeGreaterThan(0);
     expect(part).toBeLessThan(45);
-    for (let i = 0; i < 20; i++) s.frame();
+    // The rest of the glide in one frame: each is drawn in software, which takes its time.
+    s.frame(2 * GLIDE_MS);
     // Turned left: north swings 45° to the right of up.
     expect(s.vp.heading()).toBeCloseTo(45, 6);
     s.vp.northUp();
     s.frame();
     expect(Math.abs(s.vp.heading())).toBeGreaterThan(0.5);
-    for (let i = 0; i < 20; i++) s.frame();
+    s.frame(2 * GLIDE_MS);
     expectFitted(s);
   }, 120_000);
 
