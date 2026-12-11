@@ -6,7 +6,7 @@
 // its west side and the numbers along its near (south) side; and each name lies in the part of
 // the map that the room the page reports to Fit (mapRoom) leaves free, so no panel or bar covers
 // it. In Iso the far letters are smaller than the near ones (they lie on the ground, through the
-// lens), and they are a soft dark slate on the pale sea by day and white at night. Zoomed in to a
+// lens), and they are white on the deep sea by day and a soft dark slate on the light sea of dawn. Zoomed in to a
 // few areas across, none shows. The 3D scene is laid out but never drawn:
 // the test browser draws 3D in software, which is slow.
 
@@ -354,24 +354,28 @@ describe.each(Object.entries(SIZES))("the names along the edges at Fit, %s", (ki
       // They lie on the ground, through the lens: the far letters are smaller than the near ones.
       const letter = (t: string) => names.find((n) => n.text === t)!;
       expect(heightOf(letter("A"))).toBeLessThan(heightOf(letter("I")));
-      // By day, on the pale sea round the island, they are a soft dark slate: white would not show.
-      expectInk(scene, AREA_LOOK.edge.onLight);
+      // By day, on the deep teal blue sea round the island, they are white.
+      const { color, alpha } = AREA_LOOK.edge;
+      expectInk(scene, { color, alpha });
     },
   );
 
   if (!phone) {
-    it("in Iso at night: white, on the dark sea", { timeout: PAGE_TIMEOUT_MS }, async () => {
-      const s = await openPlanner(size, phone);
-      const scene = await sceneOf();
-      await userEvent.click(page.getByRole("button", { name: /^Environment/ }));
-      const slider = page.getByRole("slider", { name: "Time of day" });
-      (slider.element() as HTMLElement).focus();
-      await userEvent.keyboard("{End}");
-      await expect.element(slider).toHaveAttribute("aria-valuetext", "Night, 9:00 PM");
-      await s.fit();
-      const { color, alpha } = AREA_LOOK.edge;
-      await vi.waitFor(() => expectInk(scene, { color, alpha }), { timeout: 10_000 });
-    });
+    it(
+      "in Iso at dawn: a soft dark slate, on the light green teal sea",
+      { timeout: PAGE_TIMEOUT_MS },
+      async () => {
+        const s = await openPlanner(size, phone);
+        const scene = await sceneOf();
+        await userEvent.click(page.getByRole("button", { name: /^Environment/ }));
+        const slider = page.getByRole("slider", { name: "Time of day" });
+        (slider.element() as HTMLElement).focus();
+        await userEvent.keyboard("{Home}");
+        await expect.element(slider).toHaveAttribute("aria-valuetext", "Dawn, 7:00 AM");
+        await s.fit();
+        await vi.waitFor(() => expectInk(scene, AREA_LOOK.edge.onLight), { timeout: 10_000 });
+      },
+    );
   }
 
   it("in the Plan: the same", { timeout: PAGE_TIMEOUT_MS }, async () => {

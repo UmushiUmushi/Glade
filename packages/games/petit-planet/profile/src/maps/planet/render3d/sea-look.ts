@@ -438,10 +438,13 @@ float gladeSeaPatchAt(vec2 q, float k) {
   vec2 o = vec2(hashI(int(k), 3, ${SEED.patch}), hashI(int(k), 7, ${SEED.patch})) * 97.0;
   vec2 c = q + o;
   vec2 i = floor(c);
+  // A patch's middle lies 0.2 to 0.8 across its cell and reaches 0.35 at most, so no more than
+  // 0.15 into the next cell: only the cell and its three neighbours on the near side can reach.
+  ivec2 side = ivec2(step(0.5, c - i)) * 2 - 1;
   float best = 0.0;
-  for (int dz = -1; dz <= 1; dz++) {
-    for (int dx = -1; dx <= 1; dx++) {
-      int cx = int(i.x) + dx + ${OFFSET}, cz = int(i.y) + dz + ${OFFSET};
+  for (int jz = 0; jz <= 1; jz++) {
+    for (int jx = 0; jx <= 1; jx++) {
+      int cx = int(i.x) + jx * side.x + ${OFFSET}, cz = int(i.y) + jz * side.y + ${OFFSET};
       if (hashI(cx, cz, ${SEED.patch + 1}) > 0.7) continue;
       vec2 m = vec2(float(cx - ${OFFSET}), float(cz - ${OFFSET})) + 0.2 + 0.6 * vec2(hashI(cx, cz, ${SEED.patch + 2}), hashI(cx, cz, ${SEED.patch + 3}));
       float r = 0.2 + 0.15 * hashI(cx, cz, ${SEED.patch + 4});
@@ -471,11 +474,7 @@ vec3 gladeSeaShore(vec2 p, vec3 world, float shade, float px, float s, float t) 
   vec3 fill = gladeFill(up);
   float cloudLit = (1.0 - clamp(shade, 0.0, 1.0)) * gladeCloud(world);
   vec3 water = uSeaSky + uSeaSun * cloudLit;
-  // The sand: dry, then evenly wetter toward the waterline; its grain fades over the wet band.
-  float wet = clamp((d + uSea[0]) / (uSea[0] - uSea[1]), 0.0, 1.0);
   vec3 wetSand = uSeaSand * (0.5 + 0.5 * uSeaSand);
-  float grain = 1.0 + (gladeNoise(p * 3.0) - 0.5) * 0.06 * (1.0 - wet) * gladeSeaFine(0.5, px);
-  vec3 sand = mix(uSeaSand, wetSand, wet) * grain;
   // Waves: crests moving in, the water's edge running up the sand and back.
   float crest = 0.0, crestFoam = 0.0, edge = 0.0, since = 1e9, runUp = 0.0;
   float strong = 1.0 - smoothstep(${u("reach")}, ${u("reach", 1)}, d);
@@ -509,10 +508,19 @@ vec3 gladeSeaShore(vec2 p, vec3 world, float shade, float px, float s, float t) 
     runUp = (1.0 - smoothstep(0.0, 0.9, d - edge)) * (1.0 - smoothstep(0.35, 0.7, psi)) * (1.0 - 0.6 * clamp(-edge / ${u("up")}, 0.0, 1.0));
   }
   float depth = gladeSeaBedUp(d) - gladeSeaBedUp(edge) * (1.0 - smoothstep(0.0, 3.0, d)) + crest;
-  // The sand where no water lies: lit, shining where the water's edge has just been.
-  vec3 dry = sand * (sun + fill);
-  float shine = (1.0 - smoothstep(0.0, ${u("shineFade")}, since)) * (${u("shine")} - ${u("least")} + gladeSeaMirror(s));
-  dry = mix(dry, gladeSeaSky(s), shine);
+  vec3 sky = gladeSeaSky(s);
+  float covered = clamp(depth / ${u("edge")}, 0.0, 1.0);
+  // The sand where no water lies (only worked out where it shows): dry, then evenly wetter toward
+  // the waterline, its grain fading over the wet band; lit, shining where the water's edge has
+  // just been.
+  vec3 dry = vec3(0.0);
+  if (covered < 1.0) {
+    float wet = clamp((d + uSea[0]) / (uSea[0] - uSea[1]), 0.0, 1.0);
+    float grain = 1.0 + (gladeNoise(p * 3.0) - 0.5) * 0.06 * (1.0 - wet) * gladeSeaFine(0.5, px);
+    dry = mix(uSeaSand, wetSand, wet) * grain * (sun + fill);
+    float shine = (1.0 - smoothstep(0.0, ${u("shineFade")}, since)) * (${u("shine")} - ${u("least")} + gladeSeaMirror(s));
+    dry = mix(dry, sky, shine);
+  }
   if (depth <= 0.0) return dry;
   // The foam: on the crests, the run-up, and a band of lace along the waterline.
   float foam = 0.0;
@@ -525,7 +533,7 @@ vec3 gladeSeaShore(vec2 p, vec3 world, float shade, float px, float s, float t) 
     float onCrest = crestFoam > 0.0 ? crestFoam * gladeSeaLace(p, vec2(7.1, 2.9), 0.16, px) : 0.0;
     float near = 1.0 - smoothstep(${u("foamReach")} - 2.0, ${u("foamReach")}, d);
     foam = max(max(onCrest, sheet), laceBand) * near;
-    foam *= clamp(depth / ${u("edge")}, 0.0, 1.0);
+    foam *= covered;
   }
   // The bed: wet sand, lit, darker under a crest and under foam, with light patches.
   vec3 bedLight = sun + fill;
@@ -541,10 +549,10 @@ vec3 gladeSeaShore(vec2 p, vec3 world, float shade, float px, float s, float t) 
   float way = min(${u("way")}, depth * (1.0 + 1.0 / s));
   vec3 own = bed * gladeSeaStrip(uSeaLet, 1.0 - exp(-${u("ltRate")} * way))
     + water * gladeSeaStrip(uSeaCloud, 1.0 - exp(-${u("clRate")} * way));
-  own = mix(own, gladeSeaSky(s), gladeSeaMirror(s));
+  own = mix(own, sky, gladeSeaMirror(s));
   vec3 foamLit = uSeaFoam * (sun + fill) + ${u("foamWater")} * water;
   own = mix(own, foamLit, foam);
   // The water's edge is soft: thinner than uSea edge, it is see-through in proportion.
-  return mix(dry, own, clamp(depth / ${u("edge")}, 0.0, 1.0));
+  return covered < 1.0 ? mix(dry, own, covered) : own;
 }
 `;
