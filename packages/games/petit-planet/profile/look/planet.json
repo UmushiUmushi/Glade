@@ -413,6 +413,10 @@
     },
     "objects": {
       "toonSteps": 3,
+      "shade": {
+        "lightness": 0.65,
+        "chroma": 0.8
+      },
       "snow": 0,
       "glass": 0.45
     },

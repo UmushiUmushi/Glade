@@ -168,6 +168,9 @@ importers:
       '@glade/petit-planet-catalog':
         specifier: workspace:*
         version: link:../../packages/games/petit-planet/catalog
+      '@glade/petit-planet-edit':
+        specifier: workspace:*
+        version: link:../../packages/games/petit-planet/edit
       '@glade/petit-planet-profile':
         specifier: workspace:*
         version: link:../../packages/games/petit-planet/profile
@@ -268,6 +271,21 @@ importers:
         specifier: workspace:*
         version: link:../../../render
 
+  packages/games/petit-planet/edit:
+    dependencies:
+      '@glade/core':
+        specifier: workspace:*
+        version: link:../../../core
+      '@glade/edit':
+        specifier: workspace:*
+        version: link:../../../edit
+      '@glade/errors':
+        specifier: workspace:*
+        version: link:../../../errors
+      '@glade/petit-planet-profile':
+        specifier: workspace:*
+        version: link:../profile
+
   packages/games/petit-planet/profile:
     dependencies:
       '@glade/core':
@@ -367,6 +385,9 @@ importers:
       '@glade/petit-planet-catalog':
         specifier: workspace:*
         version: link:../games/petit-planet/catalog
+      '@glade/petit-planet-edit':
+        specifier: workspace:*
+        version: link:../games/petit-planet/edit
       '@glade/petit-planet-profile':
         specifier: workspace:*
         version: link:../games/petit-planet/profile

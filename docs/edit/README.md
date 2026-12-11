@@ -122,6 +122,35 @@ on top. Overhangs can't exist. Another game will likely store terrain another wa
 So the controls stay the same in every game, and each game's terrain is free to be its own model.
 If a second game ever uses the same heightmap, the shared parts move to `@glade/edit`.
 
+### Terrain ops
+
+The island's terrain ops are in `@glade/petit-planet-edit` (`terrain/`), and the worker's registry
+(`game-edits.ts`) adds them to the island's shared ops. The test game has no terrain, and no
+terrain op.
+
+| Op           | Input                   | Does                                                                                                                                        |
+| ------------ | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `brushLayer` | `cells`, `level`, `dir` | Raises (`dir` 1) or lowers (`dir` −1) by one level each dry block of `cells` (`[x, y]` terrain blocks) that stands at `level`. No terraces. |
+
+- **One layer.** `level` is the level of the block where the stroke began. A block at another
+  level, and a water block, is a border: it never changes. Example: the row 1 2 2 2 3, raised from
+  a level-2 block, becomes 1 3 3 3 3; lowered, 1 1 1 1 3.
+- **A stroke is one op**, one transaction and one undo step. A block the stroke passes twice is
+  in it once, so it moves one level.
+- **Blocks a rule refuses are left out**, as with the [path ops](#path-ops): the op moves the
+  blocks, asks the island's rules about the area (all of them, waterfalls too), and takes back
+  each block where the move made a new problem; the rest move. The answer names them in
+  `leftOut`, with the rule: too steep (T3), the beach and the locked ring of land (T2), a landmark
+  (T4), past 8 or 0 (T1), under part of an item (I2), under part of a plant or a path (L3, P2), a
+  shaped corner (T5). A problem that names no block of the stroke, such as a waterfall (W2) whose
+  cliff the stroke cut short, is laid on the stroke's blocks beside it.
+- **A problem a block had already is no reason**, except for the rules about its own height (T1
+  and T3): a block they still name after the move stays. So after any stroke rule T3 holds where
+  it changed.
+- An item the stroke covers whole moves with its ground; an item it covers in part keeps it all.
+- **Refused input** (`GLD-CHECK-001`): no cells, a cell that isn't a whole `[x, y]` on the terrain
+  grid, a `level` that isn't whole, a `dir` other than 1 or −1.
+
 ### Live terraces
 
 Terrain changes happen live. There is no "settle" step after a change.
@@ -353,3 +382,6 @@ again, and a screen reader hears "Undid: place 1 item".
   draft gives the same patch as a full diff".
 - After any terrain op, the profile's rules hold in the changed area (for Petit Planet: rule T3,
   the step limit).
+- Terrain: the refused input in `packages/games/petit-planet/edit/tests`, and on the real-size
+  island (`packages/testkit/edit/terrain.test.ts`) each reason a block stays, and a property test
+  that any strokes keep rule T3 where they changed and undo gives back the island exactly.

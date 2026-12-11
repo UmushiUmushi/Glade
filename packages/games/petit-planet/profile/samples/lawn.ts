@@ -15,15 +15,26 @@ import { newMap, putItem, setPathAt, setTerrain, type MapDoc } from "../src/maps
 import type { Style } from "../src/maps/planet/style";
 
 const wood = "#8a6446";
+/** The pale cut end on top of each log, as in shot 5: a lighter wood inside a thin rim of bark. */
+const cut = "#eac28a";
 
-/** One log post of the row: `x` along it (tiles), its height (blocks). */
-const log = (x: number, height: number) => ({
-  shape: "cylinder" as const,
-  at: [x, 0, 0.25] as [number, number, number],
-  radius: 0.14,
-  height,
-  color: wood,
-});
+/** One log post of the row: `x` along it (tiles), its height (blocks), and its cut end on top. */
+const log = (x: number, height: number) => [
+  {
+    shape: "cylinder" as const,
+    at: [x, 0, 0.25] as [number, number, number],
+    radius: 0.14,
+    height,
+    color: wood,
+  },
+  {
+    shape: "cylinder" as const,
+    at: [x, height, 0.25] as [number, number, number],
+    radius: 0.125,
+    height: 0.02,
+    color: cut,
+  },
+];
 
 /** The lawn's made-up items and paths: a row of three log posts, a stone slab, road and dirt. */
 export const lawnCatalog: Catalog = {
@@ -62,7 +73,7 @@ export const lawnCatalog: Catalog = {
       shape: "fence",
       glyph: "g",
       description: "three log posts in a row",
-      model: { parts: [log(1 / 6, 0.64), log(1 / 2, 0.7), log(5 / 6, 0.62)] },
+      model: { parts: [...log(1 / 6, 0.64), ...log(1 / 2, 0.7), ...log(5 / 6, 0.62)] },
     },
   ],
 };
@@ -133,6 +144,24 @@ export const LAWN_SHOT_10: ReferencePose = {
   fov: look.world.camera.walk.near.fov,
   aspect: look.world.camera.walk.aspect,
 };
+
+/**
+ * Where reference shot 5 was taken, as a reference pose: the figure on the lawn just north of the
+ * big raised block, before the small block, facing north, with the row of three posts on its left
+ * and the L of posts round it; the camera behind it a little higher than the walk camera and the
+ * lens a little narrower. Fitted by eye, not by points. Its hour is the Dusk stop (16:30): the sun
+ * low in the west, as the shot's light shows, from the left, with the figure's shadow to its right.
+ */
+export const LAWN_SHOT_5: ReferencePose = {
+  at: [LAWN_SPOT.X + 4.6, LAWN_SPOT.Y - 2.4],
+  yaw: -1,
+  pitch: 26,
+  fov: 24,
+  aspect: look.world.camera.walk.aspect,
+};
+
+/** The hour of shot 5 (LAWN_SHOT_5): the Dusk stop. */
+export const LAWN_SHOT_5_HOUR = 16.5;
 
 /**
  * Where reference shot 14 was taken (shot 13's spot, at night), as a reference pose: the figure on

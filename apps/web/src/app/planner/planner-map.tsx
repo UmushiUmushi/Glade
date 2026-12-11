@@ -9,10 +9,12 @@
 // item card in hand the map shows its see-through copy and takes clicks (use-placing.ts); with the
 // Pointer in a mode that selects things it outlines and names the thing under the mouse, and a
 // click selects (use-selecting.ts); a drag on an item, or on the selection, moves it, its copy
-// following the pointer (use-moving.ts). The selection is outlined in every mode, and the
-// selection bar floats above it while it shows, following it as the view or the things move. Undo
-// and Redo name the steps they would take back and bring again (use-undo.ts). On a phone the
-// problems chip sits left of the viewport menu, and the save status under Undo and Redo.
+// following the pointer (use-moving.ts). With Brush or Eraser in hand the tiles a press would
+// change are outlined, and a drag or a click paints (use-painting.ts). The selection is outlined
+// in every mode, and the selection bar floats above it while it shows, following it as the view
+// or the things move. Undo and Redo name the steps they would take back and bring again
+// (use-undo.ts). On a phone the problems chip sits left of the viewport menu, and the save status
+// under Undo and Redo.
 
 import {
   activeTool,
@@ -36,6 +38,7 @@ import {
 import { useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { GamePlanner } from "../games";
 import type { Moving } from "./use-moving";
+import type { Painting } from "./use-painting";
 import type { Placing } from "./use-placing";
 import type { Plan } from "./use-planner";
 import type { Selecting } from "./use-selecting";
@@ -65,6 +68,8 @@ export function PlannerMap(props: {
   selecting?: Selecting;
   /** The Pointer's drags that move things, and their copy. */
   moving?: Moving;
+  /** Brush and Eraser: the outline of what a press changes, and their strokes. */
+  painting?: Painting;
   /** Undo and Redo; left out, both are greyed. */
   history?: UndoRedo;
   /** The save status, under Undo and Redo: on a phone only. */
@@ -180,8 +185,9 @@ function MapCopy(props: {
   placing?: Placing;
   selecting?: Selecting;
   moving?: Moving;
+  painting?: Painting;
 }) {
-  const { planner, plan, placing, selecting, moving } = props;
+  const { planner, plan, placing, selecting, moving, painting } = props;
   // Where the selection shows: it moves with every frame the view moves, so only the bar hears it.
   const [selectionAt] = useState(boxStore);
   return (
@@ -202,11 +208,15 @@ function MapCopy(props: {
         onHeading={props.onHeading}
         onReady={props.onReady}
         ghost={placing?.ghost ?? moving?.ghost}
-        onMapPoint={placing?.onMapPoint}
-        onClick={placing?.onClick ?? moving?.onClick ?? selecting?.onClick}
+        cells={painting?.cells}
+        onMapPoint={(p) => {
+          placing?.onMapPoint(p);
+          painting?.onMapPoint(p);
+        }}
+        onClick={placing?.onClick ?? painting?.onClick ?? moving?.onClick ?? selecting?.onClick}
         onRightClick={placing?.onRightClick ?? moving?.onRightClick}
-        onThingDrag={moving?.onThingDrag}
-        cursor={placing?.cursor ?? moving?.cursor}
+        onThingDrag={painting?.onThingDrag ?? moving?.onThingDrag}
+        cursor={placing?.cursor ?? painting?.cursor ?? moving?.cursor}
         picking={selecting?.picking}
         onHover={selecting?.onHover}
         selected={selecting?.selected}

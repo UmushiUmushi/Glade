@@ -6,8 +6,10 @@
 // Everything is lit by the light chain (docs/look/README.md, The chain; the host's
 // glade_light_pars): base colour × (sun × shadow + fill) + haze, the hour's light from the style's
 // table. The look's and the catalog's colours are written as they look in the noon sun
-// (chain.asLit), so the chain works each back to its base colour. Sand, riverbeds, paths, the sea
-// and objects are lit by the host as they are. The land (lawn, cushions, leaves, cliff faces) is
+// (chain.asLit), so the chain works each back to its base colour. Sand, riverbeds, paths and the
+// sea are lit by the host as they are. Plants and items light their own colours by their colour
+// strips (item-light.ts): the sun as the chain has it, their shade a deeper tone of their own
+// colour, never the sky's colour on it. The land (lawn, cushions, leaves, cliff faces) is
 // drawn as the cliff sandbox drew it, and lights its own colours (gladeLandLit): grass as a
 // surface that faces up, whatever a leaf's own tilt; a cliff face by its own normal, with the
 // day's pattern of light and shade.
@@ -15,6 +17,7 @@
 import { hexLight, sunDirection, type MaterialSpec, type Rgb } from "@glade/render";
 import type { Look } from "../style";
 import { lawnColours } from "./greens";
+import { ITEM_PARS, itemShadeUniform } from "./item-light";
 import { lowUniform, patchUniform, UNDER_PARS, underUniform, WATER_PARS } from "./water-look";
 import { SEA_PARS, SEA_PATCH_OFFSET, seaUniform } from "./sea-look";
 import { profile } from "../data";
@@ -833,6 +836,25 @@ totalEmissiveRadiance += diffuseColor.rgb * uGlow * (1.0 - uFlat);`,
   ],
 ];
 
+/**
+ * Plants and items by their colour strips (item-light.ts, docs/look/README.md, Items), in place
+ * of the chain's light where there is one: their colour as written (after the snow) lit by
+ * gladeItemLit, with the haze, and what they give off on top. A flat view keeps three's lights.
+ */
+const ITEM_FRAGMENT: [string, string][] = [
+  ["#include <common>", `#include <common>\n${ITEM_PARS}`],
+  ["#include <color_fragment>", "#include <color_fragment>\ngladeOwnLight = uChain > 0.5;"],
+  [
+    "#include <opaque_fragment>",
+    `if (uChain > 0.5) {
+  vec3 gladeWN = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
+  outgoingLight = gladeHazed(gladeItemLit(diffuseColor.rgb, gladeWN, vGladeWorld, gladeShade), vGladeWorld)
+    + gladeUntone(totalEmissiveRadiance);
+}
+#include <opaque_fragment>`,
+  ],
+];
+
 const PATH_VERTEX: [string, string][] = [
   [
     "#include <common>",
@@ -1130,6 +1152,8 @@ export function materials(
     uSeaFoam: c.seaFoam,
   };
   const land = { ...landUniforms(look, opts), uBaseLevel: baseLevel };
+  // Plants and items: their colour strips' deep end, and the light colours are written in.
+  const item = { uItemShade: itemShadeUniform(look.objects.shade), ...refUniforms(look) };
   const steps = look.toon.steps;
   const toon = (key: string, extra: Partial<MaterialSpec>): MaterialSpec => ({
     key,
@@ -1206,17 +1230,17 @@ export function materials(
       base: "toon",
       color: "#ffffff",
       gradientSteps: look.objects.toonSteps,
-      uniforms: { uSnow: c.snow ?? "#ffffff", uSnowCover: look.objects.snow ?? 0 },
+      uniforms: { ...item, uSnow: c.snow ?? "#ffffff", uSnowCover: look.objects.snow ?? 0 },
       vertexPatches: OBJECT_VERTEX,
-      fragmentPatches: OBJECT_FRAGMENT,
+      fragmentPatches: [...OBJECT_FRAGMENT, ...ITEM_FRAGMENT],
     },
     "objects-glow": {
       key: "pp-objects-glow",
       base: "toon",
       color: "#ffffff",
       gradientSteps: look.objects.toonSteps,
-      uniforms: { uGlow: c.glow ?? "#000000" },
-      fragmentPatches: GLOW_FRAGMENT,
+      uniforms: { ...item, uGlow: c.glow ?? "#000000" },
+      fragmentPatches: [...GLOW_FRAGMENT, ...ITEM_FRAGMENT],
     },
     "objects-glass": {
       key: "pp-objects-glass",
@@ -1226,6 +1250,8 @@ export function materials(
       transparent: true,
       depthWrite: false,
       opacity: look.objects.glass ?? 0.45,
+      uniforms: item,
+      fragmentPatches: ITEM_FRAGMENT,
     },
     sea: toon("pp-sea", {
       uniforms: {

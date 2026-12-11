@@ -141,6 +141,20 @@ describe("an action's lines", () => {
     expect(step("planned", { intent: "Move", ops: { move: 2 }, mode: "items" })).toBe(
       "Plan: move 2 in items mode",
     );
+    // A paint stroke: the cells it covered, and those the rules left out.
+    expect(step("captured", { input: "stroke", pointer: "mouse", view: "2d", cells: 9 })).toBe(
+      "Capture: a mouse stroke in the Plan, 9 cells",
+    );
+    expect(step("captured", { input: "stroke", pointer: "pen", view: "3d", cells: 1 })).toBe(
+      "Capture: a pen stroke in 3D, 1 cell",
+    );
+    const painted = { intent: "PaintPath", ops: { setPath: 1 }, changes: 6, leftOut: 3, ms: 4 };
+    expect(step("committed", { ...painted, mode: "paths" })).toBe(
+      "Check: done, 6 changes, 3 cells left out (4 ms)",
+    );
+    expect(step("unchanged", { intent: "PaintPath", mode: "paths", leftOut: 1, ms: 2 })).toBe(
+      "Check: nothing changed, 1 cell left out (2 ms)",
+    );
     // A command for the selection: its key or its button on the selection bar.
     expect(step("captured", { input: "key", command: "rotate-right", view: "2d" })).toBe(
       "Capture: the Rotate right key in the Plan",

@@ -276,6 +276,25 @@ rules. Fill is in Paths and in Water.
     [one-layer rule](#one-layer-tools-brush-and-eraser): only blocks at the level of the press
     change.
 
+Built so far: Brush and Eraser in Paths, with a mouse or a pen, in the Plan and in 3D. Over the
+map they outline, in yellow, the square of tiles a press would change, at the size in hand (`[`
+and `]` resize it; an even size centres on the nearest corner). A drag shows the stroke, filled in
+the picked type's colour (white for the Eraser), and never moves the view; letting go paints the
+palette's picked type, or erases paths of any type, as one undo step, "paint paths" or "erase
+paths". A click paints one spot. Tiles the rules refuse (the beach, water, a plant on a path that
+doesn't allow plants) stay as they were, and the problems chip says why. `Esc` or a right press
+during a stroke cancels it (step 8). With Paths hidden nothing is outlined or painted, and the
+chip says "Paths are hidden" (step 11). Not yet: Shape, Straight, Trim, Flip, Fill, Cut, the drawn
+cursors, touch, and Cliffs and Water.
+
+| The Plan: Brush at Size 3 over the lawn                    | The Plan: a Dirt track painted, a second stroke under way                 |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------- |
+| ![A 3 × 3 tile outline on the lawn](img/painting-plan.png) | ![A painted track and a stroke going north](img/painting-plan-stroke.png) |
+
+| Iso: Brush at Size 3 over the lawn                              | Iso: a Dirt track painted round a plant, a second stroke under way             |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| ![A 3 × 3 tile outline on the lawn in 3D](img/painting-iso.jpg) | ![A painted track and a stroke going north in 3D](img/painting-iso-stroke.jpg) |
+
 ### Placing, pasting and Move
 
 Three things put a see-through copy on the pointer: clicking an item card (**Place**), pasting (also
