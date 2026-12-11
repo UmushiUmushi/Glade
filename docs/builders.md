@@ -523,3 +523,10 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
   file's path after `HEAD~1:`. Then restart `vite`: its file watcher can miss such quick rewrites
   and go on serving the old modules, so a picture taken without the restart shows the new look as
   "before". `git checkout HEAD --` and the files bring the work back.
+- **GPU time of one frame:** begin the timer query just before the `requestAnimationFrame`
+  callback and end it just after, in the same callback. Begun in one callback and ended in the
+  next, it also counts the wait for the screen and reads about 16.6 ms whatever is drawn.
+- **Exact colours in front of Iso's backdrop:** at dawn and noon the pale backdrop is bright
+  enough to glow, and the glow lifts what stands in front of it by a few steps. A browser test
+  that reads an exact colour from a low Iso view turns the glow off (`chain: { glow: null }`,
+  `packages/testkit/three/items.browser.test.ts`).

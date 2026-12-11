@@ -156,9 +156,13 @@ async function draw(style: Style, shots: [MapDoc, RenderRequest[]][]): Promise<s
   }
 }
 
-/** The game's look without cloud shadows, so a top in the sun is one colour all over. */
+/**
+ * The game's look without cloud shadows, so a top in the sun is one colour all over, and without
+ * the glow: seen this low, Iso's pale backdrop stands behind the boxes, and at dawn and noon it is
+ * bright enough to glow, which lifts their faces a few steps. This is about their light alone.
+ */
 const style = mergeStyle(bound(def, samples).style.defaults, {
-  chain: { clouds: null },
+  chain: { clouds: null, glow: null },
 }) as unknown as Style;
 const shade = style.shared.objects.shade;
 const north: Dir = [0, 0, -1];

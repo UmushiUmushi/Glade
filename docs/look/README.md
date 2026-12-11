@@ -406,7 +406,9 @@ the same at every hour; the light of the hour does the rest. The rules are code 
 
 **The backdrop (Iso).** Each hour has a soft pale colour, the sky's `backdrop`, shown as written:
 `#f2e4e2` at 07:00, `#d9eef4` at 12:00, `#f5dccb` at 16:30 and `#22375c` at 21:00, blended between
-by the hour. Iso stands the island on it:
+by the hour. At dawn and noon it is bright enough for the [glow](#glow-and-the-tone-curve), which
+lifts it and what stands in front of it by a step or two, as it does anything that bright. Iso
+stands the island on it:
 
 - Below the horizon the sky is the backdrop. Above the horizon the backdrop turns into the sky by
   12° up, so tilted low the sky shows, with no line where it begins.
