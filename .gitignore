@@ -19,5 +19,5 @@ coverage
 # Storybook builds.
 storybook-static
 
-# Failure screenshots of the browser tests.
+# Failure screenshots of the browser tests, and a CI machine's test results (.vitest/blob).
 .vitest

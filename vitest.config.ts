@@ -1,5 +1,5 @@
 // Vitest for the whole repo: which files are tests, and coverage with its targets
-// (docs/engineering/testing.md).
+// (docs/engineering/testing.md). CI runs it in parts on several machines ("How CI is split").
 
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -7,6 +7,7 @@ import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
 import react from "@vitejs/plugin-react";
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
+import { SecondsPerFile, SplitByTime } from "./tests/ci/split.ts";
 
 /** Lines covered, per package. Core logic needs more; everything else needs 80%. */
 const STRICT = 90;
@@ -19,6 +20,14 @@ const STRICT_GLOBS = ["packages/games/*/edit/src/**"];
  * render goldens (GLADE_RENDER=1) check it instead.
  */
 const BROWSER_ONLY = ["packages/three"];
+
+/**
+ * The name of one CI machine's part of the tests (`GLADE_CI_PART`, docs/engineering/testing.md,
+ * "How CI is split"). A part covers only some of the code, so it holds no targets: it writes its
+ * results and coverage to `.vitest/blob/<part>.json`, and CI's last job merges every part's
+ * (`--merge-reports`) and checks the targets on the whole.
+ */
+const CI_PART = process.env.GLADE_CI_PART;
 
 /** Every workspace package folder: apps/*, packages/*, packages/games/<id>/*. */
 function packageDirs(): string[] {
@@ -105,6 +114,12 @@ export default defineConfig({
   plugins: [react()],
   test: {
     projects: [unitTests, browserTests, storyTests],
+    // `--shard` splits a project's files by the time each takes in CI, not by their number.
+    sequence: { sequencer: SplitByTime },
+    ...(CI_PART && {
+      reporters: ["default", "github-actions", "blob", new SecondsPerFile()],
+      outputFile: { blob: `.vitest/blob/${CI_PART}.json` },
+    }),
     coverage: {
       provider: "v8",
       include: ["{apps,packages}/**/src/**"],
@@ -115,8 +130,8 @@ export default defineConfig({
         "**/*.css",
         "**/*.json",
       ],
-      reporter: ["text-summary", "html"],
-      thresholds: thresholds(),
+      reporter: CI_PART ? [] : ["text-summary", "html"],
+      thresholds: CI_PART ? undefined : thresholds(),
     },
   },
 });
