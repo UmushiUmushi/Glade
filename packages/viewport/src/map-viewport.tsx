@@ -8,12 +8,14 @@
 // map point under the pointer in either view (`onMapPoint`). A tool that picks things (`picking`)
 // has the thing under the pointer outlined in yellow and named (`onHover`); the selected things
 // are outlined in blue (`selected`), on a canvas of their own over the map, and `onSelectionBox`
-// hears where they show as the view or the things move. Zooms, turns and Fit glide, unless the
-// system or `reduceMotion` asks for less motion.
+// hears where they show as the view or the things move. A paint tool's cells (`cells`: what a
+// press would change, or a stroke under way) are outlined in the hover colour on that canvas too.
+// Zooms, turns and Fit glide, unless the system or `reduceMotion` asks for less motion.
 
 import type { Doc, ThingRef } from "@glade/core";
 import type { GladeError } from "@glade/errors";
 import { DEFAULT_AREA_LOOK, type AreaLook } from "@glade/render";
+import type { CellMarks } from "./cell-marks";
 import { useEffect, useLayoutEffect, useRef, type MouseEvent, type RefObject } from "react";
 import type { Environment } from "./environment";
 import { NO_LINES, type MapLines } from "./map-lines";
@@ -84,10 +86,10 @@ export interface MapViewportProps {
   /**
    * A left press of a mouse or a pen that has moved a drag's length, with `onClick`: asked with
    * where the press went down (CSS px from the map's top left), the pointer's type and the keys
-   * held then. It gives what hears a drag that carries things (the Pointer's drag on the
-   * selection: it follows the pointer, is let go, or cancelled by Esc or a right press), or null:
-   * the drag slides the map. While a drag carries things nothing is outlined or named under it,
-   * and the cursor is four arrows.
+   * held then. It gives what hears a drag the tool takes (the Pointer's drag on the selection, a
+   * paint tool's stroke: it follows the pointer, is let go, or cancelled by Esc or a right press),
+   * or null: the drag slides the map. While such a drag lasts nothing is outlined or named under
+   * it, and the cursor is the one it asks for, else four arrows.
    */
   onThingDrag?: (
     from: { x: number; y: number },
@@ -118,6 +120,11 @@ export interface MapViewportProps {
   onMapPoint?: (p: { x: number; y: number } | null) => void;
   /** The see-through copy placing carries, or null (or left out) for none. */
   ghost?: Ghost | null;
+  /**
+   * The cells a paint tool marks, or null (or left out) for none: outlined in the hover colour,
+   * and filled while a stroke lasts.
+   */
+  cells?: CellMarks | null;
   /** The cursor over the map when the view is not dragged and the Hand is not in hand. */
   cursor?: string;
   /** Loads the 3D code; tests pass their own. */
@@ -280,6 +287,7 @@ function useThemeLooks(
   box: RefObject<HTMLElement | null>,
   ghost: Ghost | null,
   selected: readonly ThingRef[],
+  cells: CellMarks | null,
 ) {
   useLayoutEffect(() => {
     const el = box.current;
@@ -290,6 +298,7 @@ function useThemeLooks(
     const el = box.current;
     viewport.current?.setSelected(selected, el ? highlightLookOf(el) : DEFAULT_HIGHLIGHT_LOOK);
   }, [viewport, box, selected]);
+  useLayoutEffect(() => viewport.current?.setCells(cells), [viewport, cells]);
 }
 
 const NOTHING: readonly ThingRef[] = [];
@@ -341,7 +350,7 @@ export function MapViewport(props: MapViewportProps) {
   }, [latest]);
 
   useViewportProps(viewport, props);
-  useThemeLooks(viewport, box, props.ghost ?? null, props.selected ?? NOTHING);
+  useThemeLooks(viewport, box, props.ghost ?? null, props.selected ?? NOTHING, props.cells ?? null);
   const pointer = usePointerAt(viewport, latest);
   const camera = useCameraInput(box, viewport, props);
 

@@ -40,11 +40,12 @@ export interface ModeDef {
    */
   selects?: readonly string[];
   /**
-   * The paint tools on the tool rail in this mode, in the rail's order (Brush, Eraser), and what
-   * they paint in the hint's words: "paths" makes "Paint paths" and "Erase paths". None when left
-   * out: the rail holds the Pointer and Select only.
+   * The paint tools on the tool rail in this mode, in the rail's order (Brush, Eraser), what they
+   * paint in the hint's words ("paths" makes "Paint paths" and "Erase paths"), and the Layers row
+   * that shows it: while that row is hidden they paint nothing, and a note says so ("Paths are
+   * hidden"). None when left out: the rail holds the Pointer and Select only.
    */
-  paint?: { tools: readonly PaintToolId[]; what: string };
+  paint?: { tools: readonly PaintToolId[]; what: string; layer?: string };
 }
 
 /** The action that goes to `mode`: it says whether the mode has the drawer and which paint tools. */

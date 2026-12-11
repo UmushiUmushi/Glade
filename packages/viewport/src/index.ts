@@ -5,6 +5,7 @@
 
 export * from "./camera-glide";
 export * from "./camera-input";
+export * from "./cell-marks";
 export * from "./environment";
 export * from "./fingers";
 export * from "./fps";
