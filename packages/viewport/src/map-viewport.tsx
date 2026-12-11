@@ -22,7 +22,7 @@ import {
   type Picking,
   type SelectionBox,
 } from "./pick-things";
-import { screenToPlan, type FitRoom } from "./plan-camera";
+import { NO_ROOM, screenToPlan, type FitRoom } from "./plan-camera";
 import { useCameraInput, type ClickKeys, type ThingDrag } from "./use-camera-input";
 import type { CameraKind, ViewKind } from "./views";
 import {
@@ -46,11 +46,11 @@ export interface MapViewportProps {
   /** The host's lines that show: a grid's cell lines and the areas. None when left out. */
   lines?: MapLines;
   /**
-   * What the page's own bars take along the map's top and bottom, in interface pixels: the plan's
-   * Fit keeps the map and the names along its edges clear of them while the names show. None when
-   * left out.
+   * What the page's own parts (its bars and panels, floating over the map) take along each edge of
+   * the map's box, in CSS px, measured on that box as Fit frames the map: while the names along
+   * its edges show, Fit shows the map and them in the part the parts leave free. None when left out.
    */
-  fitRoom?: FitRoom;
+  fitRoom?: (map: HTMLElement) => FitRoom;
   /**
    * Whether the Hand is in hand: a left drag slides the ground, in the plan and in 3D, and the
    * cursor is an open hand. Off, a left drag is the tool's. A middle drag slides and a right drag
@@ -228,14 +228,14 @@ export function areaLookOf(el: Element): AreaLook {
   };
 }
 
-/** The room the page's bars take along the map's top and bottom, in CSS px: interface px times its size. */
-function fitRoomOf(el: Element, room: FitRoom | undefined): FitRoom {
-  const unit = areaLookOf(el).unit;
-  return { top: (room?.top ?? 0) * unit, bottom: (room?.bottom ?? 0) * unit };
-}
-
-/** What the viewport needs of the page: its frames, the 3D code, and the props' callbacks. */
-function pageDeps(latest: RefObject<MapViewportProps>): ViewportDeps {
+/**
+ * What the viewport needs of the page: its frames, the 3D code, the props' callbacks, and the room
+ * the page's parts take round the map's box (`box`).
+ */
+function pageDeps(
+  latest: RefObject<MapViewportProps>,
+  box: RefObject<HTMLElement | null>,
+): ViewportDeps {
   return {
     requestFrame: (run) => requestAnimationFrame(run),
     cancelFrame: (id) => cancelAnimationFrame(id),
@@ -245,7 +245,11 @@ function pageDeps(latest: RefObject<MapViewportProps>): ViewportDeps {
     onView: (v) => latest.current.onView?.(v),
     onHeading: (deg) => latest.current.onHeading?.(deg),
     onHover: (thing, at) => latest.current.onHover?.(thing, at),
-    onSelectionBox: (box) => latest.current.onSelectionBox?.(box),
+    onSelectionBox: (at) => latest.current.onSelectionBox?.(at),
+    fitRoom: () => {
+      const { fitRoom } = latest.current;
+      return fitRoom && box.current ? fitRoom(box.current) : NO_ROOM;
+    },
   };
 }
 
@@ -280,12 +284,10 @@ function useThemeLooks(
   box: RefObject<HTMLElement | null>,
   ghost: Ghost | null,
   selected: readonly ThingRef[],
-  room: FitRoom | undefined,
 ) {
   useLayoutEffect(() => {
     const el = box.current;
     if (el) viewport.current?.setAreaLook(areaLookOf(el));
-    if (el) viewport.current?.setFitRoom(fitRoomOf(el, room));
     viewport.current?.setGhost(ghost, el ? ghostLookOf(el) : DEFAULT_GHOST_LOOK);
   });
   useLayoutEffect(() => {
@@ -325,11 +327,10 @@ export function MapViewport(props: MapViewportProps) {
   useEffect(() => {
     const canvases = canvasesOf(plan, scene, hover, marks);
     if (!box.current || !canvases) return;
-    const vp = createViewport(canvases, pageDeps(latest));
+    const vp = createViewport(canvases, pageDeps(latest, box));
     viewport.current = vp;
     const el = box.current;
     vp.setAreaLook(areaLookOf(el));
-    vp.setFitRoom(fitRoomOf(el, latest.current.fitRoom));
     const fitBox = () =>
       vp.resize({ w: el.clientWidth, h: el.clientHeight }, devicePixelRatio || 1);
     fitBox();
@@ -344,7 +345,7 @@ export function MapViewport(props: MapViewportProps) {
   }, [latest]);
 
   useViewportProps(viewport, props);
-  useThemeLooks(viewport, box, props.ghost ?? null, props.selected ?? NOTHING, props.fitRoom);
+  useThemeLooks(viewport, box, props.ghost ?? null, props.selected ?? NOTHING);
   const pointer = usePointerAt(viewport, latest);
   const camera = useCameraInput(box, viewport, props);
 

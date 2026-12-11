@@ -492,9 +492,19 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
   GPU with `--use-angle=gl-egl --ignore-gpu-blocklist`, far faster than in software.
 - **Names on the ground can't overlap:** shapes apart on the ground stay apart on screen in any
   view, Plan or Iso, so the areas' names along the edges (`edgeLabels`) each keep to their own
-  row's or column's strip, and no check on screen is needed. `area-names.browser.test.ts` checks
-  it anyway, at 1440 × 900 and on a phone.
+  row's or column's strip, and no check on screen is needed. `apps/web/tests/area-names.browser.test.tsx`
+  checks it anyway, on the whole page at 1440 × 900 and on a phone.
 - **A unit test near its 20 s limit in CI:** CI runs it with coverage, beside the browser tests,
   5 to 10 times slower than a laptop: a test of 2.5 s here took 10 to 23 s there. Time it with
   `pnpm exec vitest run --project unit <file> --coverage --coverage.thresholds={}`. Many tests make
   a new island, so `newDoc` stays cheap: the hills and ponds are worked out once (`new-island.ts`).
+- **A part floating over the map** (a bar, a panel, a control): give it `data-covers-map`, or
+  Fit, with the names along the map's edges showing, puts some of them under it (`mapRoom` in
+  `packages/planner`). A row with gaps that show the map takes `data-covers-map="each"`: then
+  only its own children count. With the names hidden, Fit takes the whole view: the stories find
+  tiles on screen with `fitPlan(bounds, size)`.
+- **The whole page in a browser test:** a `*.browser.test.tsx` can render `App` itself, sized
+  with `page.viewport(w, h)` from `vitest/browser`. Swap `MapScene.prototype.render` for a stub
+  that only keeps `this`: 3D is laid out (`edgeNamesOnScreen`) but never drawn, so 3D tests take
+  seconds, not minutes. The first run after a new import can load React twice while Vite bundles
+  it ("reading 'useMemo'" of null): run it again.

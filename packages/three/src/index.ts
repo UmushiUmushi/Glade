@@ -40,6 +40,7 @@ export {
   yawOf,
   yawPitch,
   type Bounds,
+  type PicturePart,
   type V3,
 } from "./pick";
 export { geometryOf, unitGeometry } from "./geometry";

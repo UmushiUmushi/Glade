@@ -197,8 +197,12 @@ flowchart LR
   its own strip of ground, and shapes apart on the ground stay apart in any view. The faint
   lines and the names fade out as the view closes in to a few areas across (`areaFade`); the
   area under the pointer (dashed in the theme's selected colour, with its full name in a pill)
-  doesn't. Fit frames the map and its names while they show (`labelledBox`), and in the Plan
-  keeps clear of the room the page's bars take (`fitRoom`). In 2D, `viewport/map-lines.ts`
+  doesn't. Fit frames the map and its names while they show (`labelledBox`), and then, in both
+  views, in the part of the map that the page's parts floating over it leave free: the page
+  measures them as Fit runs (`fitRoom`, which the planner gives as `mapRoom`: the largest
+  rectangle that no part with `data-covers-map` overlaps), and Iso frames into that part of the
+  picture (`lensFit`'s `part`). With the names hidden, Fit takes the whole view. A zoom step
+  never goes the other way past a limit, as Fit can be. In 2D, `viewport/map-lines.ts`
   draws them on the layer over the plan, one pixel wide at every zoom and fainter on small
   cells. In 3D, `three/ground-lines.ts` lays them on the ground (`scene.setLines`), climbing
   each step beside its face so they lie on cliffs too, bent with the world; each name is a flat

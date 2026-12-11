@@ -497,8 +497,11 @@ the land moves ([the Pointer](behaviour.md#the-pointer)).
   its edge, with a faint fill, and its full name shows in one pill at its top left corner.
 - **Close in**: from about 6 areas across the view the faint lines and the names fade, and at 4
   they are gone, so close up only the grid and the land show. The active area still shows.
-- **Fit** frames the island and its names while they show. In the Plan it also keeps them clear
-  of the bars along the top and bottom. Ticking or unticking while at Fit fits again.
+- **Fit** frames the island and its names while they show, in both views, in the part of the
+  map that no bar or panel covers: on a desktop left of the panels, under the top bar and the
+  options bar, right of the tool rail and over the view bar and the hint; on a phone left of the
+  viewport menu and over the mode row and the sheet. So every name can be read. With the names
+  hidden, Fit takes the whole map. Ticking or unticking while at Fit fits again.
 
 | Always on: Area               | Plan                                                            | Iso                                                           |
 | ----------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------- |

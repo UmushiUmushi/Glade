@@ -45,7 +45,7 @@ import {
   type RenderableMap,
   type WorldToScreen,
 } from "@glade/render";
-import type { MapScene, SceneLines, ScreenTriangles } from "@glade/three";
+import type { MapScene, PicturePart, SceneLines, ScreenTriangles } from "@glade/three";
 import {
   dragCamera,
   headingOf,
@@ -70,10 +70,11 @@ import {
   type MapLines,
 } from "./map-lines";
 import {
-  fitPlan,
   fitPlanIn,
+  NO_ROOM,
   planVisible,
   screenToPlan,
+  usableRoom,
   ZOOM_IN_TILES,
   ZOOM_OUT_MARGIN,
   type FitRoom,
@@ -140,6 +141,12 @@ export interface ViewportDeps {
   onSelectionBox?(box: SelectionBox | null): void;
   /** Makes an empty path for the outlines (the browser's Path2D); tests pass their own. */
   makePath?(): Path2D;
+  /**
+   * What the page's own parts (its bars and panels, floating over the map) take along each edge
+   * of the view, in CSS px, measured as Fit frames the map: while the names along its edges show,
+   * Fit shows the map and them in the part of the view they leave free. None when left out.
+   */
+  fitRoom?(): FitRoom;
 }
 
 export type ShownMap = Bound<RenderableMap>;
@@ -257,11 +264,6 @@ export interface Viewport {
   setSelected(selected: readonly ThingRef[], look?: HighlightLook): void;
   /** Which of the host's lines show: a grid's cell lines, and every area, the pointer's or none. */
   setLines(lines: MapLines): void;
-  /**
-   * What the page's bars take along the view's top and bottom, in CSS px: the plan's Fit keeps the
-   * map and the names along its edges clear of them while the names show.
-   */
-  setFitRoom(room: FitRoom): void;
   /** The see-through copy placing or a drag carries, or null for none; `look`: its red. */
   setGhost(ghost: Ghost | null, look?: GhostLook): void;
   /**
@@ -295,8 +297,6 @@ interface State {
   overlayDirty: boolean;
   lines: MapLines;
   areaLook: AreaLook;
-  /** What the page's bars take along the view's top and bottom, in CSS px. */
-  fitRoom: FitRoom;
   /** A canvas to measure the names along the map's edges on. */
   measure: Pick<CanvasRenderingContext2D, "font" | "measureText"> | null;
   /**
@@ -555,29 +555,43 @@ function spotLeft(scene: MapScene, s: State): { x: number; z: number } | null {
   return moved < STOOD ? { x: from.at.x * k, z: from.at.y * k } : null;
 }
 
+/** The part of the picture that `room` leaves free, in a view of `size` (PicturePart's terms). */
+function freePart(room: FitRoom, size: Size): PicturePart {
+  const [w, h] = [Math.max(1, size.w), Math.max(1, size.h)];
+  return {
+    x0: -1 + (2 * room.left) / w,
+    x1: 1 - (2 * room.right) / w,
+    y0: -1 + (2 * room.bottom) / h,
+    y1: 1 - (2 * room.top) / h,
+  };
+}
+
 /**
- * Point the 3D camera at the whole map with the chosen preset; Walk stands the figure on the spot
- * asked for, or in the middle of the map facing north.
+ * Point the 3D camera at the whole map with the chosen preset, in the part of the view the page's
+ * parts leave free (`room`, while the names along the edges show); Walk stands the figure on the
+ * spot asked for, or in the middle of the map facing north.
  */
-function frameScene(scene: MapScene, s: State): void {
+function frameScene(scene: MapScene, s: State, room: FitRoom): void {
   if (s.camera === "walk" && s.map) {
     standOn(scene, s.map, s.spot ?? { ...middleOf(s.map), facing: 0 });
     return;
   }
   const world = scene.stage.world;
-  scene.stage.frame(s.camera, world);
+  const part = freePart(room, s.size);
+  scene.stage.frame(s.camera, world, undefined, undefined, part);
   // With the names along the edges: them too, as big as they show once framed.
   for (let i = 0; i < 2 && s.map; i++) {
     const box = fitBox(s.map, s, scene.viewPerPx());
     if (!box) return;
     const k = scene.scale;
-    scene.stage.frame(s.camera, {
+    const named = {
       ...world,
       x0: Math.min(world.x0, box.x * k),
       x1: Math.max(world.x1, (box.x + box.w) * k),
       z0: Math.min(world.z0, box.y * k),
       z1: Math.max(world.z1, (box.y + box.h) * k),
-    });
+    };
+    scene.stage.frame(s.camera, named, undefined, undefined, part);
   }
 }
 
@@ -610,15 +624,15 @@ function fitBox(map: ShownMap, s: State, perPx: number): WorldBox | null {
 }
 
 /**
- * The plan at Fit: the whole map; while the names along its edges show, them too, clear of the
- * page's bars along the view's top and bottom (the room it gave), so none hides under them.
+ * The plan at Fit: the whole map, and while the names along its edges show, them too, in the part
+ * of the view the page's parts leave free (`room`), so none hides under them.
  */
-function planFit(map: ShownMap, s: State): PlanCamera {
-  let cam = fitPlan(map.space.bounds, s.size);
+function planFit(map: ShownMap, s: State, room: FitRoom): PlanCamera {
+  let cam = fitPlanIn(map.space.bounds, s.size, room);
   for (let i = 0; i < 3; i++) {
     const box = fitBox(map, s, 1 / cam.pxPerUnit);
     if (!box) break;
-    cam = fitPlanIn(box, s.size, s.fitRoom);
+    cam = fitPlanIn(box, s.size, room);
   }
   return cam;
 }
@@ -710,7 +724,6 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
     overlayDirty: false,
     lines: NO_LINES,
     areaLook: DEFAULT_AREA_LOOK,
-    fitRoom: { top: 0, bottom: 0 },
     measure: (canvases.hover ?? canvases.plan).getContext("2d"),
     atFit: false,
     pointer: null,
@@ -792,6 +805,15 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
     return s.loading;
   }
 
+  /**
+   * What the page's parts take along each edge of the view, as Fit keeps the names along the
+   * map's edges clear of it now. None while the names don't show: then Fit takes the whole view.
+   */
+  function fitRoom(): FitRoom {
+    if (!s.map || !edgeNamesOf(s.map, s)) return NO_ROOM;
+    return usableRoom(deps.fitRoom?.() ?? NO_ROOM, s.size);
+  }
+
   /** A move of the camera: the view is no longer as Fit left it. */
   function moved<T>(move: () => T): T {
     s.atFit = false;
@@ -833,7 +855,7 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
       tiles: ZOOM_IN_TILES,
       tile: s.tile * scene.scale,
     };
-    if (reframe) frameScene(scene, s);
+    if (reframe) frameScene(scene, s, fitRoom());
   }
 
   /** The thing under a mouse or a pen, looked at again when it or the map moved. */
@@ -923,7 +945,7 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
       s.pointerArea = null;
       s.layers = Object.fromEntries(map.ui.layerNames().map((l) => [l.id, l.default]));
       s.tile = tileOf(map);
-      s.plan = planFit(map, s);
+      s.plan = planFit(map, s, fitRoom());
       s.atFit = true;
       s.planDirty = true;
       if (!viewsOf(map).includes(s.view)) s.view = viewsOf(map)[0] ?? "2d";
@@ -967,7 +989,8 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
       s.marksDirty = true;
     },
     fit() {
-      if (s.map) s.plan = planFit(s.map, s);
+      const room = fitRoom();
+      if (s.map) s.plan = planFit(s.map, s, room);
       s.atFit = true;
       s.planDirty = true;
       if (!s.scene || !s.map) return;
@@ -975,7 +998,7 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
       if (s.camera === "walk") {
         s.spot = null;
         standOn(s.scene, s.map, { ...middleOf(s.map), facing: s.scene.stage.heading() });
-      } else frameScene(s.scene, s);
+      } else frameScene(s.scene, s, room);
     },
     resize(size, dpr) {
       const first = s.size.w <= 1;
@@ -992,7 +1015,7 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
       s.marked = false;
       s.marksDirty = true;
       s.hoverDirty = true;
-      if (first && s.map) s.plan = planFit(s.map, s);
+      if (first && s.map) s.plan = planFit(s.map, s, fitRoom());
       s.scene?.stage.resize(size.w, size.h);
       s.planDirty = true;
     },
@@ -1058,9 +1081,6 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
       s.highlightLook = { ...look };
       s.marksDirty = true;
     },
-    setFitRoom(room) {
-      s.fitRoom = { top: Math.max(0, room.top), bottom: Math.max(0, room.bottom) };
-    },
     setLines(lines) {
       const now = s.lines;
       const same =
@@ -1073,9 +1093,10 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
       syncLines();
       // As Fit left it, the view makes room for the names along the edges, or gives it back.
       if (s.atFit && s.map && named !== !!edgeNamesOf(s.map, s)) {
-        s.plan = planFit(s.map, s);
+        const room = fitRoom();
+        s.plan = planFit(s.map, s, room);
         s.planDirty = true;
-        if (s.scene && s.camera !== "walk") frameScene(s.scene, s);
+        if (s.scene && s.camera !== "walk") frameScene(s.scene, s, room);
       }
     },
     setGhost(ghost, look = s.ghostLook) {

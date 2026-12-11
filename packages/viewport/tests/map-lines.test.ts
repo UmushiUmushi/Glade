@@ -14,6 +14,7 @@ import {
   faintAreaColor,
   gridColor,
 } from "../src/map-lines";
+import type { FitRoom } from "../src/plan-camera";
 import { createViewport } from "../src/viewport";
 import {
   doc,
@@ -204,15 +205,17 @@ describe("areas on the plan", () => {
   });
 });
 
-function setup(map = yard) {
+/** The yard in a 400 × 300 view; `room`: what the page's parts take along its edges. */
+function setup(map = yard, room?: FitRoom, size = { w: 400, h: 300 }) {
   const frames = fakeFrames();
   const parts = fakeCanvases();
   const vp = createViewport(parts.canvases, {
     requestFrame: frames.requestFrame,
     cancelFrame: frames.cancelFrame,
     load3d,
+    fitRoom: room && (() => room),
   });
-  vp.resize({ w: 400, h: 300 }, 1);
+  vp.resize(size, 1);
   vp.show(map, doc);
   let now = 0;
   const step = () => frames.step((now += 16));
@@ -383,20 +386,89 @@ describe("Fit, with the names along the edges", () => {
     expect(vp.planCamera()).toEqual(before);
   });
 
-  it("keeps the map and its names clear of the page's bars along the top and bottom", () => {
-    const { vp, step, overlay } = setup();
-    vp.setFitRoom({ top: 60, bottom: 40 });
+  it("keeps the map and its names clear of the page's parts along every edge", () => {
+    const room = { top: 60, right: 90, bottom: 40, left: 30 };
+    const { vp, step, overlay } = setup(yard, room);
     vp.setLines({ grid: null, areas: "all" });
     vp.fit();
     step();
     const { map } = onScreen(vp, { w: 400, h: 300 });
-    expect(map.y0).toBeGreaterThanOrEqual(60);
+    expect(map.x0).toBeGreaterThanOrEqual(room.left);
+    expect(map.x1).toBeLessThanOrEqual(400 - room.right);
+    expect(map.y0).toBeGreaterThanOrEqual(room.top);
+    expect(map.y1).toBeLessThanOrEqual(300 - room.bottom);
+    // Each name, round the middle it is drawn at, half its height and half its width each way.
     const names = overlay.texts.slice(-5);
-    // The numbers' middles, and half their height, stay above the bottom bar.
-    for (const t of names.slice(2)) {
+    expect(names.map((t) => t.text)).toEqual(["A", "B", "1", "2", "3"]);
+    for (const t of names) {
       const px = parseFloat(t.font.split(" ")[1]);
-      expect(t.y + px).toBeLessThanOrEqual(300 - 40);
+      const half = Math.max(px, t.text.length * 6) / 2;
+      expect(t.x - half).toBeGreaterThanOrEqual(room.left);
+      expect(t.x + half).toBeLessThanOrEqual(400 - room.right);
+      expect(t.y - px / 2).toBeGreaterThanOrEqual(room.top);
+      expect(t.y + px / 2).toBeLessThanOrEqual(300 - room.bottom);
     }
+  });
+
+  it("shows the map and its names in the part the page's parts leave free, as if it were the view", () => {
+    const named = (room?: FitRoom, size?: { w: number; h: number }) => {
+      const { vp, step } = setup(yard, room, size);
+      vp.setLines({ grid: null, areas: "all" });
+      step();
+      const cam = vp.planCamera();
+      if (!cam) throw new Error("no plan camera");
+      return cam;
+    };
+    // 30 in from the left, 90 from the right, 60 from the top, 40 from the bottom: 280 × 200 free.
+    const cam = named({ top: 60, right: 90, bottom: 40, left: 30 });
+    const alone = named(undefined, { w: 280, h: 200 });
+    expect(cam.pxPerUnit).toBeCloseTo(alone.pxPerUnit);
+    // The map's middle as far off the free part's middle as off the middle of a view that size.
+    expect(200 + (20 - cam.cx) * cam.pxPerUnit).toBeCloseTo(
+      30 + 140 + (20 - alone.cx) * alone.pxPerUnit,
+    );
+    expect(150 + (15 - cam.cy) * cam.pxPerUnit).toBeCloseTo(
+      60 + 100 + (15 - alone.cy) * alone.pxPerUnit,
+    );
+  });
+
+  it("takes the whole view while the names don't show, as without the page's parts", () => {
+    const room = { top: 60, right: 90, bottom: 40, left: 30 };
+    const { vp, step } = setup(yard, room);
+    expect(vp.planCamera()).toEqual(setup().vp.planCamera());
+    vp.setLines({ grid: null, areas: "all" });
+    step();
+    vp.setLines({ grid: null, areas: "pointer" });
+    step();
+    expect(vp.planCamera()).toEqual(setup().vp.planCamera());
+  });
+
+  it("takes the whole view a way where the page's parts would leave too little of it", () => {
+    const named = (room?: FitRoom) => {
+      const { vp, step } = setup(yard, room);
+      vp.setLines({ grid: null, areas: "all" });
+      step();
+      return vp.planCamera();
+    };
+    expect(named({ top: 0, right: 300, bottom: 0, left: 0 })).toEqual(named());
+  });
+
+  it("in Iso, shows the map and its names in the part the page's parts leave free", async () => {
+    const room = { top: 60, right: 100, bottom: 30, left: 20 };
+    const { vp } = setup(yard, room);
+    await vp.setView("3d");
+    const scene = FakeScene.made.at(-1);
+    vp.fit();
+    // Without the names, the whole picture.
+    expect(scene?.stage.framedIn).toEqual({ x0: -1, x1: 1, y0: -1, y1: 1 });
+    vp.setLines({ grid: null, areas: "all" });
+    vp.fit();
+    const part = scene?.stage.framedIn;
+    // From -1 to 1 across the picture and up it: 20 px in from the left is -0.9, and so on.
+    expect(part?.x0).toBeCloseTo(-0.9);
+    expect(part?.x1).toBeCloseTo(0.5);
+    expect(part?.y0).toBeCloseTo(-0.8);
+    expect(part?.y1).toBeCloseTo(0.6);
   });
 
   it("follows the names as they come and go only while the view is as Fit left it", () => {

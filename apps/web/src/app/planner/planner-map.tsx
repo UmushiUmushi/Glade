@@ -12,11 +12,14 @@
 // following the pointer (use-moving.ts). The selection is outlined in every mode, and the
 // selection bar floats above it while it shows, following it as the view or the things move. Undo
 // and Redo name the steps they would take back and bring again (use-undo.ts). On a phone the
-// problems chip sits left of the viewport menu, and the save status under Undo and Redo.
+// problems chip sits left of the viewport menu, and the save status under Undo and Redo. With the
+// names along the map's edges showing, Fit shows the map and them in the part of it that the bars,
+// panels and controls floating over it leave free.
 
 import {
   activeTool,
   hostLines,
+  mapRoom,
   SelectionBar,
   ThingTip,
   toolHint,
@@ -164,14 +167,6 @@ function SelectionBarOver(props: { at: BoxStore; selecting?: Selecting; moving?:
 }
 
 /**
- * What the desktop's bars take along the map's top and bottom, in interface pixels (the Studio
- * layout, docs/planner/screen.md): the top bar and the options bar under it, each 56 high with a
- * gap of 12 round them, and the view bar along the bottom. The plan's Fit keeps the names along the
- * map's edges clear of them.
- */
-const STUDIO_ROOM = { top: 12 + 56 + 12 + 56 + 12, bottom: 12 + 56 + 12 };
-
-/**
  * The page's copy of the map, drawn as the planner's state says, and the selection bar over where
  * the selection shows.
  */
@@ -188,7 +183,6 @@ function MapCopy(props: {
   placing?: Placing;
   selecting?: Selecting;
   moving?: Moving;
-  phone?: boolean;
 }) {
   const { planner, plan, placing, selecting, moving } = props;
   // Where the selection shows: it moves with every frame the view moves, so only the bar hears it.
@@ -203,7 +197,7 @@ function MapCopy(props: {
         environment={plan.environment}
         layers={plan.layers}
         lines={props.lines}
-        fitRoom={props.phone ? undefined : STUDIO_ROOM}
+        fitRoom={mapRoom}
         handDrag={activeTool(plan.state) === "hand"}
         label={`${props.title} map, new and empty`}
         onFps={props.onFps}

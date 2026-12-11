@@ -14,7 +14,10 @@
 // above the sheet: the layout tells them its height in `--glade-sheet`.
 //
 // What the map shows of its own over the map (the selection bar) keeps clear of the Studio's cards:
-// each card says so in `data-covers-map`, and `mapCovers` finds them.
+// each card says so in `data-covers-map`, and `mapCovers` finds them. So do the map's own controls
+// that float over it, in either layout (the view bar, the hint, the phone's menu, its mode row and
+// the sheet): with the names along the map's edges showing, Fit shows the map and them in the
+// largest part of it that none of them covers (`mapRoom`).
 
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useToolboxMax } from "./toolbox";
@@ -84,6 +87,7 @@ function PhoneLayout(props: PlannerLayoutProps) {
             ref={sheet}
             className="glade-planner-sheet"
             aria-label="Toolbox"
+            data-covers-map=""
             data-open={open ? "" : undefined}
             style={
               open
@@ -109,12 +113,88 @@ export function PlannerLayout(props: PlannerLayoutProps) {
 
 /**
  * The cards floating over the map that `inside` (something the map shows) must keep clear of: on a
- * desktop the top bar, the tool rail, the options bar and each panel (`data-covers-map`). None on
- * a phone, where nothing floats over the map but the sheet, which the map's controls ride above.
+ * desktop the top bar, the tool rail, the options bar, each panel, the view bar and the hint
+ * (`data-covers-map`). None on a phone, where the map's controls ride above the sheet.
  */
 export function mapCovers(inside: Element): Element[] {
   const tray = inside.closest(".glade-planner-tray[data-studio]");
   return tray ? Array.from(tray.querySelectorAll("[data-covers-map]")) : [];
+}
+
+/** CSS px along each edge of the map that the parts floating over it take. */
+export interface MapRoom {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+/** A part over the map: its box, in CSS px from the map's top left. */
+export interface CoverBox {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/**
+ * The room the parts over the map take along each of its edges, measured now, in CSS px: what is
+ * left is the largest part of the map that none of them covers (roomClearOf). `map` is the map's
+ * box; the parts are every one in its layout with `data-covers-map` that shows, in either layout:
+ * on a desktop the top bar, the rail, the options bar, the panels, the view bar and the hint; on a
+ * phone the viewport menu with Undo and Redo, the mode row and the sheet. A row whose gaps show
+ * the map (`data-covers-map="each"`, the phone's modes and FPS pill) covers it with each of its
+ * own parts only. While the names along its edges show, Fit shows the map and them there.
+ */
+export function mapRoom(map: Element): MapRoom {
+  const tray = map.closest(".glade-planner-tray");
+  const box = map.getBoundingClientRect();
+  const marked = tray ? Array.from(tray.querySelectorAll("[data-covers-map]")) : [];
+  const parts = marked.flatMap((el) =>
+    el.getAttribute("data-covers-map") === "each" ? Array.from(el.children) : [el],
+  );
+  const covers = parts
+    .map((part) => part.getBoundingClientRect())
+    .filter((r) => r.width > 0 && r.height > 0)
+    .map((r) => ({
+      left: r.left - box.left,
+      top: r.top - box.top,
+      right: r.right - box.left,
+      bottom: r.bottom - box.top,
+    }));
+  return roomClearOf({ w: box.width, h: box.height }, covers);
+}
+
+/**
+ * The room `covers` take along each edge of a map `size` big: the largest rectangle of the map
+ * (by its area) that none of them overlaps, as how far in from each edge it starts. Each side of
+ * it lies on the map's edge or on a cover's, so only those are tried. No room when nothing
+ * covers the map; the whole map taken when nothing is left.
+ */
+export function roomClearOf(size: { w: number; h: number }, covers: readonly CoverBox[]): MapRoom {
+  const on = covers.filter((c) => c.right > 0 && c.left < size.w && c.bottom > 0 && c.top < size.h);
+  const lefts = [0, ...on.map((c) => c.right).filter((x) => x < size.w)];
+  const rights = [size.w, ...on.map((c) => c.left).filter((x) => x > 0)];
+  const tops = [0, ...on.map((c) => c.bottom).filter((y) => y < size.h)];
+  const bottoms = [size.h, ...on.map((c) => c.top).filter((y) => y > 0)];
+  let best: MapRoom = { top: 0, right: size.w, bottom: size.h, left: 0 };
+  let most = 0;
+  for (const left of lefts)
+    for (const right of rights) {
+      if (right <= left) continue;
+      for (const top of tops)
+        for (const bottom of bottoms) {
+          const area = (right - left) * (bottom - top);
+          if (bottom <= top || area <= most) continue;
+          const hit = on.some(
+            (c) => c.left < right && c.right > left && c.top < bottom && c.bottom > top,
+          );
+          if (hit) continue;
+          most = area;
+          best = { top, right: size.w - right, bottom: size.h - bottom, left };
+        }
+    }
+  return best;
 }
 
 /** The Studio layout: the map filling the window, the parts floating on it. */
