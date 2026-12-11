@@ -321,9 +321,19 @@ export const AREA_LOOK = {
    * The names along the map's edges, lying on the ground: about `px` interface pixels tall at the
    * middle of the view, but between `min` and `max` of an area, and so that two side by side keep
    * `room` of an area round them, however they turn; `gap` of their height off the map's edge; in
-   * white (`color`, r,g,b) at `alpha`. A name's box is `em` times its font's size.
+   * white (`color`, r,g,b) at `alpha`, but in a soft dark slate (`onLight`) on a light backdrop
+   * (edgeInk), where white would not show. A name's box is `em` times its font's size.
    */
-  edge: { px: 22, min: 0.18, max: 0.4, room: 0.9, gap: 0.35, color: "255,255,255", alpha: 0.85 },
+  edge: {
+    px: 22,
+    min: 0.18,
+    max: 0.4,
+    room: 0.9,
+    gap: 0.35,
+    color: "255,255,255",
+    alpha: 0.85,
+    onLight: { color: "30,42,50", alpha: 0.75 },
+  },
   em: 1.25,
   /** The faint lines and the names show with `full` areas or more across the view, none at `gone`. */
   fade: { full: 6, gone: 4 },
@@ -465,6 +475,33 @@ export function labelledBox(space: Space, labels: readonly EdgeLabel[], h: numbe
     y1 = Math.max(y1, p.y + r);
   }
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
+/**
+ * A backdrop at least this light (its relative luminance, 0 for black to 1 for white) takes the
+ * edge names' dark ink: about where white and the dark slate read equally well on it.
+ */
+export const LIGHT_BACKDROP = 0.25;
+
+/**
+ * The colour of the names along the map's edges in a view whose backdrop is `backdrop` ("#rrggbb",
+ * the look's for the hour; none in the Plan, which draws them on its own deep sea): white, or the
+ * soft dark slate on a light backdrop (Iso by day, the pale sea round the island), so they read.
+ */
+export function edgeInk(backdrop?: string | null): LineColor {
+  const E = AREA_LOOK.edge;
+  const light = !!backdrop && luminance(backdrop) >= LIGHT_BACKDROP;
+  return light ? { ...E.onLight } : { color: E.color, alpha: E.alpha };
+}
+
+/** A "#rrggbb" colour's relative luminance (as for contrast), 0..1; 0 for anything else. */
+function luminance(hex: string): number {
+  if (!/^#[0-9a-fA-F]{6}$/.test(hex)) return 0;
+  const lin = (i: number) => {
+    const v = parseInt(hex.slice(1 + 2 * i, 3 + 2 * i), 16) / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * lin(0) + 0.7152 * lin(1) + 0.0722 * lin(2);
 }
 
 /**

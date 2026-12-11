@@ -6,12 +6,14 @@
 // its west side and the numbers along its near (south) side; and each name lies in the part of
 // the map that the room the page reports to Fit (mapRoom) leaves free, so no panel or bar covers
 // it. In Iso the far letters are smaller than the near ones (they lie on the ground, through the
-// lens). Zoomed in to a few areas across, none shows. The 3D scene is laid out but never drawn:
+// lens), and they are a soft dark slate on the pale sea by day and white at night. Zoomed in to a
+// few areas across, none shows. The 3D scene is laid out but never drawn:
 // the test browser draws 3D in software, which is slow.
 
 import { ok } from "@glade/errors";
 import { mapRoom } from "@glade/planner";
-import { MapScene } from "@glade/three";
+import { AREA_LOOK, type LineColor } from "@glade/render";
+import { MapScene, shown } from "@glade/three";
 import { createRoot, type Root } from "react-dom/client";
 import { Vector3 } from "three";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -239,6 +241,17 @@ function pageParts(phone: boolean): { name: string; rect: Rect }[] {
     }));
 }
 
+/** Every name along the edges in Iso is drawn in `ink`, as the look's post turns it to show. */
+function expectInk(scene: MapScene, ink: LineColor): void {
+  const names = scene.edgeNamesOnScreen();
+  expect(names).toHaveLength(19);
+  const color = `#${shown(`rgb(${ink.color})`, scene.stage.post).getHexString()}`;
+  for (const n of names) {
+    expect(n.color, n.text).toBe(color);
+    expect(n.opacity, n.text).toBeCloseTo(ink.alpha);
+  }
+}
+
 /** The part of the map the room the page reports to Fit leaves free, on the page. */
 function freePart(map: HTMLElement): Rect {
   const room = mapRoom(map);
@@ -341,8 +354,25 @@ describe.each(Object.entries(SIZES))("the names along the edges at Fit, %s", (ki
       // They lie on the ground, through the lens: the far letters are smaller than the near ones.
       const letter = (t: string) => names.find((n) => n.text === t)!;
       expect(heightOf(letter("A"))).toBeLessThan(heightOf(letter("I")));
+      // By day, on the pale sea round the island, they are a soft dark slate: white would not show.
+      expectInk(scene, AREA_LOOK.edge.onLight);
     },
   );
+
+  if (!phone) {
+    it("in Iso at night: white, on the dark sea", { timeout: PAGE_TIMEOUT_MS }, async () => {
+      const s = await openPlanner(size, phone);
+      const scene = await sceneOf();
+      await userEvent.click(page.getByRole("button", { name: /^Environment/ }));
+      const slider = page.getByRole("slider", { name: "Time of day" });
+      (slider.element() as HTMLElement).focus();
+      await userEvent.keyboard("{End}");
+      await expect.element(slider).toHaveAttribute("aria-valuetext", "Night, 9:00 PM");
+      await s.fit();
+      const { color, alpha } = AREA_LOOK.edge;
+      await vi.waitFor(() => expectInk(scene, { color, alpha }), { timeout: 10_000 });
+    });
+  }
 
   it("in the Plan: the same", { timeout: PAGE_TIMEOUT_MS }, async () => {
     const s = await openPlanner(size, phone);

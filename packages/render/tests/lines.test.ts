@@ -14,6 +14,7 @@ import {
   DEFAULT_AREA_NAMES,
   edgeAspect,
   edgeFont,
+  edgeInk,
   edgeLabelHeight,
   edgeLabels,
   labelledBox,
@@ -312,6 +313,29 @@ describe("the names along the map's edges", () => {
     expect(labelledBox(space, [], 4)).toEqual(space.bounds);
   });
 
+  it("are white, but a soft dark slate on a light backdrop, whichever reads better on it", () => {
+    const E = AREA_LOOK.edge;
+    const white = { color: E.color, alpha: E.alpha };
+    // No backdrop (the Plan draws them on its own deep sea), or one that isn't a colour.
+    expect(edgeInk(null)).toEqual(white);
+    expect(edgeInk(undefined)).toEqual(white);
+    expect(edgeInk("blue")).toEqual(white);
+    // Iso's backdrops by the hour: pale by day, dawn and dusk; deep navy at night. The pale sea
+    // round an island is light too.
+    const light = ["#d9eef4", "#f2e4e2", "#f5dccb", "#a3e2ea", "#ffffff"];
+    const dark = ["#22375c", "#1a6f93", "#000000"];
+    for (const b of light) expect(edgeInk(b)).toEqual(E.onLight);
+    for (const b of dark) expect(edgeInk(b)).toEqual(white);
+    // The ink chosen stands out from the backdrop more than the other would, and clearly.
+    for (const b of [...light, ...dark]) {
+      const ink = edgeInk(b);
+      const other = ink.color === E.color ? E.onLight : white;
+      const chosen = contrastOn(ink, b);
+      expect(chosen, b).toBeGreaterThan(contrastOn(other, b));
+      expect(chosen, b).toBeGreaterThan(3);
+    }
+  });
+
   it("measure their text in the look's font", () => {
     const ctx = { font: "", measureText: (t: string) => ({ width: t.length * 60 }) as TextMetrics };
     expect(edgeAspect(ctx, "10", DEFAULT_AREA_LOOK)).toBeCloseTo((120 + 20) / 100);
@@ -337,3 +361,25 @@ describe("the faint lines and edge names", () => {
     expect(areaFade(2.7, 10)).toBe(0);
   });
 });
+
+/** "#rrggbb" or "r,g,b" as 0..255 numbers. */
+function rgb(c: string): number[] {
+  return c.startsWith("#")
+    ? [0, 1, 2].map((i) => parseInt(c.slice(1 + 2 * i, 3 + 2 * i), 16))
+    : c.split(",").map(Number);
+}
+
+/** Relative luminance of 0..255 numbers, as for contrast. */
+function luminanceOf([r, g, b]: number[]): number {
+  const lin = (v: number) =>
+    v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4;
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+/** The contrast between a backdrop and an ink laid over it at its alpha (1 to 21). */
+function contrastOn(ink: { color: string; alpha: number }, backdrop: string): number {
+  const under = rgb(backdrop);
+  const over = rgb(ink.color).map((v, i) => v * ink.alpha + under[i] * (1 - ink.alpha));
+  const [a, b] = [luminanceOf(under), luminanceOf(over)].sort((x, y) => y - x);
+  return (a + 0.05) / (b + 0.05);
+}

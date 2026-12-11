@@ -561,9 +561,15 @@ export class MapScene {
 
   /**
    * Where the names along the map's edges show, for the view as it is now: each name's four
-   * corners in CSS px from the canvas's top left, and its text (none while they are faded out).
+   * corners in CSS px from the canvas's top left, its text, and the colour ("#rrggbb", before the
+   * look's post) and opacity it is drawn in (none while they are faded out).
    */
-  edgeNamesOnScreen(): { text: string; corners: { x: number; y: number }[] }[] {
+  edgeNamesOnScreen(): {
+    text: string;
+    corners: { x: number; y: number }[];
+    color: string;
+    opacity: number;
+  }[] {
     const size = this.stage.renderer.getSize(new Vector2());
     this.lines.update({ w: size.x, h: size.y }, this.linesView(size));
     if (this.lines.areaFade <= 0) return [];
@@ -579,7 +585,8 @@ export class MapScene {
         const p = new Vector3(u, 0, v).applyMatrix4(mesh.matrixWorld).project(cam);
         return { x: ((p.x + 1) / 2) * size.x, y: ((1 - p.y) / 2) * size.y };
       });
-      return { text, corners };
+      const { color, opacity } = mesh.material;
+      return { text, corners, color: `#${color.getHexString()}`, opacity };
     });
   }
 
@@ -839,7 +846,7 @@ export class MapScene {
       opts.flat,
       this.r3?.scale ?? 1,
     );
-    this.lines.setPost(this.stage.post);
+    this.lines.setPost(this.stage.post, look.sky.backdrop ?? null);
     return changed;
   }
 

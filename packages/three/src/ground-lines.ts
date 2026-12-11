@@ -37,6 +37,7 @@ import {
   drawAreaLabel,
   edgeAspect,
   edgeFont,
+  edgeInk,
   edgeLabelHeight,
   edgeLabels,
   gridLines,
@@ -231,6 +232,8 @@ export class GroundLines {
   /** How much of the faint lines and the edge names show (areaFade), as of the last frame. */
   private fade = 0;
   private post: PostLook | null = null;
+  /** The names along the edges' colour, for the look's backdrop (setPost). */
+  private ink: LineColor = edgeInk(null);
 
   /** Show these lines (rebuilt before the next frame, only what changed). */
   set(lines: SceneLines): void {
@@ -269,9 +272,14 @@ export class GroundLines {
     return !same;
   }
 
-  /** The look's post (its grade, or its tone curve): the lines' colours make up for it. */
-  setPost(post: PostLook | null): void {
+  /**
+   * The look's post (its grade, or its tone curve), which the lines' colours make up for, and its
+   * flat views' backdrop for the hour ("#rrggbb"; none when it has none): the names along the
+   * edges take an ink that reads on it (edgeInk), dark on a light one.
+   */
+  setPost(post: PostLook | null, backdrop: string | null = null): void {
     this.post = post;
+    this.ink = edgeInk(backdrop);
     const { grid, areas } = this.lines;
     if (this.gridLine && grid) this.gridLine.material.color.copy(this.gridColor(grid.color));
     if (this.faintLine && areas?.all) {
@@ -286,11 +294,11 @@ export class GroundLines {
   }
 
   private edgeColor() {
-    return shown(`rgb(${AREA_LOOK.edge.color})`, this.post);
+    return shown(`rgb(${this.ink.color})`, this.post);
   }
 
   /** The edge names' meshes, as laid out at the last frame (for checks). */
-  get edgeNames(): readonly { text: string; mesh: Mesh }[] {
+  get edgeNames(): readonly { text: string; mesh: Mesh<PlaneGeometry, MeshBasicMaterial> }[] {
     return this.edges.map((e) => ({ text: e.label.text, mesh: e.mesh }));
   }
 
@@ -342,7 +350,7 @@ export class GroundLines {
       e.mesh.position.set(p.x * k, e.y, p.y * k);
       e.mesh.scale.set(p.w * k, 1, p.h * k);
       e.mesh.rotation.y = view.yaw;
-      e.mesh.material.opacity = AREA_LOOK.edge.alpha * this.fade;
+      e.mesh.material.opacity = this.ink.alpha * this.fade;
     });
   }
 
@@ -441,8 +449,9 @@ export class GroundLines {
   }
 
   /**
-   * A name along the map's edge: its text in white on a clear square lying on the ground, at the
-   * height of the map's edge beside it. Its size, place and turn are the view's (follow).
+   * A name along the map's edge: its text on a clear square lying on the ground, in the ink for
+   * the look's backdrop (edgeColor), at the height of the map's edge beside it. Its size, place and
+   * turn are the view's (follow).
    */
   private edgeName(label: EdgeLabel, look: AreaLook, host: LinesHost): EdgeMesh {
     const canvas = document.createElement("canvas");

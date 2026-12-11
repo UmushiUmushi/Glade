@@ -557,3 +557,6 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
   To try CI's `check` on your own computer, put every machine's blob there (download the
   run's `tests-*` artifacts, replace `/home/runner/work/Glade/Glade` in them with your path) and
   run `pnpm vitest run --merge-reports --coverage`.
+- **A story that fails every time, but passes after any edit to its file** (even a comment): a
+  stale cache, not the code. Move `node_modules/.vite` and `node_modules/.cache/storybook` aside
+  and run it again; CI starts without them.
