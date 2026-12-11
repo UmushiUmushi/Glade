@@ -29,6 +29,7 @@ import {
   type LightStyle,
   type ToneCurve,
 } from "@glade/render";
+import { BACKDROP_DOWN, EDGE_FADE } from "./pick";
 
 let cloudMap: DataTexture | null = null;
 
@@ -76,6 +77,16 @@ export const light = {
   uHazeColor: { value: [new Vector3(), new Vector3(), new Vector3()] },
   /** High ground: the height (3D units) where the haze is down to its share, and the share. */
   uHazeHigh: { value: new Vector2(1, 1) },
+  /**
+   * The flat views' backdrop (sky.backdrop): its colour as it is to show (light values, the tone
+   * curve undone), and 1 while a flat view (Iso) shows it, 0 otherwise.
+   */
+  uBackdrop: { value: new Vector4(1, 1, 1, 0) },
+  /**
+   * How much the view's edges fade into the backdrop, 0..1: all of it when the view takes in the
+   * whole map, none close in (edgeFadeShare in pick.ts).
+   */
+  uEdgeFade: { value: 0 },
 };
 
 /** How fast the clouds drift, in patterns a second (x, z), for the look in use. */
@@ -160,6 +171,33 @@ vec3 gladeHazed(vec3 lit, vec3 p) {
 // The chain for one point: a base colour, lit, with the haze.
 vec3 gladeLit(vec3 base, vec3 n, vec3 p, float shade, float crease) {
   return gladeHazed(base * gladeLight(n, p, shade, crease), p);
+}
+uniform vec4 uBackdrop;
+uniform float uEdgeFade;
+// How near the picture's edge a point of it is (clip x, y and w), 0 well inside to 1 at the edge
+// and past it: a rounded box round the picture (pick.ts edgeFade).
+float gladeEdge(vec3 clip) {
+  vec2 q = clip.xy / clip.z;
+  q *= q;
+  float r = sqrt(sqrt(dot(q, q)));
+  return smoothstep(${EDGE_FADE[0].toFixed(4)}, ${EDGE_FADE[1].toFixed(4)}, r);
+}
+// How near the horizon a point of the world lies, seen from the camera: 1 at the horizon, none
+// from BACKDROP_DOWN degrees below it (pick.ts horizonFade).
+float gladeNearHorizon(vec3 world) {
+  vec3 v = world - cameraPosition;
+  float below = degrees(asin(clamp(-v.y / max(length(v), 1e-6), 0.0, 1.0)));
+  return 1.0 - smoothstep(0.0, ${BACKDROP_DOWN.toFixed(1)}, below);
+}
+// A colour (light values) of a point of the world faded into the flat views' backdrop: by
+// \`share\` (0..1, the material's own reason, such as its distance from the map's edge), near
+// the horizon, and toward the picture's edges as much as the view asks (uEdgeFade). As it is
+// outside the flat views.
+vec3 gladeToBackdrop(vec3 c, float share, vec3 clip, vec3 world) {
+  if (uBackdrop.w <= 0.0) return c;
+  float k = max(clamp(share, 0.0, 1.0), gladeNearHorizon(world));
+  if (uEdgeFade > 0.0) k = max(k, uEdgeFade * gladeEdge(clip));
+  return mix(c, uBackdrop.rgb, k * uBackdrop.w);
 }
 `;
 
@@ -284,6 +322,29 @@ export function setChain(look: LightStyle, flat: boolean, scale: number): void {
     haze.colors.forEach((hex, i) => set3(light.uHazeColor.value[i], hexLight(hex)));
     light.uHazeHigh.value.set(haze.high.height * scale, haze.high.share);
   } else light.uHaze.value.set(1e9, 0, 1, 0);
+}
+
+/** The look's backdrop for the flat views: its colour as it is to show, or null for none. */
+let backdropOn = false;
+
+/**
+ * The flat views' backdrop (sky.backdrop) for the look in use: its colour as it is to show (the
+ * post undone: post.ts shown), or null when the look has none.
+ */
+export function setBackdrop(c: Color | null): void {
+  backdropOn = !!c;
+  if (c) light.uBackdrop.value.set(c.r, c.g, c.b, light.uBackdrop.value.w);
+  else light.uBackdrop.value.w = 0;
+}
+
+/**
+ * Show the backdrop (a flat view: Iso) or not, with the view's edges fading into it by `edge`
+ * (0..1, edgeFadeShare). A look with no backdrop never shows one.
+ */
+export function showBackdrop(on: boolean, edge = 0): void {
+  const shows = on && backdropOn;
+  light.uBackdrop.value.w = shows ? 1 : 0;
+  light.uEdgeFade.value = shows ? edge : 0;
 }
 
 /** The clouds drift on by dt seconds. */

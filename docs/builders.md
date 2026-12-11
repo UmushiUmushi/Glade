@@ -99,7 +99,8 @@ Things the last builder learned that the code does not say. One line each; add y
   Time the graphics card's work per frame instead (`EXT_disjoint_timer_query_webgl2` round each
   `requestAnimationFrame`, put in with Playwright's `addInitScript`): steady to a few percent. Run
   main and the branch in turn, several times, and check that no other job's tests are drawing in
-  software on the machine at the same time: they slow both.
+  software on the machine at the same time: they slow both. Even so one run of Iso can differ from
+  the next by a tenth: take five rounds each and compare the medians.
 - **A hash of a plain `varying` is noise.** A per-instance number handed to the fragment shader
   as a plain `varying` arrives a hair different at each pixel, and a hash of it (the leaf
   shape's, `gladeLeafShape`) turns that hair into a different leaf shape per pixel: a speckle
@@ -535,3 +536,15 @@ end; })`) and add up the queries of one frame: about 6 ms for Walk's Shot 1.
   that only keeps `this`: 3D is laid out (`edgeNamesOnScreen`) but never drawn, so 3D tests take
   seconds, not minutes. The first run after a new import can load React twice while Vite bundles
   it ("reading 'useMemo'" of null): run it again.
+- **Before and after pictures, or frame times, without leaving the branch:** commit the work as a
+  WIP commit and write the parent's version of each changed file over it, with `git show` and the
+  file's path after `HEAD~1:`. Then restart `vite`: its file watcher can miss such quick rewrites
+  and go on serving the old modules, so a picture taken without the restart shows the new look as
+  "before". `git checkout HEAD --` and the files bring the work back.
+- **GPU time of one frame:** begin the timer query just before the `requestAnimationFrame`
+  callback and end it just after, in the same callback. Begun in one callback and ended in the
+  next, it also counts the wait for the screen and reads about 16.6 ms whatever is drawn.
+- **Exact colours in front of Iso's backdrop:** at dawn and noon the pale backdrop is bright
+  enough to glow, and the glow lifts what stands in front of it by a few steps. A browser test
+  that reads an exact colour from a low Iso view turns the glow off (`chain: { glow: null }`,
+  `packages/testkit/three/items.browser.test.ts`).
