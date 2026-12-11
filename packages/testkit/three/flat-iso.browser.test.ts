@@ -655,7 +655,7 @@ describe("Iso stands the island on a soft backdrop", () => {
     expect(light.uEdgeFade.value).toBe(0);
     s.vp.setCamera("iso");
     s.vp.fit();
-    s.frame();
+    s.frame(FIT_GLIDE_MS);
     expect(light.uBackdrop.value.w).toBe(1);
     expect(light.uEdgeFade.value).toBe(1);
   }, 120_000);
