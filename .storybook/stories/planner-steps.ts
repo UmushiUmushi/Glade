@@ -1,8 +1,19 @@
 // Steps the whole-planner stories share: picking a view as a person would (the desktop's View tabs,
-// or the phone's View control and its menu), and finding the item drawer (the desktop's Items
-// panel, or the phone's toolbox sheet) and the Layers panel, opened if folded.
+// or the phone's View control and its menu), finding the item drawer (the desktop's Items panel,
+// or the phone's toolbox sheet) and the Layers panel, opened if folded, and waiting for the view to
+// land after a zoom, a turn or Fit, which glide.
 
+import { FIT_GLIDE_MS } from "@glade/viewport";
 import { expect, userEvent, waitFor, within } from "storybook/test";
+
+/**
+ * Waits until a zoom, a turn or Fit has landed: they glide for FIT_GLIDE_MS at most, by the clock,
+ * so any frame drawn after that has them where they go.
+ */
+export async function glideLanded() {
+  await new Promise((done) => setTimeout(done, FIT_GLIDE_MS + 150));
+  for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done));
+}
 
 /** The first 3D picture is drawn in software in the test browser, which takes a while. */
 const SLOW = { timeout: 30_000 };

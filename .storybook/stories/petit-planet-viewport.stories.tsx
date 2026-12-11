@@ -2,7 +2,8 @@
 // The controls pick the view, camera, time of day, season and tool, and the grid and area lines.
 // The map moves with the mouse, the trackpad and the keys; play steps drag (the Hand's left drag
 // slides the ground, a right drag turns and tilts), wheel and press keys and check the view moved,
-// and stopped at its limits; and check the lines are drawn where the grid and the areas are.
+// and stopped at its limits; a wheel's notch glides there, frame by frame, unless motion is
+// reduced; and check the lines are drawn where the grid and the areas are.
 
 import { bound, games } from "@glade/testkit/src/games";
 import {
@@ -16,6 +17,7 @@ import {
 } from "@glade/petit-planet-profile";
 import { islandAreaLabel } from "@glade/petit-planet-ui";
 import {
+  FIT_GLIDE_MS,
   fitPlan,
   planToScreen,
   planVisible,
@@ -41,6 +43,7 @@ import {
   planDrawn,
   ViewportDemo,
 } from "./viewport-demo";
+import { glideLanded } from "./planner-steps";
 
 interface Props {
   sample: "island" | "demo";
@@ -52,6 +55,7 @@ interface Props {
   /** The grid whose lines show: tiles ("major"), terrain blocks, or none. */
   grid: "none" | "major" | "terrain";
   areas: MapLines["areas"];
+  reduceMotion?: boolean;
   onViewport?: (vp: Viewport) => void;
   onRightClick?: (at: { x: number; y: number }) => void;
 }
@@ -372,6 +376,43 @@ function planCamera(): PlanCamera {
 /** One notch of a mouse wheel away from the user, in lines (as Firefox sends it). */
 const NOTCH_UP: WheelEventInit = { deltaY: -3, deltaMode: 1 };
 
+/** The plan's camera at each frame the page draws for `ms` from now: what a person sees. */
+async function framesFor(ms: number): Promise<PlanCamera[]> {
+  const seen: PlanCamera[] = [];
+  const end = performance.now() + ms;
+  while (performance.now() < end) {
+    await new Promise((done) => requestAnimationFrame(done));
+    seen.push(planCamera());
+  }
+  return seen;
+}
+
+/**
+ * A glide towards `at` seen frame by frame (`seen`), from `from` to `to` pixels a unit: frames in
+ * between, each as near as the last or nearer, never past where it goes, and the spot under the
+ * pointer (`under`) under it in every one.
+ */
+async function glidedTo(
+  seen: PlanCamera[],
+  from: number,
+  to: number,
+  at: { x: number; y: number },
+  under: { x: number; y: number },
+  size: { w: number; h: number },
+) {
+  const between = seen.filter((c) => c.pxPerUnit > from * 1.0001 && c.pxPerUnit < to / 1.0001);
+  await expect(between.length).toBeGreaterThanOrEqual(2);
+  await expect(seen[0].pxPerUnit).toBeLessThan(to / 1.0001);
+  for (const [i, cam] of seen.entries()) {
+    if (i > 0) await expect(cam.pxPerUnit).toBeGreaterThanOrEqual(seen[i - 1].pxPerUnit);
+    await expect(cam.pxPerUnit).toBeLessThanOrEqual(to * (1 + 1e-9));
+    const spot = screenToPlan(cam, size, at);
+    await expect(spot.x).toBeCloseTo(under.x, 6);
+    await expect(spot.y).toBeCloseTo(under.y, 6);
+  }
+  await expect(seen.at(-1)?.pxPerUnit).toBeCloseTo(to, 6);
+}
+
 /**
  * The Hand on the 2D island: a left drag slides the map, with the hand cursor closing while it
  * drags; the wheel and a pinch zoom towards the pointer; a two-finger move and a middle drag slide
@@ -396,23 +437,31 @@ export const Island2DDragAndWheel: Story = {
     await expect(dragged.cx).toBeCloseTo(fitted.cx - 120 / fitted.pxPerUnit, 6);
     await expect(dragged.cy).toBeCloseTo(fitted.cy - 60 / fitted.pxPerUnit, 6);
 
-    // The wheel zooms towards the pointer: the spot under it stays under it.
+    // A notch of the wheel zooms towards the pointer, gliding there: frame by frame the view
+    // comes a little nearer, the spot under the pointer staying under it, and it has landed a
+    // notch in well within 400 ms.
     const at = { x: 600, y: 150 };
     const under = screenToPlan(dragged, size, at);
+    const notch = dragged.pxPerUnit * WHEEL_ZOOM_PER_NOTCH;
     await mouse.wheel(at, NOTCH_UP);
+    await glidedTo(await framesFor(400), dragged.pxPerUnit, notch, at, under, size);
+    // Quick notches add up: the view glides on to where all of them go, never stopping or going
+    // back, however fast they come.
+    await mouse.wheel(at, NOTCH_UP);
+    const quick = await framesFor(40);
+    await mouse.wheel(at, NOTCH_UP);
+    const more = await framesFor(400);
+    await glidedTo([...quick, ...more], notch, notch * WHEEL_ZOOM_PER_NOTCH ** 2, at, under, size);
     const zoomed = planCamera();
-    await expect(zoomed.pxPerUnit).toBeCloseTo(dragged.pxPerUnit * WHEEL_ZOOM_PER_NOTCH, 6);
-    const still = screenToPlan(zoomed, size, at);
-    await expect(still.x).toBeCloseTo(under.x, 6);
-    await expect(still.y).toBeCloseTo(under.y, 6);
 
-    // A pinch (a wheel event with Ctrl) zooms too; closing the fingers zooms out.
+    // A pinch (a wheel event with Ctrl) zooms too, at once: it follows the fingers, it does not
+    // glide. Closing the fingers zooms out.
     await mouse.wheel(at, { deltaY: 10, ctrlKey: true });
     const pinched = planCamera();
     await expect(pinched.pxPerUnit).toBeLessThan(zoomed.pxPerUnit);
     await expect(screenToPlan(pinched, size, at).x).toBeCloseTo(under.x, 6);
 
-    // Safari sends a pinch its own way: fingers spread to 1.5 times zoom in by 1.5.
+    // Safari sends a pinch its own way: fingers spread to 1.5 times zoom in by 1.5, at once.
     mouse.pinch(at, [1.2, 1.5]);
     await expect(planCamera().pxPerUnit).toBeCloseTo(pinched.pxPerUnit * 1.5, 6);
     await expect(screenToPlan(planCamera(), size, at).x).toBeCloseTo(under.x, 6);
@@ -440,18 +489,77 @@ export const Island2DDragAndWheel: Story = {
     await expect(args.onRightClick).toHaveBeenCalledWith({ x: 402, y: 302 });
 
     // The zoom stops at 4 tiles across the view (a tile is one world unit here)...
+    // Gliding there, it eases to the limit and stops: never past it and back.
     const fourNotches: WheelEventInit = { deltaY: -12, deltaMode: 1 };
+    const max = planZoomRange(load("island").map.space.bounds, size, 1).max;
     for (let i = 0; i < 12; i++) await mouse.wheel(at, fourNotches);
+    for (const cam of await framesFor(500)) await expect(cam.pxPerUnit).toBeLessThanOrEqual(max);
     await expect(planVisible(planCamera(), size).w).toBeCloseTo(ZOOM_IN_TILES, 6);
     // ...and at the whole map with 10 % of the view round it.
     for (let i = 0; i < 12; i++) await mouse.wheel(at, { deltaY: 12, deltaMode: 1 });
+    await glideLanded();
     const bounds = load("island").map.space.bounds;
     await expect(planCamera().pxPerUnit).toBeCloseTo(planZoomRange(bounds, size, 1).min, 6);
 
-    // The plan was drawn where the camera went, and Fit shows the whole map again.
+    // The plan was drawn where the camera went, and Fit glides back to the whole map.
     await planDrawn(canvasElement);
+    const before = planCamera();
+    const fitted2 = fitPlan(load("island").map.space.bounds, size);
     shown.viewport?.fit();
-    await expect(planCamera()).toEqual(fitPlan(load("island").map.space.bounds, size));
+    const fitting = await framesFor(FIT_GLIDE_MS / 2);
+    await expect(fitting.some((c) => c.cx !== before.cx && c.cx !== fitted2.cx)).toBe(true);
+    await glideLanded();
+    await expect(planCamera()).toEqual(fitted2);
+  },
+};
+
+/**
+ * With Reduce motion (Settings, or the system's own), the wheel's notch and Fit jump where they
+ * go, as they did before zooms glided: the next frame is there.
+ */
+export const Island2DReduceMotion: Story = {
+  name: "Island 2D reduce motion",
+  args: { view: "2d", tool: "hand", reduceMotion: true, onViewport: (vp) => (shown.viewport = vp) },
+  play: async ({ canvasElement }) => {
+    await framesReported(canvasElement);
+    const mouse = mouseOn(canvasElement);
+    const fitted = planCamera();
+    const at = { x: 600, y: 150 };
+    await mouse.wheel(at, NOTCH_UP);
+    await expect(planCamera().pxPerUnit).toBeCloseTo(fitted.pxPerUnit * WHEEL_ZOOM_PER_NOTCH, 6);
+    shown.viewport?.fit();
+    await expect(planCamera()).toEqual(fitted);
+  },
+};
+
+/** The system's own Reduce motion, alone, does the same: the notch jumps. */
+export const Island2DSystemReducesMotion: Story = {
+  name: "Island 2D system reduces motion",
+  args: { view: "2d", tool: "hand", onViewport: (vp) => (shown.viewport = vp) },
+  play: async ({ canvasElement }) => {
+    await framesReported(canvasElement);
+    const mouse = mouseOn(canvasElement);
+    const fitted = planCamera();
+    const at = { x: 600, y: 150 };
+    // The page asks the system at each zoom: say it asks for less motion.
+    const win = canvasElement.ownerDocument.defaultView!;
+    const real = win.matchMedia;
+    win.matchMedia = (query: string) =>
+      query.includes("prefers-reduced-motion")
+        ? ({ ...real.call(win, query), matches: true } as MediaQueryList)
+        : real.call(win, query);
+    try {
+      await mouse.wheel(at, NOTCH_UP);
+      await expect(planCamera().pxPerUnit).toBeCloseTo(fitted.pxPerUnit * WHEEL_ZOOM_PER_NOTCH, 6);
+    } finally {
+      win.matchMedia = real;
+    }
+    // Asked again, it glides: the next notch is not there at once.
+    const one = planCamera().pxPerUnit;
+    await mouse.wheel(at, NOTCH_UP);
+    await expect(planCamera().pxPerUnit).toBe(one);
+    await glideLanded();
+    await expect(planCamera().pxPerUnit).toBeCloseTo(one * WHEEL_ZOOM_PER_NOTCH, 6);
   },
 };
 
@@ -606,10 +714,12 @@ export const Island2DKeys: Story = {
     await user.keyboard("{/d}");
     const slid = planCamera();
     await expect(slid.cy).toBe(fitted.cy);
+    // A press of + zooms in one step, gliding there, on the middle of the view.
     await user.keyboard("{+>}");
     await waitFor(() => expect(planCamera().pxPerUnit).toBeGreaterThan(slid.pxPerUnit * 1.05));
     await user.keyboard("{/+}");
-    // Let go, the camera stays where it is.
+    // Let go, the camera lands and stays where it is.
+    await glideLanded();
     const stopped = planCamera();
     await expect(stopped.cx).toBeCloseTo(slid.cx, 6);
     await new Promise((done) => setTimeout(done, 100));
@@ -702,15 +812,18 @@ export const DemoIsland: Story = {
     await mouse.drag({ x: 450, y: 500 }, { x: 450, y: 20 }, 2);
     await expect(sceneCamera().tilt).toBeCloseTo(15, 3);
 
-    // N turns north up: the camera south of what it looks at, the tilt and distance kept.
+    // N turns north up, gliding there: the camera south of what it looks at, the tilt and
+    // distance kept.
     shown.viewport?.northUp();
+    await glideLanded();
     const north = sceneCamera();
     await expect(north.heading).toBeCloseTo(0, 3);
     await expect(north.tilt).toBeCloseTo(15, 3);
     await expect(north.distance).toBeCloseTo(turned.distance, 3);
 
-    // The wheel zooms in, towards the pointer.
+    // The wheel zooms in, towards the pointer, gliding there.
     await mouse.wheel({ x: 450, y: 280 }, NOTCH_UP);
+    await glideLanded();
     const zoomed = sceneCamera();
     await expect(zoomed.distance).toBeCloseTo(north.distance / WHEEL_ZOOM_PER_NOTCH, 3);
 
@@ -755,6 +868,7 @@ async function demoIslandFingers(canvasElement: HTMLElement) {
   const mouse = mouseOn(canvasElement);
   // Fit: the whole island from the Iso angle, ground all round the middle.
   shown.viewport?.fit();
+  await glideLanded();
   const start = sceneCamera();
 
   // A finger that has moved 7 px is a tap: the view stays.
@@ -775,6 +889,7 @@ async function demoIslandFingers(canvasElement: HTMLElement) {
   await expect(slid.heading).toBeCloseTo(start.heading, 3);
   await expect(slid.tilt).toBeCloseTo(start.tilt, 3);
   shown.viewport?.fit();
+  await glideLanded();
   await mouse.drag({ x: 450, y: 280 }, { x: 540, y: 230 });
   await sameCamera(sceneCamera(), slid);
 

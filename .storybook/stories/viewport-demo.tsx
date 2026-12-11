@@ -31,6 +31,8 @@ export interface ViewportDemoProps {
   onRightClick?: (at: { x: number; y: number }) => void;
   /** The host's lines: a grid's cell lines, and areas. None when left out. */
   lines?: MapLines;
+  /** Settings → Reduce motion: zooms, turns and Fit jump instead of gliding. */
+  reduceMotion?: boolean;
 }
 
 export function ViewportDemo(props: ViewportDemoProps) {
@@ -61,6 +63,7 @@ export function ViewportDemo(props: ViewportDemoProps) {
         handDrag={props.tool !== "pointer"}
         onRightClick={props.onRightClick}
         lines={props.lines}
+        reduceMotion={props.reduceMotion}
         label={`${props.title}, ${props.view === "3d" ? "3D" : "2D"} view`}
         onFps={setFps}
         onReady={(ready) => {

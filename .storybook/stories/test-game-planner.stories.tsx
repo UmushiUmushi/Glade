@@ -14,6 +14,7 @@ import type { ApiClient } from "@glade/web/src/platform/api-client";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useMemo } from "react";
 import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
+import { glideLanded } from "./planner-steps";
 
 /** Each of the test game's maps, and the address that opens it. */
 const PATHS = {
@@ -214,16 +215,22 @@ export const SheetZoomButtons: Story = {
     ] as const) {
       // At the buttons' limit, the wheel goes no further...
       await userEvent.click(fit);
+      await glideLanded();
       await press(button, 40);
+      await glideLanded();
       const byButtons = await planPicture(map);
       await expect(byButtons).not.toBe(start);
       await wheel(notch, 3);
+      await glideLanded();
       await expect(await planPicture(map)).toBe(byButtons);
       // ...and at the wheel's limit, the buttons go no further.
       await userEvent.click(fit);
+      await glideLanded();
       await wheel(notch, 40);
+      await glideLanded();
       const byWheel = await planPicture(map);
       await press(button, 3);
+      await glideLanded();
       await expect(await planPicture(map)).toBe(byWheel);
     }
   },

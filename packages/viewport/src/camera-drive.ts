@@ -23,6 +23,7 @@ import {
   type Size,
   type ZoomRange,
 } from "./plan-camera";
+import type { ZoomRoom } from "./camera-glide";
 import type { ViewKind } from "./views";
 
 /**
@@ -76,6 +77,25 @@ export function dragCamera(
   else movePlan(host, (cam) => panPlan(cam, dx, dy));
 }
 
+/**
+ * How far the view on show can still zoom from where it is, in and out, as factors of 1 or more:
+ * between the same limits as a zoom (plan-camera's, or the stage's).
+ */
+export function zoomRoomOf(host: CameraHost): ZoomRoom {
+  const stage = stageOf(host);
+  if (stage) return stage.zoomRoom();
+  if (host.view !== "2d" || !host.plan || !host.map) return { in: 1, out: 1 };
+  const range = planZoomRange(host.map.space.bounds, host.size, host.tile);
+  const px = host.plan.pxPerUnit;
+  return { in: Math.max(1, range.max / px), out: Math.max(1, px / range.min) };
+}
+
+/** Whether the view on show turns: 3D, but not from the top. The plan stays north up. */
+export function turns(host: CameraHost): boolean {
+  const stage = stageOf(host);
+  return !!stage && stage.mode !== "top";
+}
+
 /** Zoom by `factor` (above 1 zooms in), keeping what is under `at` (CSS px) where it is. */
 export function zoomCamera(host: CameraHost, factor: number, at: { x: number; y: number }): void {
   const stage = stageOf(host);
@@ -126,13 +146,18 @@ export function northUp(host: CameraHost): void {
 /** Frames this far apart or more (s) move the camera as if this far apart: a stall is no leap. */
 const MAX_STEP_S = 0.1;
 
+/** How long held keys move the camera for in a frame `dt` seconds after the last. */
+export function keyTime(dt: number): number {
+  return Math.min(MAX_STEP_S, Math.max(0, dt));
+}
+
 /**
  * `dt` seconds of the held keys' motion: sliding, turning and zooming on the middle. Only 3D turns
  * (Iso and Walk: the stage keeps its top view north up); the plan stays north up. In Walk, W S and
  * A D walk the figure at its own speed, forward and back, left and right of the way the view looks.
  */
 export function moveCamera(host: CameraHost, motion: Motion, dt: number): void {
-  const t = Math.min(MAX_STEP_S, Math.max(0, dt));
+  const t = keyTime(dt);
   if (t === 0) return;
   const px = KEY_PAN_PX_PER_S * t;
   const zoom = KEY_ZOOM_PER_S ** (motion.zoom * t);

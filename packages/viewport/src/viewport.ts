@@ -18,6 +18,8 @@
 // either view, skipping things whose layer is hidden; it says which thing is under the pointer as
 // that changes, and outlines the hovered thing and the selected ones on a canvas over the map. It
 // says where the selection shows on screen as that changes (the selection bar floats above it).
+// A wheel notch, a zoom step, a turn step, N and Fit glide there over a few frames (camera-glide),
+// unless motion is reduced; a drag, fingers and a pinch move the view at once.
 
 import {
   rectToWorld,
@@ -37,17 +39,42 @@ import {
   type RenderableMap,
   type WorldToScreen,
 } from "@glade/render";
-import type { MapScene, SceneLines, ScreenTriangles } from "@glade/three";
+import type { CameraPose, MapScene, SceneLines, ScreenTriangles } from "@glade/three";
 import {
   dragCamera,
   headingOf,
+  keyTime,
   moveCamera,
   northUp,
   turnCamera,
+  turns,
   zoomCamera,
   zoomMiddle,
+  zoomRoomOf,
 } from "./camera-drive";
-import { isStill, STILL, ZOOM_STEP, type DragKind, type Motion } from "./camera-input";
+import {
+  addTurn,
+  addZoom,
+  blendPlan,
+  blendPose,
+  fitShare,
+  gliding,
+  glideStep,
+  heldZoomTime,
+  NO_GLIDE,
+  turnNorth,
+  type Glide,
+} from "./camera-glide";
+import {
+  isStill,
+  KEY_TURN_DEG_PER_S,
+  KEY_ZOOM_PER_S,
+  STILL,
+  TURN_STEP_DEG,
+  ZOOM_STEP,
+  type DragKind,
+  type Motion,
+} from "./camera-input";
 import { lookAt, type Environment } from "./environment";
 import { createFpsMeter } from "./fps";
 import {
@@ -128,6 +155,11 @@ export interface ViewportDeps {
   onSelectionBox?(box: SelectionBox | null): void;
   /** Makes an empty path for the outlines (the browser's Path2D); tests pass their own. */
   makePath?(): Path2D;
+  /**
+   * Whether motion is reduced now (the system's setting, or Glade's): zooms, turns and Fit then
+   * jump where they go instead of gliding. Asked at each one.
+   */
+  reduceMotion?(): boolean;
 }
 
 export type ShownMap = Bound<RenderableMap>;
@@ -175,7 +207,7 @@ export interface Viewport {
   setCamera(camera: CameraKind): void;
   setEnvironment(env: Environment): void;
   setLayers(layers: Record<string, boolean>): void;
-  /** Frame the whole map again. */
+  /** Frame the whole map again, gliding there in the view on show (FIT_GLIDE_MS). */
   fit(): void;
   /** The canvas size in CSS pixels, and the screen's pixel ratio. */
   resize(size: Size, dpr: number): void;
@@ -188,26 +220,42 @@ export interface Viewport {
    * round its middle; the plan, and 3D from the top, stay north up and don't move.
    */
   drag(kind: DragKind, dx: number, dy: number, at: { x: number; y: number }): void;
-  /** Turn north up again (3D; the plan is always north up), keeping the tilt and the zoom. */
-  northUp(): void;
-  /** Zoom by `factor` (above 1 zooms in) towards `at`, in CSS px from the canvas's top left. */
-  zoom(factor: number, at: { x: number; y: number }): void;
   /**
-   * One zoom step (ZOOM_STEP, 25 %) on the middle of the view: in (1) or out (-1). It stops at the
-   * same limits as the wheel.
+   * Turn north up again (3D; the plan is always north up), keeping the tilt and the zoom: gliding
+   * there, the short way round.
+   */
+  northUp(): void;
+  /**
+   * Zoom by `factor` (above 1 zooms in) towards `at`, in CSS px from the canvas's top left. At
+   * once (a pinch follows the fingers), or with `glide` (a mouse wheel's notch) easing there over
+   * GLIDE_MS: notches add up, each moving the target on, and the view eases to a limit and stops.
+   */
+  zoom(factor: number, at: { x: number; y: number }, glide?: boolean): void;
+  /**
+   * One zoom step (ZOOM_STEP, 25 %) on the middle of the view, gliding there: in (1) or out (-1).
+   * It stops at the same limits as the wheel.
    */
   zoomStep(direction: 1 | -1): void;
   /**
-   * Turn the 3D view by `deg` degrees (above 0 turns it left), round its middle, or round the
-   * ground under `at` (CSS px from the canvas's top left), which stays there. The tilt stays, and
-   * the plan stays north up.
+   * One turn step (TURN_STEP_DEG, 45°) of the 3D view round its middle, gliding there: left (1) or
+   * right (-1), like the compass's arrows. Steps add up. The plan stays north up.
+   */
+  turnStep(direction: 1 | -1): void;
+  /**
+   * Turn the 3D view by `deg` degrees (above 0 turns it left) at once, round its middle, or round
+   * the ground under `at` (CSS px from the canvas's top left), which stays there: a two-finger
+   * twist. The tilt stays, and the plan stays north up.
    */
   turn(deg: number, at?: { x: number; y: number }): void;
   /**
    * Where north is on screen, in degrees clockwise from straight up (-180 to 180): 0 in the plan.
    */
   heading(): number;
-  /** How the camera moves by itself each frame (held keys), until told otherwise. */
+  /**
+   * How the camera moves by itself each frame (held keys), until told otherwise. A turn and a zoom
+   * glide: the keys move where the view goes, and it eases after. A zoom key's press zooms one
+   * step; held past KEY_ZOOM_HOLD_MS it goes on zooming.
+   */
   setMotion(motion: Motion): void;
   /** Where the 3D camera is and what it looks at, in 3D units, once 3D is ready. */
   sceneCamera(): { position: Point3; target: Point3 } | null;
@@ -260,6 +308,18 @@ export interface Viewport {
   dispose(): void;
 }
 
+/** Where the walk view's figure stands (world units) and the zoom (times the game's own). */
+type Stance = { x: number; y: number; zoom: number };
+
+/**
+ * Fit gliding in the view on show: the plan's camera, the 3D camera's pose, or in Walk the
+ * figure's spot and the zoom (it keeps facing the way it does).
+ */
+type Fitting =
+  | { view: "2d"; from: PlanCamera; to: PlanCamera; ms: number }
+  | { view: "3d"; from: CameraPose; to: CameraPose; ms: number }
+  | { view: "walk"; from: Stance; to: Stance; facing: number; ms: number };
+
 interface State {
   map: ShownMap | null;
   doc: Doc | null;
@@ -301,6 +361,12 @@ interface State {
   /** The 3D view as last seen by the hover and the outlines: they follow it when it moves. */
   sceneView: number[] | null;
   motion: Motion;
+  /** How long the zoom keys have been held, in seconds (KEY_ZOOM_HOLD_MS). */
+  zoomHeld: number;
+  /** The zoom and the turn still to come (camera-glide). */
+  glide: Glide;
+  /** Fit under way: from where, to where, and for how long so far (ms). */
+  fitting: Fitting | null;
   /** Where Walk stands the figure when 3D is ready, if a spot was asked for. */
   spot: WalkSpot | null;
   /**
@@ -629,6 +695,9 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
     selectionBox: null,
     sceneView: null,
     motion: STILL,
+    zoomHeld: 0,
+    glide: NO_GLIDE,
+    fitting: null,
     spot: null,
     walkFrom: null,
     scene: null,
@@ -662,6 +731,7 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
   /** Back to the plan with an error, when 3D can't run. */
   function lose3d(cause?: unknown): void {
     deps.onError?.(gladeError("GLD-STAGE-001", { cause }));
+    stopGliding();
     s.view = "2d";
     s.planDirty = true;
     showCanvas();
@@ -781,10 +851,84 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
     s.marksDirty = true;
   }
 
+  /** Whether motion is reduced now: zooms, turns and Fit jump where they go. */
+  const reduced = () => !!deps.reduceMotion?.();
+
+  /** Drop the glides under way: the view, the map or the camera changed under them. */
+  function stopGliding(): void {
+    s.glide = NO_GLIDE;
+    s.fitting = null;
+  }
+
+  /** One zoom step on the middle of the view: gliding there, unless motion is reduced. */
+  function zoomStep(direction: 1 | -1): void {
+    s.fitting = null;
+    const factor = ZOOM_STEP ** direction;
+    if (reduced()) zoomMiddle(s, factor);
+    else s.glide = addZoom(s.glide, factor, null, zoomRoomOf(s));
+  }
+
+  /**
+   * `dt` seconds of the held keys: they slide the view (in Walk, walk the figure) at once, and
+   * move where a turn and a zoom glide to; with motion reduced they turn and zoom at once. A zoom
+   * key zooms by itself only once held past KEY_ZOOM_HOLD_MS: its press zoomed one step.
+   */
+  function holdKeys(dt: number): void {
+    const m = s.motion;
+    if (isStill(m)) return;
+    const t = keyTime(dt);
+    const zoomFor = m.zoom ? heldZoomTime(s.zoomHeld, t) : 0;
+    if (m.zoom) s.zoomHeld += t;
+    const zoom = KEY_ZOOM_PER_S ** (m.zoom * zoomFor);
+    if (reduced()) {
+      moveCamera(s, { ...m, zoom: 0 }, t);
+      if (zoomFor) zoomMiddle(s, zoom);
+      return;
+    }
+    moveCamera(s, { ...m, turn: 0, zoom: 0 }, t);
+    if (m.turn && turns(s)) s.glide = addTurn(s.glide, m.turn * KEY_TURN_DEG_PER_S * t);
+    if (zoomFor) s.glide = addZoom(s.glide, zoom, null, zoomRoomOf(s));
+  }
+
+  /** `dt` seconds of the glides under way: the zoom and the turn, and Fit. */
+  function glideOn(dt: number): void {
+    if (!(dt > 0)) return;
+    if (gliding(s.glide)) {
+      const step = glideStep(s.glide, dt);
+      s.glide = step.rest;
+      if (step.zoom && step.at) zoomCamera(s, Math.exp(step.zoom), step.at);
+      else if (step.zoom) zoomMiddle(s, Math.exp(step.zoom));
+      if (step.turn) turnCamera(s, step.turn);
+      if (step.north) northUp(s);
+    }
+    const fitting = s.fitting;
+    if (!fitting) return;
+    fitting.ms += dt * 1000;
+    const share = fitShare(fitting.ms);
+    if (share >= 1) s.fitting = null;
+    if (fitting.view === "2d") {
+      s.plan = share >= 1 ? fitting.to : blendPlan(fitting.from, fitting.to, share);
+      s.planDirty = true;
+    } else if (s.scene && fitting.view === "3d") {
+      // The last step is Fit itself, to the very spot.
+      if (share >= 1) frameScene(s.scene, s);
+      else s.scene.stage.setPose(blendPose(fitting.from, fitting.to, share));
+    } else if (s.scene && s.map && fitting.view === "walk") {
+      const { from, to, facing } = fitting;
+      const at = (a: number, b: number) => a + (b - a) * share;
+      const spot = { x: at(from.x, to.x), y: at(from.y, to.y), facing };
+      const zoom = from.zoom * (to.zoom / from.zoom) ** share;
+      // On the way the figure glides over the ground; it lands in the middle of its tile.
+      if (share >= 1) standOn(s.scene, s.map, { ...spot, zoom: to.zoom });
+      else s.scene.stage.standAt(spot.x * s.scene.scale, spot.y * s.scene.scale, facing, zoom);
+    }
+  }
+
   function loop(now: number): void {
     const dt = last === null ? 0 : (now - last) / 1000;
     last = now;
-    if (!isStill(s.motion)) moveCamera(s, s.motion, dt);
+    holdKeys(dt);
+    glideOn(dt);
     if (s.view === "3d" && s.scene) {
       followPointer(s.scene);
       s.scene.render(dt);
@@ -815,6 +959,7 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
     show(map, doc) {
       // A spot to stand on belongs to its map.
       if (s.map && s.map !== map) s.spot = null;
+      stopGliding();
       s.map = map;
       s.doc = doc;
       s.pointerArea = null;
@@ -835,12 +980,14 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
     },
     async setView(view) {
       if (!s.map || !viewsOf(s.map).includes(view)) return;
+      if (view !== s.view) stopGliding();
       s.view = view;
       s.planDirty = true;
       showCanvas();
       if (view === "3d") await ensureScene();
     },
     setCamera(camera) {
+      if (camera !== s.camera) stopGliding();
       s.camera = camera;
       const scene = s.scene;
       if (!scene || !s.map) return;
@@ -862,14 +1009,34 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
       s.marksDirty = true;
     },
     fit() {
-      if (s.map) s.plan = fitPlan(s.map.space.bounds, s.size);
+      stopGliding();
+      const glide = !reduced();
+      if (s.map) {
+        // The view on show glides there; the other one is there at once.
+        const to = fitPlan(s.map.space.bounds, s.size);
+        if (glide && s.view === "2d" && s.plan) s.fitting = { view: "2d", from: s.plan, to, ms: 0 };
+        else s.plan = to;
+      }
       s.planDirty = true;
       if (!s.scene || !s.map) return;
-      // Walk keeps its facing and goes to the middle of the map (the selection, once there is one).
+      // Walk keeps its facing and goes to the middle of the map (the selection, once there is one),
+      // at the game's own zoom.
       if (s.camera === "walk") {
         s.spot = null;
-        standOn(s.scene, s.map, { ...middleOf(s.map), facing: s.scene.stage.heading() });
-      } else frameScene(s.scene, s);
+        const facing = s.scene.stage.heading();
+        const walker = s.scene.stage.walker();
+        const to = { ...middleOf(s.map), zoom: 1 };
+        if (glide && s.view === "3d" && walker) {
+          const k = s.scene.scale;
+          const from = { x: walker.feet[0] / k, y: walker.feet[2] / k, zoom: walker.zoom };
+          s.fitting = { view: "walk", from, to, facing, ms: 0 };
+        } else standOn(s.scene, s.map, { ...to, facing });
+        return;
+      }
+      const stage = s.scene.stage;
+      const to = glide && s.view === "3d" ? stage.framed(s.camera, stage.world) : null;
+      if (to) s.fitting = { view: "3d", from: stage.pose(), to, ms: 0 };
+      else frameScene(s.scene, s);
     },
     resize(size, dpr) {
       const first = s.size.w <= 1;
@@ -892,20 +1059,48 @@ export function createViewport(canvases: ViewportCanvases, deps: ViewportDeps): 
     },
     planCamera: () => s.plan,
     setPlanCamera(cam) {
+      stopGliding();
       s.plan = cam;
       s.planDirty = true;
     },
-    drag: (kind, dx, dy, at) => dragCamera(s, kind, dx, dy, at),
-    northUp: () => northUp(s),
-    zoom: (factor, at) => zoomCamera(s, factor, at),
-    zoomStep: (direction) => zoomMiddle(s, ZOOM_STEP ** direction),
-    turn: (deg, at) => turnCamera(s, deg, at),
+    drag(kind, dx, dy, at) {
+      // A drag takes the view from Fit where it is; a zoom or a turn goes on gliding.
+      s.fitting = null;
+      dragCamera(s, kind, dx, dy, at);
+    },
+    northUp() {
+      s.fitting = null;
+      if (reduced() || !turns(s)) northUp(s);
+      else s.glide = turnNorth(s.glide, headingOf(s));
+    },
+    zoom(factor, at, glide = false) {
+      s.fitting = null;
+      if (glide && !reduced()) s.glide = addZoom(s.glide, factor, at, zoomRoomOf(s));
+      else zoomCamera(s, factor, at);
+    },
+    zoomStep,
+    turnStep(direction) {
+      if (!turns(s)) return;
+      s.fitting = null;
+      const deg = direction * TURN_STEP_DEG;
+      if (reduced()) turnCamera(s, deg);
+      else s.glide = addTurn(s.glide, deg);
+    },
+    turn(deg, at) {
+      s.fitting = null;
+      turnCamera(s, deg, at);
+    },
     heading: () => headingOf(s),
     setMotion(motion) {
+      const pressed = motion.zoom !== 0 && motion.zoom !== s.motion.zoom;
       s.motion = motion;
+      if (!isStill(motion)) s.fitting = null;
+      if (!motion.zoom || pressed) s.zoomHeld = 0;
+      if (pressed) zoomStep(motion.zoom > 0 ? 1 : -1);
     },
     sceneCamera: () => (s.scene ? cameraOf(s.scene) : null),
     stand(spot) {
+      stopGliding();
       s.spot = { ...spot };
       s.camera = "walk";
       if (s.scene && s.map) standOn(s.scene, s.map, spot);

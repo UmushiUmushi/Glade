@@ -6,6 +6,7 @@
 // open in "Test game/Planner".
 
 import { err, gladeError, ok } from "@glade/errors";
+import { FIT_GLIDE_MS } from "@glade/viewport";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
 import type { ApiClient } from "../platform/api-client";
@@ -552,9 +553,10 @@ export const GridAndAreaLines: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await showPlan(canvasElement);
-    // Near enough for the tiles' lines to show at full strength.
+    // Near enough for the tiles' lines to show at full strength, once the zoom has glided there.
     const zoomIn = canvas.getByRole("button", { name: "Zoom in" });
     for (let i = 0; i < 4; i++) await userEvent.click(zoomIn);
+    await new Promise((done) => setTimeout(done, FIT_GLIDE_MS + 150));
     // Layers starts folded in Items: open it.
     await userEvent.click(panel(canvasElement, "Layers").head);
     const tiles = await gridFollowsTheMode(canvasElement);

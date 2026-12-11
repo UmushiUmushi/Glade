@@ -59,7 +59,7 @@ view it was last seen in; a new map opens in Iso, or in the Plan on a device tha
 | Hold `Space`                                      | The Camera while held, from any tool. Let go to get the tool back.                                                                                                                |
 | `W` `A` `S` `D` · arrow keys                      | Slide the view forward, left, back, right, while held.                                                                                                                            |
 | Wheel · trackpad pinch · pinch                    | Zoom towards the pointer. (Settings can switch the wheel to slide the map.)                                                                                                       |
-| `+` (or `=`) / `-` · the zoom buttons             | Zoom one step (25 % closer or farther), on the middle of the view.                                                                                                                |
+| `+` (or `=`) / `-` · the zoom buttons             | Zoom one step (25 % closer or farther), on the middle of the view. A key held down goes on zooming.                                                                               |
 | Right drag                                        | Iso and Walk: turns the view around its middle, and tilts it up and down.                                                                                                         |
 | Two-finger twist                                  | Iso and Walk: turns the view round the ground between the fingers (Walk: round the figure), once they have turned 10°. It does not tilt.                                          |
 | `Q` / `E`                                         | Iso and Walk: turn the view left / right, while held.                                                                                                                             |
@@ -78,13 +78,23 @@ view it was last seen in; a new map opens in Iso, or in the Plan on a device tha
 - **Limits.** Tilt: from straight down to 15° above the ground. Zoom: from the whole map with a
   margin of 10 % of the view, to 4 tiles across the view.
 - **Speed.** A held key slides the view half its width per second. A turn key turns 90° per second.
+- **Zooming and turning glide.** A wheel notch, a zoom button or key, a compass arrow, `N` and
+  Fit ease to where they go instead of jumping: a zoom or a turn step in about 200 ms, Fit in
+  350 ms, fast at first and slowing to a stop. Notches add up: each one moves where the view is
+  going, and it glides on from where it is, never starting over. A glide eases into a zoom limit
+  and stops there; it never goes past and back. `Q` and `E` ease in and out. A pinch and fingers
+  follow the fingers at once, and a drag during Fit stops it where it is. A click during a glide
+  picks what is under the pointer at that moment. With Reduce motion on (the system's, or
+  Settings'), every zoom and turn jumps. Example: three quick notches of the wheel are one smooth
+  zoom, three notches in. [A recording](media/zoom-glide.webm) shows the sample island in the
+  Plan and in Iso: a notch, three quick notches, the zoom button, Fit, two turn steps, `N`.
 - **In Walk** a small figure stands on the ground and the view follows close behind it, as the
   game's camera does ([the 3D look](../look/README.md#walk-is-the-games-camera)). Picking Walk
   stands the figure on the tile in the middle of the view, facing the way the view looked. `W` `S`
   walk the figure forward and back, `A` `D` step sideways, at the figure's own speed; the zoom
   moves the view nearer to the figure or farther from it, and never walks it; a turn looks around
   the figure; `N` turns it to face north; a drag slides the ground, and the figure with it; and Fit
-  jumps to the selection, or to the middle of the map.
+  glides to the selection, or to the middle of the map, at the game's own zoom.
 - **Iso is a calm tabletop view, Walk is curved** ([the viewport](screen.md#viewport)). Iso opens,
   and Fit comes back, north up and square to the screen, looking down at 50° through a gentle lens
   (35° from the top of the picture to the bottom), with the whole island filling the view and 4 %

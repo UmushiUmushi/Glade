@@ -3,6 +3,7 @@
 // frame loop and FPS readout, and the host's lines (a grid's cell lines and the areas). Game-free:
 // each map says what to draw; the viewport draws it.
 
+export * from "./camera-glide";
 export * from "./camera-input";
 export * from "./environment";
 export * from "./fingers";

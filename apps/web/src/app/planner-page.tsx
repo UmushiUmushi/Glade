@@ -360,6 +360,7 @@ export function PlannerPage(props: PlannerPageProps) {
             plan={plan}
             showFps={settings.showFps}
             showCoords={settings.showCoords}
+            reduceMotion={settings.reduceMotion}
             onViewport={(vp) => (viewport.current = vp)}
             onFit={fit}
             onNorthUp={northUp}

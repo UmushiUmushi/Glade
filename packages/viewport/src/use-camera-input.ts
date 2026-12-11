@@ -357,8 +357,8 @@ type LegacyWheel = WheelEvent & { wheelDeltaX?: number; wheelDeltaY?: number };
 type PinchEvent = Event & { scale?: number; clientX: number; clientY: number };
 
 /**
- * The wheel and the trackpad over the map: a mouse wheel and a pinch zoom towards the pointer, a
- * two-finger move pans. Listened for directly, since the page must not scroll or zoom with them
+ * The wheel and the trackpad over the map: a mouse wheel and a pinch zoom towards the pointer (a
+ * wheel's notches glide, a pinch follows the fingers), a two-finger move pans. Listened for directly, since the page must not scroll or zoom with them
  * and React's own wheel listener can't stop that. `fingersOn` says how many fingers are on the
  * map: Safari sends their pinch as its own pinch events too, and the fingers zoom the map already.
  */
@@ -382,7 +382,9 @@ export function useCameraWheel(
       );
       if (intent.device === "trackpad") trackpadAt = e.timeStamp;
       const at = pointIn(el, e);
-      if (intent.kind === "zoom") viewport.current?.zoom(intent.factor, at);
+      // A mouse wheel's notch glides; a pinch follows the fingers.
+      if (intent.kind === "zoom")
+        viewport.current?.zoom(intent.factor, at, intent.device === "wheel");
       else viewport.current?.drag("pan", intent.dx, intent.dy, at);
     };
     // Safari sends a pinch as gesture events of its own, with the spread so far.
